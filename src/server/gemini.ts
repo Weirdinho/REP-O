@@ -1,0 +1,362 @@
+import { GoogleGenAI, Type } from '@google/genai';
+import type {
+  ContentCategory,
+  ContentProject,
+  ContentScene,
+  Exercise,
+  FitnessExperience,
+  FitnessGoal,
+  MuscleGroup,
+  PersonalRecord,
+  PlannedExercise,
+  TrainingSplit,
+  User,
+  WorkoutLocation,
+  WorkoutSession,
+} from '../types/repwise.ts';
+
+export function isGeminiConfigured(): boolean {
+  const key = process.env.GEMINI_API_KEY?.trim();
+  return Boolean(key && key.length > 10 && key !== 'MY_GEMINI_API_KEY');
+}
+
+function getClient(): GoogleGenAI {
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (!key || key === 'MY_GEMINI_API_KEY') {
+    throw new Error('GEMINI_NOT_CONFIGURED');
+  }
+  return new GoogleGenAI({
+    apiKey: key,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
+
+export async function generateAIWorkoutPlan(params: {
+  goal: FitnessGoal;
+  experience: FitnessExperience;
+  location: WorkoutLocation;
+  availableEquipment: string[];
+  targetMuscles: MuscleGroup[];
+  durationMin: number;
+  split: TrainingSplit;
+  daysPerWeek: number;
+  catalog: Exercise[];
+}): Promise<{
+  title: string;
+  scheduledDays: string[];
+  exercises: PlannedExercise[];
+}> {
+  const ai = getClient();
+  const catalogSummary = params.catalog.map((e) => ({
+    id: e.id,
+    name: e.name,
+    muscleGroup: e.muscleGroup,
+    equipment: e.equipment,
+    location: e.location,
+    difficulty: e.difficulty,
+  }));
+
+  const prompt = `Design a tailored single-session workout routine from this exact REPWISE exercise catalog.
+User constraints:
+- Goal: ${params.goal}
+- Experience: ${params.experience}
+- Location: ${params.location}
+- Available equipment: ${params.availableEquipment.join(', ') || 'Bodyweight'}
+- Target muscles: ${params.targetMuscles.join(', ') || 'Balanced'}
+- Duration: ${params.durationMin} minutes
+- Preferred Split: ${params.split}
+- Days per week: ${params.daysPerWeek}
+
+Exercise Catalog JSON:
+${JSON.stringify(catalogSummary)}
+
+Rules:
+- Select 4 to 7 exercises strictly using exact exerciseId and exerciseName from the catalog.
+- Never make medical claims or guarantee outcomes.
+- Keep coaching notes concise and actionable.`;
+
+  const response = await ai.models.generateContent({
+    model: 'gemini-4-hydrogen',
+    contents: prompt,
+    config: {
+      systemInstruction:
+        'You are a certified strength & conditioning planner for REPWISE. Output valid JSON matching the schema.',
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          title: { type: Type.STRING },
+          scheduledDays: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
+          exercises: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                exerciseId: { type: Type.STRING },
+                exerciseName: { type: Type.STRING },
+                sets: { type: Type.INTEGER },
+                reps: { type: Type.STRING },
+                restSec: { type: Type.INTEGER },
+                suggestedWeightKg: { type: Type.NUMBER },
+                notes: { type: Type.STRING },
+              },
+              required: ['exerciseId', 'exerciseName', 'sets', 'reps', 'restSec'],
+            },
+          },
+        },
+        required: ['title', 'scheduledDays', 'exercises'],
+      },
+    },
+  });
+
+  const parsed = JSON.parse((response.text ?? '{}').trim()) as {
+    title: string;
+    scheduledDays: string[];
+    exercises: Array<{
+      exerciseId: string;
+      exerciseName: string;
+      sets: number;
+      reps: string;
+      restSec: number;
+      suggestedWeightKg?: number;
+      notes?: string;
+    }>;
+  };
+
+  const byId = new Map(params.catalog.map((e) => [e.id, e]));
+  const validExercises: PlannedExercise[] = [];
+  for (const item of parsed.exercises ?? []) {
+    const found = byId.get(item.exerciseId);
+    if (!found) continue;
+    validExercises.push({
+      exerciseId: found.id,
+      exerciseName: found.name,
+      targetMuscles: [found.muscleGroup, ...found.secondaryMuscles.slice(0, 1)],
+      sets: Math.max(2, Math.min(6, Number(item.sets) || 3)),
+      reps: item.reps || found.recommendedReps,
+      restSec: Math.max(30, Math.min(240, Number(item.restSec) || 90)),
+      suggestedWeightKg: item.suggestedWeightKg && item.suggestedWeightKg > 0 ? item.suggestedWeightKg : undefined,
+      notes: item.notes,
+    });
+  }
+
+  return {
+    title: parsed.title || `${params.split} — ${params.goal}`,
+    scheduledDays: parsed.scheduledDays?.length ? parsed.scheduledDays : ['Mon', 'Wed', 'Fri'],
+    exercises: validExercises,
+  };
+}
+
+export async function generateAICoachReply(params: {
+  user: User;
+  sessions: WorkoutSession[];
+  prs: PersonalRecord[];
+  history: Array<{ role: 'user' | 'assistant'; content: string }>;
+  message: string;
+}): Promise<string> {
+  const ai = getClient();
+  const recentSummary = params.sessions.slice(0, 4).map((s) => ({
+    title: s.title,
+    date: s.completedAt.slice(0, 10),
+    volumeKg: s.totalVolumeKg,
+    sets: s.totalSets,
+  }));
+
+  const contextBlock = `Athlete Profile:
+- Name: ${params.user.profile.name}
+- Experience: ${params.user.profile.experience}
+- Goal: ${params.user.profile.goal}
+- Location: ${params.user.profile.location}
+- Equipment: ${params.user.profile.availableEquipment.join(', ') || 'Bodyweight'}
+- Target Muscles: ${params.user.profile.targetMuscles.join(', ')}
+- Limitations: ${params.user.profile.limitations || 'None noted'}
+- Recent Workouts: ${JSON.stringify(recentSummary)}
+- Recent PRs: ${JSON.stringify(params.prs.slice(0, 4))}`;
+
+  const transcript = params.history
+    .slice(-8)
+    .map((m) => `${m.role === 'user' ? 'Athlete' : 'REPWISE AI'}: ${m.content}`)
+    .join('\n');
+
+  const response = await ai.models.generateContent({
+    model: 'gemini-4-hydrogen',
+    contents: `${contextBlock}\n\nConversation so far:\n${transcript}\n\nAthlete: ${params.message}`,
+    config: {
+      systemInstruction:
+        'You are REPWISE AI, an intelligent, practical, visual fitness coach. Give clear, concise, biomechanically accurate coaching grounded in the athlete profile and training history. Never promise guaranteed medical or clinical outcomes, and recommend consulting a healthcare professional for pain or injury. Write clean, readable paragraphs and short bullet points without excessive markdown clutter.',
+    },
+  });
+
+  return (response.text ?? '').trim() || 'I could not generate a response right now. Please try again.';
+}
+
+export async function generateStudioScriptAndScenes(params: {
+  topic: string;
+  targetAudience: string;
+  targetMuscleGroup: MuscleGroup;
+  durationSec: number;
+  category: ContentCategory;
+  language: string;
+  objective: string;
+  cta: string;
+  catalog: Exercise[];
+}): Promise<{
+  title: string;
+  script: ContentProject['script'];
+  scenes: ContentScene[];
+}> {
+  const ai = getClient();
+  const exerciseRefs = params.catalog.map((e) => ({
+    id: e.id,
+    name: e.name,
+    muscle: e.muscleGroup,
+    poses: e.poses.map((p) => p.label),
+  }));
+
+  const prompt = `Create a short-form 9:16 vertical stick-figure fitness video script & scene breakdown.
+Inputs:
+- Exercise/Topic: ${params.topic}
+- Audience: ${params.targetAudience}
+- Target Muscle: ${params.targetMuscleGroup}
+- Target Duration: ${params.durationSec} seconds
+- Category: ${params.category}
+- Language: ${params.language}
+- Educational Objective: ${params.objective}
+- Call-to-action: ${params.cta}
+
+Available stick-figure exercise rigs:
+${JSON.stringify(exerciseRefs)}
+
+Pick the closest matching exerciseId and poseLabel from the available rigs for each scene so our stick-figure animation engine can animate it directly.`;
+
+  const response = await ai.models.generateContent({
+    model: 'gemini-4-hydrogen',
+    contents: prompt,
+    config: {
+      systemInstruction:
+        'You are the REPWISE AI Content Studio director. Produce punchy 15-60s educational fitness scripts and scene-by-scene stick-figure animation directives in valid JSON.',
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          title: { type: Type.STRING },
+          script: {
+            type: Type.OBJECT,
+            properties: {
+              hook: { type: Type.STRING },
+              intro: { type: Type.STRING },
+              explanation: { type: Type.STRING },
+              steps: { type: Type.ARRAY, items: { type: Type.STRING } },
+              tips: { type: Type.ARRAY, items: { type: Type.STRING } },
+              mistakes: { type: Type.ARRAY, items: { type: Type.STRING } },
+              closing: { type: Type.STRING },
+              ctaLine: { type: Type.STRING },
+            },
+            required: ['hook', 'intro', 'explanation', 'steps', 'tips', 'mistakes', 'closing', 'ctaLine'],
+          },
+          scenes: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                sceneNumber: { type: Type.INTEGER },
+                narration: { type: Type.STRING },
+                onScreenText: { type: Type.STRING },
+                poseLabel: { type: Type.STRING },
+                exerciseId: { type: Type.STRING },
+                animationInstructions: { type: Type.STRING },
+                durationSec: { type: Type.INTEGER },
+                transition: { type: Type.STRING },
+                captionTiming: { type: Type.STRING },
+              },
+              required: [
+                'sceneNumber',
+                'narration',
+                'onScreenText',
+                'poseLabel',
+                'exerciseId',
+                'animationInstructions',
+                'durationSec',
+                'transition',
+                'captionTiming',
+              ],
+            },
+          },
+        },
+        required: ['title', 'script', 'scenes'],
+      },
+    },
+  });
+
+  const data = JSON.parse((response.text ?? '{}').trim()) as {
+    title: string;
+    script: ContentProject['script'];
+    scenes: ContentScene[];
+  };
+
+  const validTransitions = new Set(['Cut', 'Crossfade', 'Slide Up', 'Zoom In']);
+  const validExerciseIds = new Set(params.catalog.map((e) => e.id));
+  const fallbackEx =
+    params.catalog.find((e) => e.muscleGroup === params.targetMuscleGroup)?.id || params.catalog[0]?.id;
+
+  const scenes: ContentScene[] = (data.scenes ?? []).map((sc, idx) => ({
+    sceneNumber: idx + 1,
+    narration: sc.narration,
+    onScreenText: sc.onScreenText,
+    poseLabel: sc.poseLabel,
+    exerciseId: validExerciseIds.has(sc.exerciseId ?? '') ? sc.exerciseId : fallbackEx,
+    animationInstructions: sc.animationInstructions,
+    durationSec: Math.max(3, Math.min(20, Number(sc.durationSec) || 7)),
+    transition: (validTransitions.has(sc.transition) ? sc.transition : 'Cut') as ContentScene['transition'],
+    captionTiming: sc.captionTiming,
+  }));
+
+  return {
+    title: data.title || params.topic,
+    script: data.script,
+    scenes,
+  };
+}
+
+export async function regenerateStudioScene(params: {
+  projectTitle: string;
+  scene: ContentScene;
+  instruction?: string;
+}): Promise<ContentScene> {
+  const ai = getClient();
+  const response = await ai.models.generateContent({
+    model: 'gemini-4-hydrogen',
+    contents: `Regenerate and sharpen scene #${params.scene.sceneNumber} for video "${params.projectTitle}".
+Current scene: ${JSON.stringify(params.scene)}
+Director note: ${params.instruction || 'Make the narration punchier and visual on-screen text clearer.'}`,
+    config: {
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          narration: { type: Type.STRING },
+          onScreenText: { type: Type.STRING },
+          animationInstructions: { type: Type.STRING },
+          durationSec: { type: Type.INTEGER },
+        },
+        required: ['narration', 'onScreenText', 'animationInstructions', 'durationSec'],
+      },
+    },
+  });
+
+  const updated = JSON.parse((response.text ?? '{}').trim()) as Partial<ContentScene>;
+  return {
+    ...params.scene,
+    narration: updated.narration || params.scene.narration,
+    onScreenText: updated.onScreenText || params.scene.onScreenText,
+    animationInstructions: updated.animationInstructions || params.scene.animationInstructions,
+    durationSec: updated.durationSec || params.scene.durationSec,
+  };
+}

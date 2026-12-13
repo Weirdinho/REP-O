@@ -1,0 +1,64 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --rw-bg: #F6F7F4;
+    --rw-surface: #FFFFFF;
+    --rw-elevated: #EDF0EA;
+    --rw-border: rgba(17, 20, 18, 0.09);
+    --rw-text: #111412;
+    --rw-muted: #5A635C;
+    --rw-accent: #B7F36B;
+    --rw-accent-ink: #0B0D0C;
+  }
+
+  .dark {
+    --rw-bg: #0B0D0C;
+    --rw-surface: #151917;
+    --rw-elevated: #1D221F;
+    --rw-border: rgba(244, 246, 242, 0.08);
+    --rw-text: #F4F6F2;
+    --rw-muted: #929B94;
+    --rw-accent: #B7F36B;
+    --rw-accent-ink: #0B0D0C;
+  }
+
+  html {
+    font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Archivo', 'Manrope', sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  .font-mono-tabular {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer utilities {
+  .pb-safe {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

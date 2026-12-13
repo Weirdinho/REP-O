@@ -1,0 +1,257 @@
+import React, { useEffect, useState } from 'react';
+import { AlertCircle, Bot, Plus, Send, Trash2 } from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { apiRequest } from '../utils/api';
+import type { AIConversation } from '../types/repwise';
+
+const SUGGESTED_PROMPTS = [
+  'How do I perform a Barbell Back Squat with clean depth?',
+  'What exercises target my upper chest effectively?',
+  'What should I train today based on my recent workouts?',
+  'How can I improve my training consistency on a busy week?',
+];
+
+export const AICoachPage: React.FC = () => {
+  const { user, notify } = useApp();
+  const [configured, setConfigured] = useState(true);
+  const [conversations, setConversations] = useState<AIConversation[]>([]);
+  const [activeConvId, setActiveConvId] = useState<string | null>(null);
+  const [input, setInput] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    apiRequest<{ configured: boolean; conversations: AIConversation[] }>('/api/ai/conversations')
+      .then((res) => {
+        if (!mounted) return;
+        setConfigured(res.configured);
+        setConversations(res.conversations);
+        if (res.conversations[0]) setActiveConvId(res.conversations[0].id);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const activeConv = conversations.find((c) => c.id === activeConvId) ?? null;
+
+  const sendMessage = async (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    setError(null);
+    setSending(true);
+    try {
+      const res = await apiRequest<{ conversation: AIConversation; reply: string }>('/api/ai/coach', {
+        method: 'POST',
+        body: JSON.stringify({ conversationId: activeConvId, message: trimmed }),
+      });
+      setConversations((prev) => {
+        const filtered = prev.filter((c) => c.id !== res.conversation.id);
+        return [res.conversation, ...filtered];
+      });
+      setActiveConvId(res.conversation.id);
+      setInput('');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'REPWISE AI failed to respond.';
+      setError(msg);
+      if (msg.toLowerCase().includes('gemini_api_key')) {
+        setConfigured(false);
+      }
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleDeleteConv = async (id: string) => {
+    try {
+      await apiRequest(`/api/ai/conversations/${id}`, { method: 'DELETE' });
+      setConversations((prev) => prev.filter((c) => c.id !== id));
+      if (activeConvId === id) setActiveConvId(null);
+      notify('Conversation removed.', 'info');
+    } catch {
+      // ignore
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
+            Personalized Form & Programming Guidance · Context: {user?.profile.goal} ({user?.profile.experience})
+          </p>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold">REPWISE AI Coach</h1>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setActiveConvId(null);
+            setError(null);
+          }}
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-black/12 dark:border-white/12 px-3.5 text-xs font-semibold"
+        >
+          <Plus className="h-4 w-4" />
+          <span>New Thread</span>
+        </button>
+      </div>
+
+      {!configured && !loading && (
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200 flex items-start gap-2.5">
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-400" />
+          <div>
+            <p className="font-semibold text-amber-300">Gemini AI Service Not Connected</p>
+            <p className="mt-0.5 text-amber-200/80">
+              REPWISE AI requires a server-side <code>GEMINI_API_KEY</code> in Settings &gt; Secrets. No simulated responses are generated when the AI service is unconfigured.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-12">
+        {/* Conversation History */}
+        <div className="lg:col-span-4 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-4 space-y-3 h-fit">
+          <h2 className="font-display text-sm font-bold">Saved Coaching Threads</h2>
+          {loading ? (
+            <div className="space-y-2">
+              <div className="h-10 rounded-xl bg-black/5 dark:bg-white/5 animate-pulse" />
+              <div className="h-10 rounded-xl bg-black/5 dark:bg-white/5 animate-pulse" />
+            </div>
+          ) : conversations.length === 0 ? (
+            <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
+              Start a conversation below—your thread will be saved automatically.
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {conversations.map((c) => (
+                <div
+                  key={c.id}
+                  className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs transition ${
+                    activeConvId === c.id
+                      ? 'bg-[#B7F36B] text-[#0B0D0C] font-semibold'
+                      : 'hover:bg-black/5 dark:hover:bg-white/5'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setActiveConvId(c.id)}
+                    className="flex-1 text-left truncate min-h-[32px]"
+                  >
+                    {c.title}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteConv(c.id)}
+                    aria-label={`Delete thread ${c.title}`}
+                    className="p-1 opacity-70 hover:opacity-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Active Chat Panel */}
+        <div className="lg:col-span-8 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] flex flex-col min-h-[460px]">
+          <div className="flex-1 overflow-y-auto p-5 space-y-4">
+            {!activeConv ? (
+              <div className="space-y-5 py-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#B7F36B] text-[#0B0D0C]">
+                    <Bot className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="font-display text-lg font-bold">Ask REPWISE AI</h2>
+                    <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
+                      Tailored to your{' '}
+                      {user?.profile.location === 'Both'
+                        ? 'gym & home'
+                        : (user?.profile.location ?? 'gym').toLowerCase()}{' '}
+                      equipment and training logs.
+                    </p>
+                  </div>
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {SUGGESTED_PROMPTS.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => sendMessage(p)}
+                      disabled={sending}
+                      className="rounded-xl border border-black/10 dark:border-white/10 p-3.5 text-left text-xs font-medium hover:border-[#B7F36B] transition"
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              activeConv.messages.map((m) => (
+                <div
+                  key={m.id}
+                  className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                >
+                  <div
+                    className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
+                      m.role === 'user'
+                        ? 'bg-[#B7F36B] text-[#0B0D0C] font-medium'
+                        : 'border border-black/10 dark:border-white/10 bg-[#F6F7F4] dark:bg-[#1D221F]'
+                    }`}
+                  >
+                    {m.content}
+                  </div>
+                </div>
+              ))
+            )}
+
+            {sending && (
+              <div className="flex justify-start">
+                <div className="rounded-2xl border border-black/10 dark:border-white/10 px-4 py-3 text-xs text-[#5A635C] dark:text-[#929B94]">
+                  Reviewing your profile and workout history...
+                </div>
+              </div>
+            )}
+
+            {error && (
+              <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400">
+                {error}
+              </div>
+            )}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              sendMessage(input);
+            }}
+            className="border-t border-black/8 dark:border-white/8 p-3.5 flex items-center gap-2.5"
+          >
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Ask about form cues, splits, recovery, or progression..."
+              aria-label="Message REPWISE AI Coach"
+              className="flex-1 min-h-[44px] rounded-xl border border-black/12 dark:border-white/12 bg-transparent px-4 text-sm focus:border-[#B7F36B] focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={sending || !input.trim()}
+              aria-label="Send message"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-[#B7F36B] px-4 text-xs font-semibold text-[#0B0D0C] disabled:opacity-50"
+            >
+              <Send className="h-4 w-4" />
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+};

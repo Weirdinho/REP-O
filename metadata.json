@@ -1,0 +1,6 @@
+{
+  "name": "REPWISE",
+  "description": "REPWISE is an AI-powered fitness platform featuring animated stick-figure exercise demonstrations, personalized workout planning, workout tracking, an AI fitness coach, and an AI video content studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

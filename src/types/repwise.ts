@@ -1,0 +1,322 @@
+export type MuscleGroup =
+  | 'Chest'
+  | 'Back'
+  | 'Shoulders'
+  | 'Biceps'
+  | 'Triceps'
+  | 'Forearms'
+  | 'Abs & Core'
+  | 'Quadriceps'
+  | 'Hamstrings'
+  | 'Glutes'
+  | 'Calves'
+  | 'Full Body';
+
+export type FitnessExperience = 'Beginner' | 'Intermediate' | 'Advanced';
+export type FitnessGoal =
+  | 'Muscle building'
+  | 'Fat loss'
+  | 'Strength'
+  | 'Endurance'
+  | 'General fitness';
+export type WorkoutLocation = 'Gym' | 'Home' | 'Both';
+export type TrainingSplit =
+  | 'Push/Pull/Legs'
+  | 'Upper/Lower'
+  | 'Full Body'
+  | 'Bro Split'
+  | 'Strength Program'
+  | 'Home Bodyweight';
+
+export type EquipmentProp =
+  | 'none'
+  | 'barbell'
+  | 'dumbbell'
+  | 'kettlebell'
+  | 'pullup_bar'
+  | 'bench'
+  | 'cable'
+  | 'mat';
+
+export interface Point2D {
+  x: number;
+  y: number;
+}
+
+export interface StickPose {
+  label: string; // e.g., "Starting Position", "Bottom Depth", "Lockout"
+  phase: 'Setup' | 'Eccentric' | 'Pause' | 'Concentric';
+  head: Point2D;
+  neck: Point2D;
+  shoulderL: Point2D;
+  shoulderR: Point2D;
+  elbowL: Point2D;
+  elbowR: Point2D;
+  wristL: Point2D;
+  wristR: Point2D;
+  hip: Point2D;
+  kneeL: Point2D;
+  kneeR: Point2D;
+  ankleL: Point2D;
+  ankleR: Point2D;
+  equipment?: EquipmentProp;
+  propAnchorA?: Point2D;
+  propAnchorB?: Point2D;
+  motionArrow?: { from: Point2D; to: Point2D };
+}
+
+export interface Exercise {
+  id: string;
+  name: string;
+  muscleGroup: MuscleGroup;
+  secondaryMuscles: MuscleGroup[];
+  equipment: string;
+  difficulty: FitnessExperience;
+  exerciseType: 'Compound' | 'Isolation';
+  location: WorkoutLocation;
+  isPro?: boolean;
+  startingPosition: string;
+  movementSequence: string[];
+  correctTechnique: string[];
+  breathingInstructions: string;
+  commonMistakes: string[];
+  safetyTips: string[];
+  recommendedSets: number;
+  recommendedReps: string;
+  recommendedRestSec: number;
+  relatedIds: string[];
+  poses: StickPose[];
+  highlightZones: Array<'chest' | 'back' | 'shoulders' | 'arms' | 'core' | 'quads' | 'hamstrings' | 'glutes' | 'calves'>;
+}
+
+export interface UserProfile {
+  name: string;
+  age: number;
+  heightCm: number;
+  weightKg: number;
+  experience: FitnessExperience;
+  goal: FitnessGoal;
+  location: WorkoutLocation;
+  availableEquipment: string[];
+  daysPerWeek: number;
+  sessionDurationMin: number;
+  targetMuscles: MuscleGroup[];
+  limitations: string;
+  onboardingCompleted: boolean;
+  avatarUrl?: string;
+}
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  role: 'consumer' | 'admin' | 'content_manager';
+  emailVerified: boolean;
+  planTier: 'free' | 'pro';
+  subscriptionStatus: 'active' | 'cancelled' | 'trial' | 'free';
+  billingInterval?: 'monthly' | 'yearly';
+  profile: UserProfile;
+  createdAt: string;
+}
+
+export interface PlannedExercise {
+  exerciseId: string;
+  exerciseName: string;
+  targetMuscles: MuscleGroup[];
+  sets: number;
+  reps: string;
+  restSec: number;
+  suggestedWeightKg?: number;
+  notes?: string;
+}
+
+export interface WorkoutPlan {
+  id: string;
+  userId?: string;
+  title: string;
+  split: TrainingSplit;
+  goal: FitnessGoal;
+  experience: FitnessExperience;
+  location: WorkoutLocation;
+  durationMin: number;
+  scheduledDays: string[];
+  exercises: PlannedExercise[];
+  source: 'ai' | 'custom' | 'template';
+  createdAt: string;
+}
+
+export interface LoggedSet {
+  setNumber: number;
+  reps: number;
+  weightKg: number;
+  completed: boolean;
+}
+
+export interface LoggedExercise {
+  exerciseId: string;
+  exerciseName: string;
+  muscleGroup: MuscleGroup;
+  sets: LoggedSet[];
+}
+
+export interface PersonalRecord {
+  exerciseId: string;
+  exerciseName: string;
+  weightKg: number;
+  reps: number;
+  estimated1RM: number;
+  achievedAt: string;
+}
+
+export interface WorkoutSession {
+  id: string;
+  userId: string;
+  planId?: string;
+  title: string;
+  durationSec: number;
+  totalVolumeKg: number;
+  totalSets: number;
+  totalReps: number;
+  exercises: LoggedExercise[];
+  notes: string;
+  newPRs: PersonalRecord[];
+  completedAt: string;
+}
+
+export interface BodyMeasurement {
+  id: string;
+  userId: string;
+  date: string;
+  weightKg: number;
+  chestCm?: number;
+  waistCm?: number;
+  armCm?: number;
+  thighCm?: number;
+  bodyFatPct?: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+}
+
+export interface AIConversation {
+  id: string;
+  userId: string;
+  title: string;
+  messages: ChatMessage[];
+  updatedAt: string;
+}
+
+export type ContentCategory =
+  | 'Exercise tutorials'
+  | 'Gym mistakes'
+  | 'Muscle-building tips'
+  | 'Home workouts'
+  | 'Beginner guides'
+  | 'Training techniques'
+  | 'Workout challenges';
+
+export interface ContentScene {
+  sceneNumber: number;
+  narration: string;
+  onScreenText: string;
+  poseLabel: string;
+  exerciseId?: string;
+  animationInstructions: string;
+  durationSec: number;
+  transition: 'Cut' | 'Crossfade' | 'Slide Up' | 'Zoom In';
+  captionTiming: string;
+}
+
+export interface ContentVideo {
+  id: string;
+  title: string;
+  category: ContentCategory;
+  creator: string;
+  description: string;
+  targetMuscles: MuscleGroup[];
+  relatedExerciseIds: string[];
+  durationSec: number;
+  views: number;
+  likes: number;
+  completionRate: number;
+  appConversions: number;
+  isPro?: boolean;
+  ctaLabel: string;
+  scenes: ContentScene[];
+  publishedAt: string;
+}
+
+export interface ContentProject {
+  id: string;
+  title: string;
+  topic: string;
+  targetAudience: FitnessExperience | 'All Levels';
+  targetMuscleGroup: MuscleGroup;
+  durationSec: number;
+  category: ContentCategory;
+  language: string;
+  objective: string;
+  cta: string;
+  voiceStyle: 'Coach Energetic' | 'Calm Technical' | 'Studio Narrative' | 'High-Impact Short';
+  soundEffects: boolean;
+  status: 'Draft' | 'In Review' | 'Approved' | 'Published' | 'Archived';
+  script: {
+    hook: string;
+    intro: string;
+    explanation: string;
+    steps: string[];
+    tips: string[];
+    mistakes: string[];
+    closing: string;
+    ctaLine: string;
+  };
+  scenes: ContentScene[];
+  analytics: {
+    views: number;
+    engagementRate: number;
+    completionRate: number;
+    clicks: number;
+    conversions: number;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PricingConfig {
+  usdMonthly: number;
+  usdYearly: number;
+  ngnMonthly: number;
+  ngnYearly: number;
+  trialDays: number;
+}
+
+export interface PaymentRecord {
+  id: string;
+  userId: string;
+  userName: string;
+  provider: 'stripe' | 'paystack';
+  amount: number;
+  currency: 'USD' | 'NGN';
+  status: 'succeeded' | 'pending' | 'refunded';
+  planLabel: string;
+  createdAt: string;
+}
+
+export interface PlatformSettings {
+  pricing: PricingConfig;
+  integrations: {
+    geminiConfigured: boolean;
+    stripeConfigured: boolean;
+    paystackConfigured: boolean;
+    ttsConfigured: boolean;
+    videoRendererConfigured: boolean;
+    googleAuthConfigured: boolean;
+    databaseMode: 'sqlite-local' | 'mongodb';
+  };
+  brandTagline: string;
+  maintenanceMode: boolean;
+}
