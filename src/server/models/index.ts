@@ -1,16 +1,28 @@
-import { ContentProjectModel, ContentVideoModel, FavoriteModel, PaymentModel, SettingModel } from './platform.ts';
-import {
-  BodyMeasurementModel,
-  ConversationModel,
-  ExerciseModel,
-  WorkoutPlanModel,
-  WorkoutSessionModel,
-} from './training.ts';
-import { ActionTokenModel, UserModel } from './user.ts';
+import { UserModel } from './User.ts';
+import { ActionTokenModel } from './ActionToken.ts';
+import { ExerciseModel } from './Exercise.ts';
+import { WorkoutPlanModel } from './WorkoutPlan.ts';
+import { WorkoutSessionModel } from './WorkoutSession.ts';
+import { BodyMeasurementModel } from './BodyMeasurement.ts';
+import { ConversationModel } from './Conversation.ts';
+import { ContentVideoModel } from './ContentVideo.ts';
+import { FavoriteModel } from './Favorite.ts';
+import { ContentProjectModel } from './ContentProject.ts';
+import { PaymentModel } from './Payment.ts';
+import { SettingModel } from './Setting.ts';
 
-export * from './platform.ts';
-export * from './training.ts';
-export * from './user.ts';
+export * from './User.ts';
+export * from './ActionToken.ts';
+export * from './Exercise.ts';
+export * from './WorkoutPlan.ts';
+export * from './WorkoutSession.ts';
+export * from './BodyMeasurement.ts';
+export * from './Conversation.ts';
+export * from './ContentVideo.ts';
+export * from './Favorite.ts';
+export * from './ContentProject.ts';
+export * from './Payment.ts';
+export * from './Setting.ts';
 export * from './shared.ts';
 
 export const ALL_MODELS: Array<{ init: () => Promise<unknown> }> = [

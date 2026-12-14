@@ -1,0 +1,49 @@
+import mongoose from 'mongoose';
+import {
+  EXPERIENCE_LEVELS,
+  FITNESS_GOALS,
+  LOCATIONS,
+  SPLITS,
+  expiresAtField,
+  idField,
+  subSchema,
+} from './shared.ts';
+
+const plannedExerciseSchema = subSchema({
+  exerciseId: { type: String, ref: 'Exercise', required: true },
+  exerciseName: { type: String, required: true },
+  targetMuscles: [String],
+  sets: { type: Number, required: true, min: 1, max: 20 },
+  reps: { type: String, required: true, maxlength: 30 },
+  restSec: { type: Number, required: true, min: 0, max: 900 },
+  suggestedWeightKg: { type: Number, min: 0, max: 1000 },
+  notes: { type: String, maxlength: 500 },
+});
+
+const workoutPlanSchema = new mongoose.Schema(
+  {
+    _id: idField('plan'),
+    userId: { type: String, ref: 'User' },
+    /** Platform program templates shown in the admin portal and on the landing page. */
+    isTemplate: { type: Boolean, default: false, index: true },
+    title: { type: String, required: true, trim: true, maxlength: 120 },
+    split: { type: String, enum: SPLITS, default: 'Full Body' },
+    goal: { type: String, enum: FITNESS_GOALS, default: 'General fitness' },
+    experience: { type: String, enum: EXPERIENCE_LEVELS, default: 'Beginner' },
+    location: { type: String, enum: LOCATIONS, default: 'Both' },
+    durationMin: { type: Number, min: 5, max: 240, default: 45 },
+    scheduledDays: { type: [String], default: ['Mon', 'Wed', 'Fri'] },
+    exercises: {
+      type: [plannedExerciseSchema],
+      validate: [(v: unknown[]) => v.length > 0 && v.length <= 30, 'A plan needs between 1 and 30 exercises.'],
+    },
+    source: { type: String, enum: ['ai', 'custom', 'template'], default: 'custom' },
+    createdAt: { type: Date, default: Date.now },
+    expiresAt: expiresAtField,
+  },
+  { versionKey: false },
+);
+
+workoutPlanSchema.index({ userId: 1, createdAt: -1 });
+
+export const WorkoutPlanModel = mongoose.model('WorkoutPlan', workoutPlanSchema);

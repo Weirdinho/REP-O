@@ -5,7 +5,7 @@
 import crypto from 'node:crypto';
 import { config } from '../config.ts';
 import { safeEqual } from '../auth.ts';
-import { HttpError } from '../http.ts';
+import { HttpError } from '../utils/http.ts';
 import { PaymentModel, UserModel } from '../models/index.ts';
 
 async function providerRequest(url: string, secret: string, init: RequestInit = {}): Promise<any> {

@@ -1,0 +1,73 @@
+import { buildStructuredPlan } from '../../utils/fitnessMath.ts';
+import type { AuthedRequest } from '../auth.ts';
+import { BodyMeasurementModel, UserModel, WorkoutPlanModel } from '../models/index.ts';
+import { EXPERIENCE_LEVELS, FITNESS_GOALS, LOCATIONS, MUSCLE_GROUPS } from '../models/shared.ts';
+import { listExercises, serializeUser } from '../repository.ts';
+import { HttpError, numberInRange, oneOf, route, text } from '../utils/http.ts';
+import { sampleExpiry, today } from './helpers.ts';
+
+export const updateProfile = route(async (req: AuthedRequest, res) => {
+  const user = req.authUser!;
+  const body = req.body ?? {};
+  const profile = { ...user.profile };
+  const has = (key: string) => body[key] !== undefined;
+
+  if (has('name')) {
+    const name = text(body.name, 80);
+    if (name.length < 2) throw new HttpError(400, 'Please enter your name (at least 2 characters).');
+    profile.name = name;
+  }
+  if (has('age')) profile.age = numberInRange(body.age, 13, 100, 'Age');
+  if (has('heightCm')) profile.heightCm = numberInRange(body.heightCm, 90, 250, 'Height (cm)');
+  if (has('weightKg')) profile.weightKg = numberInRange(body.weightKg, 25, 350, 'Weight (kg)');
+  if (has('daysPerWeek')) profile.daysPerWeek = numberInRange(body.daysPerWeek, 1, 7, 'Training days');
+  if (has('sessionDurationMin')) {
+    profile.sessionDurationMin = numberInRange(body.sessionDurationMin, 15, 150, 'Session duration');
+  }
+  if (has('experience')) profile.experience = oneOf(body.experience, EXPERIENCE_LEVELS, 'experience level');
+  if (has('goal')) profile.goal = oneOf(body.goal, FITNESS_GOALS, 'goal');
+  if (has('location')) profile.location = oneOf(body.location, LOCATIONS, 'location');
+  if (Array.isArray(body.availableEquipment)) {
+    profile.availableEquipment = body.availableEquipment
+      .map((e: unknown) => text(e, 50))
+      .filter(Boolean)
+      .slice(0, 20);
+  }
+  if (Array.isArray(body.targetMuscles) && body.targetMuscles.length > 0) {
+    profile.targetMuscles = body.targetMuscles.map((m: unknown) => oneOf(m, MUSCLE_GROUPS, 'muscle group'));
+  }
+  if (typeof body.limitations === 'string') profile.limitations = text(body.limitations, 1000);
+  if (has('onboardingCompleted')) profile.onboardingCompleted = Boolean(body.onboardingCompleted);
+
+  const updated = await UserModel.findByIdAndUpdate(
+    user.id,
+    { $set: { name: profile.name, profile } },
+    { returnDocument: 'after', runValidators: true },
+  );
+
+  // First completion of onboarding: build a starter plan and record the starting weight.
+  if (profile.onboardingCompleted && !(await WorkoutPlanModel.exists({ userId: user.id }))) {
+    const starter = buildStructuredPlan(
+      {
+        goal: profile.goal,
+        experience: profile.experience,
+        location: profile.location,
+        availableEquipment: profile.availableEquipment,
+        targetMuscles: profile.targetMuscles,
+        durationMin: profile.sessionDurationMin,
+        split: profile.location === 'Home' ? 'Home Bodyweight' : 'Upper/Lower',
+        daysPerWeek: profile.daysPerWeek,
+      },
+      await listExercises(),
+    );
+    const expiresAt = await sampleExpiry(user);
+    await WorkoutPlanModel.create({ ...starter, userId: user.id, expiresAt });
+    await BodyMeasurementModel.updateOne(
+      { userId: user.id, date: today() },
+      { $setOnInsert: { _id: `m-${user.id}-start`, weightKg: profile.weightKg, expiresAt } },
+      { upsert: true },
+    );
+  }
+
+  res.json({ user: serializeUser(updated) });
+});

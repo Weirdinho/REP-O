@@ -43,3 +43,18 @@ npm run migrate:sqlite -- .data/repwise.db
 
 Copies real accounts with their plans, workouts, measurements and coach threads.
 Old demo users are skipped, and migrated accounts start on the free plan.
+
+## Backend layout
+
+```
+server.ts              starts the app: database, seed data, API routes, frontend
+src/server/
+  models/              one Mongoose schema per collection
+  routes/              URL paths and which guards apply to each
+  controllers/         what each request does
+  middleware/          sign-in guards, rate limits, error handling
+  services/            payments, email, Google sign-in
+  utils/               input validation and request helpers
+```
+
+A request goes: route → middleware → controller → model.

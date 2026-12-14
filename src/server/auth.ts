@@ -1,12 +1,14 @@
+/** Passwords, tokens, cookies and sessions. */
+
+import type { Request, Response } from 'express';
 import crypto from 'node:crypto';
-import type { NextFunction, Request, Response } from 'express';
+import type { User } from '../types/repwise.ts';
 import { config } from './config.ts';
-import { HttpError, route } from './http.ts';
 import { SettingModel, UserModel } from './models/index.ts';
 import { getSetting, serializeUser } from './repository.ts';
-import type { User } from '../types/repwise.ts';
 
 export const USER_COOKIE_NAME = 'repwise_session';
+
 export const ADMIN_COOKIE_NAME = 'repwise_admin_session';
 
 let jwtSecret = '';
@@ -23,7 +25,7 @@ export async function initAuthSecret(): Promise<void> {
   await SettingModel.updateOne(
     { _id: 'jwt_secret' },
     { $setOnInsert: { value: crypto.randomBytes(48).toString('hex') } },
-    { upsert: true }
+    { upsert: true },
   );
   jwtSecret = (await getSetting<string>('jwt_secret'))!;
 }
@@ -51,6 +53,7 @@ export function verifyPassword(password: string, storedHash: string | null | und
 }
 
 const encode = (input: string | Buffer) => Buffer.from(input).toString('base64url');
+
 const sign = (data: string) => encode(crypto.createHmac('sha256', jwtSecret).update(data).digest());
 
 export function safeEqual(a: string, b: string): boolean {
@@ -97,7 +100,7 @@ export function setSessionCookie(
   res: Response,
   name: string,
   token: string,
-  maxAgeSec = 60 * 60 * 24 * 7
+  maxAgeSec = 60 * 60 * 24 * 7,
 ): void {
   const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
   const parts = [`${name}=${encodeURIComponent(token)}`, 'Path=/', `Max-Age=${maxAgeSec}`, 'HttpOnly'];
@@ -135,7 +138,7 @@ export interface AuthedRequest extends Request {
 }
 
 /** Loads the signed-in user, ending any paid or trial access that has run out. */
-async function loadSessionUser(req: Request): Promise<User | null> {
+export async function loadSessionUser(req: Request): Promise<User | null> {
   const token = extractToken(req, USER_COOKIE_NAME);
   const payload = token ? verifyToken(token) : null;
   if (!payload || payload.kind !== 'user') return null;
@@ -156,7 +159,11 @@ async function loadSessionUser(req: Request): Promise<User | null> {
   return serializeUser(doc);
 }
 
-export function startUserSession(req: Request, res: Response, doc: { _id: unknown; role?: string; tokenVersion?: number }) {
+export function startUserSession(
+  req: Request,
+  res: Response,
+  doc: { _id: unknown; role?: string; tokenVersion?: number },
+) {
   const token = signToken({
     sub: String(doc._id),
     role: (doc.role as TokenPayload['role']) ?? 'consumer',
@@ -166,20 +173,6 @@ export function startUserSession(req: Request, res: Response, doc: { _id: unknow
   setSessionCookie(req, res, USER_COOKIE_NAME, token);
   return token;
 }
-
-export const requireUser = route(async (req: AuthedRequest, _res, next) => {
-  if (!verifyMutationOrigin(req)) throw new HttpError(403, 'Cross-origin request blocked.');
-  if (!extractToken(req, USER_COOKIE_NAME)) throw new HttpError(401, 'Authentication required.');
-  const user = await loadSessionUser(req);
-  if (!user) throw new HttpError(401, 'Session expired or invalid.');
-  req.authUser = user;
-  next();
-});
-
-export const optionalUser = route(async (req: AuthedRequest, _res, next) => {
-  req.authUser = (await loadSessionUser(req)) ?? undefined;
-  next();
-});
 
 export async function isAdminClaimedOrEnvConfigured(): Promise<{ envConfigured: boolean; claimed: boolean }> {
   return {
@@ -210,19 +203,4 @@ export function readAdminSession(req: Request): 'admin' | 'content_manager' | nu
   const payload = token ? verifyToken(token) : null;
   if (!payload || payload.kind !== 'admin') return null;
   return payload.role === 'content_manager' ? 'content_manager' : 'admin';
-}
-
-export function requireAdmin(req: AuthedRequest, _res: Response, next: NextFunction): void {
-  if (!verifyMutationOrigin(req)) return next(new HttpError(403, 'Cross-origin request blocked.'));
-  const role = readAdminSession(req);
-  if (!role) return next(new HttpError(401, 'Admin authentication required.'));
-  req.adminRole = role;
-  next();
-}
-
-export function requireFullAdmin(req: AuthedRequest, _res: Response, next: NextFunction): void {
-  if (req.adminRole !== 'admin') {
-    return next(new HttpError(403, 'Only full administrators can perform this action.'));
-  }
-  next();
 }

@@ -1,0 +1,49 @@
+import type { BodyMeasurement } from '../../types/repwise.ts';
+import type { AuthedRequest } from '../auth.ts';
+import { BodyMeasurementModel, UserModel, toPlain } from '../models/index.ts';
+import { listUserMeasurements, listUserSessions, personalRecordsFrom } from '../repository.ts';
+import { HttpError, numberInRange, route, text } from '../utils/http.ts';
+import { sampleExpiry, today } from './helpers.ts';
+
+export const getProgress = route(async (req: AuthedRequest, res) => {
+  const userId = req.authUser!.id;
+  const [measurements, sessions] = await Promise.all([listUserMeasurements(userId), listUserSessions(userId)]);
+  res.json({ measurements, sessions, personalRecords: personalRecordsFrom(sessions) });
+});
+
+export const saveMeasurement = route(async (req: AuthedRequest, res) => {
+  const user = req.authUser!;
+  const body = req.body ?? {};
+  const optional = (key: string, min: number, max: number, label: string) =>
+    body[key] === undefined || body[key] === '' || body[key] === null
+      ? undefined
+      : numberInRange(body[key], min, max, label);
+
+  const date = text(body.date, 10) || today();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || date > today()) {
+    throw new HttpError(400, 'Please choose a valid date that is not in the future.');
+  }
+  const fields = Object.fromEntries(
+    Object.entries({
+      weightKg: numberInRange(body.weightKg, 25, 350, 'Body weight (kg)'),
+      chestCm: optional('chestCm', 30, 300, 'Chest (cm)'),
+      waistCm: optional('waistCm', 30, 300, 'Waist (cm)'),
+      armCm: optional('armCm', 10, 100, 'Arm (cm)'),
+      thighCm: optional('thighCm', 20, 150, 'Thigh (cm)'),
+      bodyFatPct: optional('bodyFatPct', 2, 75, 'Body fat (%)'),
+    }).filter(([, v]) => v !== undefined),
+  ) as { weightKg: number };
+
+  const saved = await BodyMeasurementModel.findOneAndUpdate(
+    { userId: user.id, date },
+    { $set: { ...fields, expiresAt: await sampleExpiry(user) } },
+    { upsert: true, returnDocument: 'after', runValidators: true, setDefaultsOnInsert: true },
+  );
+
+  const measurements = await listUserMeasurements(user.id);
+  // Keep the profile in step with the most recent entry.
+  const latest = measurements.at(-1) as BodyMeasurement;
+  await UserModel.updateOne({ _id: user.id }, { $set: { 'profile.weightKg': latest.weightKg } });
+
+  res.status(201).json({ measurement: toPlain(saved), measurements });
+});
