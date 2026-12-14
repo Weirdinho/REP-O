@@ -115,6 +115,10 @@ export interface User {
   planTier: 'free' | 'pro';
   subscriptionStatus: 'active' | 'cancelled' | 'trial' | 'free';
   billingInterval?: 'monthly' | 'yearly';
+  /** When trial or paid access ends. */
+  proUntil?: string;
+  /** Temporary sandbox profile filled with example data. */
+  isSample?: boolean;
   profile: UserProfile;
   createdAt: string;
 }
@@ -315,7 +319,8 @@ export interface PlatformSettings {
     ttsConfigured: boolean;
     videoRendererConfigured: boolean;
     googleAuthConfigured: boolean;
-    databaseMode: 'sqlite-local' | 'mongodb';
+    emailConfigured: boolean;
+    databaseMode: 'mongodb';
   };
   brandTagline: string;
   maintenanceMode: boolean;

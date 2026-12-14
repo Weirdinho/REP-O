@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Bookmark, ChevronRight, Eye, Share2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { StickFigurePlayer } from '../components/StickFigurePlayer';
@@ -46,6 +46,37 @@ export const ExplorePage: React.FC = () => {
 
   const activeVideo: ContentVideo | undefined = videos.find((v) => v.id === activeVideoId);
 
+  const recordEngagement = async (videoId: string, event: 'view' | 'complete' | 'click') => {
+    try {
+      const res = await apiRequest<{ video: ContentVideo }>(`/api/content/${videoId}/${event}`, { method: 'POST' });
+      setVideos((prev) => prev.map((item) => (item.id === videoId ? res.video : item)));
+    } catch {
+      // engagement counters never interrupt playback
+    }
+  };
+
+  // One view per opening, whether it came from a card or a shared link.
+  const viewedId = useRef<string | null>(null);
+  const completedId = useRef<string | null>(null);
+  useEffect(() => {
+    if (!activeVideoId) {
+      viewedId.current = null;
+      completedId.current = null;
+    } else if (viewedId.current !== activeVideoId) {
+      viewedId.current = activeVideoId;
+      completedId.current = null;
+      recordEngagement(activeVideoId, 'view');
+    }
+  }, [activeVideoId]);
+
+  // Reaching the final scene counts as watching to the end.
+  useEffect(() => {
+    if (!activeVideo || sceneIdx !== activeVideo.scenes.length - 1) return;
+    if (completedId.current === activeVideo.id || viewedId.current !== activeVideo.id) return;
+    completedId.current = activeVideo.id;
+    recordEngagement(activeVideo.id, 'complete');
+  }, [activeVideo, sceneIdx]);
+
   // Auto-advance scenes during vertical playback
   useEffect(() => {
     if (!activeVideo || activeVideo.scenes.length <= 1) return;
@@ -57,15 +88,9 @@ export const ExplorePage: React.FC = () => {
     return () => clearTimeout(id);
   }, [activeVideo, sceneIdx]);
 
-  const handleOpenVideo = async (v: ContentVideo) => {
-    setActiveVideoId(v.id);
+  const handleOpenVideo = (v: ContentVideo) => {
     setSceneIdx(0);
-    try {
-      const res = await apiRequest<{ video: ContentVideo }>(`/api/content/${v.id}/view`, { method: 'POST' });
-      setVideos((prev) => prev.map((item) => (item.id === v.id ? res.video : item)));
-    } catch {
-      // ignore view count errors
-    }
+    setActiveVideoId(v.id);
   };
 
   const handleToggleFavorite = async (videoId: string) => {
@@ -78,20 +103,20 @@ export const ExplorePage: React.FC = () => {
         res.favoriteIds.includes(videoId) ? 'Saved to your favorite reels.' : 'Removed from favorites.',
         'info'
       );
-    } catch {
-      notify('Sign in to save favorites.', 'error');
+    } catch (err) {
+      const signedOut = (err as { status?: number }).status === 401;
+      notify(signedOut ? 'Sign in to save favorites.' : 'Could not update your favorites.', 'error');
     }
   };
 
   const handleShare = async (v: ContentVideo) => {
     const shareText = `${v.title} — Watch the stick-figure breakdown on REPWISE`;
+    const link = `${window.location.origin}/?reel=${v.id}`;
     try {
-      if (navigator.clipboard) {
-        await navigator.clipboard.writeText(`${window.location.origin}/?reel=${v.id}`);
-      }
+      await navigator.clipboard.writeText(link);
       notify(`Link copied: ${shareText}`, 'success');
     } catch {
-      notify('Ready to share this breakdown.', 'info');
+      window.prompt('Copy this link to share the breakdown:', link);
     }
   };
 
@@ -215,7 +240,10 @@ export const ExplorePage: React.FC = () => {
                   <button
                     key={rel.id}
                     type="button"
-                    onClick={() => openExerciseDetail(rel.id)}
+                    onClick={() => {
+                      recordEngagement(activeVideo.id, 'click');
+                      openExerciseDetail(rel.id);
+                    }}
                     className="rounded-xl border border-[#B7F36B]/40 bg-white dark:bg-[#151917] p-4 text-left flex items-center justify-between gap-3 hover:bg-[#B7F36B]/10 transition"
                   >
                     <div>
@@ -262,6 +290,11 @@ export const ExplorePage: React.FC = () => {
 
       {/* 9:16 Vertical Cards Grid */}
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {filtered.length === 0 && (
+          <p className="text-sm text-[#5A635C] dark:text-[#929B94] sm:col-span-2 lg:col-span-3">
+            No videos in this category yet.
+          </p>
+        )}
         {filtered.map((video) => {
           const ex =
             exercises.find((e) => video.relatedExerciseIds.includes(e.id)) || exercises[0];

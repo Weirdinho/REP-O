@@ -16,10 +16,10 @@ export const ActivityBarChart: React.FC<{
   return (
     <div className="w-full">
       <div className="flex items-end justify-between gap-2" style={{ height }}>
-        {data.map((d) => {
+        {data.map((d, i) => {
           const pct = Math.max(6, Math.round((d.value / maxVal) * 100));
           return (
-            <div key={d.label} className="group flex flex-1 flex-col items-center gap-2 h-full justify-end">
+            <div key={`${d.label}-${i}`} className="group flex flex-1 flex-col items-center gap-2 h-full justify-end">
               <span className="font-mono-tabular text-[11px] text-[#5A635C] dark:text-[#929B94] opacity-0 group-hover:opacity-100 transition-opacity">
                 {d.value}
                 {unit}
@@ -115,8 +115,8 @@ export const TrendLineChart: React.FC<{
             points={polyline}
           />
         )}
-        {points.map((p) => (
-          <g key={p.label}>
+        {points.map((p, i) => (
+          <g key={`${p.label}-${i}`}>
             <circle cx={p.x} cy={p.y} r="4.5" fill="#0B0D0C" stroke="#B7F36B" strokeWidth="2.5" />
             <title>
               {p.label}: {p.value}

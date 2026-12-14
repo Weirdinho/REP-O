@@ -267,14 +267,19 @@ export const AdminAIStudio: React.FC<AdminAIStudioProps> = ({
       title: `${form.title} (Copy)`,
       status: 'Draft',
     };
-    const res = await apiRequest<{ project: ContentProject }>('/api/admin/projects', {
-      method: 'POST',
-      adminAuth: true,
-      body: JSON.stringify(dup),
-    });
-    setProjects((prev) => [res.project, ...prev]);
-    setSelectedId(res.project.id);
-    notify('Project duplicated as new draft.', 'success');
+    try {
+      const res = await apiRequest<{ project: ContentProject }>('/api/admin/projects', {
+        method: 'POST',
+        adminAuth: true,
+        body: JSON.stringify(dup),
+      });
+      setProjects((prev) => [res.project, ...prev]);
+      setForm(res.project);
+      setSelectedId(res.project.id);
+      notify('Project duplicated as new draft.', 'success');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Could not duplicate the project.', 'error');
+    }
   };
 
   const handlePublish = async () => {
@@ -837,9 +842,7 @@ export const AdminAIStudio: React.FC<AdminAIStudioProps> = ({
                 <span>Step 5 — Voice Narration & Captions</span>
               </h2>
               <div className="rounded-xl border border-white/10 bg-[#101311] p-3.5 text-xs text-[#929B94]">
-                {integrations.ttsConfigured
-                  ? 'External TTS audio synthesis is connected and active.'
-                  : 'External TTS synthesis requires TTS_API_KEY in environment configuration. Subtitle timing and voice profile metadata are saved cleanly for connected rendering.'}
+                Voice synthesis is not available yet. Subtitle timing and voice profile are saved with the project.
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -886,9 +889,7 @@ export const AdminAIStudio: React.FC<AdminAIStudioProps> = ({
               <div className="rounded-xl border border-white/10 bg-[#101311] p-4 text-xs text-[#929B94] space-y-1">
                 <p className="font-semibold text-[#F4F6F2]">Rendering & Social Publishing Status</p>
                 <p>
-                  {integrations.videoRendererConfigured
-                    ? 'External MP4/FFmpeg renderer connected.'
-                    : 'Server-side MP4 video rendering requires VIDEO_RENDERER_URL. You can export the complete 1080×1920 Lottie/SVG scene package JSON now or publish directly to the REPWISE Explore feed.'}
+                  MP4 rendering is not available yet. Export the 1080×1920 scene package JSON or publish directly to the REPWISE Explore feed.
                 </p>
               </div>
 

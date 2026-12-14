@@ -39,7 +39,7 @@ const EQUIPMENT_OPTIONS = [
 ];
 
 export const OnboardingFlow: React.FC = () => {
-  const { user, setUser, refreshUserData, setView, setConsumerTab, notify } = useApp();
+  const { user, setUser, refreshUserData, setView, setConsumerTab, openPendingReel, notify } = useApp();
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
 
@@ -72,8 +72,11 @@ export const OnboardingFlow: React.FC = () => {
       setUser(res.user);
       await refreshUserData();
       notify('Personal training profile saved and starter workout generated.', 'success');
-      setConsumerTab('home');
-      setView('consumer');
+      // Someone who joined from a shared video lands on it.
+      if (!openPendingReel()) {
+        setConsumerTab('home');
+        setView('consumer');
+      }
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Could not save onboarding profile.', 'error');
     } finally {

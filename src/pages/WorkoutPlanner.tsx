@@ -318,7 +318,7 @@ export const WorkoutPlanner: React.FC = () => {
                   ? 'Generating AI Plan...'
                   : integrations.geminiConfigured
                   ? 'Generate with REPWISE AI'
-                  : 'Generate with AI (Requires Key)'}
+                  : 'Generate with AI (Unavailable)'}
               </span>
             </button>
           </div>

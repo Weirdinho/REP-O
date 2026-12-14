@@ -7,7 +7,15 @@ import { MEDIA_ASSETS } from '../data/mediaAssets';
 import { calculateSubscriptionDisplay } from '../utils/fitnessMath';
 
 export const WelcomePage: React.FC = () => {
-  const { setView, exercises, pricing, loginDemo, notify, theme, toggleTheme } = useApp();
+  const { setView, openAuth, user, setConsumerTab, exercises, featuredPlan, pricing, loginDemo, notify, theme, toggleTheme } =
+    useApp();
+  const muscleGroupCount = new Set(exercises.map((e) => e.muscleGroup)).size;
+  /** Signed-in visitors go back into the app instead of the sign-in screen. */
+  const enter = (startTrial = false, mode: 'login' | 'signup' = 'signup') => {
+    if (!user) return openAuth(mode, startTrial);
+    setConsumerTab(startTrial ? 'pricing' : 'home');
+    setView(user.profile.onboardingCompleted ? 'consumer' : 'onboarding');
+  };
   const [selectedDemoId, setSelectedDemoId] = useState('barbell-back-squat');
   const [billingInterval, setBillingInterval] = useState<'monthly' | 'yearly'>('yearly');
   const [currency, setCurrency] = useState<'USD' | 'NGN'>('USD');
@@ -21,9 +29,9 @@ export const WelcomePage: React.FC = () => {
     setLoadingDemo(true);
     try {
       await loginDemo();
-      notify('Signed in to demo athlete profile (Alex Mercer).', 'success');
+      notify('Sample athlete opened. It holds example data and is deleted after 24 hours.', 'success');
     } catch {
-      notify('Could not open demo profile.', 'error');
+      notify('Could not open the sample athlete.', 'error');
     } finally {
       setLoadingDemo(false);
     }
@@ -60,7 +68,7 @@ export const WelcomePage: React.FC = () => {
           <div className="flex items-center gap-3 shrink-0">
             <button
               type="button"
-              onClick={() => setView('auth')}
+              onClick={() => enter(false, 'login')}
               className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#B7F36B] px-4 py-2 text-xs font-semibold text-[#0B0D0C] transition hover:brightness-95 whitespace-nowrap shrink-0"
             >
               <span>Start Training</span>
@@ -94,11 +102,11 @@ export const WelcomePage: React.FC = () => {
                 className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#B7F36B] px-6 py-3 text-sm font-semibold text-[#0B0D0C] transition hover:brightness-95"
               >
                 <Play className="h-4 w-4 fill-current" />
-                <span>{loadingDemo ? 'Opening Athlete View...' : 'Launch Demo Athlete'}</span>
+                <span>{loadingDemo ? 'Opening Athlete View...' : 'Explore Sample Athlete'}</span>
               </button>
               <button
                 type="button"
-                onClick={() => setView('auth')}
+                onClick={() => enter()}
                 className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-black/15 px-5 py-3 text-sm font-semibold text-[#111412] transition hover:bg-black/5 dark:border-white/15 dark:text-[#F4F6F2] dark:hover:bg-white/5"
               >
                 <span>Create Free Account</span>
@@ -107,11 +115,11 @@ export const WelcomePage: React.FC = () => {
 
             <div className="grid grid-cols-3 gap-4 border-t border-black/8 dark:border-white/8 pt-6">
               <div>
-                <div className="font-mono-tabular text-2xl font-bold">12</div>
+                <div className="font-mono-tabular text-2xl font-bold">{muscleGroupCount || 12}</div>
                 <div className="text-xs text-[#5A635C] dark:text-[#929B94]">Muscle Groups</div>
               </div>
               <div>
-                <div className="font-mono-tabular text-2xl font-bold">{exercises.length || 22}+</div>
+                <div className="font-mono-tabular text-2xl font-bold">{exercises.length || 22}</div>
                 <div className="text-xs text-[#5A635C] dark:text-[#929B94]">Animated Drills</div>
               </div>
               <div>
@@ -131,8 +139,14 @@ export const WelcomePage: React.FC = () => {
             <div className="absolute inset-0 bg-gradient-to-t from-[#0B0D0C] via-[#0B0D0C]/30 to-transparent" />
             <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4 text-[#F4F6F2]">
               <div>
-                <p className="text-xs text-[#B7F36B] font-medium">Today's Blueprint · Upper Power</p>
-                <p className="font-display text-lg font-bold">45 min · 5 Compound & Accessory Lifts</p>
+                <p className="text-xs text-[#B7F36B] font-medium">
+                  Featured Blueprint{featuredPlan ? ` · ${featuredPlan.title}` : ''}
+                </p>
+                <p className="font-display text-lg font-bold">
+                  {featuredPlan
+                    ? `${featuredPlan.durationMin} min · ${featuredPlan.exercises.length} Compound & Accessory Lifts`
+                    : 'Structured strength & hypertrophy sessions'}
+                </p>
               </div>
               <button
                 type="button"
@@ -303,7 +317,7 @@ export const WelcomePage: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => setView('auth')}
+                onClick={() => enter()}
                 className="w-full min-h-[44px] rounded-xl border border-black/15 dark:border-white/15 py-2.5 text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/5 transition"
               >
                 Get Started Free
@@ -317,7 +331,9 @@ export const WelcomePage: React.FC = () => {
                     <h3 className="font-display text-xl font-bold">REPWISE Pro</h3>
                     <p className="text-sm text-[#929B94]">For dedicated lifters & guided progression</p>
                   </div>
-                  <span className="text-xs font-semibold text-[#B7F36B]">{pricing.trialDays}-day trial</span>
+                  {pricing.trialDays > 0 && (
+                    <span className="text-xs font-semibold text-[#B7F36B]">{pricing.trialDays}-day trial</span>
+                  )}
                 </div>
                 <div className="flex items-baseline gap-2">
                   <span className="font-mono-tabular text-3xl font-bold">{priceDisplay.formatted}</span>
@@ -332,7 +348,7 @@ export const WelcomePage: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => setView('auth')}
+                onClick={() => enter(true)}
                 className="w-full min-h-[44px] rounded-xl bg-[#B7F36B] py-2.5 text-sm font-semibold text-[#0B0D0C] hover:brightness-95 transition"
               >
                 Start REPWISE Pro

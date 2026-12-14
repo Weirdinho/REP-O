@@ -28,6 +28,7 @@ import type {
   PaymentRecord,
   PlatformSettings,
   User,
+  WorkoutPlan,
 } from '../../types/repwise';
 
 type AdminSection =
@@ -53,6 +54,8 @@ interface AdminOverviewData {
     conversionRatePct: number;
   };
   popularExercises: Array<{ name: string; sessions: number }>;
+  growthTrend: Array<{ label: string; value: number }>;
+  programs: WorkoutPlan[];
   users: User[];
   exercises: Exercise[];
   videos: ContentVideo[];
@@ -62,7 +65,7 @@ interface AdminOverviewData {
 }
 
 export const AdminPortal: React.FC = () => {
-  const { setView, setVideos, plans, notify } = useApp();
+  const { setView, setVideos, user, notify } = useApp();
   const [section, setSection] = useState<AdminSection>('dashboard');
   const [statusLoading, setStatusLoading] = useState(true);
   const [claimState, setClaimState] = useState<{ envConfigured: boolean; claimed: boolean; authenticated: boolean }>({
@@ -323,14 +326,6 @@ export const AdminPortal: React.FC = () => {
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
-  const growthTrend = [
-    { label: 'W1', value: 18 },
-    { label: 'W2', value: 34 },
-    { label: 'W3', value: 62 },
-    { label: 'W4', value: 94 },
-    { label: 'W5', value: 142 },
-  ];
-
   return (
     <div className="min-h-screen bg-[#0B0D0C] text-[#F4F6F2] flex flex-col lg:flex-row">
       {/* Admin Sidebar */}
@@ -367,7 +362,7 @@ export const AdminPortal: React.FC = () => {
         <div className="hidden lg:flex flex-col gap-2 border-t border-white/10 pt-4">
           <button
             type="button"
-            onClick={() => setView('consumer')}
+            onClick={() => setView(user ? (user.profile.onboardingCompleted ? 'consumer' : 'onboarding') : 'welcome')}
             className="inline-flex items-center gap-2 rounded-xl border border-white/12 px-3 py-2 text-xs font-semibold hover:bg-white/5"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -432,12 +427,15 @@ export const AdminPortal: React.FC = () => {
               <div className="grid gap-5 lg:grid-cols-12">
                 <div className="lg:col-span-7 rounded-2xl border border-white/10 bg-[#151917] p-6 space-y-4">
                   <h2 className="font-display text-lg font-bold">Content-to-Athlete Growth Trajectory</h2>
-                  <TrendLineChart data={growthTrend} unit=" users" />
+                  <TrendLineChart data={overview.growthTrend} unit=" users" />
                 </div>
 
                 <div className="lg:col-span-5 rounded-2xl border border-white/10 bg-[#151917] p-6 space-y-4">
                   <h2 className="font-display text-lg font-bold">Most Logged Exercises</h2>
                   <div className="divide-y divide-white/8 text-xs">
+                    {overview.popularExercises.length === 0 && (
+                      <p className="py-3 text-[#929B94]">No workouts have been logged yet.</p>
+                    )}
                     {overview.popularExercises.map((pe) => (
                       <div key={pe.name} className="py-3 flex items-center justify-between">
                         <span className="font-medium">{pe.name}</span>
@@ -491,6 +489,15 @@ export const AdminPortal: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/8">
+                    {overview.users.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="py-3 text-[#929B94]">
+                          {overview.adminRole === 'content_manager'
+                            ? 'Athlete records are visible to full administrators only.'
+                            : 'No registered athletes yet.'}
+                        </td>
+                      </tr>
+                    )}
                     {overview.users.map((u) => (
                       <tr key={u.id}>
                         <td className="py-3 font-semibold">{u.name}</td>
@@ -604,7 +611,7 @@ export const AdminPortal: React.FC = () => {
             <div className="rounded-2xl border border-white/10 bg-[#151917] p-6 space-y-4">
               <h1 className="font-display text-2xl font-bold">Workout Program Templates</h1>
               <div className="grid gap-4 md:grid-cols-2">
-                {plans.map((p) => (
+                {overview.programs.map((p) => (
                   <div key={p.id} className="rounded-xl border border-white/10 p-4 space-y-2">
                     <p className="text-xs text-[#B7F36B]">{p.split} · {p.goal}</p>
                     <h2 className="font-display text-base font-bold">{p.title}</h2>
@@ -630,6 +637,9 @@ export const AdminPortal: React.FC = () => {
                 </button>
               </div>
               <div className="divide-y divide-white/8 text-xs">
+                {overview.videos.length === 0 && (
+                  <p className="py-3.5 text-[#929B94]">No videos published yet.</p>
+                )}
                 {overview.videos.map((v) => (
                   <div key={v.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -656,10 +666,10 @@ export const AdminPortal: React.FC = () => {
                 <ActivityBarChart
                   data={overview.videos.slice(0, 7).map((v) => ({
                     label: v.title.split(' ').slice(0, 2).join(' '),
-                    value: Math.round(v.views / 1000),
+                    value: v.views,
                     highlight: true,
                   }))}
-                  unit="k"
+                  unit=" views"
                 />
               </div>
             </div>
@@ -680,6 +690,11 @@ export const AdminPortal: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/8">
+                    {overview.payments.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="py-3 text-[#929B94]">No payments recorded yet.</td>
+                      </tr>
+                    )}
                     {overview.payments.map((p) => (
                       <tr key={p.id}>
                         <td className="py-3 font-semibold">{p.userName}</td>
@@ -779,11 +794,12 @@ export const AdminPortal: React.FC = () => {
                     ['AI Voice Synthesis (TTS)', settingsDraft.integrations.ttsConfigured],
                     ['Server MP4 Video Renderer', settingsDraft.integrations.videoRendererConfigured],
                     ['Google Sign-In OAuth', settingsDraft.integrations.googleAuthConfigured],
+                    ['Email Delivery (Resend)', settingsDraft.integrations.emailConfigured],
                   ].map(([label, ok]) => (
                     <div key={String(label)} className="flex items-center justify-between rounded-xl border border-white/10 p-3">
                       <span>{label}</span>
                       <span className={ok ? 'text-[#B7F36B] font-semibold' : 'text-[#929B94]'}>
-                        {ok ? 'Connected' : 'Requires Env Setup'}
+                        {ok ? 'Connected' : /TTS|MP4/.test(String(label)) ? 'Not Available Yet' : 'Requires Env Setup'}
                       </span>
                     </div>
                   ))}

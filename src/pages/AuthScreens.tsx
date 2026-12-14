@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowLeft, CheckCircle2, Info, Lock, Mail, User as UserIcon } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { readPendingReel, useApp } from '../context/AppContext';
 import { apiRequest, setMemoryUserToken } from '../utils/api';
 import { BrandLogo } from '../components/BrandLogo';
 import type { User } from '../types/repwise';
@@ -8,8 +8,8 @@ import type { User } from '../types/repwise';
 type AuthMode = 'login' | 'signup' | 'forgot' | 'reset';
 
 export const AuthScreens: React.FC = () => {
-  const { setView, setUser, refreshUserData, loginDemo, integrations, notify } = useApp();
-  const [mode, setMode] = useState<AuthMode>('login');
+  const { setView, setUser, refreshUserData, loginDemo, integrations, notify, authIntent, openPendingReel } = useApp();
+  const [mode, setMode] = useState<AuthMode>(authIntent.mode);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -30,12 +30,23 @@ export const AuthScreens: React.FC = () => {
       if (mode === 'signup') {
         const res = await apiRequest<{ user: User; token: string }>('/api/auth/signup', {
           method: 'POST',
-          body: JSON.stringify({ name, email, password }),
+          body: JSON.stringify({
+            name,
+            email,
+            password,
+            startTrial: authIntent.startTrial,
+            referredByVideoId: readPendingReel(),
+          }),
         });
         setMemoryUserToken(res.token);
         setUser(res.user);
         await refreshUserData();
-        notify('Account created. Let us personalize your training plan.', 'success');
+        notify(
+          res.user.subscriptionStatus === 'trial'
+            ? 'Account created and your Pro trial has started. Let us personalize your plan.'
+            : 'Account created. Let us personalize your training plan.',
+          'success'
+        );
         setView('onboarding');
       } else if (mode === 'login') {
         const res = await apiRequest<{ user: User; token: string }>('/api/auth/login', {
@@ -46,7 +57,8 @@ export const AuthScreens: React.FC = () => {
         setUser(res.user);
         await refreshUserData();
         notify(`Welcome back, ${res.user.name}.`, 'success');
-        setView(res.user.profile.onboardingCompleted ? 'consumer' : 'onboarding');
+        if (!res.user.profile.onboardingCompleted) setView('onboarding');
+        else if (!openPendingReel()) setView('consumer');
       } else if (mode === 'forgot') {
         const res = await apiRequest<{ sent: boolean; message: string; previewResetCode?: string }>(
           '/api/auth/forgot-password',
@@ -172,7 +184,7 @@ export const AuthScreens: React.FC = () => {
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Jordan Taylor"
+                    placeholder="Your full name"
                     className="w-full rounded-xl border border-black/12 dark:border-white/12 bg-transparent py-2.5 pl-10 pr-3.5 text-sm focus:border-[#B7F36B] focus:outline-none"
                   />
                 </div>
@@ -299,22 +311,24 @@ export const AuthScreens: React.FC = () => {
               onClick={async () => {
                 try {
                   await loginDemo();
-                  notify('Entered demo athlete profile (Alex Mercer).', 'success');
+                  notify('Sample athlete opened. It holds example data and is deleted after 24 hours.', 'success');
                 } catch {
-                  notify('Could not start demo profile.', 'error');
+                  notify('Could not open the sample athlete.', 'error');
                 }
               }}
               className="w-full min-h-[44px] rounded-xl border border-black/12 dark:border-white/12 py-2.5 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/5 transition"
             >
-              Continue as Demo Athlete (Alex Mercer)
+              Continue with Sample Athlete
             </button>
 
             <button
               type="button"
               onClick={() => {
-                if (!integrations.googleAuthConfigured) {
+                if (integrations.googleAuthConfigured) {
+                  window.location.assign('/api/auth/google');
+                } else {
                   setInfoMessage(
-                    'Google Sign-In requires GOOGLE_CLIENT_ID configured in environment secrets. Use email/password or the Demo Athlete option above.'
+                    'Google Sign-In is not available yet. Use email and password, or try the sample athlete.'
                   );
                 }
               }}
@@ -322,7 +336,7 @@ export const AuthScreens: React.FC = () => {
             >
               <Info className="h-3.5 w-3.5" />
               <span>
-                {integrations.googleAuthConfigured ? 'Continue with Google' : 'Google Sign-In (Requires Client ID)'}
+                {integrations.googleAuthConfigured ? 'Continue with Google' : 'Google Sign-In (Not Available Yet)'}
               </span>
             </button>
           </div>

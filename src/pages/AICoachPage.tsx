@@ -60,7 +60,7 @@ export const AICoachPage: React.FC = () => {
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'REPWISE AI failed to respond.';
       setError(msg);
-      if (msg.toLowerCase().includes('gemini_api_key')) {
+      if ((err as { data?: { configured?: boolean } }).data?.configured === false) {
         setConfigured(false);
       }
     } finally {
@@ -105,9 +105,9 @@ export const AICoachPage: React.FC = () => {
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200 flex items-start gap-2.5">
           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-400" />
           <div>
-            <p className="font-semibold text-amber-300">Gemini AI Service Not Connected</p>
+            <p className="font-semibold text-amber-300">AI Coach Not Available Yet</p>
             <p className="mt-0.5 text-amber-200/80">
-              REPWISE AI requires a server-side <code>GEMINI_API_KEY</code> in Settings &gt; Secrets. No simulated responses are generated when the AI service is unconfigured.
+              Coaching replies are switched off for now. Your workouts, plans and progress tracking work as usual.
             </p>
           </div>
         </div>

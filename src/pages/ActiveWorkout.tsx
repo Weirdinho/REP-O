@@ -21,6 +21,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
   const {
     exercises,
     closeActiveWorkout,
+    markWorkoutSaved,
     setSessions,
     setPersonalRecords,
     setConsumerTab,
@@ -132,16 +133,11 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
   };
 
   const handleFinishWorkout = async () => {
-    // Auto-complete at least one set if user clicks finish immediately, or use checked sets
-    const metrics = calculateSessionMetrics(loggedExercises);
-    const payloadExercises =
-      metrics.totalSets === 0
-        ? loggedExercises.map((ex, idx) =>
-            idx === 0
-              ? { ...ex, sets: ex.sets.map((s, si) => (si === 0 ? { ...s, completed: true } : s)) }
-              : ex
-          )
-        : loggedExercises;
+    // Only sets the athlete actually ticked are recorded.
+    if (calculateSessionMetrics(loggedExercises).totalSets === 0) {
+      notify('Mark at least one set as done before finishing the workout.', 'error');
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -151,13 +147,14 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
           planId: plan.id,
           title: plan.title,
           durationSec: Math.max(60, elapsedSec),
-          exercises: payloadExercises,
+          exercises: loggedExercises,
           notes: sessionNotes,
         }),
       });
       setSessions((prev) => [res.session, ...prev]);
       setPersonalRecords(res.personalRecords);
       setCompletedSummary(res.session);
+      markWorkoutSaved();
       notify('Workout session saved to history.', 'success');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to save workout.', 'error');

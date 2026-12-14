@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { apiRequest, setMemoryUserToken } from '../utils/api';
 import type {
   BodyMeasurement,
@@ -36,7 +36,37 @@ export interface ToastItem {
   tone: 'success' | 'info' | 'error';
 }
 
+export interface AuthIntent {
+  mode: 'login' | 'signup';
+  startTrial: boolean;
+}
+
+/** A shared Explore link (?reel=) waiting for the visitor to sign in. */
+const PENDING_REEL_KEY = 'repwise_pending_reel';
+
+export function readPendingReel(): string | undefined {
+  try {
+    return sessionStorage.getItem(PENDING_REEL_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writePendingReel(id: string | null): void {
+  try {
+    if (id) sessionStorage.setItem(PENDING_REEL_KEY, id);
+    else sessionStorage.removeItem(PENDING_REEL_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 interface AppContextValue {
+  authIntent: AuthIntent;
+  openAuth: (mode?: AuthIntent['mode'], startTrial?: boolean) => void;
+  featuredPlan: WorkoutPlan | null;
+  openPendingReel: () => boolean;
+  markWorkoutSaved: () => void;
   theme: 'dark' | 'light';
   toggleTheme: () => void;
   view: AppView;
@@ -88,7 +118,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [view, setView] = useState<AppView>('welcome');
-  const [consumerTab, setConsumerTab] = useState<ConsumerTab>('home');
+  const [consumerTab, setTab] = useState<ConsumerTab>('home');
+  const [authIntent, setAuthIntent] = useState<AuthIntent>({ mode: 'login', startTrial: false });
+  const [featuredPlan, setFeaturedPlan] = useState<WorkoutPlan | null>(null);
+  const workoutInProgress = useRef(false);
   const [user, setUser] = useState<User | null>(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
 
@@ -107,7 +140,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ttsConfigured: false,
     videoRendererConfigured: false,
     googleAuthConfigured: false,
-    databaseMode: 'sqlite-local',
+    emailConfigured: false,
+    databaseMode: 'mongodb',
   });
 
   const [activeWorkoutPlan, setActiveWorkoutPlan] = useState<WorkoutPlan | null>(null);
@@ -144,7 +178,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const refreshPublic = useCallback(async () => {
     try {
       const [cfg, exRes, contentRes] = await Promise.all([
-        apiRequest<{ pricing: PricingConfig; integrations: PlatformSettings['integrations'] }>('/api/public/config'),
+        apiRequest<{
+          pricing: PricingConfig;
+          integrations: PlatformSettings['integrations'];
+          featuredPlan: WorkoutPlan | null;
+        }>('/api/public/config'),
         apiRequest<{ exercises: Exercise[] }>('/api/exercises'),
         apiRequest<{ videos: ContentVideo[]; favoriteIds: string[] }>('/api/content'),
       ]);
@@ -153,10 +191,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setExercises(exRes.exercises);
       setVideos(contentRes.videos);
       setFavoriteVideoIds(contentRes.favoriteIds);
+      setFeaturedPlan(cfg.featuredPlan);
     } catch {
-      // ignore initial transient errors
+      notify('Could not reach REPWISE. Check your connection and refresh.', 'error');
     }
-  }, []);
+  }, [notify]);
 
   const refreshUserData = useCallback(async () => {
     try {
@@ -173,9 +212,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setVideos(contentRes.videos);
       setFavoriteVideoIds(contentRes.favoriteIds);
     } catch {
-      // handled per view
+      notify('Some of your data could not be loaded. Please refresh.', 'error');
     }
-  }, []);
+  }, [notify]);
 
   const loginDemo = useCallback(async () => {
     const res = await apiRequest<{ user: User; token: string }>('/api/auth/demo', { method: 'POST' });
@@ -183,8 +222,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setUser(res.user);
     await refreshUserData();
     setView(res.user.profile.onboardingCompleted ? 'consumer' : 'onboarding');
-    setConsumerTab('home');
+    setTab('home');
   }, [refreshUserData]);
+
+  const openAuth = useCallback((mode: AuthIntent['mode'] = 'login', startTrial = false) => {
+    setAuthIntent({ mode, startTrial });
+    setView('auth');
+  }, []);
+
+  const openPendingReel = useCallback(() => {
+    const id = readPendingReel();
+    if (!id) return false;
+    writePendingReel(null);
+    setSelectedVideoId(id);
+    setTab('explore');
+    setView('consumer');
+    return true;
+  }, []);
 
   const logout = useCallback(async () => {
     try {
@@ -199,59 +253,136 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setPersonalRecords([]);
     setMeasurements([]);
     setActiveWorkoutPlan(null);
+    setFavoriteVideoIds([]);
+    setSelectedExerciseId(null);
+    setSelectedVideoId(null);
+    workoutInProgress.current = false;
+    setTab('home');
     setView('welcome');
   }, []);
 
+  const initialised = useRef(false);
+
   useEffect(() => {
-    let active = true;
+    // Runs once: it consumes one-off query parameters (payment return, shared link).
+    if (initialised.current) return;
+    initialised.current = true;
+
     async function init() {
+      const params = new URLSearchParams(window.location.search);
+      const reel = params.get('reel');
+      if (reel) writePendingReel(reel);
+      const checkout = params.get('checkout');
+      const reference = params.get('reference');
+      const verified = params.get('verified');
+      const authError = params.get('auth_error');
+      if (reel || checkout || verified || authError) {
+        window.history.replaceState(null, '', window.location.pathname);
+      }
+
       await refreshPublic();
       try {
-        const params = new URLSearchParams(window.location.search);
-        if (window.location.pathname.startsWith('/admin')) {
-          if (active) setView('admin');
-          return;
-        }
         const me = await apiRequest<{ user: User | null }>('/api/auth/me');
-        if (!active) return;
         if (me.user) {
           setUser(me.user);
           await refreshUserData();
+        }
+
+        if (window.location.pathname.startsWith('/admin')) {
+          setView('admin');
+          return;
+        }
+
+        if (verified) {
+          notify(
+            verified === '1' ? 'Email verified.' : 'That verification link is invalid or has expired.',
+            verified === '1' ? 'success' : 'error'
+          );
+        }
+        if (authError) notify('Google Sign-In could not be completed.', 'error');
+        if (checkout === 'cancelled') notify('Checkout cancelled. You have not been charged.', 'info');
+
+        if (me.user) {
           setView(me.user.profile.onboardingCompleted ? 'consumer' : 'onboarding');
+          if (checkout === 'success' && reference) {
+            setTab('pricing');
+            try {
+              const res = await apiRequest<{ paid: boolean; user: User }>('/api/subscriptions/verify', {
+                method: 'POST',
+                body: JSON.stringify({ reference }),
+              });
+              setUser(res.user);
+              notify(
+                res.paid ? 'Payment confirmed. REPWISE Pro is active.' : 'Payment is still processing.',
+                res.paid ? 'success' : 'info'
+              );
+            } catch (err) {
+              notify(err instanceof Error ? err.message : 'Could not confirm the payment yet.', 'error');
+            }
+          } else if (me.user.profile.onboardingCompleted) {
+            openPendingReel();
+          }
+        } else if (readPendingReel()) {
+          notify('Sign in or create a free account to watch this breakdown.', 'info');
+          openAuth('signup');
         } else if (params.get('autostart') === '1') {
           await loginDemo();
         }
       } catch {
         // stay on welcome
       } finally {
-        if (active) setLoadingAuth(false);
+        setLoadingAuth(false);
       }
     }
     init();
-    return () => {
-      active = false;
-    };
-  }, [loginDemo, refreshPublic, refreshUserData]);
+  }, [loginDemo, notify, openAuth, openPendingReel, refreshPublic, refreshUserData]);
+
+  // Pick up catalogue, content and pricing changes made in the admin portal.
+  const previousView = useRef(view);
+  useEffect(() => {
+    if (previousView.current === 'admin' && view !== 'admin') refreshPublic();
+    previousView.current = view;
+  }, [view, refreshPublic]);
+
+  const setConsumerTab = useCallback(
+    (tab: ConsumerTab) => {
+      if (workoutInProgress.current) {
+        notify('Finish or close your workout to switch screens.', 'info');
+        return;
+      }
+      setActiveWorkoutPlan(null);
+      setSelectedExerciseId(null);
+      setSelectedVideoId(null);
+      setTab(tab);
+    },
+    [notify]
+  );
+
+  const markWorkoutSaved = useCallback(() => {
+    workoutInProgress.current = false;
+  }, []);
 
   const startWorkoutPlan = useCallback((plan: WorkoutPlan) => {
+    workoutInProgress.current = true;
     setActiveWorkoutPlan(plan);
-    setConsumerTab('workouts');
+    setTab('workouts');
     setView('consumer');
   }, []);
 
   const closeActiveWorkout = useCallback(() => {
+    workoutInProgress.current = false;
     setActiveWorkoutPlan(null);
   }, []);
 
   const openExerciseDetail = useCallback((id: string) => {
     setSelectedExerciseId(id);
-    setConsumerTab('exercises');
+    setTab('exercises');
     setView('consumer');
   }, []);
 
   const openVideoDetail = useCallback((id: string) => {
     setSelectedVideoId(id);
-    setConsumerTab('explore');
+    setTab('explore');
     setView('consumer');
   }, []);
 
@@ -264,6 +395,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setView,
         consumerTab,
         setConsumerTab,
+        authIntent,
+        openAuth,
+        featuredPlan,
+        openPendingReel,
+        markWorkoutSaved,
         user,
         setUser,
         loadingAuth,

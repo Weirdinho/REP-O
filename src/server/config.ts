@@ -1,0 +1,65 @@
+/**
+ * Server-side configuration. Nothing in this file is ever bundled into the frontend.
+ */
+function env(name: string): string {
+  const value = process.env[name]?.trim() ?? '';
+  // Ignore the placeholder values shipped in .env.example
+  return /^MY_[A-Z_]+$/.test(value) ? '' : value;
+}
+
+// `npm start` does not set NODE_ENV, so the lifecycle name is treated as a production signal too.
+export const isProduction = env('NODE_ENV') === 'production' || process.env.npm_lifecycle_event === 'start';
+
+/** True only for explicit local development. Gates conveniences such as on-screen reset codes. */
+export const isDevelopment =
+  !isProduction && (env('NODE_ENV') === 'development' || process.env.npm_lifecycle_event === 'dev');
+
+export function getMongoUri(): string {
+  for (const name of ['MONGODB_URI', 'MONGODB_URL', 'MONGO_URI', 'DATABASE_URL']) {
+    const value = env(name);
+    if (/^mongodb(\+srv)?:\/\//.test(value)) return value;
+  }
+  return '';
+}
+
+export const config = {
+  get port() {
+    return Number(process.env.PORT) || 3000;
+  },
+  get mongoDbName() {
+    return env('MONGODB_DB');
+  },
+  get appUrl() {
+    return env('APP_URL').replace(/\/+$/, '');
+  },
+  get jwtSecret() {
+    return env('JWT_SECRET');
+  },
+  get adminPasscode() {
+    return env('ADMIN_PASSCODE');
+  },
+  get allowAdminClaim() {
+    return !isProduction || env('ALLOW_ADMIN_CLAIM') === 'true';
+  },
+  get stripeSecretKey() {
+    return env('STRIPE_SECRET_KEY');
+  },
+  get stripeWebhookSecret() {
+    return env('STRIPE_WEBHOOK_SECRET');
+  },
+  get paystackSecretKey() {
+    return env('PAYSTACK_SECRET_KEY');
+  },
+  get resendApiKey() {
+    return env('RESEND_API_KEY');
+  },
+  get emailFrom() {
+    return env('EMAIL_FROM');
+  },
+  get googleClientId() {
+    return env('GOOGLE_CLIENT_ID');
+  },
+  get googleClientSecret() {
+    return env('GOOGLE_CLIENT_SECRET');
+  },
+};

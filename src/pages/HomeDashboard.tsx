@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { ActivityBarChart, CompletionRing } from '../components/Charts';
 import { MEDIA_ASSETS } from '../data/mediaAssets';
 import { calculateWorkoutStreak } from '../utils/fitnessMath';
+import { avatarFor } from '../utils/avatar';
 
 export const HomeDashboard: React.FC = () => {
   const {
@@ -17,15 +18,21 @@ export const HomeDashboard: React.FC = () => {
     setConsumerTab,
   } = useApp();
 
-  const todaysPlan = plans[0];
+  const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const todayIndex = (new Date().getDay() + 6) % 7;
+  const scheduledToday = plans.find((p) => p.scheduledDays.includes(dayLabels[todayIndex]));
+  const todaysPlan = scheduledToday ?? plans[0];
   const streak = calculateWorkoutStreak(sessions);
   const totalMinutes = Math.round(sessions.reduce((acc, s) => acc + s.durationSec, 0) / 60);
   const weeklyGoalDays = user?.profile.daysPerWeek ?? 4;
 
   // Weekly activity distribution (Mon-Sun)
-  const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const weekStart = new Date();
+  weekStart.setHours(0, 0, 0, 0);
+  weekStart.setDate(weekStart.getDate() - todayIndex);
   const weeklyData = dayLabels.map((lbl, idx) => {
     const matching = sessions.filter((s) => {
+      if (new Date(s.completedAt) < weekStart) return false;
       const d = new Date(s.completedAt).getDay();
       const normalized = d === 0 ? 6 : d - 1;
       return normalized === idx;
@@ -55,7 +62,7 @@ export const HomeDashboard: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <img
-            src={MEDIA_ASSETS.avatarAthlete}
+            src={avatarFor(user)}
             alt={user?.name ?? 'Athlete'}
             referrerPolicy="no-referrer"
             className="h-12 w-12 rounded-full object-cover border border-black/10 dark:border-white/15"
@@ -96,7 +103,9 @@ export const HomeDashboard: React.FC = () => {
           />
           <div className="relative z-10 flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-2 max-w-lg">
-              <p className="text-xs font-medium text-[#B7F36B]">Today's Scheduled Workout</p>
+              <p className="text-xs font-medium text-[#B7F36B]">
+                {todaysPlan && !scheduledToday ? 'Next Up in Your Plan' : "Today's Scheduled Workout"}
+              </p>
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-balance">
                 {todaysPlan ? todaysPlan.title : 'Create Your First Training Plan'}
               </h2>

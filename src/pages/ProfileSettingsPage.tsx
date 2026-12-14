@@ -76,26 +76,25 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
 
   const handleVerifyEmail = async () => {
     try {
-      const res = await apiRequest<{ user: User }>('/api/auth/verify-email', { method: 'POST' });
+      const res = await apiRequest<{ user: User; sent?: boolean }>('/api/auth/verify-email', { method: 'POST' });
       setUser(res.user);
-      notify('Email verified.', 'success');
-    } catch {
-      notify('Verification failed.', 'error');
+      notify(res.sent ? `Verification link sent to ${res.user.email}.` : 'Email verified.', 'success');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Verification failed.', 'error');
     }
   };
 
   const handleCheckout = async (provider: 'stripe' | 'paystack') => {
     setBillingMessage(null);
     try {
-      const res = await apiRequest<{ user: User; payments: PaymentRecord[] }>('/api/subscriptions/checkout', {
+      const res = await apiRequest<{ checkoutUrl: string }>('/api/subscriptions/checkout', {
         method: 'POST',
         body: JSON.stringify({ provider, interval }),
       });
-      setUser(res.user);
-      setPayments(res.payments);
-      notify('REPWISE Pro subscription activated.', 'success');
+      // Payment happens on the provider's page; access is granted once it is confirmed.
+      window.location.assign(res.checkoutUrl);
     } catch (err) {
-      setBillingMessage(err instanceof Error ? err.message : 'Payment provider not configured.');
+      setBillingMessage(err instanceof Error ? err.message : 'Checkout is not available right now.');
     }
   };
 
@@ -284,7 +283,12 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
           <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Current Membership</p>
+                <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
+                  Current Membership
+                  {user?.planTier === 'pro' && user.proUntil
+                    ? ` · ${user.subscriptionStatus === 'trial' ? 'Trial' : 'Access'} until ${new Date(user.proUntil).toLocaleDateString()}`
+                    : ''}
+                </p>
                 <h2 className="font-display text-xl font-bold">
                   {user?.planTier === 'pro' ? 'REPWISE Pro Active' : 'REPWISE Free Tier'}
                 </h2>
@@ -365,14 +369,14 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
                     className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#B7F36B] px-3 text-xs font-semibold text-[#0B0D0C]"
                   >
                     <CreditCard className="h-3.5 w-3.5" />
-                    <span>{integrations.stripeConfigured ? 'Pay with Stripe' : 'Stripe (Setup Req.)'}</span>
+                    <span>{integrations.stripeConfigured ? 'Pay with Stripe' : 'Stripe (Unavailable)'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleCheckout('paystack')}
                     className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-black/15 dark:border-white/15 px-3 text-xs font-semibold"
                   >
-                    <span>{integrations.paystackConfigured ? 'Pay with Paystack' : 'Paystack (Setup Req.)'}</span>
+                    <span>{integrations.paystackConfigured ? 'Pay with Paystack' : 'Paystack (Unavailable)'}</span>
                   </button>
                 </div>
 
@@ -472,7 +476,9 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
           <div className="w-full max-w-sm rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-6 space-y-4">
             <h3 className="font-display text-lg font-bold">Cancel REPWISE Pro?</h3>
             <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
-              You will retain your logged workouts and measurements, while saved plans above 3 and Pro drills will revert to Free limits.
+              {user?.proUntil && user.billingInterval && user.subscriptionStatus !== 'trial'
+                ? `Your paid Pro access stays until ${new Date(user.proUntil).toLocaleDateString()}. After that, your logged workouts and measurements are kept and Free limits apply.`
+                : 'You will retain your logged workouts and measurements, while saved plans above 3 and Pro drills will revert to Free limits.'}
             </p>
             <div className="flex gap-2.5">
               <button
