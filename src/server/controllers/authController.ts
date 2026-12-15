@@ -16,6 +16,7 @@ import { ActionTokenModel, ContentVideoModel, UserModel } from '../models/index.
 import { getPricingConfig, serializeUser } from '../repository.ts';
 import { isEmailConfigured, sendEmail } from '../services/email.ts';
 import { exchangeGoogleCode, googleAuthUrl, isGoogleConfigured } from '../services/google.ts';
+import { passwordProblem } from '../../utils/password.ts';
 import { HttpError, isEmail, originOf, route, text } from '../utils/http.ts';
 
 const MINUTE = 60_000;
@@ -48,9 +49,9 @@ export const signup = route(async (req, res) => {
 
   if (name.length < 2) throw new HttpError(400, 'Please enter your full name (at least 2 characters).');
   if (!isEmail(email)) throw new HttpError(400, 'Please enter a valid email address.');
-  if (password.length < 8 || password.length > 200) {
-    throw new HttpError(400, 'Password must be at least 8 characters.');
-  }
+  const weak = passwordProblem(password);
+  if (weak) throw new HttpError(400, weak);
+  if (req.body?.confirmPassword !== password) throw new HttpError(400, 'Passwords do not match.');
   if (await UserModel.exists({ email })) throw new HttpError(409, 'An account with this email already exists.');
 
   // Visitors who chose "Start REPWISE Pro" get the advertised trial once.
@@ -90,11 +91,13 @@ export const signup = route(async (req, res) => {
 export const login = route(async (req, res) => {
   const email = byEmail(req);
   const password = String(req.body?.password ?? '');
-  if (!email || !password) throw new HttpError(400, 'Email and password are required.');
+  if (!email) throw new HttpError(400, 'Please enter your email address.');
+  if (!password) throw new HttpError(400, 'Please enter your password.');
 
   const user = await UserModel.findOne({ email }).select('+passwordHash');
-  if (!user || !verifyPassword(password, user.passwordHash)) {
-    throw new HttpError(401, 'Invalid email or password.');
+  if (!user) throw new HttpError(401, 'No account found with this email address.', { field: 'email' });
+  if (!verifyPassword(password, user.passwordHash)) {
+    throw new HttpError(401, 'Incorrect password. Try again or use "Forgot password?".', { field: 'password' });
   }
   const token = startUserSession(req, res, user);
   const { passwordHash, ...safe } = user.toObject();
@@ -132,9 +135,8 @@ export const resetPassword = route(async (req, res) => {
   const email = byEmail(req);
   const code = text(req.body?.code, 12);
   const newPassword = String(req.body?.newPassword ?? '');
-  if (newPassword.length < 8 || newPassword.length > 200) {
-    throw new HttpError(400, 'New password must be at least 8 characters.');
-  }
+  const weakNew = passwordProblem(newPassword);
+  if (weakNew) throw new HttpError(400, weakNew);
 
   const invalid = new HttpError(400, 'Invalid or expired reset code.');
   const user = await UserModel.findOne({ email });

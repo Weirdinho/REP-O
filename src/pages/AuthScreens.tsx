@@ -4,6 +4,7 @@ import { readPendingReel, useApp } from '../context/AppContext';
 import { apiRequest, setMemoryUserToken } from '../utils/api';
 import { BrandLogo } from '../components/BrandLogo';
 import type { User } from '../types/repwise';
+import { PASSWORD_HINT, passwordProblem } from '../utils/password';
 
 type AuthMode = 'login' | 'signup' | 'forgot' | 'reset';
 
@@ -13,6 +14,7 @@ export const AuthScreens: React.FC = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [resetCode, setResetCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [previewResetCode, setPreviewResetCode] = useState<string | null>(null);
@@ -28,12 +30,16 @@ export const AuthScreens: React.FC = () => {
 
     try {
       if (mode === 'signup') {
+        const weak = passwordProblem(password);
+        if (weak) throw new Error(weak);
+        if (confirmPassword !== password) throw new Error('Passwords do not match.');
         const res = await apiRequest<{ user: User; token: string }>('/api/auth/signup', {
           method: 'POST',
           body: JSON.stringify({
             name,
             email,
             password,
+            confirmPassword,
             startTrial: authIntent.startTrial,
             referredByVideoId: readPendingReel(),
           }),
@@ -71,6 +77,8 @@ export const AuthScreens: React.FC = () => {
         if (res.previewResetCode) setPreviewResetCode(res.previewResetCode);
         setMode('reset');
       } else if (mode === 'reset') {
+        const weakNew = passwordProblem(newPassword);
+        if (weakNew) throw new Error(weakNew);
         const res = await apiRequest<{ ok: boolean; message: string }>('/api/auth/reset-password', {
           method: 'POST',
           body: JSON.stringify({ email, code: resetCode, newPassword }),
@@ -237,7 +245,28 @@ export const AuthScreens: React.FC = () => {
                     minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimum 8 characters"
+                    placeholder={mode === 'signup' ? PASSWORD_HINT : 'Your password'}
+                    className="w-full rounded-xl border border-black/12 dark:border-white/12 bg-transparent py-2.5 pl-10 pr-3.5 text-sm focus:border-[#B7F36B] focus:outline-none"
+                  />
+                </div>
+              </div>
+            )}
+
+            {mode === 'signup' && (
+              <div className="space-y-1.5">
+                <label htmlFor="auth-confirm-password" className="block text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
+                  Confirm Password
+                </label>
+                <div className="relative">
+                  <Lock className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#929B94]" />
+                  <input
+                    id="auth-confirm-password"
+                    type="password"
+                    required
+                    minLength={8}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter your password"
                     className="w-full rounded-xl border border-black/12 dark:border-white/12 bg-transparent py-2.5 pl-10 pr-3.5 text-sm focus:border-[#B7F36B] focus:outline-none"
                   />
                 </div>
@@ -271,7 +300,7 @@ export const AuthScreens: React.FC = () => {
                     minLength={8}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Minimum 8 characters"
+                    placeholder={PASSWORD_HINT}
                     className="w-full rounded-xl border border-black/12 dark:border-white/12 bg-transparent px-3.5 py-2.5 text-sm focus:border-[#B7F36B] focus:outline-none"
                   />
                 </div>
