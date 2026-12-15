@@ -8,7 +8,7 @@ import type { User } from '../types/repwise';
 type AuthMode = 'login' | 'signup' | 'forgot' | 'reset';
 
 export const AuthScreens: React.FC = () => {
-  const { setView, setUser, refreshUserData, loginDemo, integrations, notify, authIntent, openPendingReel } = useApp();
+  const { setView, setUser, refreshUserData, integrations, notify, authIntent, openPendingReel } = useApp();
   const [mode, setMode] = useState<AuthMode>(authIntent.mode);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -308,27 +308,12 @@ export const AuthScreens: React.FC = () => {
           <div className="space-y-3 border-t border-black/8 dark:border-white/8 pt-4">
             <button
               type="button"
-              onClick={async () => {
-                try {
-                  await loginDemo();
-                  notify('Sample athlete opened. It holds example data and is deleted after 24 hours.', 'success');
-                } catch {
-                  notify('Could not open the sample athlete.', 'error');
-                }
-              }}
-              className="w-full min-h-[44px] rounded-xl border border-black/12 dark:border-white/12 py-2.5 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/5 transition"
-            >
-              Continue with Sample Athlete
-            </button>
-
-            <button
-              type="button"
               onClick={() => {
                 if (integrations.googleAuthConfigured) {
                   window.location.assign('/api/auth/google');
                 } else {
                   setInfoMessage(
-                    'Google Sign-In is not available yet. Use email and password, or try the sample athlete.'
+                    'Google Sign-In is not available yet. Use email and password.'
                   );
                 }
               }}

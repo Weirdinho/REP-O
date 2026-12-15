@@ -14,7 +14,6 @@ import type { AuthedRequest } from '../auth.ts';
 import { isDevelopment } from '../config.ts';
 import { ActionTokenModel, ContentVideoModel, UserModel } from '../models/index.ts';
 import { getPricingConfig, serializeUser } from '../repository.ts';
-import { createSampleAthlete } from '../sample.ts';
 import { isEmailConfigured, sendEmail } from '../services/email.ts';
 import { exchangeGoogleCode, googleAuthUrl, isGoogleConfigured } from '../services/google.ts';
 import { HttpError, isEmail, originOf, route, text } from '../utils/http.ts';
@@ -100,12 +99,6 @@ export const login = route(async (req, res) => {
   const token = startUserSession(req, res, user);
   const { passwordHash, ...safe } = user.toObject();
   res.json({ user: serializeUser(safe), token });
-});
-
-export const startSampleAthlete = route(async (req, res) => {
-  const user = await createSampleAthlete();
-  const token = startUserSession(req, res, user);
-  res.json({ user: serializeUser(user), token });
 });
 
 export const forgotPassword = route(async (req, res) => {

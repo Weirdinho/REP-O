@@ -35,6 +35,28 @@ function getClient(): GoogleGenAI {
   });
 }
 
+
+/** Model name; override with GEMINI_MODEL in .env if your key cannot use the default. */
+function geminiModel(): string {
+  return process.env.GEMINI_MODEL?.trim() || 'gemini-4-hydrogen';
+}
+
+/**
+ * Runs a request with "thinking" switched off, which is the biggest latency saver for short coaching
+ * answers and JSON plans. If the chosen model rejects that setting, the same request is retried without it.
+ */
+async function generateFast(ai: GoogleGenAI, request: Parameters<GoogleGenAI['models']['generateContent']>[0]) {
+  try {
+    return await ai.models.generateContent({
+      ...request,
+      config: { ...request.config, thinkingConfig: { thinkingBudget: 0 } },
+    });
+  } catch (err) {
+    if (!/think/i.test(err instanceof Error ? err.message : String(err))) throw err;
+    return ai.models.generateContent(request);
+  }
+}
+
 export async function generateAIWorkoutPlan(params: {
   goal: FitnessGoal;
   experience: FitnessExperience;
@@ -56,8 +78,6 @@ export async function generateAIWorkoutPlan(params: {
     name: e.name,
     muscleGroup: e.muscleGroup,
     equipment: e.equipment,
-    location: e.location,
-    difficulty: e.difficulty,
   }));
 
   const prompt = `Design a tailored single-session workout routine from this exact REPWISE exercise catalog.
@@ -79,10 +99,11 @@ Rules:
 - Never make medical claims or guarantee outcomes.
 - Keep coaching notes concise and actionable.`;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
+  const response = await generateFast(ai, {
+    model: geminiModel(),
     contents: prompt,
     config: {
+      maxOutputTokens: 1800,
       systemInstruction:
         'You are a certified strength & conditioning planner for REPWISE. Output valid JSON matching the schema.',
       responseMimeType: 'application/json',
@@ -185,12 +206,14 @@ export async function generateAICoachReply(params: {
     .map((m) => `${m.role === 'user' ? 'Athlete' : 'REPWISE AI'}: ${m.content}`)
     .join('\n');
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
+  const response = await generateFast(ai, {
+    model: geminiModel(),
     contents: `${contextBlock}\n\nConversation so far:\n${transcript}\n\nAthlete: ${params.message}`,
     config: {
+      maxOutputTokens: 700,
+      temperature: 0.6,
       systemInstruction:
-        'You are REPWISE AI, an intelligent, practical, visual fitness coach. Give clear, concise, biomechanically accurate coaching grounded in the athlete profile and training history. Never promise guaranteed medical or clinical outcomes, and recommend consulting a healthcare professional for pain or injury. Write clean, readable paragraphs and short bullet points without excessive markdown clutter.',
+        'You are REPWISE AI, an intelligent, practical, visual fitness coach. Give clear, concise, biomechanically accurate coaching grounded in the athlete profile and training history. Never promise guaranteed medical or clinical outcomes, and recommend consulting a healthcare professional for pain or injury. Keep answers under about 150 words unless asked for more. Write clean, readable paragraphs and short bullet points without excessive markdown clutter.',
     },
   });
 
@@ -237,7 +260,7 @@ ${JSON.stringify(exerciseRefs)}
 Pick the closest matching exerciseId and poseLabel from the available rigs for each scene so our stick-figure animation engine can animate it directly.`;
 
   const response = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
+    model: geminiModel(),
     contents: prompt,
     config: {
       systemInstruction:
@@ -332,7 +355,7 @@ export async function regenerateStudioScene(params: {
 }): Promise<ContentScene> {
   const ai = getClient();
   const response = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
+    model: geminiModel(),
     contents: `Regenerate and sharpen scene #${params.scene.sceneNumber} for video "${params.projectTitle}".
 Current scene: ${JSON.stringify(params.scene)}
 Director note: ${params.instruction || 'Make the narration punchier and visual on-screen text clearer.'}`,

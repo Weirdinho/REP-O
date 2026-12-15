@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, Check, Dumbbell, Play, Shield, Sparkles } from 'lucide-react';
+import { ArrowRight, Check, Dumbbell, Shield, Sparkles } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { BrandLogo } from '../components/BrandLogo';
 import { StickFigurePlayer } from '../components/StickFigurePlayer';
@@ -7,7 +7,7 @@ import { MEDIA_ASSETS } from '../data/mediaAssets';
 import { calculateSubscriptionDisplay } from '../utils/fitnessMath';
 
 export const WelcomePage: React.FC = () => {
-  const { setView, openAuth, user, setConsumerTab, exercises, featuredPlan, pricing, loginDemo, notify, theme, toggleTheme } =
+  const { setView, openAuth, user, setConsumerTab, exercises, featuredPlan, pricing,  theme, toggleTheme } =
     useApp();
   const muscleGroupCount = new Set(exercises.map((e) => e.muscleGroup)).size;
   /** Signed-in visitors go back into the app instead of the sign-in screen. */
@@ -19,23 +19,10 @@ export const WelcomePage: React.FC = () => {
   const [selectedDemoId, setSelectedDemoId] = useState('barbell-back-squat');
   const [billingInterval, setBillingInterval] = useState<'monthly' | 'yearly'>('yearly');
   const [currency, setCurrency] = useState<'USD' | 'NGN'>('USD');
-  const [loadingDemo, setLoadingDemo] = useState(false);
 
   const showcaseExercise =
     exercises.find((e) => e.id === selectedDemoId) || exercises[0];
   const priceDisplay = calculateSubscriptionDisplay(pricing, currency, billingInterval);
-
-  const handleDemoStart = async () => {
-    setLoadingDemo(true);
-    try {
-      await loginDemo();
-      notify('Sample athlete opened. It holds example data and is deleted after 24 hours.', 'success');
-    } catch {
-      notify('Could not open the sample athlete.', 'error');
-    } finally {
-      setLoadingDemo(false);
-    }
-  };
 
   return (
     <div className="min-h-screen bg-[#F6F7F4] text-[#111412] dark:bg-[#0B0D0C] dark:text-[#F4F6F2]">
@@ -97,17 +84,8 @@ export const WelcomePage: React.FC = () => {
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={handleDemoStart}
-                disabled={loadingDemo}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#B7F36B] px-6 py-3 text-sm font-semibold text-[#0B0D0C] transition hover:brightness-95"
-              >
-                <Play className="h-4 w-4 fill-current" />
-                <span>{loadingDemo ? 'Opening Athlete View...' : 'Explore Sample Athlete'}</span>
-              </button>
-              <button
-                type="button"
                 onClick={() => enter()}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-black/15 px-5 py-3 text-sm font-semibold text-[#111412] transition hover:bg-black/5 dark:border-white/15 dark:text-[#F4F6F2] dark:hover:bg-white/5"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#B7F36B] px-6 py-3 text-sm font-semibold text-[#0B0D0C] transition hover:brightness-95"
               >
                 <span>Create Free Account</span>
               </button>
@@ -150,7 +128,7 @@ export const WelcomePage: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={handleDemoStart}
+                onClick={() => enter()}
                 className="rounded-xl bg-[#B7F36B] px-4 py-2 text-xs font-semibold text-[#0B0D0C] shrink-0"
               >
                 Open App

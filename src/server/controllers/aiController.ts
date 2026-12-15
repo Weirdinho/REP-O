@@ -55,15 +55,19 @@ export const askCoach = route(async (req: AuthedRequest, res) => {
   const message = text(req.body?.message, 4000);
   if (!message) throw new HttpError(400, 'Message cannot be empty.');
 
+  // Load the conversation and training history together instead of one after the other.
+  const [existing, sessions] = await Promise.all([
+    ConversationModel.findOne({ _id: text(req.body?.conversationId, 80), userId: user.id }),
+    listUserSessions(user.id),
+  ]);
   const conv =
-    (await ConversationModel.findOne({ _id: text(req.body?.conversationId, 80), userId: user.id })) ??
+    existing ??
     new ConversationModel({
       userId: user.id,
       title: message.slice(0, 46),
       expiresAt: user.isSample ? (await UserModel.findById(user.id).lean())?.expiresAt : undefined,
     });
 
-  const sessions = await listUserSessions(user.id);
   let reply: string;
   try {
     reply = await generateAICoachReply({

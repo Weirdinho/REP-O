@@ -101,7 +101,6 @@ interface AppContextValue {
   toasts: ToastItem[];
   notify: (title: string, tone?: ToastItem['tone']) => void;
   refreshUserData: () => Promise<void>;
-  loginDemo: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -216,15 +215,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [notify]);
 
-  const loginDemo = useCallback(async () => {
-    const res = await apiRequest<{ user: User; token: string }>('/api/auth/demo', { method: 'POST' });
-    setMemoryUserToken(res.token);
-    setUser(res.user);
-    await refreshUserData();
-    setView(res.user.profile.onboardingCompleted ? 'consumer' : 'onboarding');
-    setTab('home');
-  }, [refreshUserData]);
-
   const openAuth = useCallback((mode: AuthIntent['mode'] = 'login', startTrial = false) => {
     setAuthIntent({ mode, startTrial });
     setView('auth');
@@ -325,8 +315,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         } else if (readPendingReel()) {
           notify('Sign in or create a free account to watch this breakdown.', 'info');
           openAuth('signup');
-        } else if (params.get('autostart') === '1') {
-          await loginDemo();
         }
       } catch {
         // stay on welcome
@@ -335,7 +323,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     }
     init();
-  }, [loginDemo, notify, openAuth, openPendingReel, refreshPublic, refreshUserData]);
+  }, [notify, openAuth, openPendingReel, refreshPublic, refreshUserData]);
 
   // Pick up catalogue, content and pricing changes made in the admin portal.
   const previousView = useRef(view);
@@ -428,7 +416,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toasts,
         notify,
         refreshUserData,
-        loginDemo,
         logout,
       }}
     >
