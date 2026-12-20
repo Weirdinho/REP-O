@@ -794,7 +794,7 @@ export const AdminPortal: React.FC = () => {
                     ['AI Voice Synthesis (TTS)', settingsDraft.integrations.ttsConfigured],
                     ['Server MP4 Video Renderer', settingsDraft.integrations.videoRendererConfigured],
                     ['Google Sign-In OAuth', settingsDraft.integrations.googleAuthConfigured],
-                    ['Email Delivery (Resend)', settingsDraft.integrations.emailConfigured],
+                    ['Email Delivery', settingsDraft.integrations.emailConfigured],
                   ].map(([label, ok]) => (
                     <div key={String(label)} className="flex items-center justify-between rounded-xl border border-white/10 p-3">
                       <span>{label}</span>

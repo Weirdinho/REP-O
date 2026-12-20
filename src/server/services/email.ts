@@ -1,12 +1,33 @@
-/** Transactional email through Resend's REST API (no SDK required). */
+/**
+ * Transactional email. Two ways to send, chosen by what is set in .env:
+ *  - SMTP (SMTP_HOST, SMTP_USER, SMTP_PASS): works with a Gmail app password, no domain needed.
+ *  - Resend (RESEND_API_KEY, EMAIL_FROM): needs a verified domain.
+ * SMTP wins when both are set.
+ */
+import nodemailer from 'nodemailer';
 import { config, isProduction } from '../config.ts';
 
+const smtpConfigured = () => Boolean(config.smtpHost && config.smtpUser && config.smtpPass);
+
 export function isEmailConfigured(): boolean {
+  const ready = smtpConfigured() || Boolean(config.resendApiKey && config.emailFrom);
   // Emailed links must come from APP_URL in production, never from a request header.
-  return Boolean(config.resendApiKey && config.emailFrom && (config.appUrl || !isProduction));
+  return ready && Boolean(config.appUrl || !isProduction);
 }
 
 export async function sendEmail(to: string, subject: string, body: string): Promise<void> {
+  if (smtpConfigured()) {
+    const transport = nodemailer.createTransport({
+      host: config.smtpHost,
+      port: config.smtpPort,
+      secure: config.smtpPort === 465,
+      auth: { user: config.smtpUser, pass: config.smtpPass },
+      connectionTimeout: 10_000,
+      socketTimeout: 15_000,
+    });
+    await transport.sendMail({ from: config.emailFrom, to, subject, text: body });
+    return;
+  }
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${config.resendApiKey}`, 'Content-Type': 'application/json' },

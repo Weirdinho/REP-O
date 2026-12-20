@@ -54,7 +54,19 @@ export const config = {
     return env('RESEND_API_KEY');
   },
   get emailFrom() {
-    return env('EMAIL_FROM');
+    return env('EMAIL_FROM') || this.smtpUser;
+  },
+  get smtpHost() {
+    return env('SMTP_HOST');
+  },
+  get smtpPort() {
+    return Number(env('SMTP_PORT')) || 465;
+  },
+  get smtpUser() {
+    return env('SMTP_USER');
+  },
+  get smtpPass() {
+    return env('SMTP_PASS');
   },
   get googleClientId() {
     return env('GOOGLE_CLIENT_ID');
