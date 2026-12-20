@@ -41,11 +41,20 @@ function geminiModel(): string {
   return process.env.GEMINI_MODEL?.trim() || 'gemini-4-hydrogen';
 }
 
-/**
- * Runs a request with "thinking" switched off, which is the biggest latency saver for short coaching
- * answers and JSON plans. If the chosen model rejects that setting, the same request is retried without it.
- */
-async function generateFast(ai: GoogleGenAI, request: Parameters<GoogleGenAI['models']['generateContent']>[0]) {
+const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Google answers 429/500/503/504 when a model is overloaded or rate limited; these are worth retrying. */
+function isBusy(err: unknown): boolean {
+  const status = (err as { status?: number })?.status;
+  return status === 429 || status === 500 || status === 503 || status === 504;
+}
+
+type GenerateRequest = Parameters<GoogleGenAI['models']['generateContent']>[0];
+
+async function generateOnce(ai: GoogleGenAI, request: GenerateRequest) {
+  // "Thinking" off is the biggest latency saver for short coaching answers and JSON plans.
+  // If the model rejects that setting, the same request is retried without it.
   try {
     return await ai.models.generateContent({
       ...request,
@@ -55,6 +64,28 @@ async function generateFast(ai: GoogleGenAI, request: Parameters<GoogleGenAI['mo
     if (!/think/i.test(err instanceof Error ? err.message : String(err))) throw err;
     return ai.models.generateContent(request);
   }
+}
+
+/**
+ * Fast generation that survives Google's "high demand" errors: the chosen model is tried twice with a short
+ * pause, then a lighter fallback model (GEMINI_FALLBACK_MODEL, default gemini-3.5-flash-lite) is tried once.
+ */
+async function generateFast(ai: GoogleGenAI, request: GenerateRequest) {
+  const fallback = process.env.GEMINI_FALLBACK_MODEL?.trim() || FALLBACK_MODEL;
+  const attempts = [request.model, request.model, fallback].filter(
+    (model, i) => i < 2 || model !== request.model,
+  );
+  let lastError: unknown;
+  for (let i = 0; i < attempts.length; i++) {
+    try {
+      return await generateOnce(ai, { ...request, model: attempts[i] });
+    } catch (err) {
+      lastError = err;
+      if (!isBusy(err)) throw err;
+      if (i < attempts.length - 1 && i === 0) await sleep(800);
+    }
+  }
+  throw lastError;
 }
 
 export async function generateAIWorkoutPlan(params: {
