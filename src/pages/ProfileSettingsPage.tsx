@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, CreditCard, Info, LogOut, MailCheck, Moon, Shield, Sun } from 'lucide-react';
+import { Check, CreditCard, LogOut, MailCheck, Moon, Shield, Sun } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiRequest } from '../utils/api';
 import { PWAInstallButton } from '../components/PWAInstallButton';
@@ -15,7 +15,6 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
     theme,
     toggleTheme,
     pricing,
-    integrations,
     logout,
     setView,
     notify,
@@ -36,7 +35,6 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
   const [currency, setCurrency] = useState<'USD' | 'NGN'>('USD');
   const [interval, setInterval] = useState<'monthly' | 'yearly'>('yearly');
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
-  const [billingMessage, setBillingMessage] = useState<string | null>(null);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
   useEffect(() => {
@@ -81,20 +79,6 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
       notify(res.sent ? `Verification link sent to ${res.user.email}.` : 'Email verified.', 'success');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Verification failed.', 'error');
-    }
-  };
-
-  const handleCheckout = async (provider: 'stripe' | 'paystack') => {
-    setBillingMessage(null);
-    try {
-      const res = await apiRequest<{ checkoutUrl: string }>('/api/subscriptions/checkout', {
-        method: 'POST',
-        body: JSON.stringify({ provider, interval }),
-      });
-      // Payment happens on the provider's page; access is granted once it is confirmed.
-      window.location.assign(res.checkoutUrl);
-    } catch (err) {
-      setBillingMessage(err instanceof Error ? err.message : 'Checkout is not available right now.');
     }
   };
 
@@ -328,56 +312,60 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
               </div>
             </div>
 
-            {billingMessage && (
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-300 flex items-start gap-2">
-                <Info className="h-4 w-4 shrink-0 mt-0.5" />
-                <span>{billingMessage}</span>
-              </div>
-            )}
-
             <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-xl border border-black/10 dark:border-white/10 p-5 space-y-3">
-                <h3 className="font-display text-lg font-bold">Free Plan</h3>
-                <p className="font-mono-tabular text-2xl font-bold">$0</p>
-                <ul className="space-y-2 text-xs text-[#5A635C] dark:text-[#929B94]">
+              <div className="flex flex-col rounded-xl border border-black/10 dark:border-white/10 p-5 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-display text-lg font-bold">Free Plan</h3>
+                  {user?.planTier !== 'pro' && (
+                    <span className="rounded-full border border-black/10 dark:border-white/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#5A635C] dark:text-[#929B94]">
+                      Current plan
+                    </span>
+                  )}
+                </div>
+                <p className="font-mono-tabular text-2xl font-bold">
+                  $0<span className="text-xs font-normal text-[#929B94]"> /forever</span>
+                </p>
+                <ul className="space-y-2.5 text-xs text-[#5A635C] dark:text-[#929B94]">
                   <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#B7F36B]" /> Core stick-figure library</li>
                   <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#B7F36B]" /> Up to 3 saved plans</li>
                   <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#B7F36B]" /> Workout logging & weight log</li>
                 </ul>
               </div>
 
-              <div className="rounded-xl border border-[#B7F36B]/50 p-5 space-y-4">
+              <div className="flex flex-col rounded-xl border border-[#B7F36B]/50 p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-display text-lg font-bold">REPWISE Pro</h3>
-                  <span className="font-mono-tabular text-xl font-bold text-[#111412] dark:text-[#B7F36B]">
-                    {displayPrice.formatted}
-                    <span className="text-xs font-normal text-[#929B94]">
-                      /{interval === 'yearly' ? 'yr' : 'mo'}
+                  {user?.planTier === 'pro' && (
+                    <span className="rounded-full border border-[#B7F36B]/50 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#111412] dark:text-[#B7F36B]">
+                      Current plan
                     </span>
-                  </span>
+                  )}
                 </div>
-                <ul className="space-y-2 text-xs text-[#5A635C] dark:text-[#C8CFC9]">
+                <p className="font-mono-tabular text-2xl font-bold text-[#111412] dark:text-[#B7F36B]">
+                  {displayPrice.formatted}
+                  <span className="text-xs font-normal text-[#929B94]">
+                    {' '}/{interval === 'yearly' ? 'yr' : 'mo'}
+                  </span>
+                </p>
+                <ul className="space-y-2.5 text-xs text-[#5A635C] dark:text-[#C8CFC9]">
                   <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#B7F36B]" /> Unlimited AI workout routines</li>
                   <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#B7F36B]" /> Full exercise breakdowns & Pro drills</li>
                   <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#B7F36B]" /> REPWISE AI Coach & deeper analytics</li>
                 </ul>
 
-                <div className="flex flex-wrap gap-2 pt-1">
+                <div className="mt-auto space-y-2 border-t border-black/8 dark:border-white/8 pt-4">
                   <button
                     type="button"
-                    onClick={() => handleCheckout('stripe')}
-                    className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#B7F36B] px-3 text-xs font-semibold text-[#0B0D0C]"
+                    disabled
+                    aria-disabled="true"
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#B7F36B] px-3 text-sm font-semibold text-[#0B0D0C] opacity-40 cursor-not-allowed"
                   >
-                    <CreditCard className="h-3.5 w-3.5" />
-                    <span>{integrations.stripeConfigured ? 'Pay with Stripe' : 'Stripe (Unavailable)'}</span>
+                    <CreditCard className="h-4 w-4" />
+                    <span>Subscribe</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleCheckout('paystack')}
-                    className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-black/15 dark:border-white/15 px-3 text-xs font-semibold"
-                  >
-                    <span>{integrations.paystackConfigured ? 'Pay with Paystack' : 'Paystack (Unavailable)'}</span>
-                  </button>
+                  <p className="text-center text-[11px] text-[#5A635C] dark:text-[#929B94]">
+                    Subscriptions are not open yet.
+                  </p>
                 </div>
 
                 {user?.planTier === 'pro' && (
