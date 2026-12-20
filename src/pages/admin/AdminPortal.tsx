@@ -226,7 +226,7 @@ export const AdminPortal: React.FC = () => {
               className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-semibold text-[#929B94] hover:text-[#F4F6F2]"
             >
               <ArrowLeft className="h-4 w-4" />
-              <span>Return to Consumer App</span>
+              {/* <span>Return to Consumer App</span> */}
             </button>
             <BrandLogo />
           </div>
