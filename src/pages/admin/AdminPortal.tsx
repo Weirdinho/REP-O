@@ -324,12 +324,26 @@ export const AdminPortal: React.FC = () => {
         <div className="space-y-4">
           <div className="flex items-center justify-between px-2">
             <BrandLogo />
-            <span className="text-[11px] font-medium text-[#B7F36B]">
-              {overview.adminRole === 'content_manager' ? 'Content Mgr' : 'Admin'}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="rounded-full border border-[#B7F36B]/30 bg-[#B7F36B]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#B7F36B]">
+                {overview.adminRole === 'content_manager' ? 'Content Mgr' : 'Admin'}
+              </span>
+              <button
+                type="button"
+                onClick={handleAdminLogout}
+                aria-label="Lock admin session"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/12 px-2.5 text-xs font-semibold text-[#F4F6F2] transition hover:border-red-400/50 hover:text-red-400 lg:hidden"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Lock</span>
+              </button>
+            </div>
           </div>
 
-          <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0" aria-label="Admin navigation">
+          <nav
+            className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0 lg:pb-0"
+            aria-label="Admin navigation"
+          >
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = section === item.id;
@@ -337,9 +351,15 @@ export const AdminPortal: React.FC = () => {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setSection(item.id)}
-                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
-                    active ? 'bg-[#B7F36B] text-[#0B0D0C]' : 'text-[#929B94] hover:bg-white/5 hover:text-[#F4F6F2]'
+                  onClick={(e) => {
+                    setSection(item.id);
+                    e.currentTarget.scrollIntoView?.({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                  }}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition whitespace-nowrap shrink-0 lg:border-transparent lg:py-2.5 ${
+                    active
+                      ? 'border-[#B7F36B] bg-[#B7F36B] text-[#0B0D0C]'
+                      : 'border-white/10 text-[#929B94] hover:bg-white/5 hover:text-[#F4F6F2]'
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
