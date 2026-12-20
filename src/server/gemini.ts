@@ -52,16 +52,22 @@ function isBusy(err: unknown): boolean {
 
 type GenerateRequest = Parameters<GoogleGenAI['models']['generateContent']>[0];
 
+// Models that rejected the "thinking off" setting; they are sent without it from then on.
+const noThinkingControl = new Set<string>();
+
 async function generateOnce(ai: GoogleGenAI, request: GenerateRequest) {
   // "Thinking" off is the biggest latency saver for short coaching answers and JSON plans.
-  // If the model rejects that setting, the same request is retried without it.
+  // Not every model accepts it (Google answers 400 "invalid argument"), so the same request is retried without it.
+  const model = String(request.model);
+  if (noThinkingControl.has(model)) return ai.models.generateContent(request);
   try {
     return await ai.models.generateContent({
       ...request,
       config: { ...request.config, thinkingConfig: { thinkingBudget: 0 } },
     });
   } catch (err) {
-    if (!/think/i.test(err instanceof Error ? err.message : String(err))) throw err;
+    if ((err as { status?: number })?.status !== 400) throw err;
+    noThinkingControl.add(model);
     return ai.models.generateContent(request);
   }
 }
