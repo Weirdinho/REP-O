@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, CreditCard, LogOut, MailCheck, Moon, Shield, Sun } from 'lucide-react';
+import { Check, CreditCard, Info, LogOut, MailCheck, Moon, Shield, Sun } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiRequest } from '../utils/api';
 import { PWAInstallButton } from '../components/PWAInstallButton';
@@ -15,6 +15,7 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
     theme,
     toggleTheme,
     pricing,
+    integrations,
     logout,
     setView,
     notify,
@@ -36,6 +37,8 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
   const [interval, setInterval] = useState<'monthly' | 'yearly'>('yearly');
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
+  const [billingMessage, setBillingMessage] = useState<string | null>(null);
+  const [checkingOut, setCheckingOut] = useState(false);
 
   useEffect(() => {
     if (initialFocusPricing) setTab('subscription');
@@ -82,6 +85,23 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
     }
   };
 
+  // Naira is paid through Paystack and US dollars through Stripe, matching the currency toggle.
+  const handleSubscribe = async () => {
+    setBillingMessage(null);
+    setCheckingOut(true);
+    try {
+      const res = await apiRequest<{ checkoutUrl: string }>('/api/subscriptions/checkout', {
+        method: 'POST',
+        body: JSON.stringify({ provider: currency === 'NGN' ? 'paystack' : 'stripe', interval }),
+      });
+      // Payment happens on the provider's page; access is granted once it is confirmed.
+      window.location.assign(res.checkoutUrl);
+    } catch (err) {
+      setBillingMessage(err instanceof Error ? err.message : 'Checkout is not available right now.');
+      setCheckingOut(false);
+    }
+  };
+
   const handleCancelSub = async () => {
     try {
       const res = await apiRequest<{ user: User }>('/api/subscriptions/cancel', { method: 'POST' });
@@ -93,6 +113,7 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
     }
   };
 
+  const isPro = user?.planTier === 'pro';
   const displayPrice = calculateSubscriptionDisplay(pricing, currency, interval);
 
   return (
@@ -312,6 +333,13 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
               </div>
             </div>
 
+            {billingMessage && (
+              <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-300">
+                <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{billingMessage}</span>
+              </div>
+            )}
+
             <div className="grid gap-4 md:grid-cols-2">
               <div className="flex flex-col rounded-xl border border-black/10 dark:border-white/10 p-5 space-y-4">
                 <div className="flex items-center justify-between">
@@ -356,15 +384,19 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
                 <div className="mt-auto space-y-2 border-t border-black/8 dark:border-white/8 pt-4">
                   <button
                     type="button"
-                    disabled
-                    aria-disabled="true"
-                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#B7F36B] px-3 text-sm font-semibold text-[#0B0D0C] opacity-40 cursor-not-allowed"
+                    onClick={handleSubscribe}
+                    disabled={isPro || checkingOut}
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#B7F36B] px-3 text-sm font-semibold text-[#0B0D0C] transition hover:brightness-95 disabled:opacity-40 disabled:hover:brightness-100 disabled:cursor-not-allowed"
                   >
                     <CreditCard className="h-4 w-4" />
-                    <span>Subscribe</span>
+                    <span>{checkingOut ? 'Redirecting…' : 'Subscribe'}</span>
                   </button>
                   <p className="text-center text-[11px] text-[#5A635C] dark:text-[#929B94]">
-                    Subscriptions are not open yet.
+                    {isPro
+                      ? 'You already have REPWISE Pro.'
+                      : (currency === 'NGN' ? integrations.paystackConfigured : integrations.stripeConfigured)
+                        ? `Secure checkout with ${currency === 'NGN' ? 'Paystack' : 'Stripe'}.`
+                        : `Checkout in ${currency} is not available yet.`}
                   </p>
                 </div>
 
