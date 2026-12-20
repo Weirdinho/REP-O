@@ -11,6 +11,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "tsx --test src/utils/*.test.ts",
+    "test:email": "tsx scripts/test-email.ts",
     "migrate:sqlite": "tsx scripts/migrate-sqlite.ts"
   },
   "dependencies": {
