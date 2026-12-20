@@ -14,6 +14,7 @@ import {
   toPlain,
 } from './models/index.ts';
 import { DEFAULT_PRICING } from '../data/seedData.ts';
+import { config } from './config.ts';
 import type {
   AIConversation,
   BodyMeasurement,
@@ -56,6 +57,11 @@ export function serializeUser(doc: unknown): User {
     billingInterval: u.billingInterval ?? undefined,
     proUntil: u.proUntil ? new Date(u.proUntil).toISOString() : undefined,
     isSample: u.isSample || undefined,
+    // Only shows the Admin Studio entry point; the admin passcode is still required to open it.
+    canAccessAdmin:
+      u.role === 'admin' || u.role === 'content_manager' || config.adminEmails.includes(String(u.email).toLowerCase())
+        ? true
+        : undefined,
     profile: u.profile,
     createdAt: new Date(u.createdAt).toISOString(),
   };

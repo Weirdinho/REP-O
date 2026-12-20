@@ -469,16 +469,26 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
             <PWAInstallButton />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => setView('admin')}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-black/12 dark:border-white/12 px-4 text-xs font-semibold"
-            >
-              <Shield className="h-4 w-4 text-[#B7F36B]" />
-              <span>Open Admin & Content Studio</span>
-            </button>
+          {user?.canAccessAdmin && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/8 dark:border-white/8 pb-4">
+              <div>
+                <p className="text-sm font-semibold">Admin Studio</p>
+                <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
+                  Manage content, programs and platform settings
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setView('admin')}
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-black/12 dark:border-white/12 px-4 text-xs font-semibold"
+              >
+                <Shield className="h-4 w-4 text-[#B7F36B]" />
+                <span>Open Admin & Content Studio</span>
+              </button>
+            </div>
+          )}
 
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
             <button
               type="button"
               onClick={logout}

@@ -41,6 +41,13 @@ export const config = {
   get allowAdminClaim() {
     return !isProduction || env('ALLOW_ADMIN_CLAIM') === 'true';
   },
+  /** Emails (comma separated in ADMIN_EMAILS) whose accounts are shown the Admin Studio entry point. */
+  get adminEmails(): string[] {
+    return env('ADMIN_EMAILS')
+      .split(',')
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+  },
   get stripeSecretKey() {
     return env('STRIPE_SECRET_KEY');
   },

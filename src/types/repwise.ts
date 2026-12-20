@@ -119,6 +119,7 @@ export interface User {
   proUntil?: string;
   /** Temporary sandbox profile filled with example data. */
   isSample?: boolean;
+  canAccessAdmin?: boolean;
   profile: UserProfile;
   createdAt: string;
 }

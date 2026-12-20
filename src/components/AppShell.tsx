@@ -7,7 +7,6 @@ import {
   Home,
   Library,
   Moon,
-  Shield,
   Sun,
   User as UserIcon,
 } from 'lucide-react';
@@ -103,14 +102,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 Upgrade to Pro
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setView('admin')}
-              className="inline-flex items-center gap-1.5 text-xs text-[#5A635C] hover:text-[#111412] dark:text-[#929B94] dark:hover:text-[#F4F6F2] whitespace-nowrap ml-auto"
-            >
-              <Shield className="h-3.5 w-3.5" />
-              <span>Admin Studio</span>
-            </button>
           </div>
         </div>
       </aside>
