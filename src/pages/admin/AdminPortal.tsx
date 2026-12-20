@@ -220,14 +220,6 @@ export const AdminPortal: React.FC = () => {
       <div className="min-h-screen bg-[#0B0D0C] text-[#F4F6F2] flex flex-col justify-center px-4 py-10">
         <div className="mx-auto w-full max-w-md space-y-6">
           <div className="flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => setView('welcome')}
-              className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-semibold text-[#929B94] hover:text-[#F4F6F2]"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span>Return to Consumer App</span>
-            </button>
             <BrandLogo />
           </div>
 
