@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ArrowLeft,
   BarChart3,
   CreditCard,
   Dumbbell,
@@ -65,7 +64,7 @@ interface AdminOverviewData {
 }
 
 export const AdminPortal: React.FC = () => {
-  const { setView, setVideos, user, notify } = useApp();
+  const { setVideos, notify } = useApp();
   const [section, setSection] = useState<AdminSection>('dashboard');
   const [statusLoading, setStatusLoading] = useState(true);
   const [claimState, setClaimState] = useState<{ envConfigured: boolean; claimed: boolean; authenticated: boolean }>({
@@ -352,14 +351,6 @@ export const AdminPortal: React.FC = () => {
         </div>
 
         <div className="hidden lg:flex flex-col gap-2 border-t border-white/10 pt-4">
-          <button
-            type="button"
-            onClick={() => setView(user ? (user.profile.onboardingCompleted ? 'consumer' : 'onboarding') : 'welcome')}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/12 px-3 py-2 text-xs font-semibold hover:bg-white/5"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Consumer App</span>
-          </button>
           <button
             type="button"
             onClick={handleAdminLogout}
