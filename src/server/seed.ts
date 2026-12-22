@@ -53,6 +53,18 @@ export async function seedDatabase(): Promise<void> {
     }
   });
 
+  // Squat animations were redrawn as upright front views (torso vertical, hips straight down).
+  // Databases seeded earlier get the new poses once, matched by exercise name.
+  await once('squat-poses-vertical', async () => {
+    const names = ['Barbell Back Squat', 'Dumbbell Goblet Squat', 'Tempo Bodyweight Air Squat', 'Cossack Squat'];
+    for (const ex of SEED_EXERCISES.filter((e) => names.includes(e.name))) {
+      await ExerciseModel.updateOne({ name: ex.name }, { $set: { poses: ex.poses } }).collation({
+        locale: 'en',
+        strength: 2,
+      });
+    }
+  });
+
   await once('templates', () =>
     WorkoutPlanModel.bulkWrite(
       upsertNew(
