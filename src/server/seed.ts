@@ -34,6 +34,25 @@ export async function seedDatabase(): Promise<void> {
     )
   );
 
+  // Added after the first release: give "Cossack Squat" its own animation. If an administrator already
+  // created an exercise with that name, it keeps its id and gets the authored poses and details.
+  await once('exercise-cossack-squat', async () => {
+    const cossack = SEED_EXERCISES.find((e) => e.id === 'cossack-squat');
+    if (!cossack) return;
+    const { id, ...fields } = cossack;
+    const existing = await ExerciseModel.findOne({ name: cossack.name }).collation({ locale: 'en', strength: 2 });
+    if (existing) {
+      await ExerciseModel.updateOne({ _id: existing._id }, { $set: fields });
+    } else {
+      const last = await ExerciseModel.findOne().sort({ sortOrder: -1 }).lean();
+      await ExerciseModel.updateOne(
+        { _id: id },
+        { $setOnInsert: { ...fields, sortOrder: (last?.sortOrder ?? 0) + 1 } },
+        { upsert: true }
+      );
+    }
+  });
+
   await once('templates', () =>
     WorkoutPlanModel.bulkWrite(
       upsertNew(

@@ -893,6 +893,92 @@ const HIP_THRUST_POSES: StickPose[] = [
   },
 ];
 
+/** Mirrors a front-view pose left to right (240px stage) so both sides of a lateral movement stay identical. */
+const mirrorPose = (pose: StickPose, label: string): StickPose => {
+  const flip = (pt: { x: number; y: number }) => ({ x: 240 - pt.x, y: pt.y });
+  return {
+    ...pose,
+    label,
+    head: flip(pose.head),
+    neck: flip(pose.neck),
+    shoulderL: flip(pose.shoulderR),
+    shoulderR: flip(pose.shoulderL),
+    elbowL: flip(pose.elbowR),
+    elbowR: flip(pose.elbowL),
+    wristL: flip(pose.wristR),
+    wristR: flip(pose.wristL),
+    hip: flip(pose.hip),
+    kneeL: flip(pose.kneeR),
+    kneeR: flip(pose.kneeL),
+    ankleL: flip(pose.ankleR),
+    ankleR: flip(pose.ankleL),
+    motionArrow: pose.motionArrow
+      ? { from: flip(pose.motionArrow.from), to: flip(pose.motionArrow.to) }
+      : undefined,
+  };
+};
+
+const COSSACK_LEFT_DEPTH: StickPose = {
+  label: 'Sink Into Left Leg',
+  phase: 'Eccentric',
+  head: { x: 92, y: 86 },
+  neck: { x: 92, y: 104 },
+  shoulderL: { x: 74, y: 112 },
+  shoulderR: { x: 110, y: 112 },
+  elbowL: { x: 82, y: 132 },
+  elbowR: { x: 102, y: 132 },
+  wristL: { x: 92, y: 122 },
+  wristR: { x: 96, y: 122 },
+  hip: { x: 86, y: 170 },
+  kneeL: { x: 46, y: 176 },
+  kneeR: { x: 125, y: 190 },
+  ankleL: { x: 62, y: 210 },
+  ankleR: { x: 164, y: 210 },
+  motionArrow: { from: { x: 86, y: 172 }, to: { x: 108, y: 140 } },
+};
+
+/** Wide-stance lateral squat: sink over one leg while the other stays straight, then switch sides. */
+const COSSACK_SQUAT_POSES: StickPose[] = [
+  {
+    label: 'Wide Stance Setup',
+    phase: 'Setup',
+    head: { x: 120, y: 50 },
+    neck: { x: 120, y: 68 },
+    shoulderL: { x: 102, y: 76 },
+    shoulderR: { x: 138, y: 76 },
+    elbowL: { x: 108, y: 100 },
+    elbowR: { x: 132, y: 100 },
+    wristL: { x: 118, y: 92 },
+    wristR: { x: 122, y: 92 },
+    hip: { x: 120, y: 134 },
+    kneeL: { x: 100, y: 172 },
+    kneeR: { x: 140, y: 172 },
+    ankleL: { x: 80, y: 210 },
+    ankleR: { x: 160, y: 210 },
+    motionArrow: { from: { x: 120, y: 134 }, to: { x: 90, y: 162 } },
+  },
+  COSSACK_LEFT_DEPTH,
+  {
+    label: 'Drive Through Centre',
+    phase: 'Concentric',
+    head: { x: 120, y: 68 },
+    neck: { x: 120, y: 86 },
+    shoulderL: { x: 102, y: 94 },
+    shoulderR: { x: 138, y: 94 },
+    elbowL: { x: 108, y: 114 },
+    elbowR: { x: 132, y: 114 },
+    wristL: { x: 118, y: 106 },
+    wristR: { x: 122, y: 106 },
+    hip: { x: 120, y: 152 },
+    kneeL: { x: 86, y: 182 },
+    kneeR: { x: 154, y: 182 },
+    ankleL: { x: 66, y: 210 },
+    ankleR: { x: 174, y: 210 },
+    motionArrow: { from: { x: 120, y: 152 }, to: { x: 150, y: 148 } },
+  },
+  mirrorPose(COSSACK_LEFT_DEPTH, 'Sink Into Right Leg'),
+];
+
 export const SEED_EXERCISES: Exercise[] = [
   {
     id: 'barbell-bench-press',
@@ -1516,6 +1602,37 @@ export const SEED_EXERCISES: Exercise[] = [
     recommendedRestSec: 45,
     relatedIds: ['goblet-squat', 'push-up'],
     poses: AIR_SQUAT_POSES,
+    highlightZones: ['quads', 'glutes'],
+  },
+  {
+    id: 'cossack-squat',
+    name: 'Cossack Squat',
+    muscleGroup: 'Quadriceps',
+    secondaryMuscles: ['Glutes', 'Hamstrings', 'Abs & Core'],
+    equipment: 'Bodyweight',
+    difficulty: 'Intermediate',
+    exerciseType: 'Compound',
+    location: 'Home',
+    startingPosition: 'Stand with feet about twice shoulder-width apart, toes turned slightly out, arms clasped in front of your chest.',
+    movementSequence: [
+      'Shift your weight onto one leg and sit your hips back and down into that side.',
+      'Keep the other leg straight with the toes pointing up and the heel on the floor.',
+      'Pause briefly at the bottom with your chest tall.',
+      'Push through the working heel, drive back through the centre and sink into the other side.',
+    ],
+    correctTechnique: [
+      'Keep the working heel flat and let the knee track over the toes.',
+      'Keep your chest up and your spine long.',
+      'Move slowly and only go as deep as you can control.',
+    ],
+    breathingInstructions: 'Inhale as you sink into the squat, exhale as you drive back to the centre.',
+    commonMistakes: ['Lifting the working heel off the floor.', 'Letting the knee collapse inward.', 'Rounding the back to reach more depth.'],
+    safetyTips: ['Hold a sturdy surface for balance while learning.', 'Stop if you feel sharp knee or groin pain.'],
+    recommendedSets: 3,
+    recommendedReps: '6-8 per side',
+    recommendedRestSec: 60,
+    relatedIds: ['bodyweight-squat', 'goblet-squat'],
+    poses: COSSACK_SQUAT_POSES,
     highlightZones: ['quads', 'glutes'],
   },
 ];
