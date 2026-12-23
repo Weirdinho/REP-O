@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   byEmail,
   confirmEmail,
+  exchangeAppCode,
   forgotPassword,
   getCurrentUser,
   googleCallback,
@@ -30,6 +31,7 @@ authRouter.post('/reset-password', loginLimit, resetPassword);
 authRouter.post('/verify-email', requireUser, rateLimit(5, 15 * MINUTE), requestEmailVerification);
 authRouter.get('/verify-email', confirmEmail);
 authRouter.get('/google', googleSignIn);
+authRouter.post('/google/exchange', rateLimit(20, 10 * MINUTE), exchangeAppCode);
 authRouter.get('/google/callback', googleCallback);
 authRouter.get('/me', optionalUser, getCurrentUser);
 authRouter.post('/logout', logout);

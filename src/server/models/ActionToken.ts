@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 const actionTokenSchema = new mongoose.Schema(
   {
     userId: { type: String, ref: 'User', required: true },
-    type: { type: String, enum: ['reset', 'verify'], required: true },
+    type: { type: String, enum: ['reset', 'verify', 'app'], required: true },
     codeHash: { type: String, required: true },
     attempts: { type: Number, default: 0 },
     expiresAt: { type: Date, required: true, expires: 0 },

@@ -1,4 +1,4 @@
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import type { AuthedRequest } from '../auth.ts';
 import { PaymentModel, UserModel } from '../models/index.ts';
 import { getPricingConfig, listPayments, serializeUser } from '../repository.ts';
@@ -50,7 +50,9 @@ export const startCheckout = route(async (req: AuthedRequest, res) => {
         ? pricing.usdYearly
         : pricing.usdMonthly;
 
-  const checkoutUrl = await createCheckout({ provider, interval, amount, user, returnUrl: originOf(req) });
+  // The mobile app asks for a return address that bounces back into the app (see appCheckoutReturn).
+  const returnUrl = req.body?.client === 'app' ? `${originOf(req)}/api/app-return` : originOf(req);
+  const checkoutUrl = await createCheckout({ provider, interval, amount, user, returnUrl });
   res.json({ checkoutUrl });
 });
 
@@ -62,6 +64,16 @@ export const verifyCheckout = route(async (req: AuthedRequest, res) => {
   const paid = await confirmPayment(reference);
   res.json({ paid, user: serializeUser(await UserModel.findById(userId)), payments: await listPayments(userId) });
 });
+
+/** Payment pages send people here afterwards; it forwards them into the mobile app, which then confirms the payment. */
+export const appCheckoutReturn = (req: Request, res: Response) => {
+  const params = new URLSearchParams();
+  for (const key of ['checkout', 'reference', 'trxref'] as const) {
+    const value = text(req.query[key], 200);
+    if (value) params.set(key, value);
+  }
+  res.redirect(`repwise://checkout?${params.toString()}`);
+};
 
 export const cancelSubscription = route(async (req: AuthedRequest, res) => {
   const user = req.authUser!;

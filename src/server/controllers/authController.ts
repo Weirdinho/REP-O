@@ -23,7 +23,7 @@ const MINUTE = 60_000;
 
 const hashCode = (code: string) => crypto.createHash('sha256').update(code).digest('hex');
 
-async function issueToken(userId: string, type: 'reset' | 'verify', code: string, ttlMs: number) {
+async function issueToken(userId: string, type: 'reset' | 'verify' | 'app', code: string, ttlMs: number) {
   await ActionTokenModel.updateOne(
     { userId, type },
     { $set: { codeHash: hashCode(code), attempts: 0, expiresAt: new Date(Date.now() + ttlMs) } },
@@ -39,6 +39,9 @@ async function attributeSignup(videoId: string): Promise<string | undefined> {
 }
 
 const OAUTH_COOKIE = 'repwise_oauth_state';
+// Set while a sign-in started from the mobile app, so the callback hands back to the app instead of the website.
+const OAUTH_APP_COOKIE = 'repwise_oauth_app';
+const APP_SCHEME = 'repwise://';
 
 export const byEmail = (req: Request) => text(req.body?.email, 254).toLowerCase();
 
@@ -194,14 +197,33 @@ export const confirmEmail = route(async (req, res) => {
   res.redirect(`/?verified=${ok ? '1' : '0'}`);
 });
 
+/** Trades the one-time code from the app's Google sign-in link for a normal session token. */
+export const exchangeAppCode = route(async (req, res) => {
+  const uid = text(req.body?.uid, 80);
+  const code = text(req.body?.code, 100);
+  const invalid = new HttpError(400, 'This sign-in link has expired. Please try again.');
+  const entry = await ActionTokenModel.findOneAndUpdate(
+    { userId: uid, type: 'app', expiresAt: { $gt: new Date() }, attempts: { $lt: 5 } },
+    { $inc: { attempts: 1 } },
+  );
+  if (!entry || !safeEqual(entry.codeHash, hashCode(code))) throw invalid;
+  await ActionTokenModel.deleteOne({ _id: entry._id });
+  const user = await UserModel.findById(uid);
+  if (!user) throw invalid;
+  const token = startUserSession(req, res, user);
+  res.json({ user: serializeUser(user.toObject()), token });
+});
+
 export const googleSignIn = (req: Request, res: Response) => {
   if (!isGoogleConfigured()) return res.redirect('/?auth_error=google');
   const state = crypto.randomBytes(16).toString('hex');
   setSessionCookie(req, res, OAUTH_COOKIE, state, 600);
+  if (req.query.app === '1') setSessionCookie(req, res, OAUTH_APP_COOKIE, '1', 600);
   res.redirect(googleAuthUrl(`${originOf(req)}/api/auth/google/callback`, state));
 };
 
 export const googleCallback = async (req: Request, res: Response) => {
+  const fromApp = parseCookies(req.headers.cookie)[OAUTH_APP_COOKIE] === '1';
   try {
     const state = text(req.query.state, 64);
     const expected = parseCookies(req.headers.cookie)[OAUTH_COOKIE];
@@ -232,10 +254,21 @@ export const googleCallback = async (req: Request, res: Response) => {
       await user.save();
     }
     clearSessionCookie(req, res, OAUTH_COOKIE);
+    if (fromApp) {
+      // The app receives a short-lived one-time code, never a session token, through its own link.
+      clearSessionCookie(req, res, OAUTH_APP_COOKIE);
+      const code = crypto.randomBytes(24).toString('hex');
+      await issueToken(String(user._id), 'app', code, 2 * MINUTE);
+      return void res.redirect(`${APP_SCHEME}auth?uid=${encodeURIComponent(String(user._id))}&code=${code}`);
+    }
     startUserSession(req, res, user);
     res.redirect('/');
   } catch (err) {
     console.error(err);
+    if (fromApp) {
+      clearSessionCookie(req, res, OAUTH_APP_COOKIE);
+      return void res.redirect(`${APP_SCHEME}auth?error=google`);
+    }
     res.redirect('/?auth_error=google');
   }
 };
