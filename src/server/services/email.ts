@@ -4,6 +4,7 @@
  *  - Resend (RESEND_API_KEY, EMAIL_FROM): needs a verified domain.
  * SMTP wins when both are set.
  */
+import { lookup } from 'node:dns/promises';
 import nodemailer from 'nodemailer';
 import { config, isProduction } from '../config.ts';
 
@@ -29,9 +30,18 @@ export function emailFailureMessage(err: unknown): string {
 
 export async function sendEmail(to: string, subject: string, body: string): Promise<void> {
   if (smtpConfigured()) {
+    // Resolve the host with the operating system's resolver (the one browsers use). Nodemailer's own DNS
+    // queries can time out on networks where the OS resolver works fine.
+    let host = config.smtpHost;
+    try {
+      host = (await lookup(config.smtpHost, { family: 4 })).address;
+    } catch {
+      // keep the name and let nodemailer try
+    }
     const transport = nodemailer.createTransport({
-      host: config.smtpHost,
+      host,
       port: config.smtpPort,
+      tls: { servername: config.smtpHost },
       secure: config.smtpPort === 465,
       auth: { user: config.smtpUser, pass: config.smtpPass },
       connectionTimeout: 10_000,
