@@ -15,6 +15,18 @@ export function isEmailConfigured(): boolean {
   return ready && Boolean(config.appUrl || !isProduction);
 }
 
+/** Turns a mail-server failure into a short message that says what to fix. The details stay in the server log. */
+export function emailFailureMessage(err: unknown): string {
+  const code = (err as { code?: string })?.code ?? '';
+  if (code === 'EAUTH') {
+    return 'The email server rejected the login. Check SMTP_USER and SMTP_PASS in .env (Gmail needs an App Password, with no spaces).';
+  }
+  if (['ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'EDNS'].includes(code)) {
+    return 'Could not reach the email server. Check SMTP_HOST and SMTP_PORT in .env and your internet connection.';
+  }
+  return 'The email could not be sent right now. Please try again later.';
+}
+
 export async function sendEmail(to: string, subject: string, body: string): Promise<void> {
   if (smtpConfigured()) {
     const transport = nodemailer.createTransport({

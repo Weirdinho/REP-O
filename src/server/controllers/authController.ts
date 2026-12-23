@@ -14,7 +14,7 @@ import type { AuthedRequest } from '../auth.ts';
 import { isDevelopment } from '../config.ts';
 import { ActionTokenModel, ContentVideoModel, UserModel } from '../models/index.ts';
 import { getPricingConfig, serializeUser } from '../repository.ts';
-import { isEmailConfigured, sendEmail } from '../services/email.ts';
+import { emailFailureMessage, isEmailConfigured, sendEmail } from '../services/email.ts';
 import { exchangeGoogleCode, googleAuthUrl, isGoogleConfigured } from '../services/google.ts';
 import { passwordProblem } from '../../utils/password.ts';
 import { HttpError, isEmail, originOf, route, text } from '../utils/http.ts';
@@ -164,11 +164,16 @@ export const requestEmailVerification = route(async (req: AuthedRequest, res) =>
   if (isEmailConfigured()) {
     const code = crypto.randomBytes(32).toString('hex');
     await issueToken(user.id, 'verify', code, 24 * 60 * MINUTE);
-    await sendEmail(
-      user.email,
-      'Verify your REPWISE email',
-      `Confirm your email address by opening this link (valid for 24 hours):\n${originOf(req)}/api/auth/verify-email?uid=${user.id}&token=${code}`,
-    );
+    try {
+      await sendEmail(
+        user.email,
+        'Verify your REPWISE email',
+        `Confirm your email address by opening this link (valid for 24 hours):\n${originOf(req)}/api/auth/verify-email?uid=${user.id}&token=${code}`,
+      );
+    } catch (err) {
+      console.error('[email] verification email failed:', err);
+      throw new HttpError(502, emailFailureMessage(err));
+    }
     return void res.json({ user, sent: true });
   }
   if (!isDevelopment) {
