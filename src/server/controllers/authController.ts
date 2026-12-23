@@ -137,6 +137,7 @@ export const resetPassword = route(async (req, res) => {
   const newPassword = String(req.body?.newPassword ?? '');
   const weakNew = passwordProblem(newPassword);
   if (weakNew) throw new HttpError(400, weakNew);
+  if (req.body?.confirmNewPassword !== newPassword) throw new HttpError(400, 'Passwords do not match.');
 
   const invalid = new HttpError(400, 'Invalid or expired reset code.');
   const user = await UserModel.findOne({ email });

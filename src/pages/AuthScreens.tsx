@@ -17,6 +17,7 @@ export const AuthScreens: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [resetCode, setResetCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [previewResetCode, setPreviewResetCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
@@ -79,12 +80,15 @@ export const AuthScreens: React.FC = () => {
       } else if (mode === 'reset') {
         const weakNew = passwordProblem(newPassword);
         if (weakNew) throw new Error(weakNew);
+        if (confirmNewPassword !== newPassword) throw new Error('Passwords do not match.');
         const res = await apiRequest<{ ok: boolean; message: string }>('/api/auth/reset-password', {
           method: 'POST',
-          body: JSON.stringify({ email, code: resetCode, newPassword }),
+          body: JSON.stringify({ email, code: resetCode, newPassword, confirmNewPassword }),
         });
         setInfoMessage(res.message);
         setPreviewResetCode(null);
+        setNewPassword('');
+        setConfirmNewPassword('');
         setMode('login');
       }
     } catch (err) {
@@ -304,6 +308,24 @@ export const AuthScreens: React.FC = () => {
                     className="w-full rounded-xl border border-black/12 dark:border-white/12 bg-transparent px-3.5 py-2.5 text-sm focus:border-[#B7F36B] focus:outline-none"
                   />
                 </div>
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="confirm-new-password"
+                    className="block text-xs font-medium text-[#5A635C] dark:text-[#929B94]"
+                  >
+                    Confirm New Password
+                  </label>
+                  <input
+                    id="confirm-new-password"
+                    type="password"
+                    required
+                    minLength={8}
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    placeholder="Re-enter your new password"
+                    className="w-full rounded-xl border border-black/12 dark:border-white/12 bg-transparent px-3.5 py-2.5 text-sm focus:border-[#B7F36B] focus:outline-none"
+                  />
+                </div>
               </>
             )}
 
@@ -322,6 +344,21 @@ export const AuthScreens: React.FC = () => {
                 ? 'Send Reset Code'
                 : 'Update Password'}
             </button>
+
+            {mode === 'reset' && (
+              <div className="flex justify-end text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setMode('forgot');
+                  }}
+                  className="font-medium text-[#111412] hover:underline dark:text-[#B7F36B]"
+                >
+                  Resend code
+                </button>
+              </div>
+            )}
           </form>
 
           {(mode === 'forgot' || mode === 'reset') && (
