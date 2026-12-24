@@ -65,6 +65,17 @@ export async function seedDatabase(): Promise<void> {
     }
   });
 
+  // Deadlift animations were redrawn as front views (facing the viewer). Existing databases get them once.
+  await once('deadlift-poses-front', async () => {
+    const names = ['Barbell Romanian Deadlift', 'Conventional Barbell Deadlift'];
+    for (const ex of SEED_EXERCISES.filter((e) => names.includes(e.name))) {
+      await ExerciseModel.updateOne({ name: ex.name }, { $set: { poses: ex.poses } }).collation({
+        locale: 'en',
+        strength: 2,
+      });
+    }
+  });
+
   await once('templates', () =>
     WorkoutPlanModel.bulkWrite(
       upsertNew(

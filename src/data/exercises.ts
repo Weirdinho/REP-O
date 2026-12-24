@@ -396,6 +396,61 @@ const DEADLIFT_POSES: StickPose[] = [
   },
 ];
 
+/** Deadlift seen from the front: feet hip-width, arms hanging straight down outside the knees, hips and shoulders rising together. */
+const DEADLIFT_FRONT_SETUP = {
+  head: { x: 120, y: 92 },
+  neck: { x: 120, y: 104 },
+  shoulderL: { x: 100, y: 114 },
+  shoulderR: { x: 140, y: 114 },
+  elbowL: { x: 97, y: 146 },
+  elbowR: { x: 143, y: 146 },
+  wristL: { x: 96, y: 178 },
+  wristR: { x: 144, y: 178 },
+  hip: { x: 120, y: 144 },
+  kneeL: { x: 100, y: 172 },
+  kneeR: { x: 140, y: 172 },
+  ankleL: { x: 106, y: 210 },
+  ankleR: { x: 134, y: 210 },
+  equipment: 'barbell' as const,
+  propAnchorA: { x: 96, y: 178 },
+  propAnchorB: { x: 144, y: 178 },
+};
+
+const DEADLIFT_FRONT_POSES: StickPose[] = [
+  {
+    label: 'Floor Hinge Setup',
+    phase: 'Setup',
+    ...DEADLIFT_FRONT_SETUP,
+    motionArrow: { from: { x: 120, y: 180 }, to: { x: 120, y: 136 } },
+  },
+  {
+    label: 'Full Hip Lockout',
+    phase: 'Concentric',
+    head: { x: 120, y: 42 },
+    neck: { x: 120, y: 60 },
+    shoulderL: { x: 102, y: 68 },
+    shoulderR: { x: 138, y: 68 },
+    elbowL: { x: 98, y: 98 },
+    elbowR: { x: 142, y: 98 },
+    wristL: { x: 98, y: 128 },
+    wristR: { x: 142, y: 128 },
+    hip: { x: 120, y: 124 },
+    kneeL: { x: 110, y: 168 },
+    kneeR: { x: 130, y: 168 },
+    ankleL: { x: 106, y: 210 },
+    ankleR: { x: 134, y: 210 },
+    equipment: 'barbell',
+    propAnchorA: { x: 98, y: 128 },
+    propAnchorB: { x: 142, y: 128 },
+    motionArrow: { from: { x: 120, y: 132 }, to: { x: 120, y: 176 } },
+  },
+  {
+    label: 'Hinge Descent',
+    phase: 'Eccentric',
+    ...DEADLIFT_FRONT_SETUP,
+  },
+];
+
 const OVERHEAD_PRESS_POSES: StickPose[] = [
   {
     label: 'Front Rack Start',
@@ -1433,7 +1488,7 @@ export const SEED_EXERCISES: Exercise[] = [
     recommendedReps: '8-10',
     recommendedRestSec: 120,
     relatedIds: ['conventional-deadlift', 'barbell-hip-thrust'],
-    poses: DEADLIFT_POSES,
+    poses: DEADLIFT_FRONT_POSES,
     highlightZones: ['hamstrings', 'glutes', 'back'],
   },
   {
@@ -1460,7 +1515,7 @@ export const SEED_EXERCISES: Exercise[] = [
     recommendedReps: '5',
     recommendedRestSec: 180,
     relatedIds: ['romanian-deadlift', 'barbell-back-squat'],
-    poses: DEADLIFT_POSES,
+    poses: DEADLIFT_FRONT_POSES,
     highlightZones: ['hamstrings', 'glutes', 'back'],
   },
   {
