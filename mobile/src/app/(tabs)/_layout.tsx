@@ -1,0 +1,45 @@
+import { Tabs } from 'expo-router';
+import { Platform } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { fonts, useTheme } from '@/theme';
+
+const ICONS: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof Ionicons.glyphMap]> = {
+  index: ['home-outline', 'home'],
+  plans: ['calendar-outline', 'calendar'],
+  library: ['barbell-outline', 'barbell'],
+  explore: ['play-circle-outline', 'play-circle'],
+  profile: ['person-outline', 'person'],
+};
+
+export default function TabsLayout() {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <Tabs
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarActiveTintColor: t.accentText,
+        tabBarInactiveTintColor: t.muted,
+        tabBarLabelStyle: { fontFamily: fonts.bodySemi, fontSize: 11 },
+        tabBarStyle: {
+          backgroundColor: t.surface,
+          borderTopColor: t.border,
+          height: 56 + insets.bottom,
+          paddingBottom: Platform.OS === 'ios' ? insets.bottom : Math.max(insets.bottom, 6),
+          paddingTop: 6,
+        },
+        tabBarIcon: ({ focused, color, size }) => {
+          const [off, on] = ICONS[route.name] ?? ICONS.index;
+          return <Ionicons name={focused ? on : off} size={size} color={focused ? (t.isDark ? t.accent : t.text) : (color as string)} />;
+        },
+      })}
+    >
+      <Tabs.Screen name="index" options={{ title: 'Home' }} />
+      <Tabs.Screen name="plans" options={{ title: 'Workouts' }} />
+      <Tabs.Screen name="library" options={{ title: 'Exercises' }} />
+      <Tabs.Screen name="explore" options={{ title: 'Explore' }} />
+      <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
+    </Tabs>
+  );
+}

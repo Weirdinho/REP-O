@@ -1,0 +1,306 @@
+/**
+ * App-wide state for the REPWISE mobile app. Mirrors the website's AppContext, backed by the
+ * same REST API: nothing is stored locally except the sign-in token and display preferences.
+ */
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  api,
+  ApiError,
+  errorMessage,
+  setAdminToken,
+  setUnauthorizedHandler,
+  setUserToken,
+} from '@/lib/api';
+import { loadPref, loadToken, saveToken, savePref } from '@/lib/storage';
+import type {
+  BodyMeasurement,
+  ContentVideo,
+  Exercise,
+  PersonalRecord,
+  PlatformSettings,
+  PricingConfig,
+  User,
+  WorkoutPlan,
+  WorkoutSession,
+} from '@shared/types/repwise';
+
+export interface ToastItem {
+  id: string;
+  title: string;
+  tone: 'success' | 'info' | 'error';
+}
+
+export type BootState = 'loading' | 'ready' | 'offline';
+
+export const DEFAULT_PRICING: PricingConfig = {
+  usdMonthly: 9.99,
+  usdYearly: 79,
+  ngnMonthly: 4900,
+  ngnYearly: 39000,
+  trialDays: 7,
+};
+
+const DEFAULT_INTEGRATIONS: PlatformSettings['integrations'] = {
+  geminiConfigured: false,
+  stripeConfigured: false,
+  paystackConfigured: false,
+  ttsConfigured: false,
+  videoRendererConfigured: false,
+  googleAuthConfigured: false,
+  emailConfigured: false,
+  databaseMode: 'mongodb',
+};
+
+interface AppContextValue {
+  boot: BootState;
+  retryBoot: () => void;
+  theme: 'dark' | 'light';
+  toggleTheme: () => void;
+  user: User | null;
+  setUser: (u: User | null) => void;
+  /** Store a freshly issued token (login, sign-up, Google) and load the account's data. */
+  signIn: (token: string, user: User) => Promise<void>;
+  signOut: () => Promise<void>;
+  exercises: Exercise[];
+  plans: WorkoutPlan[];
+  setPlans: React.Dispatch<React.SetStateAction<WorkoutPlan[]>>;
+  sessions: WorkoutSession[];
+  setSessions: React.Dispatch<React.SetStateAction<WorkoutSession[]>>;
+  personalRecords: PersonalRecord[];
+  setPersonalRecords: React.Dispatch<React.SetStateAction<PersonalRecord[]>>;
+  measurements: BodyMeasurement[];
+  setMeasurements: React.Dispatch<React.SetStateAction<BodyMeasurement[]>>;
+  videos: ContentVideo[];
+  setVideos: React.Dispatch<React.SetStateAction<ContentVideo[]>>;
+  favoriteVideoIds: string[];
+  setFavoriteVideoIds: React.Dispatch<React.SetStateAction<string[]>>;
+  pricing: PricingConfig;
+  integrations: PlatformSettings['integrations'];
+  featuredPlan: WorkoutPlan | null;
+  /** Plan being trained right now (set while the active-workout screen is open). */
+  activePlan: WorkoutPlan | null;
+  setActivePlan: (p: WorkoutPlan | null) => void;
+  toasts: ToastItem[];
+  notify: (title: string, tone?: ToastItem['tone']) => void;
+  refreshPublic: () => Promise<void>;
+  refreshUserData: () => Promise<void>;
+  /** Re-read the signed-in user (e.g. after payment or profile change). */
+  refreshUser: () => Promise<User | null>;
+}
+
+const Ctx = createContext<AppContextValue | null>(null);
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [boot, setBoot] = useState<BootState>('loading');
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [user, setUser] = useState<User | null>(null);
+  const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [plans, setPlans] = useState<WorkoutPlan[]>([]);
+  const [sessions, setSessions] = useState<WorkoutSession[]>([]);
+  const [personalRecords, setPersonalRecords] = useState<PersonalRecord[]>([]);
+  const [measurements, setMeasurements] = useState<BodyMeasurement[]>([]);
+  const [videos, setVideos] = useState<ContentVideo[]>([]);
+  const [favoriteVideoIds, setFavoriteVideoIds] = useState<string[]>([]);
+  const [pricing, setPricing] = useState<PricingConfig>(DEFAULT_PRICING);
+  const [integrations, setIntegrations] = useState(DEFAULT_INTEGRATIONS);
+  const [featuredPlan, setFeaturedPlan] = useState<WorkoutPlan | null>(null);
+  const [activePlan, setActivePlan] = useState<WorkoutPlan | null>(null);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [bootNonce, setBootNonce] = useState(0);
+
+  const notify = useCallback((title: string, tone: ToastItem['tone'] = 'info') => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-2), { id, title, tone }]);
+    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 3800);
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      void savePref('theme', next);
+      return next;
+    });
+  }, []);
+
+  const refreshPublic = useCallback(async () => {
+    const [cfg, ex, content] = await Promise.all([
+      api<{ pricing: PricingConfig; integrations: PlatformSettings['integrations']; featuredPlan: WorkoutPlan | null }>(
+        '/api/public/config',
+      ),
+      api<{ exercises: Exercise[] }>('/api/exercises'),
+      api<{ videos: ContentVideo[]; favoriteIds: string[] }>('/api/content'),
+    ]);
+    setPricing(cfg.pricing);
+    setIntegrations(cfg.integrations);
+    setFeaturedPlan(cfg.featuredPlan);
+    setExercises(ex.exercises);
+    setVideos(content.videos);
+    setFavoriteVideoIds(content.favoriteIds);
+  }, []);
+
+  const refreshUserData = useCallback(async () => {
+    try {
+      const [p, w, prog, content] = await Promise.all([
+        api<{ plans: WorkoutPlan[] }>('/api/plans'),
+        api<{ sessions: WorkoutSession[]; personalRecords: PersonalRecord[] }>('/api/workouts'),
+        api<{ measurements: BodyMeasurement[] }>('/api/progress'),
+        api<{ videos: ContentVideo[]; favoriteIds: string[] }>('/api/content'),
+      ]);
+      setPlans(p.plans);
+      setSessions(w.sessions);
+      setPersonalRecords(w.personalRecords);
+      setMeasurements(prog.measurements);
+      setVideos(content.videos);
+      setFavoriteVideoIds(content.favoriteIds);
+    } catch (err) {
+      notify(errorMessage(err, 'Some of your data could not be loaded.'), 'error');
+    }
+  }, [notify]);
+
+  const refreshUser = useCallback(async () => {
+    try {
+      const me = await api<{ user: User | null }>('/api/auth/me');
+      setUser(me.user);
+      return me.user;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const clearAccount = useCallback(() => {
+    setUserToken(null);
+    setAdminToken(null);
+    setUser(null);
+    setPlans([]);
+    setSessions([]);
+    setPersonalRecords([]);
+    setMeasurements([]);
+    setActivePlan(null);
+    setFavoriteVideoIds([]);
+  }, []);
+
+  const signOut = useCallback(async () => {
+    try {
+      await api('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // the token is dropped locally either way
+    }
+    await saveToken(null);
+    clearAccount();
+    try {
+      await refreshPublic();
+    } catch {
+      // ignore
+    }
+  }, [clearAccount, refreshPublic]);
+
+  const signIn = useCallback(
+    async (token: string, u: User) => {
+      await saveToken(token);
+      setUserToken(token);
+      setUser(u);
+      await refreshUserData();
+    },
+    [refreshUserData],
+  );
+
+  // A rejected token (expired, revoked, password changed elsewhere) signs the person out cleanly.
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      void saveToken(null);
+      clearAccount();
+      notify('Your session has ended. Please sign in again.', 'info');
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [clearAccount, notify]);
+
+  const bootRan = useRef(0);
+  useEffect(() => {
+    if (bootRan.current === bootNonce + 1) return;
+    bootRan.current = bootNonce + 1;
+    let cancelled = false;
+    (async () => {
+      setBoot('loading');
+      const savedTheme = await loadPref('theme');
+      if (!cancelled && savedTheme === 'light') setTheme('light');
+      try {
+        const token = await loadToken();
+        if (token) setUserToken(token);
+        await refreshPublic();
+        if (token) {
+          try {
+            const me = await api<{ user: User | null }>('/api/auth/me');
+            if (me.user) {
+              if (!cancelled) setUser(me.user);
+              await refreshUserData();
+            } else {
+              await saveToken(null);
+              setUserToken(null);
+            }
+          } catch (err) {
+            if (err instanceof ApiError && err.network) throw err;
+            await saveToken(null);
+            setUserToken(null);
+          }
+        }
+        if (!cancelled) setBoot('ready');
+      } catch {
+        if (!cancelled) setBoot('offline');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [bootNonce, refreshPublic, refreshUserData]);
+
+  const retryBoot = useCallback(() => setBootNonce((n) => n + 1), []);
+
+  const value = useMemo<AppContextValue>(
+    () => ({
+      boot,
+      retryBoot,
+      theme,
+      toggleTheme,
+      user,
+      setUser,
+      signIn,
+      signOut,
+      exercises,
+      plans,
+      setPlans,
+      sessions,
+      setSessions,
+      personalRecords,
+      setPersonalRecords,
+      measurements,
+      setMeasurements,
+      videos,
+      setVideos,
+      favoriteVideoIds,
+      setFavoriteVideoIds,
+      pricing,
+      integrations,
+      featuredPlan,
+      activePlan,
+      setActivePlan,
+      toasts,
+      notify,
+      refreshPublic,
+      refreshUserData,
+      refreshUser,
+    }),
+    [
+      boot, retryBoot, theme, toggleTheme, user, signIn, signOut, exercises, plans, sessions, personalRecords,
+      measurements, videos, favoriteVideoIds, pricing, integrations, featuredPlan, activePlan, toasts, notify,
+      refreshPublic, refreshUserData, refreshUser,
+    ],
+  );
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+};
+
+export function useApp(): AppContextValue {
+  const v = useContext(Ctx);
+  if (!v) throw new Error('useApp must be used inside AppProvider');
+  return v;
+}

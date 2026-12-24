@@ -1,0 +1,146 @@
+import React, { useMemo, useState } from 'react';
+import { FlatList, View } from 'react-native';
+import { router } from 'expo-router';
+import { useApp } from '@/state/AppContext';
+import { useTheme } from '@/theme';
+import { Card, Chip, ChipRow, Field, Icon, Screen, Text, Button, Row } from '@/components/ui';
+import type { MuscleGroup } from '@shared/types/repwise';
+
+const MUSCLE_GROUPS: Array<'All' | MuscleGroup> = [
+  'All', 'Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Abs & Core',
+  'Quadriceps', 'Hamstrings', 'Glutes', 'Calves', 'Full Body',
+];
+const DIFFICULTIES = [['All', 'All Difficulties'], ['Beginner', 'Beginner'], ['Intermediate', 'Intermediate'], ['Advanced', 'Advanced']];
+const LOCATIONS = [['All', 'Gym & Home'], ['Gym', 'Gym Only'], ['Home', 'Home Friendly']];
+const TYPES = [['All', 'Compound & Isolation'], ['Compound', 'Compound'], ['Isolation', 'Isolation']];
+
+const FilterRow: React.FC<{ label: string; options: string[][]; value: string; onChange: (v: string) => void }> = ({ label, options, value, onChange }) => (
+  <View style={{ gap: 6 }}>
+    <Text v="label" tone="muted">{label}</Text>
+    <ChipRow>
+      {options.map(([v, l]) => (
+        <Chip key={v} label={l} selected={value === v} onPress={() => onChange(v)} />
+      ))}
+    </ChipRow>
+  </View>
+);
+
+export default function LibraryScreen() {
+  const t = useTheme();
+  const { exercises } = useApp();
+  const [search, setSearch] = useState('');
+  const [muscle, setMuscle] = useState<string>('All');
+  const [difficulty, setDifficulty] = useState('All');
+  const [location, setLocation] = useState('All');
+  const [type, setType] = useState('All');
+  const [equipment, setEquipment] = useState('All');
+  const [showFilters, setShowFilters] = useState(false);
+
+  const equipmentOptions = useMemo(() => {
+    const set = new Set<string>(['All']);
+    for (const ex of exercises) set.add(ex.equipment.split('&')[0].trim());
+    return Array.from(set).map((e) => [e, e]);
+  }, [exercises]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return exercises.filter((ex) => {
+      if (muscle !== 'All' && ex.muscleGroup !== muscle) return false;
+      if (difficulty !== 'All' && ex.difficulty !== difficulty) return false;
+      if (location !== 'All' && ex.location !== location && ex.location !== 'Both') return false;
+      if (type !== 'All' && ex.exerciseType !== type) return false;
+      if (equipment !== 'All' && !ex.equipment.toLowerCase().includes(equipment.toLowerCase())) return false;
+      if (q) return ex.name.toLowerCase().includes(q) || ex.muscleGroup.toLowerCase().includes(q) || ex.equipment.toLowerCase().includes(q);
+      return true;
+    });
+  }, [exercises, muscle, difficulty, location, type, equipment, search]);
+
+  const reset = () => {
+    setSearch(''); setMuscle('All'); setDifficulty('All'); setLocation('All'); setType('All'); setEquipment('All');
+  };
+  const activeFilters = [difficulty, location, type, equipment].filter((v) => v !== 'All').length;
+
+  const header = (
+    <View style={{ gap: 14, paddingBottom: 12 }}>
+      <View>
+        <Text v="small" tone="muted">Visual Form Database · {exercises.length} Exercises</Text>
+        <Text v="display">Exercise Library</Text>
+      </View>
+      <Field
+        value={search}
+        onChangeText={setSearch}
+        placeholder="Search exercises, equipment, or muscles..."
+        accessibilityLabel="Search exercises"
+        returnKeyType="search"
+        autoCorrect={false}
+        right={search ? <Button title="Clear" variant="ghost" small onPress={() => setSearch('')} /> : undefined}
+      />
+      <ChipRow>
+        {MUSCLE_GROUPS.map((m) => (
+          <Chip key={m} label={m} selected={muscle === m} onPress={() => setMuscle(m)} />
+        ))}
+      </ChipRow>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Chip
+          label={showFilters ? 'Hide filters' : activeFilters ? `More filters (${activeFilters})` : 'More filters'}
+          icon="options-outline"
+          selected={activeFilters > 0}
+          onPress={() => setShowFilters((s) => !s)}
+        />
+        <Text v="mono" tone="muted" style={{ fontSize: 12 }}>{filtered.length} results</Text>
+      </Row>
+      {showFilters && (
+        <Card style={{ gap: 14 }}>
+          <FilterRow label="Difficulty" options={DIFFICULTIES} value={difficulty} onChange={setDifficulty} />
+          <FilterRow label="Location" options={LOCATIONS} value={location} onChange={setLocation} />
+          <FilterRow label="Type" options={TYPES} value={type} onChange={setType} />
+          <FilterRow label="Equipment" options={equipmentOptions} value={equipment} onChange={setEquipment} />
+        </Card>
+      )}
+    </View>
+  );
+
+  return (
+    <Screen scroll={false} contentStyle={{ padding: 0, gap: 0 }}>
+      <FlatList
+        data={filtered}
+        keyExtractor={(ex) => ex.id}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+        ListHeaderComponent={header}
+        initialNumToRender={10}
+        ListEmptyComponent={
+          <Card style={{ alignItems: 'center', padding: 28 }}>
+            <Text v="heading">{exercises.length === 0 ? 'No exercises loaded' : 'No matching exercises'}</Text>
+            <Text v="small" tone="muted" style={{ textAlign: 'center' }}>
+              {exercises.length === 0
+                ? 'The exercise library could not be loaded. Check your connection and pull to retry from Home.'
+                : 'Try clearing one of your muscle, equipment, or difficulty filters.'}
+            </Text>
+            {exercises.length > 0 && <Button title="Reset Filters" small onPress={reset} />}
+          </Card>
+        }
+        renderItem={({ item: ex }) => (
+          <Card onPress={() => router.push(`/exercise/${ex.id}`)} style={{ gap: 8 }}>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Text v="small" tone="muted">{ex.muscleGroup} · {ex.exerciseType}</Text>
+              {ex.isPro && <Text v="caption" tone="accent">Pro</Text>}
+            </Row>
+            <Text v="title">{ex.name}</Text>
+            <Text v="small" tone="muted">{ex.equipment} · {ex.difficulty} · {ex.location}</Text>
+            <View style={{ height: 1, backgroundColor: t.border, marginTop: 4 }} />
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Text v="mono" tone="muted" style={{ fontSize: 12 }}>{ex.recommendedSets} sets × {ex.recommendedReps}</Text>
+              <Row style={{ gap: 4 }}>
+                <Text v="caption" tone="accent">Inspect Form</Text>
+                <Icon name="arrow-forward" size={14} color={t.accentText} />
+              </Row>
+            </Row>
+          </Card>
+        )}
+      />
+    </Screen>
+  );
+}

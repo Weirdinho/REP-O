@@ -1,0 +1,106 @@
+/**
+ * HTTP client for the REPWISE server (the same one the website uses).
+ * Sends the sign-in token as a Bearer header, which the server accepts in place of the website's cookie.
+ */
+import { API_URL } from './config';
+
+let userToken: string | null = null;
+let adminToken: string | null = null; // admin passcode sessions are kept in memory only
+let onUnauthorized: (() => void) | null = null;
+
+export function setUserToken(token: string | null): void {
+  userToken = token;
+}
+export function setAdminToken(token: string | null): void {
+  adminToken = token;
+}
+export function getAdminToken(): string | null {
+  return adminToken;
+}
+/** Called when the server says the saved sign-in is no longer valid (expired, revoked, password changed). */
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  onUnauthorized = handler;
+}
+
+export class ApiError extends Error {
+  status: number;
+  data: Record<string, unknown>;
+  /** True when the server could not be reached at all (offline, DNS, timeout). */
+  network: boolean;
+  constructor(message: string, status = 0, data: Record<string, unknown> = {}, network = false) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.data = data;
+    this.network = network;
+  }
+}
+
+export interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  /** Use the admin session token instead of the user's. */
+  admin?: boolean;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}
+
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { method = options.body !== undefined ? 'POST' : 'GET', body, admin, timeoutMs = 25_000 } = options;
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'X-Requested-With': 'REPWISE-App',
+  };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const token = admin ? adminToken : userToken;
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  options.signal?.addEventListener('abort', () => controller.abort());
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    const timedOut = (err as Error)?.name === 'AbortError';
+    throw new ApiError(
+      timedOut
+        ? 'The server took too long to respond. Please try again.'
+        : 'Could not reach REPWISE. Check your internet connection and try again.',
+      0,
+      {},
+      true,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const raw = await res.text();
+  let json: Record<string, unknown> = {};
+  if (raw) {
+    try {
+      json = JSON.parse(raw) as Record<string, unknown>;
+    } catch {
+      json = { error: raw.slice(0, 200) };
+    }
+  }
+
+  if (!res.ok) {
+    if (res.status === 401 && !admin && userToken && !path.startsWith('/api/auth/login')) {
+      onUnauthorized?.();
+    }
+    throw new ApiError(String(json.error || `Request failed (${res.status}).`), res.status, json);
+  }
+  return json as T;
+}
+
+/** Friendly text for any thrown value. */
+export function errorMessage(err: unknown, fallback = 'Something went wrong. Please try again.'): string {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
