@@ -35,7 +35,10 @@ export const StickFigure: React.FC<{
     }
     const cycle = 3600 / speed;
     const tick = (now: number) => {
-      if (last.current !== null) setProgress((p) => (p + (now - last.current!) / cycle) % 1);
+      if (last.current !== null) {
+        const dt = now - last.current;
+        setProgress((p) => (p + dt / cycle) % 1);
+      }
       last.current = now;
       raf.current = requestAnimationFrame(tick);
     };
