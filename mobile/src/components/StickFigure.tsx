@@ -24,29 +24,25 @@ export const StickFigure: React.FC<{
   const [playing, setPlaying] = useState(autoPlay);
   const [speed, setSpeed] = useState(1);
   const [progress, setProgress] = useState(0);
-  const raf = useRef<number | null>(null);
-  const last = useRef<number | null>(null);
+  const progressRef = useRef(0);
 
   useEffect(() => setPlaying(autoPlay), [autoPlay, exercise.id]);
   useEffect(() => {
-    if (typeof externalProgress === 'number' || !playing) {
-      last.current = null;
-      return;
-    }
+    progressRef.current = progress;
+  }, [progress]);
+  useEffect(() => {
+    if (typeof externalProgress === 'number' || !playing) return;
+    // Wall-clock based (Date.now) so it does not depend on requestAnimationFrame timestamps.
     const cycle = 3600 / speed;
-    const tick = (now: number) => {
-      if (last.current !== null) {
-        const dt = now - last.current;
-        setProgress((p) => (p + dt / cycle) % 1);
-      }
-      last.current = now;
-      raf.current = requestAnimationFrame(tick);
-    };
-    raf.current = requestAnimationFrame(tick);
-    return () => {
-      if (raf.current) cancelAnimationFrame(raf.current);
-      last.current = null;
-    };
+    let lastTs = Date.now();
+    const id = setInterval(() => {
+      const now = Date.now();
+      const next = (progressRef.current + (now - lastTs) / cycle) % 1;
+      lastTs = now;
+      progressRef.current = next;
+      setProgress(next);
+    }, 33);
+    return () => clearInterval(id);
   }, [playing, speed, externalProgress]);
 
   const p = typeof externalProgress === 'number' ? externalProgress : progress;
