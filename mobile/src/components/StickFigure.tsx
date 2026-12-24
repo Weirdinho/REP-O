@@ -11,7 +11,7 @@ import { tap } from './ui';
 const LIME = '#B7F36B';
 const INK = '#F4F6F2';
 
-const Stage = React.memo(function Stage({ exercise, pose, vertical }: { exercise: Exercise; pose: StickPose; vertical: boolean }) {
+const Stage = React.memo(function Stage({ exercise, pose, vertical, frame }: { exercise: Exercise; pose: StickPose; vertical: boolean; frame: number }) {
   const hl = new Set(exercise.highlightZones);
   const gid = `glow-${exercise.id}`;
   const mid = { x: (pose.neck.x + pose.hip.x) / 2, y: (pose.neck.y + pose.hip.y) / 2 };
@@ -65,7 +65,7 @@ const Stage = React.memo(function Stage({ exercise, pose, vertical }: { exercise
   };
   const seg = (a: { x: number; y: number }, b: { x: number; y: number }, k: string) => <Line key={k} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
   return (
-        <Svg width="100%" height="100%" viewBox={vertical ? '0 -40 240 320' : '0 0 240 240'}>
+        <Svg key={frame} width="100%" height="100%" viewBox={vertical ? '0 -40 240 320' : '0 0 240 240'}>
           <Defs>
             <RadialGradient id={gid} cx="50%" cy="50%" r="50%">
               <Stop offset="0%" stopColor={LIME} stopOpacity={0.32} />
@@ -162,7 +162,7 @@ export const StickFigure: React.FC<{
         <RNText style={{ color: LIME, fontFamily: fonts.mono, fontSize: 11.5 }}>{pose.phase} · {Math.round(p * 100)}%</RNText>
       </View>
       <View style={{ aspectRatio: vertical ? 9 / 16 : 1, width: '100%', maxHeight, alignSelf: 'center' }}>
-        <Stage exercise={exercise} pose={pose} vertical={vertical} />
+        <Stage exercise={exercise} pose={pose} vertical={vertical} frame={Math.floor(p * 60)} />
         {overlayText ? (
           <View style={{ position: 'absolute', top: 14, left: 14, right: 14, alignItems: 'center' }}>
             <RNText style={{ backgroundColor: LIME, color: '#0B0D0C', fontFamily: fonts.displayBold, fontSize: 12, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 8, overflow: 'hidden' }}>{overlayText}</RNText>
