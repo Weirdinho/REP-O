@@ -11,48 +11,11 @@ import { tap } from './ui';
 const LIME = '#B7F36B';
 const INK = '#F4F6F2';
 
-export const StickFigure: React.FC<{
-  exercise: Exercise;
-  aspect?: 'square' | 'vertical';
-  controls?: boolean;
-  autoPlay?: boolean;
-  externalProgress?: number;
-  overlayText?: string;
-  captionText?: string;
-  maxHeight?: number;
-}> = ({ exercise, aspect = 'square', controls = true, autoPlay = true, externalProgress, overlayText, captionText, maxHeight }) => {
-  const [playing, setPlaying] = useState(autoPlay);
-  const [speed, setSpeed] = useState(1);
-  const [progress, setProgress] = useState(0);
-  const progressRef = useRef(0);
-
-  useEffect(() => setPlaying(autoPlay), [autoPlay, exercise.id]);
-  useEffect(() => {
-    progressRef.current = progress;
-  }, [progress]);
-  useEffect(() => {
-    if (typeof externalProgress === 'number' || !playing) return;
-    // Wall-clock based (Date.now) so it does not depend on requestAnimationFrame timestamps.
-    const cycle = 3600 / speed;
-    let lastTs = Date.now();
-    const id = setInterval(() => {
-      const now = Date.now();
-      const next = (progressRef.current + (now - lastTs) / cycle) % 1;
-      lastTs = now;
-      progressRef.current = next;
-      setProgress(next);
-    }, 33);
-    return () => clearInterval(id);
-  }, [playing, speed, externalProgress]);
-
-  const p = typeof externalProgress === 'number' ? externalProgress : progress;
-  const pose: StickPose = interpolatePose(exercise.poses, p);
+const Stage = React.memo(function Stage({ exercise, pose, vertical }: { exercise: Exercise; pose: StickPose; vertical: boolean }) {
   const hl = new Set(exercise.highlightZones);
-  const vertical = aspect === 'vertical';
   const gid = `glow-${exercise.id}`;
   const mid = { x: (pose.neck.x + pose.hip.x) / 2, y: (pose.neck.y + pose.hip.y) / 2 };
   const glow = (cx: number, cy: number, r: number, k: string | number) => <Circle key={k} cx={cx} cy={cy} r={r} fill={`url(#${gid})`} />;
-
   const equipment = () => {
     const eq = pose.equipment;
     if (!eq || eq === 'none') return null;
@@ -100,16 +63,8 @@ export const StickFigure: React.FC<{
     if (eq === 'mat') return <Line x1={36} y1={212} x2={214} y2={212} stroke={LIME} strokeOpacity={0.4} strokeWidth={4} strokeLinecap="round" />;
     return null;
   };
-
   const seg = (a: { x: number; y: number }, b: { x: number; y: number }, k: string) => <Line key={k} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
-
   return (
-    <View style={{ borderRadius: 16, overflow: 'hidden', backgroundColor: '#101311', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)' }}>
-        <RNText numberOfLines={1} style={{ color: INK, fontFamily: fonts.bodySemi, fontSize: 12, flex: 1 }}>{pose.label}</RNText>
-        <RNText style={{ color: LIME, fontFamily: fonts.mono, fontSize: 11.5 }}>{pose.phase} · {Math.round(p * 100)}%</RNText>
-      </View>
-      <View style={{ aspectRatio: vertical ? 9 / 16 : 1, width: '100%', maxHeight, alignSelf: 'center' }}>
         <Svg width="100%" height="100%" viewBox={vertical ? '0 -40 240 320' : '0 0 240 240'}>
           <Defs>
             <RadialGradient id={gid} cx="50%" cy="50%" r="50%">
@@ -150,6 +105,55 @@ export const StickFigure: React.FC<{
             <Circle key={i} cx={pt.x} cy={pt.y} r={3.4} fill={LIME} />
           ))}
         </Svg>
+  );
+});
+
+export const StickFigure: React.FC<{
+  exercise: Exercise;
+  aspect?: 'square' | 'vertical';
+  controls?: boolean;
+  autoPlay?: boolean;
+  externalProgress?: number;
+  overlayText?: string;
+  captionText?: string;
+  maxHeight?: number;
+}> = ({ exercise, aspect = 'square', controls = true, autoPlay = true, externalProgress, overlayText, captionText, maxHeight }) => {
+  const [playing, setPlaying] = useState(autoPlay);
+  const [speed, setSpeed] = useState(1);
+  const [progress, setProgress] = useState(0);
+  const progressRef = useRef(0);
+
+  useEffect(() => setPlaying(autoPlay), [autoPlay, exercise.id]);
+  useEffect(() => {
+    progressRef.current = progress;
+  }, [progress]);
+  useEffect(() => {
+    if (typeof externalProgress === 'number' || !playing) return;
+    // Wall-clock based (Date.now) so it does not depend on requestAnimationFrame timestamps.
+    const cycle = 3600 / speed;
+    let lastTs = Date.now();
+    const id = setInterval(() => {
+      const now = Date.now();
+      const next = (progressRef.current + (now - lastTs) / cycle) % 1;
+      lastTs = now;
+      progressRef.current = next;
+      setProgress(next);
+    }, 50);
+    return () => clearInterval(id);
+  }, [playing, speed, externalProgress]);
+
+  const p = typeof externalProgress === 'number' ? externalProgress : progress;
+  const pose: StickPose = interpolatePose(exercise.poses, p);
+  const vertical = aspect === 'vertical';
+
+  return (
+    <View style={{ borderRadius: 16, overflow: 'hidden', backgroundColor: '#101311', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)' }}>
+        <RNText numberOfLines={1} style={{ color: INK, fontFamily: fonts.bodySemi, fontSize: 12, flex: 1 }}>{pose.label}</RNText>
+        <RNText style={{ color: LIME, fontFamily: fonts.mono, fontSize: 11.5 }}>{pose.phase} · {Math.round(p * 100)}%</RNText>
+      </View>
+      <View style={{ aspectRatio: vertical ? 9 / 16 : 1, width: '100%', maxHeight, alignSelf: 'center' }}>
+        <Stage exercise={exercise} pose={pose} vertical={vertical} />
         {overlayText ? (
           <View style={{ position: 'absolute', top: 14, left: 14, right: 14, alignItems: 'center' }}>
             <RNText style={{ backgroundColor: LIME, color: '#0B0D0C', fontFamily: fonts.displayBold, fontSize: 12, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 8, overflow: 'hidden' }}>{overlayText}</RNText>

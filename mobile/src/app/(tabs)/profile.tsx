@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
@@ -58,6 +59,10 @@ export default function ProfileScreen() {
         />
         <ListRow icon="log-out-outline" title="Sign Out" destructive onPress={() => setConfirmOut(true)} />
       </Card>
+
+      <Text v="caption" tone="muted" style={{ textAlign: 'center' }}>
+        REPWISE {Constants.expoConfig?.version ?? '1.0.0'} · build anim-3
+      </Text>
 
       <ConfirmSheet
         visible={confirmOut}
