@@ -1,6 +1,6 @@
 /** Native port of the website's StickFigurePlayer: same poses, same interpolation, rendered with react-native-svg. */
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, Text as RNText, View } from 'react-native';
+import { Animated, Easing, Pressable, Text as RNText, View } from 'react-native';
 import Svg, { Circle, Defs, G, Line, Marker, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { interpolatePose } from '@shared/utils/fitnessMath';
@@ -122,25 +122,34 @@ export const StickFigure: React.FC<{
   const [speed, setSpeed] = useState(1);
   const [progress, setProgress] = useState(0);
   const progressRef = useRef(0);
+  const [runId, setRunId] = useState(0);
+  const anim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => setPlaying(autoPlay), [autoPlay, exercise.id]);
   useEffect(() => {
-    progressRef.current = progress;
-  }, [progress]);
-  useEffect(() => {
     if (typeof externalProgress === 'number' || !playing) return;
-    // Wall-clock based (Date.now) so it does not depend on requestAnimationFrame timestamps.
+    // React Native's Animated timing loop drives a 0..1 value; each change updates the figure.
     const cycle = 3600 / speed;
-    let lastTs = Date.now();
-    const id = setInterval(() => {
-      const now = Date.now();
-      const next = (progressRef.current + (now - lastTs) / cycle) % 1;
-      lastTs = now;
-      progressRef.current = next;
-      setProgress(next);
-    }, 50);
-    return () => clearInterval(id);
-  }, [playing, speed, externalProgress]);
+    let stopped = false;
+    const id = anim.addListener(({ value }) => {
+      progressRef.current = value % 1;
+      setProgress(value % 1);
+    });
+    const run = (from: number) => {
+      anim.setValue(from);
+      Animated.timing(anim, { toValue: 1, duration: Math.max(50, (1 - from) * cycle), easing: Easing.linear, useNativeDriver: false }).start(
+        ({ finished }) => {
+          if (finished && !stopped) run(0);
+        },
+      );
+    };
+    run(progressRef.current);
+    return () => {
+      stopped = true;
+      anim.stopAnimation();
+      anim.removeListener(id);
+    };
+  }, [playing, speed, externalProgress, anim, runId]);
 
   const p = typeof externalProgress === 'number' ? externalProgress : progress;
   const pose: StickPose = interpolatePose(exercise.poses, p);
@@ -174,7 +183,7 @@ export const StickFigure: React.FC<{
                 <Ionicons name={playing ? 'pause' : 'play'} size={14} color="#0B0D0C" />
                 <RNText style={{ color: '#0B0D0C', fontFamily: fonts.bodyBold, fontSize: 12.5 }}>{playing ? 'Pause' : 'Play'}</RNText>
               </Pressable>
-              <Pressable onPress={() => { tap(); setProgress(0); setPlaying(true); }} accessibilityRole="button" accessibilityLabel="Replay animation"
+              <Pressable onPress={() => { tap(); progressRef.current = 0; setProgress(0); setPlaying(true); setRunId((n) => n + 1); }} accessibilityRole="button" accessibilityLabel="Replay animation"
                 style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }}>
                 <Ionicons name="refresh" size={14} color={INK} />
                 <RNText style={{ color: INK, fontFamily: fonts.bodySemi, fontSize: 12.5 }}>Replay</RNText>
@@ -188,7 +197,7 @@ export const StickFigure: React.FC<{
               ))}
             </View>
           </View>
-          <Scrubber value={p} onChange={(v) => { setPlaying(false); setProgress(v); }} />
+          <Scrubber value={p} onChange={(v) => { setPlaying(false); progressRef.current = v; setProgress(v); }} />
         </View>
       )}
     </View>
