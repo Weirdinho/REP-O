@@ -63,6 +63,8 @@ export interface StickPose {
   propAnchorA?: Point2D;
   propAnchorB?: Point2D;
   motionArrow?: { from: Point2D; to: Point2D };
+  /** Static scenery drawn behind the figure (benches, boxes, supports): thick rounded line segments. */
+  scenery?: Array<{ from: Point2D; to: Point2D; width: number }>;
 }
 
 export interface Exercise {
@@ -85,7 +87,10 @@ export interface Exercise {
   recommendedReps: string;
   recommendedRestSec: number;
   relatedIds: string[];
+  /** Front view (facing the viewer). */
   poses: StickPose[];
+  /** Side view. When absent the Front/Side toggle is hidden. */
+  sidePoses?: StickPose[];
   highlightZones: Array<'chest' | 'back' | 'shoulders' | 'arms' | 'core' | 'quads' | 'hamstrings' | 'glutes' | 'calves'>;
 }
 

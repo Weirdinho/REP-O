@@ -71,6 +71,7 @@ export function interpolatePose(poses: StickPose[], normalizedTime: number): Sti
         ? lerpPoint(from.propAnchorB, to.propAnchorB, t)
         : from.propAnchorB ?? to.propAnchorB,
     motionArrow: from.motionArrow ?? to.motionArrow,
+    scenery: from.scenery ?? to.scenery,
   };
 }
 

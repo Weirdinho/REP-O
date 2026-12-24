@@ -21,6 +21,15 @@ const Stage = React.memo(function Stage({ exercise, pose, vertical, frame }: { e
     if (!eq || eq === 'none') return null;
     if (eq === 'barbell' && pose.propAnchorA && pose.propAnchorB) {
       const a = pose.propAnchorA, b = pose.propAnchorB;
+      if (Math.hypot(a.x - b.x, a.y - b.y) < 8) {
+        // Side view: the bar points at the viewer, so only the plate shows.
+        return (
+          <G>
+            <Circle cx={(a.x + b.x) / 2} cy={(a.y + b.y) / 2} r={13} fill="#1D221F" stroke={LIME} strokeWidth={3} />
+            <Circle cx={(a.x + b.x) / 2} cy={(a.y + b.y) / 2} r={3} fill="#929B94" />
+          </G>
+        );
+      }
       return (
         <G>
           <Line x1={a.x - 16} y1={a.y} x2={b.x + 16} y2={b.y} stroke="#929B94" strokeWidth={3.5} strokeLinecap="round" />
@@ -84,6 +93,9 @@ const Stage = React.memo(function Stage({ exercise, pose, vertical, frame }: { e
           {hl.has('shoulders') && [glow(pose.shoulderL.x, pose.shoulderL.y, 14, 'sl'), glow(pose.shoulderR.x, pose.shoulderR.y, 14, 'sr')]}
           {hl.has('arms') && [glow(pose.elbowL.x, pose.elbowL.y, 14, 'al'), glow(pose.elbowR.x, pose.elbowR.y, 14, 'ar')]}
           {hl.has('calves') && [glow((pose.kneeL.x + pose.ankleL.x) / 2, (pose.kneeL.y + pose.ankleL.y) / 2, 14, 'kl'), glow((pose.kneeR.x + pose.ankleR.x) / 2, (pose.kneeR.y + pose.ankleR.y) / 2, 14, 'kr')]}
+          {pose.scenery?.map((sc, i) => (
+            <Line key={`sc-${i}`} x1={sc.from.x} y1={sc.from.y} x2={sc.to.x} y2={sc.to.y} stroke="#2A312D" strokeWidth={sc.width} strokeLinecap="round" />
+          ))}
           {equipment()}
           {pose.motionArrow && (
             <Line x1={pose.motionArrow.from.x} y1={pose.motionArrow.from.y} x2={pose.motionArrow.to.x} y2={pose.motionArrow.to.y} stroke={LIME} strokeWidth={2} strokeDasharray="4 4" strokeOpacity={0.85} markerEnd="url(#arrow)" />
@@ -120,7 +132,11 @@ export const StickFigure: React.FC<{
 }> = ({ exercise, aspect = 'square', controls = true, autoPlay = true, externalProgress, overlayText, captionText, maxHeight }) => {
   const [playing, setPlaying] = useState(autoPlay);
   const [speed, setSpeed] = useState(1);
+  const [view, setView] = useState<'front' | 'side'>('front');
   const [progress, setProgress] = useState(0);
+  const hasSideView = !!exercise.sidePoses && exercise.sidePoses.length > 0;
+  useEffect(() => setView('front'), [exercise.id]);
+  const activePoses = view === 'side' && hasSideView ? exercise.sidePoses! : exercise.poses;
   const progressRef = useRef(0);
   const [runId, setRunId] = useState(0);
   const anim = useRef(new Animated.Value(0)).current;
@@ -152,7 +168,7 @@ export const StickFigure: React.FC<{
   }, [playing, speed, externalProgress, anim, runId]);
 
   const p = typeof externalProgress === 'number' ? externalProgress : progress;
-  const pose: StickPose = interpolatePose(exercise.poses, p);
+  const pose: StickPose = interpolatePose(activePoses, p);
   const vertical = aspect === 'vertical';
 
   return (
@@ -161,6 +177,16 @@ export const StickFigure: React.FC<{
         <RNText numberOfLines={1} style={{ color: INK, fontFamily: fonts.bodySemi, fontSize: 12, flex: 1 }}>{pose.label}</RNText>
         <RNText style={{ color: LIME, fontFamily: fonts.mono, fontSize: 11.5 }}>{pose.phase} · {Math.round(p * 100)}%</RNText>
       </View>
+      {controls && hasSideView && (
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, paddingVertical: 8, backgroundColor: '#151917', borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)' }}>
+          {(['front', 'side'] as const).map((v) => (
+            <Pressable key={v} onPress={() => { tap(); setView(v); }} accessibilityRole="button" accessibilityState={{ selected: view === v }}
+              style={{ minHeight: 34, paddingHorizontal: 18, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: view === v ? LIME : 'transparent' }}>
+              <RNText style={{ color: view === v ? '#0B0D0C' : '#929B94', fontFamily: fonts.bodyBold, fontSize: 12.5 }}>{v === 'front' ? 'Front view' : 'Side view'}</RNText>
+            </Pressable>
+          ))}
+        </View>
+      )}
       <View style={{ aspectRatio: vertical ? 9 / 16 : 1, width: '100%', maxHeight, alignSelf: 'center' }}>
         <Stage exercise={exercise} pose={pose} vertical={vertical} frame={Math.floor(p * 60)} />
         {overlayText ? (

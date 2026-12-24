@@ -64,12 +64,19 @@ export const StickFigurePlayer: React.FC<StickFigurePlayerProps> = ({
   const [playing, setPlaying] = useState(autoPlay);
   const [speed, setSpeed] = useState<number>(1);
   const [progress, setProgress] = useState(0);
+  const [view, setView] = useState<'front' | 'side'>('front');
   const rafRef = useRef<number | null>(null);
   const lastTimeRef = useRef<number | null>(null);
 
   useEffect(() => {
     setPlaying(autoPlay);
   }, [autoPlay, exercise.id]);
+
+  const hasSideView = !!exercise.sidePoses && exercise.sidePoses.length > 0;
+  useEffect(() => {
+    setView('front');
+  }, [exercise.id]);
+  const activePoses = view === 'side' && hasSideView ? exercise.sidePoses! : exercise.poses;
 
   useEffect(() => {
     if (typeof externalProgress === 'number') {
@@ -98,7 +105,7 @@ export const StickFigurePlayer: React.FC<StickFigurePlayerProps> = ({
   }, [playing, speed, externalProgress]);
 
   const effectiveProgress = typeof externalProgress === 'number' ? externalProgress : progress;
-  const pose: StickPose = interpolatePose(exercise.poses, effectiveProgress);
+  const pose: StickPose = interpolatePose(activePoses, effectiveProgress);
 
   const highlightSet = new Set(exercise.highlightZones);
   const isVertical = aspect === 'vertical';
@@ -108,6 +115,16 @@ export const StickFigurePlayer: React.FC<StickFigurePlayerProps> = ({
     if (!eq || eq === 'none') return null;
 
     if (eq === 'barbell' && pose.propAnchorA && pose.propAnchorB) {
+      if (Math.hypot(pose.propAnchorA.x - pose.propAnchorB.x, pose.propAnchorA.y - pose.propAnchorB.y) < 8) {
+        // Side view: the bar points at the viewer, so only the plate is visible.
+        const c = { x: (pose.propAnchorA.x + pose.propAnchorB.x) / 2, y: (pose.propAnchorA.y + pose.propAnchorB.y) / 2 };
+        return (
+          <g>
+            <circle cx={c.x} cy={c.y} r="13" fill="#1D221F" stroke="#B7F36B" strokeWidth="3" />
+            <circle cx={c.x} cy={c.y} r="3" fill="#929B94" />
+          </g>
+        );
+      }
       return (
         <g>
           <line
@@ -218,6 +235,24 @@ export const StickFigurePlayer: React.FC<StickFigurePlayerProps> = ({
         </span>
       </div>
 
+      {showControls && hasSideView && (
+        <div className="flex justify-center gap-1 border-b border-white/8 bg-[#151917] px-3 py-2" role="group" aria-label="Camera view">
+          {(['front', 'side'] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => setView(v)}
+              aria-pressed={view === v}
+              className={`min-h-[32px] rounded-md px-4 py-1 text-xs font-semibold capitalize transition ${
+                view === v ? 'bg-[#B7F36B] text-[#0B0D0C]' : 'text-[#929B94] hover:text-[#F4F6F2]'
+              }`}
+            >
+              {v} view
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Stage */}
       <div
         className={`relative flex items-center justify-center ${
@@ -278,6 +313,11 @@ export const StickFigurePlayer: React.FC<StickFigurePlayerProps> = ({
               <circle cx={(pose.kneeR.x + pose.ankleR.x) / 2} cy={(pose.kneeR.y + pose.ankleR.y) / 2} r="14" fill={`url(#glow-${exercise.id})`} />
             </>
           )}
+
+          {/* Scenery (benches, boxes) */}
+          {pose.scenery?.map((sc, i) => (
+            <line key={`sc-${i}`} x1={sc.from.x} y1={sc.from.y} x2={sc.to.x} y2={sc.to.y} stroke="#2A312D" strokeWidth={sc.width} strokeLinecap="round" />
+          ))}
 
           {/* Equipment */}
           {renderEquipment()}

@@ -24,6 +24,7 @@ const exerciseSchema = new mongoose.Schema(
     relatedIds: [{ type: String, ref: 'Exercise' }],
     /** Stick-figure keyframes (nested geometry, stored as authored). */
     poses: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    sidePoses: { type: [mongoose.Schema.Types.Mixed], default: [] },
     highlightZones: [String],
     sortOrder: { type: Number, default: 0 },
   },
