@@ -76,6 +76,16 @@ export async function seedDatabase(): Promise<void> {
     }
   });
 
+  // Every exercise now has a Front view (poses) and a Side view (sidePoses). Existing databases get them once.
+  await once('exercise-views-v1', async () => {
+    for (const ex of SEED_EXERCISES) {
+      await ExerciseModel.updateOne(
+        { name: ex.name },
+        { $set: { poses: ex.poses, sidePoses: ex.sidePoses ?? [] } },
+      ).collation({ locale: 'en', strength: 2 });
+    }
+  });
+
   await once('templates', () =>
     WorkoutPlanModel.bulkWrite(
       upsertNew(
