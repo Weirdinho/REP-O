@@ -12,6 +12,24 @@ export type MuscleGroup =
   | 'Calves'
   | 'Full Body';
 
+/** Fine-grained muscles used by the anatomy highlighting system. */
+export type MuscleId =
+  | 'chest'
+  | 'shoulders'
+  | 'traps'
+  | 'lats'
+  | 'upper_back'
+  | 'lower_back'
+  | 'biceps'
+  | 'triceps'
+  | 'forearms'
+  | 'abs'
+  | 'obliques'
+  | 'glutes'
+  | 'quads'
+  | 'hamstrings'
+  | 'calves';
+
 export type FitnessExperience = 'Beginner' | 'Intermediate' | 'Advanced';
 export type FitnessGoal =
   | 'Muscle building'
@@ -91,6 +109,8 @@ export interface Exercise {
   poses: StickPose[];
   /** Side view. When absent the Front/Side toggle is hidden. */
   sidePoses?: StickPose[];
+  /** Muscles doing most of the work vs supporting muscles (drives the anatomy highlighting). */
+  muscles?: { primary: MuscleId[]; secondary: MuscleId[] };
   highlightZones: Array<'chest' | 'back' | 'shoulders' | 'arms' | 'core' | 'quads' | 'hamstrings' | 'glutes' | 'calves'>;
 }
 
@@ -210,6 +230,8 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   createdAt: string;
+  /** Set by the server when the reply used Pro-only nutrition data. */
+  nutrition?: boolean;
 }
 
 export interface AIConversation {

@@ -18,10 +18,11 @@ import {
   searchNutritionFoods,
   updateNutritionEntry,
 } from '../controllers/nutritionController.ts';
-import { requireUser } from '../middleware/auth.ts';
+import { requirePro, requireUser } from '../middleware/auth.ts';
 
 export const nutritionRouter = Router();
-nutritionRouter.use(requireUser);
+// Every nutrition endpoint is Pro-only and checked on the server.
+nutritionRouter.use(requireUser, requirePro('Food logging and calorie tracking'));
 
 nutritionRouter.get('/goals', getNutritionGoals);
 nutritionRouter.put('/goals', saveNutritionGoals);

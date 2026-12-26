@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, BookmarkPlus, CalendarDays, ChevronLeft, ChevronRight, Copy, Pencil, Pill, Plus, Utensils } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { apiRequest } from '../utils/api';
+import { apiRequest, PRO_REQUIRED_EVENT } from '../utils/api';
+import type { User } from '../types/repwise';
+import { NutritionLocked } from '../components/nutrition/NutritionLocked';
 import { groupByMeal, shiftDate, todayLocal } from '../utils/nutritionMath';
 import { MEAL_LABELS, MEAL_TYPES } from '../types/nutrition';
 import type { FoodEntry, MealType, NutritionDayLog } from '../types/nutrition';
@@ -233,8 +235,24 @@ const TodayTab: React.FC<{ onGoals: () => void }> = ({ onGoals }) => {
 };
 
 export const NutritionPage: React.FC = () => {
-  const { setConsumerTab } = useApp();
+  const { setConsumerTab, user, setUser } = useApp();
   const [tab, setTab] = useState<Tab>('today');
+  const [forceLocked, setForceLocked] = useState(false);
+
+  // Defensive: the plan may have expired mid-session. Any nutrition call answering 403 PRO_REQUIRED locks the page
+  // and refreshes the user so the rest of the app (nav badge, dashboard card) agrees.
+  useEffect(() => {
+    const onProRequired = () => {
+      setForceLocked(true);
+      apiRequest<{ user: User | null }>('/api/auth/me')
+        .then((me) => me.user && setUser(me.user))
+        .catch(() => undefined);
+    };
+    window.addEventListener(PRO_REQUIRED_EVENT, onProRequired);
+    return () => window.removeEventListener(PRO_REQUIRED_EVENT, onProRequired);
+  }, [setUser]);
+
+  if (user?.planTier !== 'pro' || forceLocked) return <NutritionLocked />;
 
   return (
     <div className="space-y-5">

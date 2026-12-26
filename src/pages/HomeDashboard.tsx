@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Bot, Calendar, Clock, Flame, Play, Trophy, Utensils } from 'lucide-react';
+import { ArrowRight, Bot, Calendar, Clock, Flame, Lock, Play, Trophy, Utensils } from 'lucide-react';
 import { apiRequest } from '../utils/api';
 import { todayLocal } from '../utils/nutritionMath';
 import type { NutritionDayLog } from '../types/nutrition';
@@ -8,6 +8,28 @@ import { ActivityBarChart, CompletionRing } from '../components/Charts';
 import { MEDIA_ASSETS } from '../data/mediaAssets';
 import { calculateWorkoutStreak } from '../utils/fitnessMath';
 import { avatarFor } from '../utils/avatar';
+
+const LockedNutritionCard: React.FC = () => {
+  const { setConsumerTab } = useApp();
+  return (
+    <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+      <Utensils className="h-5 w-5 text-[#929B94] shrink-0" />
+      <div className="min-w-[160px] flex-1">
+        <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Today's nutrition</p>
+        <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold">
+          <Lock className="h-3.5 w-3.5 text-[#929B94]" aria-hidden="true" /> Nutrition tracking is part of Pro
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={() => setConsumerTab('pricing')}
+        className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-black/12 dark:border-white/12 px-4 py-2 text-xs font-semibold hover:border-[#B7F36B] transition"
+      >
+        Upgrade to Pro <ArrowRight className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+};
 
 const TodaysNutritionCard: React.FC = () => {
   const { setConsumerTab } = useApp();
@@ -248,7 +270,7 @@ export const HomeDashboard: React.FC = () => {
         </div>
       </div>
 
-      <TodaysNutritionCard />
+      {user?.planTier === 'pro' ? <TodaysNutritionCard /> : <LockedNutritionCard />}
 
       {/* 3 Primary Metrics Row */}
       <div className="grid gap-4 sm:grid-cols-3">

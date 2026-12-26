@@ -404,9 +404,11 @@ export const logSavedMeal = route(async (req: AuthedRequest, res) => {
 
 // ---------- SUMMARY & INSIGHTS ----------
 export const getNutritionSummary = route(async (req: AuthedRequest, res) => {
-  const user = req.authUser!;
   const days = [7, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 7;
-  const end = validDate(req.query.end, true);
+  res.json(await buildNutritionSummary(req.authUser!, days, validDate(req.query.end, true)));
+});
+
+export async function buildNutritionSummary(user: { id: string }, days: number, end: string): Promise<NutritionSummary> {
   const start = shiftDate(end, -(days - 1));
 
   const [entryDocs, measurements, sessions, goals] = await Promise.all([
@@ -471,8 +473,8 @@ export const getNutritionSummary = route(async (req: AuthedRequest, res) => {
     workoutsInRange,
     insights: buildInsights({ goals, averages, weightChangeKg, workoutsInRange, rangeDays: days, weights: weights.length }),
   };
-  res.json(summary);
-});
+  return summary;
+}
 
 function buildInsights(a: {
   goals: NutritionGoals | null;
@@ -546,3 +548,43 @@ function buildInsights(a: {
 }
 
 void newId;
+
+/**
+ * Plain-text digest of a Pro member's nutrition data for the AI Coach. Only ever called after
+ * the caller has verified an active Pro plan. Returns null when there is nothing logged or set.
+ */
+export async function buildCoachNutritionContext(user: { id: string }): Promise<string | null> {
+  const end = today();
+  const [summary, todayLog, recent] = await Promise.all([
+    buildNutritionSummary(user, 7, end),
+    dayLog(user.id, end),
+    FoodEntryModel.find({ userId: user.id, date: { $gte: shiftDate(end, -13) } }).select('name'),
+  ]);
+  const { goals, averages: av } = summary;
+  if (!goals && av.loggedDays === 0) return null;
+  const counts = new Map<string, number>();
+  for (const e of recent) counts.set(e.name, (counts.get(e.name) ?? 0) + 1);
+  const topFoods = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([n]) => n);
+  const lines: string[] = [];
+  if (goals) {
+    lines.push(
+      `- Objective: ${goals.objective}; daily targets: ${goals.calorieTarget} kcal, protein ${goals.proteinG} g, carbs ${goals.carbsG} g, fat ${goals.fatG} g (estimated maintenance ${goals.tdee} kcal, body weight ${goals.weightKg} kg).`,
+    );
+  }
+  lines.push(
+    `- Today so far (${end}): ${todayLog.totals.kcal} kcal, protein ${todayLog.totals.proteinG} g, carbs ${todayLog.totals.carbsG} g, fat ${todayLog.totals.fatG} g across ${todayLog.entries.length} logged items.`,
+  );
+  if (av.loggedDays > 0) {
+    lines.push(
+      `- Last 7 days (${av.loggedDays} days logged) averages: ${av.kcal} kcal, protein ${av.proteinG} g, carbs ${av.carbsG} g, fat ${av.fatG} g per logged day.`,
+    );
+  }
+  lines.push(
+    `- Daily kcal last 7 days: ${summary.days.map((d) => `${d.date.slice(5)}:${d.entryCount ? d.kcal : '-'}`).join(', ')}.`,
+  );
+  if (summary.weightChangeKg !== null) lines.push(`- Weight change over the period: ${summary.weightChangeKg} kg.`);
+  lines.push(`- Workouts in the last 7 days: ${summary.workoutsInRange}.`);
+  if (topFoods.length) lines.push(`- Most-logged foods recently: ${topFoods.join(', ')}.`);
+  if (summary.insights.length) lines.push(`- System insights: ${summary.insights.map((i) => `${i.title} — ${i.body}`).join(' | ')}`);
+  return lines.join('\n');
+}

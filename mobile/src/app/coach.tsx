@@ -14,12 +14,17 @@ const SUGGESTED = [
   'What should I train today based on my recent workouts?',
   'How can I improve my training consistency on a busy week?',
 ];
+const NUTRITION_PROMPTS = [
+  'How is my protein intake supporting my training?',
+  'Am I eating enough on my heavy training days?',
+];
 
 export default function CoachScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { user, notify } = useApp();
   const [configured, setConfigured] = useState(true);
+  const [nutritionCap, setNutritionCap] = useState<boolean | null>(null);
   const [conversations, setConversations] = useState<AIConversation[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [input, setInput] = useState('');
@@ -36,8 +41,9 @@ export default function CoachScreen() {
     setLoading(true);
     setLoadError(null);
     try {
-      const res = await api<{ configured: boolean; conversations: AIConversation[] }>('/api/ai/conversations');
+      const res = await api<{ configured: boolean; conversations: AIConversation[]; capabilities?: { nutrition?: boolean } }>('/api/ai/conversations');
       setConfigured(res.configured);
+      if (typeof res.capabilities?.nutrition === 'boolean') setNutritionCap(res.capabilities.nutrition);
       setConversations(res.conversations);
       setActiveId((cur) => cur ?? res.conversations[0]?.id ?? null);
     } catch (err) {
@@ -59,12 +65,13 @@ export default function CoachScreen() {
     setPending(msg);
     setInput('');
     try {
-      const res = await api<{ conversation: AIConversation; reply: string }>('/api/ai/coach', {
+      const res = await api<{ conversation: AIConversation; reply: string; capabilities?: { nutrition?: boolean } }>('/api/ai/coach', {
         method: 'POST',
         body: { conversationId: activeId, message: msg },
       });
       setConversations((prev) => [res.conversation, ...prev.filter((c) => c.id !== res.conversation.id)]);
       setActiveId(res.conversation.id);
+      if (typeof res.capabilities?.nutrition === 'boolean') setNutritionCap(res.capabilities.nutrition);
     } catch (err) {
       setError(errorMessage(err, 'REPWISE AI failed to respond.'));
       setInput(msg);
@@ -90,6 +97,7 @@ export default function CoachScreen() {
     }
   };
 
+  const nutritionAware = nutritionCap ?? user?.planTier === 'pro';
   const loc = user?.profile.location === 'Both' ? 'gym & home' : (user?.profile.location ?? 'gym').toLowerCase();
   const data: ChatMessage[] = pending
     ? [...messages, { id: 'pending', role: 'user', content: pending, createdAt: '' } as ChatMessage]
@@ -106,7 +114,7 @@ export default function CoachScreen() {
           <Text v="small" tone="muted">Tailored to your {loc} equipment and training logs.</Text>
         </View>
       </Row>
-      {SUGGESTED.map((p) => (
+      {(nutritionAware ? [...SUGGESTED, ...NUTRITION_PROMPTS] : SUGGESTED).map((p) => (
         <Card key={p} onPress={() => void send(p)} style={{ padding: 14 }}>
           <Text v="small">{p}</Text>
         </Card>
@@ -128,6 +136,14 @@ export default function CoachScreen() {
             </Row>
           }
         />
+        {nutritionAware && (
+          <View style={{ flexDirection: 'row', marginTop: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface }}>
+              <Icon name="nutrition-outline" size={13} color={t.accentText} />
+              <Text v="caption" tone="soft">Nutrition-aware</Text>
+            </View>
+          </View>
+        )}
         {!configured && !loading && (
           <Card style={{ borderColor: '#F59E0B', marginTop: 8 }}>
             <Text v="bodyStrong">AI Coach Not Available Yet</Text>
@@ -178,6 +194,12 @@ export default function CoachScreen() {
               </View>
             }
           />
+        )}
+        {!nutritionAware && (
+          <Text v="caption" tone="muted" style={{ paddingTop: 8 }}>
+            Coach can’t see your nutrition log on the Free plan — general nutrition advice is still available.{' '}
+            <Text v="caption" tone="accent" onPress={() => router.push('/subscription')} accessibilityRole="link">Learn more</Text>
+          </Text>
         )}
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 10), borderTopWidth: 1, borderTopColor: t.border }}>
           <View style={{ flex: 1 }}>

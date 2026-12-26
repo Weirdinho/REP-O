@@ -4,6 +4,22 @@ import { generateAICoachReply, generateAIWorkoutPlan, isGeminiConfigured } from 
 import { ConversationModel, UserModel, toPlain } from '../models/index.ts';
 import { listExercises, listUserConversations, listUserSessions, personalRecordsFrom } from '../repository.ts';
 import { HttpError, route, text } from '../utils/http.ts';
+import { buildCoachNutritionContext } from './nutritionController.ts';
+
+const LOCKED_NUTRITION_REPLY =
+  'This answer used your logged nutrition data, which is available with REPWISE Pro.';
+
+/** Free members never receive replies that were produced from nutrition data (e.g. from a past trial). */
+function sanitizeConversation<T extends { messages: Array<{ role: string; content: string; nutrition?: boolean }> }>(
+  conv: T,
+  isPro: boolean,
+): T {
+  if (isPro) return conv;
+  return {
+    ...conv,
+    messages: conv.messages.map((m) => (m.nutrition && m.role === 'assistant' ? { ...m, content: LOCKED_NUTRITION_REPLY } : m)),
+  };
+}
 
 const notAvailable = (feature: string) =>
   new HttpError(503, `${feature} is not available yet. Please check back later.`, { configured: false });
@@ -42,9 +58,12 @@ export const generateWorkoutPlan = route(async (req: AuthedRequest, res) => {
 });
 
 export const getConversations = route(async (req: AuthedRequest, res) => {
+  const isPro = req.authUser!.planTier === 'pro';
+  const conversations = await listUserConversations(req.authUser!.id);
   res.json({
     configured: isGeminiConfigured(),
-    conversations: await listUserConversations(req.authUser!.id),
+    capabilities: { nutrition: isPro },
+    conversations: conversations.map((c) => sanitizeConversation(c as any, isPro)),
   });
 });
 
@@ -68,14 +87,23 @@ export const askCoach = route(async (req: AuthedRequest, res) => {
       expiresAt: user.isSample ? (await UserModel.findById(user.id).lean())?.expiresAt : undefined,
     });
 
+  // Subscription is verified here, in the data-access layer: the nutrition digest is only
+  // loaded for an active Pro plan, so free members' prompts never contain it.
+  const isPro = user.planTier === 'pro';
+  const nutrition = isPro ? await buildCoachNutritionContext(user) : null;
+  // For free members, drop any earlier turns that were generated from nutrition data.
+  const priorMessages = conv.messages.filter((m: any) => isPro || !m.nutrition);
+
   let reply: string;
   try {
     reply = await generateAICoachReply({
       user,
       sessions,
       prs: personalRecordsFrom(sessions),
-      history: conv.messages.map((m: any) => ({ role: m.role, content: m.content })),
+      history: priorMessages.map((m: any) => ({ role: m.role, content: m.content })),
       message,
+      nutrition,
+      isPro,
     });
   } catch (err) {
     console.error(err);
@@ -85,12 +113,17 @@ export const askCoach = route(async (req: AuthedRequest, res) => {
   const createdAt = new Date().toISOString();
   conv.messages.push(
     { id: `msg-${crypto.randomUUID()}`, role: 'user', content: message, createdAt },
-    { id: `msg-${crypto.randomUUID()}`, role: 'assistant', content: reply, createdAt },
+    { id: `msg-${crypto.randomUUID()}`, role: 'assistant', content: reply, createdAt, nutrition: Boolean(nutrition) },
   );
   // Keep long threads well within MongoDB's document size limit.
   if (conv.messages.length > 200) conv.messages.splice(0, conv.messages.length - 200);
   await conv.save();
-  res.json({ conversation: toPlain(conv), reply });
+  res.json({
+    conversation: sanitizeConversation(toPlain<any>(conv), isPro),
+    reply,
+    capabilities: { nutrition: isPro },
+    usedNutritionData: Boolean(nutrition),
+  });
 });
 
 export const deleteConversation = route(async (req: AuthedRequest, res) => {

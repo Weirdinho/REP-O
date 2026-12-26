@@ -12,6 +12,7 @@ import { PortionPreview, QuantityStepper, fmtNum, macroLine } from '@/components
 import { macrosForPortion, todayLocal } from '@shared/utils/nutritionMath';
 import { MEAL_LABELS, MEAL_TYPES } from '@shared/types/nutrition';
 import type { Food, FoodEntry, Macros, MealType, SavedMeal } from '@shared/types/nutrition';
+import { NutritionGate, useProLock } from '@/components/nutritionLocked';
 
 const isMeal = (m: unknown): m is MealType => typeof m === 'string' && (MEAL_TYPES as string[]).includes(m);
 function guessMeal(): MealType {
@@ -21,6 +22,11 @@ function guessMeal(): MealType {
 const num = (s: string) => Number(s.replace(',', '.'));
 
 export default function AddFoodScreen() {
+  return <NutritionGate onBack={() => router.back()} title="Add food"><AddFoodScreenInner /></NutritionGate>;
+}
+
+function AddFoodScreenInner() {
+  const lock = useProLock();
   const t = useTheme();
   const { notify } = useApp();
   const params = useLocalSearchParams<{ date?: string; meal?: string }>();
@@ -67,6 +73,7 @@ export default function AddFoodScreen() {
       setError(null);
     } catch (err) {
       if (id !== reqId.current) return;
+      if (lock(err)) return;
       setError(errorMessage(err));
     } finally {
       if (id === reqId.current) setLoading(false);
@@ -81,6 +88,7 @@ export default function AddFoodScreen() {
       setMeals(res.meals);
       setMealsError(null);
     } catch (err) {
+      if (lock(err)) return;
       setMealsError(errorMessage(err));
     }
   }, []);
@@ -104,6 +112,7 @@ export default function AddFoodScreen() {
       success();
       notify(`Added “${m.name}” to ${MEAL_LABELS[meal]}`, 'success');
     } catch (err) {
+      if (lock(err)) return;
       notify(errorMessage(err), 'error');
     } finally {
       setLoggingMeal(null);
@@ -117,6 +126,7 @@ export default function AddFoodScreen() {
       const res = await api<{ meals: SavedMeal[] }>(`/api/nutrition/meals/${deleteMeal.id}`, { method: 'DELETE' });
       setMeals(res.meals);
     } catch (err) {
+      if (lock(err)) return;
       notify(errorMessage(err), 'error');
     } finally {
       setBusyDelete(false);
@@ -133,6 +143,7 @@ export default function AddFoodScreen() {
       setFoods((f) => f.filter((x) => x.id !== id));
       setRecent((f) => f.filter((x) => x.id !== id));
     } catch (err) {
+      if (lock(err)) return;
       notify(errorMessage(err), 'error');
     } finally {
       setBusyDelete(false);
@@ -333,6 +344,7 @@ export default function AddFoodScreen() {
 const PortionSheet: React.FC<{ food: Food | null; meal: MealType; date: string; onClose: () => void; onAdded: (kcal: number, name: string) => void }> = ({
   food, meal, date, onClose, onAdded,
 }) => {
+  const lock = useProLock();
   const [idx, setIdx] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -361,6 +373,7 @@ const PortionSheet: React.FC<{ food: Food | null; meal: MealType; date: string; 
       });
       onAdded(preview?.kcal ?? 0, food.name);
     } catch (err) {
+      if (lock(err)) return;
       setError(errorMessage(err));
     } finally {
       setBusy(false);
@@ -396,6 +409,7 @@ const PortionSheet: React.FC<{ food: Food | null; meal: MealType; date: string; 
 const CustomFoodSheet: React.FC<{ visible: boolean; initialName: string; onClose: () => void; onCreated: (f: Food) => void }> = ({
   visible, initialName, onClose, onCreated,
 }) => {
+  const lock = useProLock();
   const blank = { name: '', servingLabel: '1 serving', servingGrams: '100', kcal: '', proteinG: '', carbsG: '', fatG: '' };
   const [f, setF] = useState(blank);
   const [busy, setBusy] = useState(false);
@@ -433,6 +447,7 @@ const CustomFoodSheet: React.FC<{ visible: boolean; initialName: string; onClose
       success();
       onCreated(res.food);
     } catch (err) {
+      if (lock(err)) return;
       setError(errorMessage(err));
     } finally {
       setBusy(false);

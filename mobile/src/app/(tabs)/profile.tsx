@@ -62,7 +62,7 @@ export default function ProfileScreen() {
       </Card>
 
       <Text v="caption" tone="muted" style={{ textAlign: 'center' }}>
-        REPWISE {Constants.expoConfig?.version ?? '1.0.0'} · build anim-5
+        REPWISE {Constants.expoConfig?.version ?? '1.0.0'} · build anim-6
       </Text>
 
       <ConfirmSheet

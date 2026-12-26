@@ -1,7 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Pause, Play, RotateCcw } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Pause, Play, RotateCcw, X } from 'lucide-react';
 import { interpolatePose } from '../utils/fitnessMath';
-import type { Exercise, StickPose } from '../types/repwise';
+import {
+  MUSCLE_COLORS,
+  MUSCLES,
+  buildBodyMass,
+  buildMuscleShapes,
+  muscleRoleMap,
+  resolveMuscles,
+  type MuscleShape,
+} from '../utils/anatomy';
+import type { Exercise, MuscleId, StickPose } from '../types/repwise';
 
 interface StickFigurePlayerProps {
   exercise: Exercise;
@@ -107,7 +116,61 @@ export const StickFigurePlayer: React.FC<StickFigurePlayerProps> = ({
   const effectiveProgress = typeof externalProgress === 'number' ? externalProgress : progress;
   const pose: StickPose = interpolatePose(activePoses, effectiveProgress);
 
-  const highlightSet = new Set(exercise.highlightZones);
+  const [selectedMuscle, setSelectedMuscle] = useState<MuscleId | null>(null);
+  useEffect(() => {
+    setSelectedMuscle(null);
+  }, [exercise.id]);
+
+  const muscles = useMemo(() => resolveMuscles(exercise), [exercise]);
+  const roleMap = useMemo(() => muscleRoleMap(muscles), [muscles]);
+  const anatomyView: 'front' | 'side' = view === 'side' && hasSideView ? 'side' : 'front';
+  // Recomputed every frame from the current interpolated pose and current view so shapes track the figure.
+  const bodyMass = buildBodyMass(pose, anatomyView);
+  const activeShapes = buildMuscleShapes(pose, anatomyView).filter((m) => roleMap.has(m.id));
+  const secondaryShapes = activeShapes.filter((m) => roleMap.get(m.id) === 'secondary');
+  const primaryShapes = activeShapes.filter((m) => roleMap.get(m.id) === 'primary');
+  const selectedRole = selectedMuscle ? roleMap.get(selectedMuscle) : undefined;
+  const toggleMuscle = (id: MuscleId) => setSelectedMuscle((cur) => (cur === id ? null : id));
+
+  const renderMuscle = (m: MuscleShape, i: number, role: 'primary' | 'secondary') => {
+    const base = role === 'primary' ? 0.85 : 0.55;
+    const opacity = m.hidden ? base * 0.4 : base;
+    const selected = selectedMuscle === m.id;
+    // Nudge degenerate (point) capsules so round caps still render everywhere.
+    const x2 = m.x1 === m.x2 && m.y1 === m.y2 ? m.x2 + 0.01 : m.x2;
+    return (
+      <g
+        key={`${role}-${m.id}-${i}`}
+        onClick={showControls ? () => toggleMuscle(m.id) : undefined}
+        style={showControls ? { cursor: 'pointer' } : undefined}
+        pointerEvents={showControls ? 'stroke' : 'none'}
+      >
+        {selected && (
+          <line
+            x1={m.x1}
+            y1={m.y1}
+            x2={x2}
+            y2={m.y2}
+            stroke="#FFFFFF"
+            strokeWidth={m.w + 3.5}
+            strokeLinecap="round"
+            strokeOpacity={0.9}
+            className="animate-pulse"
+          />
+        )}
+        <line
+          x1={m.x1}
+          y1={m.y1}
+          x2={x2}
+          y2={m.y2}
+          stroke={MUSCLE_COLORS[role]}
+          strokeWidth={m.w}
+          strokeLinecap="round"
+          strokeOpacity={selected ? Math.max(opacity, 0.95) : opacity}
+        />
+      </g>
+    );
+  };
   const isVertical = aspect === 'vertical';
 
   const renderEquipment = () => {
@@ -217,11 +280,6 @@ export const StickFigurePlayer: React.FC<StickFigurePlayerProps> = ({
     return null;
   };
 
-  const torsoMid = {
-    x: (pose.neck.x + pose.hip.x) / 2,
-    y: (pose.neck.y + pose.hip.y) / 2,
-  };
-
   return (
     <div
       className={`relative flex flex-col overflow-hidden rounded-2xl border border-black/10 bg-[#101311] text-[#F4F6F2] dark:border-white/10 ${className}`}
@@ -266,10 +324,6 @@ export const StickFigurePlayer: React.FC<StickFigurePlayerProps> = ({
           aria-label={`Animated stick-figure demonstration of ${exercise.name}`}
         >
           <defs>
-            <radialGradient id={`glow-${exercise.id}`} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#B7F36B" stopOpacity="0.32" />
-              <stop offset="100%" stopColor="#B7F36B" stopOpacity="0" />
-            </radialGradient>
             <marker id="lime-arrow" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto">
               <path d="M0,0 L6,3 L0,6 Z" fill="#B7F36B" />
             </marker>
@@ -279,40 +333,16 @@ export const StickFigurePlayer: React.FC<StickFigurePlayerProps> = ({
           <line x1="20" y1="212" x2="220" y2="212" stroke="rgba(244,246,242,0.12)" strokeWidth="1.5" />
           <line x1="120" y1="16" x2="120" y2="212" stroke="rgba(244,246,242,0.05)" strokeDasharray="3 5" strokeWidth="1" />
 
-          {/* Muscle target highlight zones */}
-          {(highlightSet.has('chest') || highlightSet.has('back')) && (
-            <circle cx={torsoMid.x} cy={pose.neck.y + 18} r="22" fill={`url(#glow-${exercise.id})`} />
-          )}
-          {highlightSet.has('core') && (
-            <circle cx={torsoMid.x} cy={torsoMid.y + 8} r="20" fill={`url(#glow-${exercise.id})`} />
-          )}
-          {highlightSet.has('glutes') && (
-            <circle cx={pose.hip.x} cy={pose.hip.y} r="20" fill={`url(#glow-${exercise.id})`} />
-          )}
-          {(highlightSet.has('quads') || highlightSet.has('hamstrings')) && (
-            <>
-              <circle cx={(pose.hip.x + pose.kneeL.x) / 2} cy={(pose.hip.y + pose.kneeL.y) / 2} r="16" fill={`url(#glow-${exercise.id})`} />
-              <circle cx={(pose.hip.x + pose.kneeR.x) / 2} cy={(pose.hip.y + pose.kneeR.y) / 2} r="16" fill={`url(#glow-${exercise.id})`} />
-            </>
-          )}
-          {highlightSet.has('shoulders') && (
-            <>
-              <circle cx={pose.shoulderL.x} cy={pose.shoulderL.y} r="14" fill={`url(#glow-${exercise.id})`} />
-              <circle cx={pose.shoulderR.x} cy={pose.shoulderR.y} r="14" fill={`url(#glow-${exercise.id})`} />
-            </>
-          )}
-          {highlightSet.has('arms') && (
-            <>
-              <circle cx={pose.elbowL.x} cy={pose.elbowL.y} r="14" fill={`url(#glow-${exercise.id})`} />
-              <circle cx={pose.elbowR.x} cy={pose.elbowR.y} r="14" fill={`url(#glow-${exercise.id})`} />
-            </>
-          )}
-          {highlightSet.has('calves') && (
-            <>
-              <circle cx={(pose.kneeL.x + pose.ankleL.x) / 2} cy={(pose.kneeL.y + pose.ankleL.y) / 2} r="14" fill={`url(#glow-${exercise.id})`} />
-              <circle cx={(pose.kneeR.x + pose.ankleR.x) / 2} cy={(pose.kneeR.y + pose.ankleR.y) / 2} r="14" fill={`url(#glow-${exercise.id})`} />
-            </>
-          )}
+          {/* Faint body mass */}
+          <g stroke="#F4F6F2" strokeOpacity="0.06" strokeLinecap="round" pointerEvents="none">
+            {bodyMass.map((b, i) => (
+              <line key={i} x1={b.x1} y1={b.y1} x2={b.x2 + 0.01} y2={b.y2} strokeWidth={b.w} />
+            ))}
+          </g>
+
+          {/* Muscles: secondary first, then primary */}
+          {secondaryShapes.map((m, i) => renderMuscle(m, i, 'secondary'))}
+          {primaryShapes.map((m, i) => renderMuscle(m, i, 'primary'))}
 
           {/* Scenery (benches, boxes) */}
           {pose.scenery?.map((sc, i) => (
@@ -338,7 +368,7 @@ export const StickFigurePlayer: React.FC<StickFigurePlayerProps> = ({
           )}
 
           {/* Stick-figure skeleton */}
-          <g stroke="#F4F6F2" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round">
+          <g stroke="#F4F6F2" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none">
             {/* Spine & Shoulders & Pelvis */}
             <line x1={pose.neck.x} y1={pose.neck.y} x2={pose.hip.x} y2={pose.hip.y} />
             <line x1={pose.shoulderL.x} y1={pose.shoulderL.y} x2={pose.shoulderR.x} y2={pose.shoulderR.y} />
@@ -357,11 +387,11 @@ export const StickFigurePlayer: React.FC<StickFigurePlayerProps> = ({
           </g>
 
           {/* Head */}
-          <circle cx={pose.head.x} cy={pose.head.y} r="10.5" fill="#101311" stroke="#F4F6F2" strokeWidth="3.5" />
+          <circle cx={pose.head.x} cy={pose.head.y} r="10.5" fill="#101311" stroke="#F4F6F2" strokeWidth="3.5" pointerEvents="none" />
 
           {/* Lime joint articulation indicators */}
           {[pose.shoulderL, pose.shoulderR, pose.elbowL, pose.elbowR, pose.hip, pose.kneeL, pose.kneeR].map((pt, i) => (
-            <circle key={i} cx={pt.x} cy={pt.y} r="3.4" fill="#B7F36B" />
+            <circle key={i} cx={pt.x} cy={pt.y} r="3.4" fill="#B7F36B" pointerEvents="none" />
           ))}
         </svg>
 
@@ -380,6 +410,57 @@ export const StickFigurePlayer: React.FC<StickFigurePlayerProps> = ({
           </div>
         )}
       </div>
+
+      {/* Muscle legend */}
+      {showControls && activeShapes.length > 0 && (
+        <div className="space-y-2 border-t border-white/8 bg-[#151917] px-3.5 py-2.5">
+          {(['primary', 'secondary'] as const).map((role) => {
+            const ids = (role === 'primary' ? muscles.primary : muscles.secondary).filter((id) => roleMap.get(id) === role);
+            if (ids.length === 0) return null;
+            return (
+              <div key={role} className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 pr-1 text-[11px] font-semibold text-[#F4F6F2]">
+                  <span className="h-2 w-2 rounded-full" style={{ background: MUSCLE_COLORS[role] }} aria-hidden="true" />
+                  {role === 'primary' ? 'Primary' : 'Secondary'}
+                </span>
+                {ids.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => toggleMuscle(id)}
+                    aria-pressed={selectedMuscle === id}
+                    className={`min-h-[28px] rounded-md border px-2 py-0.5 text-[11px] font-medium transition ${
+                      selectedMuscle === id
+                        ? 'border-[#F4F6F2] bg-white/15 text-[#F4F6F2]'
+                        : 'border-white/10 text-[#929B94] hover:text-[#F4F6F2]'
+                    }`}
+                  >
+                    {MUSCLES[id].name}
+                  </button>
+                ))}
+              </div>
+            );
+          })}
+          {selectedMuscle && selectedRole && (
+            <div className="relative rounded-xl border border-white/10 bg-[#101311] p-3 pr-9" role="status">
+              <p className="text-xs font-semibold text-[#F4F6F2]">{MUSCLES[selectedMuscle].name}</p>
+              <p className="mt-0.5 flex items-center gap-1.5 text-[11px] font-medium text-[#929B94]">
+                <span className="h-2 w-2 rounded-full" style={{ background: MUSCLE_COLORS[selectedRole] }} aria-hidden="true" />
+                {selectedRole === 'primary' ? 'Primary mover' : 'Secondary mover'}
+              </p>
+              <p className="mt-1.5 text-[11px] leading-snug text-[#F4F6F2]/80">{MUSCLES[selectedMuscle].description}</p>
+              <button
+                type="button"
+                onClick={() => setSelectedMuscle(null)}
+                aria-label="Close muscle info"
+                className="absolute right-1.5 top-1.5 inline-flex h-7 w-7 items-center justify-center rounded-md text-[#929B94] hover:text-[#F4F6F2]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Controls */}
       {showControls && (

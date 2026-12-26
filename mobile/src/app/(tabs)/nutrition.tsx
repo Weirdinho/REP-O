@@ -9,6 +9,7 @@ import {
   Button, Card, ChipRow, Chip, ConfirmSheet, Divider, EmptyState, ErrorBanner, Field, Icon, Loading, Screen, Segmented, Sheet, Text, success, tap,
 } from '@/components/ui';
 import { CalorieRing, MacroBar, MACRO_COLORS } from '@/components/NutritionCharts';
+import { NutritionGate, useProLock } from '@/components/nutritionLocked';
 import { DateNav, PortionPreview, QuantityStepper, dayLabel, fmtNum, macroLine } from '@/components/nutritionUi';
 import { groupByMeal, shiftDate, sumMacros, todayLocal } from '@shared/utils/nutritionMath';
 import { MEAL_LABELS, MEAL_TYPES } from '@shared/types/nutrition';
@@ -16,8 +17,13 @@ import type { FoodEntry, Macros, MealType, NutritionDayLog } from '@shared/types
 
 type MutationRes = { entries: FoodEntry[]; totals: Macros };
 
-export default function NutritionScreen() {
+export default function NutritionTab() {
+  return <NutritionGate><NutritionScreen /></NutritionGate>;
+}
+
+function NutritionScreen() {
   const t = useTheme();
+  const lock = useProLock();
   const { notify } = useApp();
   const [date, setDate] = useState(todayLocal());
   const [log, setLog] = useState<NutritionDayLog | null>(null);
@@ -39,6 +45,7 @@ export default function NutritionScreen() {
       setError(null);
     } catch (err) {
       if (id !== reqId.current) return;
+      if (lock(err)) return;
       setError(errorMessage(err));
     } finally {
       if (id === reqId.current) setLoading(false);
@@ -202,6 +209,7 @@ export default function NutritionScreen() {
 /* ---------------------------------- edit entry ---------------------------------- */
 
 const EditEntrySheet: React.FC<{ entry: FoodEntry | null; onClose: () => void; onChanged: (r: MutationRes) => void }> = ({ entry, onClose, onChanged }) => {
+  const lock = useProLock();
   const [quantity, setQuantity] = useState(1);
   const [grams, setGrams] = useState('');
   const [meal, setMeal] = useState<MealType>('breakfast');
@@ -239,6 +247,7 @@ const EditEntrySheet: React.FC<{ entry: FoodEntry | null; onClose: () => void; o
       success();
       onChanged(res);
     } catch (err) {
+      if (lock(err)) return;
       setError(errorMessage(err));
     } finally {
       setBusy(false);
@@ -254,6 +263,7 @@ const EditEntrySheet: React.FC<{ entry: FoodEntry | null; onClose: () => void; o
       onChanged(res);
     } catch (err) {
       setConfirmDel(false);
+      if (lock(err)) return;
       setError(errorMessage(err));
     } finally {
       setBusy(false);
@@ -297,6 +307,7 @@ const EditEntrySheet: React.FC<{ entry: FoodEntry | null; onClose: () => void; o
 /* ------------------------------------ copy ------------------------------------- */
 
 const CopySheet: React.FC<{ visible: boolean; date: string; onClose: () => void; onCopied: (r: MutationRes) => void }> = ({ visible, date, onClose, onCopied }) => {
+  const lock = useProLock();
   const [from, setFrom] = useState('1');
   const [which, setWhich] = useState<MealType | 'all'>('all');
   const [busy, setBusy] = useState(false);
@@ -315,6 +326,7 @@ const CopySheet: React.FC<{ visible: boolean; date: string; onClose: () => void;
       success();
       onCopied(res);
     } catch (err) {
+      if (lock(err)) return;
       setError(errorMessage(err));
     } finally {
       setBusy(false);
@@ -343,6 +355,7 @@ const CopySheet: React.FC<{ visible: boolean; date: string; onClose: () => void;
 /* ---------------------------------- save meal ---------------------------------- */
 
 const SaveMealSheet: React.FC<{ visible: boolean; date: string; entries: FoodEntry[]; onClose: () => void; onSaved: () => void }> = ({ visible, date, entries, onClose, onSaved }) => {
+  const lock = useProLock();
   const have = useMemo(() => MEAL_TYPES.filter((m) => entries.some((e) => e.meal === m)), [entries]);
   const [meal, setMeal] = useState<MealType>('breakfast');
   const [name, setName] = useState('');
@@ -361,6 +374,7 @@ const SaveMealSheet: React.FC<{ visible: boolean; date: string; entries: FoodEnt
       setName('');
       onSaved();
     } catch (err) {
+      if (lock(err)) return;
       setError(errorMessage(err));
     } finally {
       setBusy(false);

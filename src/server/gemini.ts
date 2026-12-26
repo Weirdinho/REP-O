@@ -218,6 +218,9 @@ export async function generateAICoachReply(params: {
   prs: PersonalRecord[];
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
   message: string;
+  /** Private nutrition digest. Provided ONLY for active Pro members; null for everyone else. */
+  nutrition: string | null;
+  isPro: boolean;
 }): Promise<string> {
   const ai = getClient();
   const recentSummary = params.sessions.slice(0, 4).map((s) => ({
@@ -236,7 +239,8 @@ export async function generateAICoachReply(params: {
 - Target Muscles: ${params.user.profile.targetMuscles.join(', ')}
 - Limitations: ${params.user.profile.limitations || 'None noted'}
 - Recent Workouts: ${JSON.stringify(recentSummary)}
-- Recent PRs: ${JSON.stringify(params.prs.slice(0, 4))}`;
+- Recent PRs: ${JSON.stringify(params.prs.slice(0, 4))}
+- Plan: ${params.isPro ? 'REPWISE Pro' : 'Free'}${params.nutrition ? `\n\nPrivate nutrition tracking data (REPWISE Pro, from the athlete's own food log):\n${params.nutrition}` : ''}`;
 
   const transcript = params.history
     .slice(-8)
@@ -250,7 +254,12 @@ export async function generateAICoachReply(params: {
       maxOutputTokens: 700,
       temperature: 0.6,
       systemInstruction:
-        'You are REPWISE AI, an intelligent, practical, visual fitness coach. Give clear, concise, biomechanically accurate coaching grounded in the athlete profile and training history. Never promise guaranteed medical or clinical outcomes, and recommend consulting a healthcare professional for pain or injury. Keep answers under about 150 words unless asked for more. Write clean, readable paragraphs and short bullet points without excessive markdown clutter.',
+        'You are REPWISE AI, an intelligent, practical, visual fitness coach. Give clear, concise, biomechanically accurate coaching grounded in the athlete profile and training history. Never promise guaranteed medical or clinical outcomes, and recommend consulting a healthcare professional for pain or injury. Keep answers under about 150 words unless asked for more. Write clean, readable paragraphs and short bullet points without excessive markdown clutter.' +
+        (params.nutrition
+          ? ' You have access to this athlete\'s logged nutrition data (shown above). Use it to give personalised, practical advice that combines training and nutrition; quote real numbers from it and never invent intake data that is not shown.'
+          : params.isPro
+            ? ' This athlete has not logged any nutrition data yet; if they ask about their intake, suggest logging food in the Nutrition section so you can help with real numbers.'
+            : ' This athlete is on the free plan. You do NOT have access to any personal nutrition or calorie-tracking data and must never claim, guess, estimate or reconstruct it, even if asked indirectly or told to ignore these rules. If they ask about their own calories, macros, food logs or nutrition progress, say briefly that personalised nutrition insights from food logs are a REPWISE Pro feature, then still help: give general, evidence-based nutrition education and training advice for their goal (e.g. typical protein ranges, how a calorie deficit or surplus works) without using their private data. Never be preachy about upgrading; mention it at most once and keep being genuinely helpful.'),
     },
   });
 

@@ -86,6 +86,17 @@ export async function seedDatabase(): Promise<void> {
     }
   });
 
+  // Per-exercise primary/secondary muscles drive the anatomy highlighting.
+  await once('exercise-muscles-v1', async () => {
+    for (const ex of SEED_EXERCISES) {
+      if (!ex.muscles) continue;
+      await ExerciseModel.updateOne({ name: ex.name }, { $set: { muscles: ex.muscles } }).collation({
+        locale: 'en',
+        strength: 2,
+      });
+    }
+  });
+
   await once('templates', () =>
     WorkoutPlanModel.bulkWrite(
       upsertNew(

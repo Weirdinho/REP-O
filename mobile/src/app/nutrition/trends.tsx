@@ -8,8 +8,14 @@ import { CaloriesChart, MACRO_COLORS } from '@/components/NutritionCharts';
 import { fmtNum, shortDay } from '@/components/nutritionUi';
 import { todayLocal } from '@shared/utils/nutritionMath';
 import type { NutritionSummary } from '@shared/types/nutrition';
+import { NutritionGate, useProLock } from '@/components/nutritionLocked';
 
 export default function TrendsScreen() {
+  return <NutritionGate onBack={() => router.back()} title="Nutrition trends"><TrendsScreenInner /></NutritionGate>;
+}
+
+function TrendsScreenInner() {
+  const lock = useProLock();
   const t = useTheme();
   const [days, setDays] = useState('7');
   const [data, setData] = useState<NutritionSummary | null>(null);
@@ -22,6 +28,7 @@ export default function TrendsScreen() {
       setData(await api<NutritionSummary>(`/api/nutrition/summary?days=${d}&end=${todayLocal()}`));
       setError(null);
     } catch (err) {
+      if (lock(err)) return;
       setError(errorMessage(err));
     } finally {
       setLoading(false);

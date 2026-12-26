@@ -134,6 +134,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['incline-dumbbell-press', 'push-up'],
     poses: BENCH_PRESS_VIEWS.front,
     sidePoses: BENCH_PRESS_VIEWS.side,
+    muscles: { primary: ['chest'], secondary: ['shoulders', 'triceps'] },
     highlightZones: ['chest', 'shoulders', 'arms'],
   },
   {
@@ -167,6 +168,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['barbell-bench-press', 'push-up'],
     poses: INCLINE_DB_PRESS_VIEWS.front,
     sidePoses: INCLINE_DB_PRESS_VIEWS.side,
+    muscles: { primary: ['chest', 'shoulders'], secondary: ['triceps'] },
     highlightZones: ['chest', 'shoulders'],
   },
   {
@@ -200,6 +202,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['barbell-bench-press', 'tricep-bench-dip'],
     poses: PUSHUP_VIEWS.front,
     sidePoses: PUSHUP_VIEWS.side,
+    muscles: { primary: ['chest'], secondary: ['triceps', 'shoulders', 'abs'] },
     highlightZones: ['chest', 'core', 'arms'],
   },
   {
@@ -233,6 +236,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['bent-over-barbell-row', 'dumbbell-bicep-curl'],
     poses: PULLUP_VIEWS.front,
     sidePoses: PULLUP_VIEWS.side,
+    muscles: { primary: ['lats'], secondary: ['biceps', 'upper_back', 'traps', 'forearms'] },
     highlightZones: ['back', 'arms'],
   },
   {
@@ -263,6 +267,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['pull-up', 'romanian-deadlift'],
     poses: BENT_OVER_ROW_VIEWS.front,
     sidePoses: BENT_OVER_ROW_VIEWS.side,
+    muscles: { primary: ['lats', 'upper_back'], secondary: ['biceps', 'traps', 'lower_back', 'forearms'] },
     highlightZones: ['back', 'arms'],
   },
   {
@@ -293,6 +298,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['dumbbell-lateral-raise', 'barbell-bench-press'],
     poses: OVERHEAD_PRESS_VIEWS.front,
     sidePoses: OVERHEAD_PRESS_VIEWS.side,
+    muscles: { primary: ['shoulders'], secondary: ['triceps', 'traps', 'abs'] },
     highlightZones: ['shoulders', 'arms'],
   },
   {
@@ -323,6 +329,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['dumbbell-overhead-press'],
     poses: LATERAL_RAISE_VIEWS.front,
     sidePoses: LATERAL_RAISE_VIEWS.side,
+    muscles: { primary: ['shoulders'], secondary: ['traps'] },
     highlightZones: ['shoulders'],
   },
   {
@@ -353,6 +360,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['hammer-wrist-curl', 'pull-up'],
     poses: CURL_VIEWS.front,
     sidePoses: CURL_VIEWS.side,
+    muscles: { primary: ['biceps'], secondary: ['forearms'] },
     highlightZones: ['arms'],
   },
   {
@@ -383,6 +391,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['overhead-tricep-extension', 'push-up'],
     poses: DIP_VIEWS.front,
     sidePoses: DIP_VIEWS.side,
+    muscles: { primary: ['triceps'], secondary: ['chest', 'shoulders'] },
     highlightZones: ['arms', 'chest'],
   },
   {
@@ -410,6 +419,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['tricep-bench-dip'],
     poses: TRICEP_OVERHEAD_VIEWS.front,
     sidePoses: TRICEP_OVERHEAD_VIEWS.side,
+    muscles: { primary: ['triceps'], secondary: ['shoulders', 'abs'] },
     highlightZones: ['arms'],
   },
   {
@@ -436,6 +446,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['dumbbell-bicep-curl'],
     poses: HAMMER_CURL_VIEWS.front,
     sidePoses: HAMMER_CURL_VIEWS.side,
+    muscles: { primary: ['biceps', 'forearms'], secondary: ['shoulders'] },
     highlightZones: ['arms'],
   },
   {
@@ -463,6 +474,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['dead-bug-core', 'push-up'],
     poses: PLANK_TAP_VIEWS.front,
     sidePoses: PLANK_TAP_VIEWS.side,
+    muscles: { primary: ['abs', 'obliques'], secondary: ['shoulders', 'chest', 'glutes'] },
     highlightZones: ['core'],
   },
   {
@@ -489,6 +501,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['plank-shoulder-tap'],
     poses: PLANK_HOLD_VIEWS.front,
     sidePoses: PLANK_HOLD_VIEWS.side,
+    muscles: { primary: ['abs'], secondary: ['obliques', 'shoulders', 'glutes'] },
     highlightZones: ['core'],
   },
   {
@@ -522,6 +535,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['dumbbell-split-lunge', 'romanian-deadlift'],
     poses: BACK_SQUAT_VIEWS.front,
     sidePoses: BACK_SQUAT_VIEWS.side,
+    muscles: { primary: ['quads', 'glutes'], secondary: ['hamstrings', 'lower_back', 'abs', 'calves'] },
     highlightZones: ['quads', 'glutes', 'core'],
   },
   {
@@ -548,6 +562,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['barbell-back-squat', 'barbell-hip-thrust'],
     poses: LUNGE_VIEWS.front,
     sidePoses: LUNGE_VIEWS.side,
+    muscles: { primary: ['quads', 'glutes'], secondary: ['hamstrings', 'calves', 'abs', 'forearms'] },
     highlightZones: ['quads', 'glutes'],
   },
   {
@@ -578,6 +593,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['conventional-deadlift', 'barbell-hip-thrust'],
     poses: ROMANIAN_DEADLIFT_VIEWS.front,
     sidePoses: ROMANIAN_DEADLIFT_VIEWS.side,
+    muscles: { primary: ['hamstrings', 'glutes'], secondary: ['lower_back', 'traps', 'upper_back', 'forearms'] },
     highlightZones: ['hamstrings', 'glutes', 'back'],
   },
   {
@@ -606,6 +622,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['romanian-deadlift', 'barbell-back-squat'],
     poses: CONVENTIONAL_DEADLIFT_VIEWS.front,
     sidePoses: CONVENTIONAL_DEADLIFT_VIEWS.side,
+    muscles: { primary: ['glutes', 'hamstrings', 'lower_back'], secondary: ['quads', 'traps', 'lats', 'upper_back', 'forearms', 'abs'] },
     highlightZones: ['hamstrings', 'glutes', 'back'],
   },
   {
@@ -633,6 +650,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['romanian-deadlift', 'dumbbell-split-lunge'],
     poses: HIP_THRUST_VIEWS.front,
     sidePoses: HIP_THRUST_VIEWS.side,
+    muscles: { primary: ['glutes'], secondary: ['hamstrings', 'quads', 'abs'] },
     highlightZones: ['glutes', 'hamstrings'],
   },
   {
@@ -660,6 +678,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['barbell-back-squat'],
     poses: CALF_RAISE_VIEWS.front,
     sidePoses: CALF_RAISE_VIEWS.side,
+    muscles: { primary: ['calves'], secondary: ['forearms'] },
     highlightZones: ['calves'],
   },
   {
@@ -687,6 +706,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['romanian-deadlift', 'plank-shoulder-tap'],
     poses: KB_SWING_VIEWS.front,
     sidePoses: KB_SWING_VIEWS.side,
+    muscles: { primary: ['glutes', 'hamstrings'], secondary: ['lower_back', 'shoulders', 'abs', 'forearms'] },
     highlightZones: ['glutes', 'hamstrings', 'core'],
   },
   {
@@ -714,6 +734,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['barbell-back-squat', 'dumbbell-split-lunge'],
     poses: GOBLET_SQUAT_VIEWS.front,
     sidePoses: GOBLET_SQUAT_VIEWS.side,
+    muscles: { primary: ['quads', 'glutes'], secondary: ['abs', 'upper_back', 'forearms'] },
     highlightZones: ['quads', 'glutes', 'core'],
   },
   {
@@ -741,6 +762,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['goblet-squat', 'push-up'],
     poses: AIR_SQUAT_VIEWS.front,
     sidePoses: AIR_SQUAT_VIEWS.side,
+    muscles: { primary: ['quads', 'glutes'], secondary: ['hamstrings', 'calves', 'abs'] },
     highlightZones: ['quads', 'glutes'],
   },
   {
@@ -773,6 +795,7 @@ export const SEED_EXERCISES: Exercise[] = [
     relatedIds: ['bodyweight-squat', 'goblet-squat'],
     poses: COSSACK_SQUAT_VIEWS.front,
     sidePoses: COSSACK_SQUAT_VIEWS.side,
+    muscles: { primary: ['quads', 'glutes'], secondary: ['hamstrings', 'calves', 'abs'] },
     highlightZones: ['quads', 'glutes'],
   },
 ];

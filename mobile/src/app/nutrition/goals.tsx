@@ -8,10 +8,16 @@ import { Button, Card, Chip, ChipRow, ErrorBanner, Field, Header, Loading, Scree
 import { fmtNum } from '@/components/nutritionUi';
 import { ACTIVITY_LABELS, OBJECTIVE_LABELS, calculateTargets, macroCalories } from '@shared/utils/nutritionMath';
 import type { ActivityLevel, NutritionGoals, NutritionObjective, Sex } from '@shared/types/nutrition';
+import { NutritionGate, useProLock } from '@/components/nutritionLocked';
 
 const num = (s: string) => Number(s.replace(',', '.'));
 
 export default function GoalsScreen() {
+  return <NutritionGate onBack={() => router.back()} title="Nutrition goals"><GoalsScreenInner /></NutritionGate>;
+}
+
+function GoalsScreenInner() {
+  const lock = useProLock();
   const { notify } = useApp();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -49,6 +55,7 @@ export default function GoalsScreen() {
       }
       setLoadError(null);
     } catch (err) {
+      if (lock(err)) return;
       setLoadError(errorMessage(err));
     } finally {
       setLoading(false);
@@ -86,6 +93,7 @@ export default function GoalsScreen() {
       notify('Goals saved', 'success');
       router.back();
     } catch (err) {
+      if (lock(err)) return;
       setError(errorMessage(err));
     } finally {
       setSaving(false);

@@ -11,6 +11,9 @@ export function setMemoryAdminToken(token: string | null): void {
   adminBearerToken = token;
 }
 
+/** Fired when the server rejects a request because the feature needs REPWISE Pro. */
+export const PRO_REQUIRED_EVENT = 'repwise:pro-required';
+
 export interface ApiError extends Error {
   status?: number;
   data?: Record<string, unknown>;
@@ -51,6 +54,9 @@ export async function apiRequest<T>(
     const err: ApiError = new Error(String(json.error || `Request failed (${res.status})`));
     err.status = res.status;
     err.data = json;
+    if (res.status === 403 && json.code === 'PRO_REQUIRED' && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(PRO_REQUIRED_EVENT, { detail: { feature: json.feature } }));
+    }
     throw err;
   }
 

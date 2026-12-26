@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, Bot, Plus, Send, Trash2 } from 'lucide-react';
+import { AlertCircle, Bot, Plus, Send, Trash2, Utensils } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiRequest } from '../utils/api';
 import type { AIConversation } from '../types/repwise';
@@ -11,8 +11,14 @@ const SUGGESTED_PROMPTS = [
   'How can I improve my training consistency on a busy week?',
 ];
 
+const NUTRITION_PROMPTS = [
+  'How is my protein intake supporting my training?',
+  'Is my calorie intake on track for my goal this week?',
+];
+
 export const AICoachPage: React.FC = () => {
-  const { user, notify } = useApp();
+  const { user, notify, setConsumerTab } = useApp();
+  const [nutritionAware, setNutritionAware] = useState(user?.planTier === 'pro');
   const [configured, setConfigured] = useState(true);
   const [conversations, setConversations] = useState<AIConversation[]>([]);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
@@ -23,10 +29,11 @@ export const AICoachPage: React.FC = () => {
 
   useEffect(() => {
     let mounted = true;
-    apiRequest<{ configured: boolean; conversations: AIConversation[] }>('/api/ai/conversations')
+    apiRequest<{ configured: boolean; conversations: AIConversation[]; capabilities?: { nutrition: boolean } }>('/api/ai/conversations')
       .then((res) => {
         if (!mounted) return;
         setConfigured(res.configured);
+        if (res.capabilities) setNutritionAware(res.capabilities.nutrition);
         setConversations(res.conversations);
         if (res.conversations[0]) setActiveConvId(res.conversations[0].id);
       })
@@ -47,7 +54,7 @@ export const AICoachPage: React.FC = () => {
     setError(null);
     setSending(true);
     try {
-      const res = await apiRequest<{ conversation: AIConversation; reply: string }>('/api/ai/coach', {
+      const res = await apiRequest<{ conversation: AIConversation; reply: string; capabilities?: { nutrition: boolean } }>('/api/ai/coach', {
         method: 'POST',
         body: JSON.stringify({ conversationId: activeConvId, message: trimmed }),
       });
@@ -56,6 +63,7 @@ export const AICoachPage: React.FC = () => {
         return [res.conversation, ...filtered];
       });
       setActiveConvId(res.conversation.id);
+      if (res.capabilities) setNutritionAware(res.capabilities.nutrition);
       setInput('');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'REPWISE AI failed to respond.';
@@ -86,7 +94,14 @@ export const AICoachPage: React.FC = () => {
           <p className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
             Personalized Form & Programming Guidance · Context: {user?.profile.goal} ({user?.profile.experience})
           </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold">REPWISE AI Coach</h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold">REPWISE AI Coach</h1>
+            {nutritionAware && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-black/12 dark:border-white/12 px-2 py-1 text-[11px] font-semibold text-[#5A635C] dark:text-[#929B94]">
+                <Utensils className="h-3 w-3 text-[#B7F36B]" aria-hidden="true" /> Nutrition-aware
+              </span>
+            )}
+          </div>
         </div>
         <button
           type="button"
@@ -179,7 +194,7 @@ export const AICoachPage: React.FC = () => {
                   </div>
                 </div>
                 <div className="grid gap-2.5 sm:grid-cols-2">
-                  {SUGGESTED_PROMPTS.map((p) => (
+                  {(nutritionAware ? [...SUGGESTED_PROMPTS, ...NUTRITION_PROMPTS] : SUGGESTED_PROMPTS).map((p) => (
                     <button
                       key={p}
                       type="button"
@@ -250,6 +265,14 @@ export const AICoachPage: React.FC = () => {
               <Send className="h-4 w-4" />
             </button>
           </form>
+          {!nutritionAware && !loading && (
+            <p className="px-4 pb-3 text-[11px] text-[#5A635C] dark:text-[#929B94]">
+              Coach can't see your nutrition log on the Free plan — general nutrition advice is still available.{' '}
+              <button type="button" onClick={() => setConsumerTab('pricing')} className="font-semibold underline hover:text-[#111412] dark:hover:text-[#F4F6F2]">
+                Learn more
+              </button>
+            </p>
+          )}
         </div>
       </div>
     </div>

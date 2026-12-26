@@ -39,3 +39,20 @@ export function requireFullAdmin(req: AuthedRequest, _res: Response, next: NextF
   }
   next();
 }
+
+/**
+ * Gate for REPWISE Pro features. Runs after requireUser. Pro status comes from the account
+ * record on the server (loadSessionUser downgrades expired subscriptions), never from the client.
+ */
+export function requirePro(feature: string) {
+  return (req: AuthedRequest, _res: Response, next: NextFunction): void => {
+    if (req.authUser?.planTier === 'pro') return next();
+    next(
+      new HttpError(403, `${feature} is part of REPWISE Pro. Upgrade to unlock it.`, {
+        upgradeRequired: true,
+        code: 'PRO_REQUIRED',
+        feature,
+      }),
+    );
+  };
+}

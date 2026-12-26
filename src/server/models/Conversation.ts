@@ -12,6 +12,8 @@ const conversationSchema = new mongoose.Schema(
         role: { type: String, enum: ['user', 'assistant'], required: true },
         content: { type: String, required: true },
         createdAt: String,
+        // True when a Pro-only nutrition digest was used to produce this message.
+        nutrition: Boolean,
       }),
     ],
     expiresAt: expiresAtField,

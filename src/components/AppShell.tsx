@@ -7,6 +7,7 @@ import {
   Home,
   Library,
   Pill,
+  Lock,
   Utensils,
   Moon,
   Sun,
@@ -43,6 +44,17 @@ const MOBILE_BOTTOM_NAV: NavItem[] = [
   { id: 'learn', label: 'Supplements', icon: Pill },
   { id: 'profile', label: 'Profile', icon: UserIcon },
 ];
+
+const ProBadge: React.FC<{ active: boolean }> = ({ active }) => (
+  <span
+    className={`ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
+      active ? 'bg-black/10 text-[#0B0D0C]' : 'border border-black/12 dark:border-white/12 text-[#5A635C] dark:text-[#929B94]'
+    }`}
+  >
+    <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+    Pro
+  </span>
+);
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { consumerTab, setConsumerTab, theme, toggleTheme, user, setView, activeWorkoutPlan } = useApp();
@@ -87,6 +99,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               >
                 <Icon className="h-4 w-4 shrink-0" />
                 <span>{item.label}</span>
+                {item.id === 'nutrition' && user?.planTier !== 'pro' && <ProBadge active={active} />}
               </button>
             );
           })}
@@ -185,7 +198,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                       : 'text-[#5A635C] dark:text-[#929B94]'
                   }`}
                 >
-                  <Icon className={`h-5 w-5 ${active ? 'stroke-[2.3]' : ''}`} />
+                  <span className="relative">
+                    <Icon className={`h-5 w-5 ${active ? 'stroke-[2.3]' : ''}`} />
+                    {item.id === 'nutrition' && user?.planTier !== 'pro' && (
+                      <Lock aria-label="Pro feature" className="absolute -right-1.5 -top-1 h-2.5 w-2.5 rounded-full bg-white p-px dark:bg-[#101311]" />
+                    )}
+                  </span>
                   <span className="max-w-full truncate">{item.label}</span>
                 </button>
               );
