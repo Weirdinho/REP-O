@@ -13,6 +13,8 @@ import { ProgressDashboard } from './pages/ProgressDashboard';
 import { AICoachPage } from './pages/AICoachPage';
 import { ExplorePage } from './pages/ExplorePage';
 import { ProfileSettingsPage } from './pages/ProfileSettingsPage';
+import { NutritionPage } from './pages/NutritionPage';
+import { SupplementEducationPage } from './pages/SupplementEducationPage';
 import { AdminPortal } from './pages/admin/AdminPortal';
 
 const ToastStack: React.FC = () => {
@@ -81,6 +83,10 @@ const RootRouter: React.FC = () => {
         <ProgressDashboard />
       ) : consumerTab === 'coach' ? (
         <AICoachPage />
+      ) : consumerTab === 'nutrition' ? (
+        <NutritionPage />
+      ) : consumerTab === 'learn' ? (
+        <SupplementEducationPage />
       ) : consumerTab === 'pricing' ? (
         <ProfileSettingsPage initialFocusPricing />
       ) : (

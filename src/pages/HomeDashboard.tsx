@@ -1,10 +1,60 @@
 import React from 'react';
-import { ArrowRight, Bot, Calendar, Clock, Flame, Play, Trophy } from 'lucide-react';
+import { ArrowRight, Bot, Calendar, Clock, Flame, Play, Trophy, Utensils } from 'lucide-react';
+import { apiRequest } from '../utils/api';
+import { todayLocal } from '../utils/nutritionMath';
+import type { NutritionDayLog } from '../types/nutrition';
 import { useApp } from '../context/AppContext';
 import { ActivityBarChart, CompletionRing } from '../components/Charts';
 import { MEDIA_ASSETS } from '../data/mediaAssets';
 import { calculateWorkoutStreak } from '../utils/fitnessMath';
 import { avatarFor } from '../utils/avatar';
+
+const TodaysNutritionCard: React.FC = () => {
+  const { setConsumerTab } = useApp();
+  const [log, setLog] = React.useState<NutritionDayLog | null>(null);
+  React.useEffect(() => {
+    let cancelled = false;
+    apiRequest<NutritionDayLog>(`/api/nutrition/log?date=${todayLocal()}`)
+      .then((r) => !cancelled && setLog(r))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const goals = log?.goals;
+  if (!log || !goals) return null;
+  const left = Math.round(goals.calorieTarget - log.totals.kcal);
+  const pPct = Math.min(100, (log.totals.proteinG / Math.max(1, goals.proteinG)) * 100);
+  return (
+    <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-5 flex flex-wrap items-center gap-x-8 gap-y-4">
+      <Utensils className="h-5 w-5 text-[#B7F36B] shrink-0" />
+      <div>
+        <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Today's nutrition</p>
+        <p className="font-mono-tabular text-2xl font-bold mt-1">
+          {Math.abs(left).toLocaleString()} kcal {left >= 0 ? 'left' : 'over'}
+        </p>
+      </div>
+      <div className="min-w-[160px] flex-1">
+        <div className="flex justify-between text-xs">
+          <span className="font-semibold">Protein</span>
+          <span className="font-mono-tabular text-[#5A635C] dark:text-[#929B94]">
+            {Math.round(log.totals.proteinG)} / {Math.round(goals.proteinG)} g
+          </span>
+        </div>
+        <div className="mt-1.5 h-2 rounded-full bg-black/8 dark:bg-white/10 overflow-hidden" role="progressbar" aria-label="Protein progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pPct)}>
+          <div className="h-full rounded-full bg-[#B7F36B]" style={{ width: `${pPct}%` }} />
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={() => setConsumerTab('nutrition')}
+        className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#B7F36B] px-4 py-2 text-xs font-semibold text-[#0B0D0C] hover:brightness-95"
+      >
+        Log food <ArrowRight className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+};
 
 export const HomeDashboard: React.FC = () => {
   const {
@@ -197,6 +247,8 @@ export const HomeDashboard: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <TodaysNutritionCard />
 
       {/* 3 Primary Metrics Row */}
       <div className="grid gap-4 sm:grid-cols-3">

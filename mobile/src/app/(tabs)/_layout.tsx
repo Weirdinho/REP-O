@@ -7,6 +7,7 @@ import { fonts, useTheme } from '@/theme';
 const ICONS: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof Ionicons.glyphMap]> = {
   index: ['home-outline', 'home'],
   plans: ['calendar-outline', 'calendar'],
+  nutrition: ['nutrition-outline', 'nutrition'],
   library: ['barbell-outline', 'barbell'],
   explore: ['play-circle-outline', 'play-circle'],
   profile: ['person-outline', 'person'],
@@ -37,6 +38,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
       <Tabs.Screen name="plans" options={{ title: 'Workouts' }} />
+      <Tabs.Screen name="nutrition" options={{ title: 'Nutrition' }} />
       <Tabs.Screen name="library" options={{ title: 'Exercises' }} />
       <Tabs.Screen name="explore" options={{ title: 'Explore' }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile' }} />

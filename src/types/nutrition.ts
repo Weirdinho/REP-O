@@ -1,0 +1,134 @@
+/** Shared (server, web, mobile) types for food logging and nutrition goals. */
+
+export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+export const MEAL_TYPES: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
+export const MEAL_LABELS: Record<MealType, string> = {
+  breakfast: 'Breakfast',
+  lunch: 'Lunch',
+  dinner: 'Dinner',
+  snack: 'Snacks',
+};
+
+export type Sex = 'male' | 'female';
+export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
+export type NutritionObjective = 'lose' | 'maintain' | 'gain';
+
+export interface Macros {
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+}
+
+export interface FoodServing {
+  /** e.g. "1 plate (300 g)", "1 slice", "100 g" */
+  label: string;
+  grams: number;
+}
+
+export interface Food {
+  id: string;
+  name: string;
+  /** e.g. "Nigerian staples", "Soups & stews", "Proteins", "Fruit" */
+  category: string;
+  region: 'nigerian' | 'international';
+  /** Nutrition per 100 g (or 100 ml for drinks, treated as 100 g). */
+  per100g: Macros;
+  servings: FoodServing[];
+  /** Index into `servings` used by default. */
+  defaultServing: number;
+  aliases?: string[];
+  /** Present on foods a user created. */
+  isCustom?: boolean;
+  /** Where the numbers come from (shown in the UI). */
+  source?: string;
+}
+
+export interface FoodEntry extends Macros {
+  id: string;
+  userId: string;
+  /** YYYY-MM-DD */
+  date: string;
+  meal: MealType;
+  foodId?: string;
+  name: string;
+  servingLabel: string;
+  servingGrams: number;
+  quantity: number;
+  /** servingGrams * quantity */
+  grams: number;
+}
+
+export interface SavedMealItem {
+  foodId?: string;
+  name: string;
+  servingLabel: string;
+  servingGrams: number;
+  quantity: number;
+  /** Nutrition for the whole item (quantity applied) so a saved meal is self-contained. */
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+}
+
+export interface SavedMeal {
+  id: string;
+  name: string;
+  items: SavedMealItem[];
+  totals: Macros;
+}
+
+export interface NutritionGoals {
+  sex: Sex;
+  age: number;
+  heightCm: number;
+  weightKg: number;
+  activity: ActivityLevel;
+  objective: NutritionObjective;
+  /** Targets actually used for tracking (calculated, or manually adjusted). */
+  calorieTarget: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  /** True when the person overrode the calculated targets. */
+  manual: boolean;
+  /** Calculated estimates, always kept so the person can reset. */
+  bmr: number;
+  tdee: number;
+  updatedAt: string;
+}
+
+export interface DayTotals extends Macros {
+  date: string;
+  entryCount: number;
+}
+
+export interface NutritionDayLog {
+  date: string;
+  entries: FoodEntry[];
+  totals: Macros;
+  goals: NutritionGoals | null;
+}
+
+export interface NutritionInsight {
+  tone: 'good' | 'info' | 'warning';
+  title: string;
+  body: string;
+}
+
+export interface NutritionSummaryDay extends DayTotals {
+  weightKg?: number;
+  workouts: number;
+  workoutMinutes: number;
+}
+
+export interface NutritionSummary {
+  days: NutritionSummaryDay[];
+  goals: NutritionGoals | null;
+  averages: Macros & { loggedDays: number };
+  /** Weight change (kg) between first and last weigh-in in the range, if two or more exist. */
+  weightChangeKg: number | null;
+  workoutsInRange: number;
+  insights: NutritionInsight[];
+}

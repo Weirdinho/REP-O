@@ -20,6 +20,8 @@ export type ConsumerTab =
   | 'exercises'
   | 'progress'
   | 'coach'
+  | 'nutrition'
+  | 'learn'
   | 'profile'
   | 'pricing';
 

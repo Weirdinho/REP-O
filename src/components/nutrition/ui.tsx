@@ -1,0 +1,177 @@
+import React, { useEffect, useRef } from 'react';
+import { Loader2, X } from 'lucide-react';
+
+export const CARD = 'rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917]';
+export const MUTED = 'text-[#5A635C] dark:text-[#929B94]';
+export const INPUT =
+  'w-full min-h-[44px] rounded-xl border border-black/12 dark:border-white/12 bg-transparent px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-[#B7F36B]';
+export const BTN_PRIMARY =
+  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#B7F36B] px-5 py-2.5 text-sm font-semibold text-[#0B0D0C] transition hover:brightness-95 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B7F36B]';
+export const BTN_GHOST =
+  'inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-black/12 dark:border-white/12 px-4 py-2 text-xs font-semibold hover:border-[#B7F36B] transition disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[#B7F36B]';
+
+export const errMsg = (e: unknown, fallback = 'Something went wrong. Please try again.') =>
+  e instanceof Error && e.message ? e.message : fallback;
+
+export const fmt = (n: number, digits = 0) =>
+  Number.isFinite(n) ? n.toLocaleString(undefined, { maximumFractionDigits: digits }) : '0';
+
+export const Spinner: React.FC<{ label?: string }> = ({ label = 'Loading…' }) => (
+  <div className="flex items-center justify-center gap-2 py-10 text-sm text-[#5A635C] dark:text-[#929B94]" role="status">
+    <Loader2 className="h-4 w-4 animate-spin" />
+    <span>{label}</span>
+  </div>
+);
+
+export const ErrorState: React.FC<{ message: string; onRetry: () => void }> = ({ message, onRetry }) => (
+  <div className={`${CARD} p-6 text-center space-y-3`} role="alert">
+    <p className="text-sm font-semibold">{message}</p>
+    <button type="button" onClick={onRetry} className={BTN_GHOST}>
+      Try again
+    </button>
+  </div>
+);
+
+export const Sheet: React.FC<{
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+}> = ({ title, onClose, children, footer }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    const node = ref.current;
+    const first = node?.querySelector<HTMLElement>('[data-autofocus]') ?? node?.querySelector<HTMLElement>('button, input, select');
+    first?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeRef.current();
+        return;
+      }
+      if (e.key !== 'Tab' || !node) return;
+      const f = Array.from(
+        node.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), [href]')
+      ).filter((el) => el.offsetParent !== null);
+      if (f.length === 0) return;
+      const a = f[0];
+      const z = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === a) {
+        e.preventDefault();
+        z.focus();
+      } else if (!e.shiftKey && document.activeElement === z) {
+        e.preventDefault();
+        a.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = overflow;
+      prev?.focus?.();
+    };
+  }, []);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-4"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-2xl sm:rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] text-[#111412] dark:text-[#F4F6F2]"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-black/8 dark:border-white/8 px-5 py-3">
+          <h2 className="font-display text-lg font-bold truncate">{title}</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#5A635C] dark:text-[#929B94] hover:bg-black/5 dark:hover:bg-white/5"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        {footer && <div className="border-t border-black/8 dark:border-white/8 px-5 py-3 pb-safe">{footer}</div>}
+      </div>
+    </div>
+  );
+};
+
+export const Field: React.FC<{ label: string; htmlFor: string; hint?: string; error?: string; children: React.ReactNode }> = ({
+  label,
+  htmlFor,
+  hint,
+  error,
+  children,
+}) => (
+  <div className="space-y-1.5">
+    <label htmlFor={htmlFor} className={`block text-xs font-medium ${MUTED}`}>
+      {label}
+    </label>
+    {children}
+    {error ? (
+      <p className="text-xs text-red-500" role="alert">
+        {error}
+      </p>
+    ) : hint ? (
+      <p className={`text-[11px] ${MUTED}`}>{hint}</p>
+    ) : null}
+  </div>
+);
+
+/** − / number / + stepper with half-step support. */
+export const QuantityStepper: React.FC<{ value: number; onChange: (n: number) => void; id?: string }> = ({ value, onChange, id }) => {
+  const [text, setText] = React.useState(String(value));
+  useEffect(() => {
+    setText((t) => (Number(t) === value ? t : String(value)));
+  }, [value]);
+  const clamp = (n: number) => Math.min(100, Math.max(0.25, Math.round(n * 100) / 100));
+  const stepBtn =
+    'inline-flex h-11 w-11 items-center justify-center rounded-xl border border-black/12 dark:border-white/12 text-lg font-semibold hover:border-[#B7F36B] focus-visible:outline-2 focus-visible:outline-[#B7F36B]';
+  return (
+    <div className="flex items-center gap-2">
+      <button type="button" aria-label="Decrease quantity" className={stepBtn} onClick={() => onChange(clamp(value - 0.5))}>
+        −
+      </button>
+      <input
+        id={id}
+        inputMode="decimal"
+        aria-label="Quantity in servings"
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          const n = Number(e.target.value.replace(',', '.'));
+          if (Number.isFinite(n) && n > 0) onChange(clamp(n));
+        }}
+        onBlur={() => setText(String(value))}
+        className={`${INPUT} w-20 text-center font-mono-tabular`}
+      />
+      <button type="button" aria-label="Increase quantity" className={stepBtn} onClick={() => onChange(clamp(value + 0.5))}>
+        +
+      </button>
+    </div>
+  );
+};
+
+export const MacroLine: React.FC<{ proteinG: number; carbsG: number; fatG: number; className?: string }> = ({
+  proteinG,
+  carbsG,
+  fatG,
+  className = '',
+}) => (
+  <span className={`font-mono-tabular text-[11px] ${MUTED} ${className}`}>
+    P {fmt(proteinG, 1)} · C {fmt(carbsG, 1)} · F {fmt(fatG, 1)}
+  </span>
+);

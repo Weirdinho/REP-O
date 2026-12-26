@@ -6,6 +6,8 @@ import {
   Dumbbell,
   Home,
   Library,
+  Pill,
+  Utensils,
   Moon,
   Sun,
   User as UserIcon,
@@ -26,6 +28,8 @@ const DESKTOP_NAV: NavItem[] = [
   { id: 'exercises', label: 'Exercise Library', icon: Library },
   { id: 'explore', label: 'Explore', icon: Compass },
   { id: 'progress', label: 'Progress', icon: Activity },
+  { id: 'nutrition', label: 'Nutrition', icon: Utensils },
+  { id: 'learn', label: 'Supplements', icon: Pill },
   { id: 'coach', label: 'AI Coach', icon: Bot },
   { id: 'profile', label: 'Profile', icon: UserIcon },
 ];
@@ -35,6 +39,8 @@ const MOBILE_BOTTOM_NAV: NavItem[] = [
   { id: 'explore', label: 'Explore', icon: Compass },
   { id: 'workouts', label: 'Workouts', icon: Dumbbell },
   { id: 'progress', label: 'Progress', icon: Activity },
+  { id: 'nutrition', label: 'Nutrition', icon: Utensils },
+  { id: 'learn', label: 'Supplements', icon: Pill },
   { id: 'profile', label: 'Profile', icon: UserIcon },
 ];
 
@@ -164,7 +170,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           aria-label="Mobile bottom navigation"
           className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-black/10 dark:border-white/10 bg-white/95 dark:bg-[#101311]/95 backdrop-blur-md pb-safe"
         >
-          <div className="grid grid-cols-5 h-[56px] items-center">
+          <div className="grid grid-cols-7 h-[56px] items-center">
             {MOBILE_BOTTOM_NAV.map((item) => {
               const Icon = item.icon;
               const active = consumerTab === item.id;
@@ -173,14 +179,14 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   key={item.id}
                   type="button"
                   onClick={() => setConsumerTab(item.id)}
-                  className={`flex flex-col items-center justify-center min-h-[44px] gap-0.5 text-[11px] font-medium transition ${
+                  className={`flex flex-col items-center justify-center min-h-[44px] min-w-0 gap-0.5 px-0.5 text-[9px] min-[400px]:text-[10px] tracking-tight font-medium transition ${
                     active
                       ? 'text-[#111412] dark:text-[#B7F36B] font-semibold'
                       : 'text-[#5A635C] dark:text-[#929B94]'
                   }`}
                 >
                   <Icon className={`h-5 w-5 ${active ? 'stroke-[2.3]' : ''}`} />
-                  <span className="truncate">{item.label}</span>
+                  <span className="max-w-full truncate">{item.label}</span>
                 </button>
               );
             })}

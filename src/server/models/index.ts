@@ -10,6 +10,7 @@ import { FavoriteModel } from './Favorite.ts';
 import { ContentProjectModel } from './ContentProject.ts';
 import { PaymentModel } from './Payment.ts';
 import { SettingModel } from './Setting.ts';
+import { CustomFoodModel, FoodEntryModel, NutritionGoalModel, SavedMealModel } from './Nutrition.ts';
 
 export * from './User.ts';
 export * from './ActionToken.ts';
@@ -23,6 +24,7 @@ export * from './Favorite.ts';
 export * from './ContentProject.ts';
 export * from './Payment.ts';
 export * from './Setting.ts';
+export * from './Nutrition.ts';
 export * from './shared.ts';
 
 export const ALL_MODELS: Array<{ init: () => Promise<unknown> }> = [
@@ -38,4 +40,8 @@ export const ALL_MODELS: Array<{ init: () => Promise<unknown> }> = [
   ContentProjectModel,
   PaymentModel,
   SettingModel,
+  FoodEntryModel,
+  CustomFoodModel,
+  SavedMealModel,
+  NutritionGoalModel,
 ];

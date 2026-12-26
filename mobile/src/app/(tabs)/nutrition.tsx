@@ -1,0 +1,382 @@
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useApp } from '@/state/AppContext';
+import { api, errorMessage } from '@/lib/api';
+import { useTheme, fonts } from '@/theme';
+import {
+  Button, Card, ChipRow, Chip, ConfirmSheet, Divider, EmptyState, ErrorBanner, Field, Icon, Loading, Screen, Segmented, Sheet, Text, success, tap,
+} from '@/components/ui';
+import { CalorieRing, MacroBar, MACRO_COLORS } from '@/components/NutritionCharts';
+import { DateNav, PortionPreview, QuantityStepper, dayLabel, fmtNum, macroLine } from '@/components/nutritionUi';
+import { groupByMeal, shiftDate, sumMacros, todayLocal } from '@shared/utils/nutritionMath';
+import { MEAL_LABELS, MEAL_TYPES } from '@shared/types/nutrition';
+import type { FoodEntry, Macros, MealType, NutritionDayLog } from '@shared/types/nutrition';
+
+type MutationRes = { entries: FoodEntry[]; totals: Macros };
+
+export default function NutritionScreen() {
+  const t = useTheme();
+  const { notify } = useApp();
+  const [date, setDate] = useState(todayLocal());
+  const [log, setLog] = useState<NutritionDayLog | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const reqId = useRef(0);
+
+  const [editing, setEditing] = useState<FoodEntry | null>(null);
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [saveOpen, setSaveOpen] = useState(false);
+
+  const load = useCallback(async (d: string, quiet = false) => {
+    const id = ++reqId.current;
+    if (!quiet) setLoading(true);
+    try {
+      const res = await api<NutritionDayLog>(`/api/nutrition/log?date=${d}`);
+      if (id !== reqId.current) return;
+      setLog(res);
+      setError(null);
+    } catch (err) {
+      if (id !== reqId.current) return;
+      setError(errorMessage(err));
+    } finally {
+      if (id === reqId.current) setLoading(false);
+    }
+  }, []);
+
+  // Reload on focus (the add screen may have changed the day) and whenever the date changes.
+  useFocusEffect(useCallback(() => { void load(date, !!log && log.date === date); }, [date, load])); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const changeDate = (d: string) => {
+    if (d > todayLocal()) return;
+    setLog(null);
+    setDate(d);
+  };
+
+  const applyMutation = (res: MutationRes) => setLog((l) => (l ? { ...l, entries: res.entries, totals: res.totals } : l));
+
+  const goals = log?.goals ?? null;
+  const groups = useMemo(() => groupByMeal(log?.entries ?? []), [log?.entries]);
+  const totals = log?.totals ?? { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0 };
+
+  const openAdd = (meal: MealType) => router.push({ pathname: '/nutrition/add', params: { date, meal } });
+
+  return (
+    <Screen onRefresh={() => load(date, true)}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text v="display">Nutrition</Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Button title="Trends" icon="stats-chart-outline" variant="secondary" small onPress={() => router.push('/nutrition/trends')} />
+        </View>
+      </View>
+
+      <DateNav date={date} onChange={changeDate} />
+
+      {error ? <ErrorBanner message={error} onRetry={() => load(date)} /> : null}
+
+      {loading && !log ? (
+        <View style={{ height: 240 }}><Loading label="Loading your day…" /></View>
+      ) : log ? (
+        <>
+          {goals ? (
+            <Card>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+                <CalorieRing consumed={totals.kcal} target={goals.calorieTarget} />
+                <View style={{ flex: 1, gap: 10 }}>
+                  <View>
+                    <Text v="label" tone="muted">Eaten</Text>
+                    <Text style={{ fontFamily: fonts.mono, fontSize: 20 }}>{fmtNum(totals.kcal)} <Text v="small" tone="muted">kcal</Text></Text>
+                  </View>
+                  <View>
+                    <Text v="label" tone="muted">Goal</Text>
+                    <Text style={{ fontFamily: fonts.mono, fontSize: 20 }}>{fmtNum(goals.calorieTarget)} <Text v="small" tone="muted">kcal</Text></Text>
+                  </View>
+                </View>
+              </View>
+              <Divider />
+              <MacroBar label="Protein" value={totals.proteinG} target={goals.proteinG} color={MACRO_COLORS.protein} />
+              <MacroBar label="Carbs" value={totals.carbsG} target={goals.carbsG} color={MACRO_COLORS.carbs} />
+              <MacroBar label="Fat" value={totals.fatG} target={goals.fatG} color={MACRO_COLORS.fat} />
+              <Pressable onPress={() => { tap(); router.push('/nutrition/goals'); }} hitSlop={8} accessibilityRole="button">
+                <Text v="caption" tone="accent">Edit goals</Text>
+              </Pressable>
+            </Card>
+          ) : (
+            <Card alt>
+              <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+                <Icon name="flag-outline" size={26} color={t.accentText} />
+                <View style={{ flex: 1 }}>
+                  <Text v="heading">Set your goals</Text>
+                  <Text v="small" tone="muted">Tell us about you and we’ll calculate your daily calories and macros.</Text>
+                </View>
+              </View>
+              <Button title="Set up goals" icon="arrow-forward" onPress={() => router.push('/nutrition/goals')} />
+              {totals.kcal > 0 ? (
+                <Text v="small" tone="soft">Eaten so far: {fmtNum(totals.kcal)} kcal · {macroLine(totals)}</Text>
+              ) : null}
+            </Card>
+          )}
+
+          {MEAL_TYPES.map((meal) => {
+            const items = groups[meal];
+            const sub = sumMacros(items);
+            return (
+              <Card key={meal} style={{ gap: 4 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <View>
+                    <Text v="heading">{MEAL_LABELS[meal]}</Text>
+                    <Text v="caption" tone="muted">{items.length ? `${fmtNum(sub.kcal)} kcal · ${macroLine(sub)}` : 'Nothing logged'}</Text>
+                  </View>
+                  <Button title="Add" icon="add" small onPress={() => openAdd(meal)} />
+                </View>
+                {items.map((e) => (
+                  <React.Fragment key={e.id}>
+                    <Divider />
+                    <Pressable
+                      onPress={() => { tap(); setEditing(e); }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Edit ${e.name}`}
+                      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, opacity: pressed ? 0.6 : 1 })}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text v="bodyStrong" numberOfLines={2}>{e.name}</Text>
+                        <Text v="small" tone="muted" numberOfLines={1}>
+                          {e.quantity === 1 ? '' : `${e.quantity} × `}{e.servingLabel} · {macroLine(e)}
+                        </Text>
+                      </View>
+                      <Text style={{ fontFamily: fonts.mono, fontSize: 14 }}>{fmtNum(e.kcal)}</Text>
+                    </Pressable>
+                  </React.Fragment>
+                ))}
+              </Card>
+            );
+          })}
+
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button title="Copy from…" icon="copy-outline" variant="secondary" small style={{ flex: 1 }} onPress={() => setCopyOpen(true)} />
+            <Button title="Save as meal" icon="bookmark-outline" variant="secondary" small style={{ flex: 1 }} disabled={log.entries.length === 0} onPress={() => setSaveOpen(true)} />
+          </View>
+
+          {log.entries.length === 0 ? (
+            <Text v="small" tone="muted" style={{ textAlign: 'center' }}>Tip: use “Copy from…” to repeat yesterday in one tap.</Text>
+          ) : null}
+        </>
+      ) : !error ? (
+        <EmptyState icon="nutrition-outline" title="Nothing to show" />
+      ) : null}
+
+      <Card onPress={() => router.push('/learn')}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Ionicons name="flask-outline" size={22} color={t.accentText} />
+          <View style={{ flex: 1 }}>
+            <Text v="bodyStrong">Supplements & performance drugs</Text>
+            <Text v="small" tone="muted">Education: what works, what doesn’t, and the risks</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={t.muted} />
+        </View>
+      </Card>
+
+      <EditEntrySheet
+        entry={editing}
+        onClose={() => setEditing(null)}
+        onChanged={(res) => { applyMutation(res); setEditing(null); }}
+      />
+      <CopySheet
+        visible={copyOpen}
+        date={date}
+        onClose={() => setCopyOpen(false)}
+        onCopied={(res) => { applyMutation(res); setCopyOpen(false); notify('Copied to ' + dayLabel(date).toLowerCase(), 'success'); }}
+      />
+      <SaveMealSheet
+        visible={saveOpen}
+        date={date}
+        entries={log?.entries ?? []}
+        onClose={() => setSaveOpen(false)}
+        onSaved={() => { setSaveOpen(false); notify('Meal saved. Find it under “Saved meals” when adding food.', 'success'); }}
+      />
+    </Screen>
+  );
+}
+
+/* ---------------------------------- edit entry ---------------------------------- */
+
+const EditEntrySheet: React.FC<{ entry: FoodEntry | null; onClose: () => void; onChanged: (r: MutationRes) => void }> = ({ entry, onClose, onChanged }) => {
+  const [quantity, setQuantity] = useState(1);
+  const [grams, setGrams] = useState('');
+  const [meal, setMeal] = useState<MealType>('breakfast');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmDel, setConfirmDel] = useState(false);
+  const lastId = useRef<string | null>(null);
+
+  if (entry && lastId.current !== entry.id) {
+    lastId.current = entry.id;
+    setQuantity(entry.quantity);
+    setGrams(String(entry.servingGrams));
+    setMeal(entry.meal);
+    setError(null);
+  }
+  if (!entry && lastId.current) lastId.current = null;
+
+  const g = Number(grams);
+  const gramsOk = Number.isFinite(g) && g > 0;
+  const preview = useMemo<Macros | null>(() => {
+    if (!entry || !gramsOk || entry.grams <= 0) return null;
+    const f = (g * quantity) / entry.grams;
+    return { kcal: Math.round(entry.kcal * f), proteinG: entry.proteinG * f, carbsG: entry.carbsG * f, fatG: entry.fatG * f };
+  }, [entry, g, gramsOk, quantity]);
+
+  const save = async () => {
+    if (!entry) return;
+    if (!gramsOk) { setError('Enter a serving size in grams.'); return; }
+    setBusy(true);
+    setError(null);
+    try {
+      const body: Record<string, unknown> = { meal, quantity };
+      if (g !== entry.servingGrams) { body.servingGrams = g; body.servingLabel = `${Math.round(g * 10) / 10} g`; }
+      const res = await api<MutationRes>(`/api/nutrition/log/${entry.id}`, { method: 'PUT', body });
+      success();
+      onChanged(res);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!entry) return;
+    setBusy(true);
+    try {
+      const res = await api<MutationRes>(`/api/nutrition/log/${entry.id}`, { method: 'DELETE' });
+      setConfirmDel(false);
+      onChanged(res);
+    } catch (err) {
+      setConfirmDel(false);
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <Sheet visible={!!entry && !confirmDel} onClose={onClose} title={entry?.name}>
+        {entry ? (
+          <>
+            <Text v="small" tone="muted">Logged as {entry.quantity === 1 ? '' : `${entry.quantity} × `}{entry.servingLabel}</Text>
+            <ErrorBanner message={error} />
+            <Text v="caption" tone="soft">Quantity</Text>
+            <QuantityStepper value={quantity} onChange={setQuantity} />
+            <Field label="Serving size (grams)" value={grams} onChangeText={setGrams} keyboardType="decimal-pad" />
+            {preview ? <PortionPreview macros={preview} /> : null}
+            <Text v="caption" tone="soft">Meal</Text>
+            <ChipRow wrap>
+              {MEAL_TYPES.map((m) => <Chip key={m} label={MEAL_LABELS[m]} selected={meal === m} onPress={() => setMeal(m)} />)}
+            </ChipRow>
+            <Button title="Save changes" onPress={save} loading={busy} />
+            <Button title="Remove from log" variant="danger" onPress={() => setConfirmDel(true)} disabled={busy} />
+          </>
+        ) : null}
+      </Sheet>
+      <ConfirmSheet
+        visible={confirmDel}
+        title="Remove this item?"
+        body={entry ? `${entry.name} will be deleted from your log.` : undefined}
+        confirmLabel="Remove"
+        destructive
+        loading={busy}
+        onConfirm={remove}
+        onClose={() => setConfirmDel(false)}
+      />
+    </>
+  );
+};
+
+/* ------------------------------------ copy ------------------------------------- */
+
+const CopySheet: React.FC<{ visible: boolean; date: string; onClose: () => void; onCopied: (r: MutationRes) => void }> = ({ visible, date, onClose, onCopied }) => {
+  const [from, setFrom] = useState('1');
+  const [which, setWhich] = useState<MealType | 'all'>('all');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const days = Number(from);
+  const source = shiftDate(date, -days);
+
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api<MutationRes>('/api/nutrition/log/copy', {
+        method: 'POST',
+        body: { fromDate: source, toDate: date, ...(which === 'all' ? {} : { meal: which }) },
+      });
+      success();
+      onCopied(res);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet visible={visible} onClose={onClose} title="Copy from an earlier day">
+      <Text v="small" tone="muted">Copies food into {dayLabel(date).toLowerCase()}. Items already logged stay as they are.</Text>
+      <ErrorBanner message={error} />
+      <Segmented
+        options={[{ value: '1', label: dayLabel(shiftDate(date, -1)) }, { value: '7', label: '7 days earlier' }]}
+        value={from}
+        onChange={setFrom}
+      />
+      <Text v="caption" tone="soft">What to copy</Text>
+      <ChipRow wrap>
+        <Chip label="All meals" selected={which === 'all'} onPress={() => setWhich('all')} />
+        {MEAL_TYPES.map((m) => <Chip key={m} label={MEAL_LABELS[m]} selected={which === m} onPress={() => setWhich(m)} />)}
+      </ChipRow>
+      <Button title={`Copy ${which === 'all' ? 'everything' : MEAL_LABELS[which].toLowerCase()}`} icon="copy-outline" onPress={run} loading={busy} />
+    </Sheet>
+  );
+};
+
+/* ---------------------------------- save meal ---------------------------------- */
+
+const SaveMealSheet: React.FC<{ visible: boolean; date: string; entries: FoodEntry[]; onClose: () => void; onSaved: () => void }> = ({ visible, date, entries, onClose, onSaved }) => {
+  const have = useMemo(() => MEAL_TYPES.filter((m) => entries.some((e) => e.meal === m)), [entries]);
+  const [meal, setMeal] = useState<MealType>('breakfast');
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const sel = have.includes(meal) ? meal : have[0];
+
+  const run = async () => {
+    if (!sel) return;
+    if (!name.trim()) { setError('Give the meal a name.'); return; }
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/api/nutrition/meals', { method: 'POST', body: { name: name.trim(), date, meal: sel } });
+      success();
+      setName('');
+      onSaved();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet visible={visible} onClose={onClose} title="Save as meal">
+      <Text v="small" tone="muted">Save a meal you eat often so you can log it again in one tap.</Text>
+      <ErrorBanner message={error} />
+      <Text v="caption" tone="soft">Which meal?</Text>
+      <ChipRow wrap>
+        {have.map((m) => <Chip key={m} label={MEAL_LABELS[m]} selected={sel === m} onPress={() => setMeal(m)} />)}
+      </ChipRow>
+      <Field label="Name" value={name} onChangeText={setName} placeholder="e.g. Jollof rice & chicken" maxLength={60} />
+      <Button title="Save meal" icon="bookmark" onPress={run} loading={busy} />
+    </Sheet>
+  );
+};

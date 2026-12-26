@@ -45,6 +45,7 @@ export default function ProfileScreen() {
         <ListRow icon="card-outline" title="Subscription" subtitle={isPro ? 'REPWISE Pro active' : 'Free plan · upgrade to Pro'} onPress={() => router.push('/subscription')} />
         <ListRow icon="stats-chart-outline" title="Progress" subtitle="Charts, records and body measurements" onPress={() => router.push('/progress')} />
         <ListRow icon="sparkles-outline" title="AI Coach" subtitle="Ask REPWISE anything about training" onPress={() => router.push('/coach')} />
+        <ListRow icon="flask-outline" title="Supplements & performance drugs (education)" subtitle="Evidence-based facts and risks" onPress={() => router.push('/learn')} />
         {user?.canAccessAdmin ? (
           <ListRow icon="shield-checkmark-outline" title="Admin Studio" subtitle="Manage content, programs and platform settings" onPress={() => router.push('/admin')} />
         ) : null}

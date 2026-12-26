@@ -69,6 +69,11 @@ function Gate() {
           <Stack.Screen name="coach" />
           <Stack.Screen name="subscription" />
           <Stack.Screen name="account" />
+          <Stack.Screen name="nutrition/add" />
+          <Stack.Screen name="nutrition/goals" />
+          <Stack.Screen name="nutrition/trends" />
+          <Stack.Screen name="learn/index" />
+          <Stack.Screen name="learn/[id]" />
           <Stack.Screen name="admin" />
         </Stack.Protected>
       </Stack>

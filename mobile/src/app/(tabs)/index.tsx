@@ -1,6 +1,10 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { api } from '@/lib/api';
+import { MacroBar, MACRO_COLORS } from '@/components/NutritionCharts';
+import { todayLocal } from '@shared/utils/nutritionMath';
+import type { NutritionDayLog } from '@shared/types/nutrition';
 import { useApp } from '@/state/AppContext';
 import { useTheme, fonts } from '@/theme';
 import { ActivityBarChart, CompletionRing } from '@/components/Charts';
@@ -12,6 +16,13 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export default function HomeScreen() {
   const t = useTheme();
   const { user, plans, featuredPlan, sessions, personalRecords, exercises, refreshUserData } = useApp();
+
+  const [food, setFood] = useState<NutritionDayLog | null>(null);
+  useFocusEffect(useCallback(() => {
+    let live = true;
+    api<NutritionDayLog>(`/api/nutrition/log?date=${todayLocal()}`).then((r) => { if (live) setFood(r); }).catch(() => {});
+    return () => { live = false; };
+  }, []));
 
   const todayIndex = (new Date().getDay() + 6) % 7;
   const scheduledToday = plans.find((p) => p.scheduledDays.includes(DAYS[todayIndex]));
@@ -85,6 +96,22 @@ export default function HomeScreen() {
           )}
         </View>
       </View>
+
+      {/* Today's nutrition (hidden until goals exist) */}
+      {food?.goals ? (
+        <Card onPress={() => router.navigate('/nutrition')}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View>
+              <Text v="small" tone="muted">Today's nutrition</Text>
+              <Text v="heading">
+                {Math.abs(Math.round(food.goals.calorieTarget - food.totals.kcal)).toLocaleString()} kcal {food.totals.kcal > food.goals.calorieTarget ? 'over' : 'left'}
+              </Text>
+            </View>
+            <Icon name="chevron-forward" size={18} color={t.muted} />
+          </View>
+          <MacroBar label="Protein" value={food.totals.proteinG} target={food.goals.proteinG} color={MACRO_COLORS.protein} />
+        </Card>
+      ) : null}
 
       {/* Weekly target */}
       <Card>
