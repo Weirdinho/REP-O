@@ -11,6 +11,7 @@ import { Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold } from '@expo-g
 import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
 import { AppProvider, useApp } from '@/state/AppContext';
 import { BrandMark, Button, Text, ToastHost } from '@/components/ui';
+import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { darkPalette, lightPalette } from '@/theme';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -28,14 +29,25 @@ function Gate() {
   });
   const ready = (fontsLoaded || !!fontError) && boot !== 'loading';
 
+  // The native splash is handed over to the animated overlay (same artwork) once it has laid out and fonts are in,
+  // and the overlay leaves the moment the app is ready — no artificial delay.
+  const hideNative = () => void SplashScreen.hideAsync().catch(() => {});
+  const splash = <AnimatedSplash visible={!ready} onLayout={fontsLoaded || fontError ? hideNative : undefined} />;
   useEffect(() => {
-    if (ready) void SplashScreen.hideAsync().catch(() => {});
-  }, [ready]);
+    if (fontsLoaded || fontError) hideNative();
+  }, [fontsLoaded, fontError]);
 
-  if (!ready) return <View style={{ flex: 1, backgroundColor: palette.bg }} />;
+  const wrap = (content: React.ReactNode) => (
+    <View style={{ flex: 1, backgroundColor: ready ? palette.bg : '#0B0D0C' }}>
+      {content}
+      {splash}
+    </View>
+  );
+
+  if (!ready) return wrap(null);
 
   if (boot === 'offline') {
-    return (
+    return wrap(
       <View style={{ flex: 1, backgroundColor: palette.bg, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 16 }}>
         <BrandMark size={40} />
         <Text v="title" style={{ textAlign: 'center' }}>Can’t reach REPWISE</Text>
@@ -43,12 +55,12 @@ function Gate() {
           Check your internet connection and try again. Your data is safe on the server.
         </Text>
         <Button title="Try again" icon="refresh" onPress={retryBoot} />
-      </View>
+      </View>,
     );
   }
 
   const onboarded = !!user?.profile.onboardingCompleted;
-  return (
+  return wrap(
     <>
       <StatusBar style={palette.isDark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.bg }, animation: 'slide_from_right' }}>
@@ -78,7 +90,7 @@ function Gate() {
         </Stack.Protected>
       </Stack>
       <ToastHost toasts={toasts} />
-    </>
+    </>,
   );
 }
 
