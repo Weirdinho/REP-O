@@ -5,6 +5,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Lock, Plus, Search, ShieldAlert, SlidersHorizontal, UserRound, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { StickFigurePlayer } from '../components/StickFigurePlayer';
+import { Disclosure, FormGuide } from '../components/FormGuide';
 import { ExerciseAnatomyPanel } from '../components/anatomy/ExerciseAnatomyPanel';
 import { MuscleFilterSheet } from '../components/anatomy/MuscleFilterSheet';
 import { filterByFineMuscle, muscleFilterLabel } from '../utils/muscleMapClient';
@@ -165,12 +166,24 @@ export const ExerciseLibrary: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Left: Stick-figure demonstration */}
-          <div className="lg:col-span-5 space-y-4">
-            <StickFigurePlayer exercise={activeExercise} showMuscles={false} />
+        <div className="space-y-2">
+          <h1 className="font-display text-3xl font-bold">{activeExercise.name}</h1>
+          <div className="flex flex-wrap gap-1.5 text-xs font-medium">
+            {[activeExercise.muscleGroup, activeExercise.exerciseType, activeExercise.difficulty, activeExercise.location, activeExercise.equipment].map((c) => (
+              <span key={c} className="rounded-full border border-black/10 dark:border-white/12 px-2.5 py-1 text-[#5A635C] dark:text-[#C8CFC9]">{c}</span>
+            ))}
+          </div>
+          {activeExercise.secondaryMuscles.length > 0 && (
+            <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Also works: {activeExercise.secondaryMuscles.join(', ')}</p>
+          )}
+        </div>
 
-            <ExerciseAnatomyPanel
+        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-12">
+          {/* Left column on desktop. On phones its parts are interleaved with the guide: demo, suggested, guide, anatomy. */}
+          <div className="lg:col-span-5 space-y-4 max-lg:contents">
+            <div className="max-lg:order-1"><StickFigurePlayer exercise={activeExercise} showMuscles={false} /></div>
+
+            <div className="max-lg:order-4"><ExerciseAnatomyPanel
               key={activeExercise.id}
               exercise={activeExercise}
               exercises={exercises}
@@ -179,10 +192,10 @@ export const ExerciseLibrary: React.FC = () => {
                 setDetailId(id);
                 window.scrollTo({ top: 0 });
               }}
-            />
+            /></div>
 
-            <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-5 space-y-3">
-              <h3 className="font-display text-sm font-bold">Prescription Baseline</h3>
+            <div className="max-lg:order-2 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-5 space-y-3">
+              <h3 className="font-display text-sm font-bold">Suggested</h3>
               <div className="grid grid-cols-3 gap-3 text-center">
                 <div className="rounded-xl bg-black/4 dark:bg-white/4 p-2.5">
                   <div className="font-mono-tabular text-lg font-bold">{activeExercise.recommendedSets}</div>
@@ -201,125 +214,44 @@ export const ExerciseLibrary: React.FC = () => {
           </div>
 
           {/* Right: 13-Point Education Detail */}
-          <div className="lg:col-span-7 space-y-5">
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-                {activeExercise.muscleGroup} · {activeExercise.exerciseType} · {activeExercise.difficulty} ·{' '}
-                {activeExercise.location}
-              </p>
-              <h1 className="font-display text-3xl font-bold">{activeExercise.name}</h1>
-              <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
-                Equipment: {activeExercise.equipment}
-                {activeExercise.secondaryMuscles.length > 0 &&
-                  ` · Secondary: ${activeExercise.secondaryMuscles.join(', ')}`}
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-6 space-y-5">
-              <div>
-                <h2 className="font-display text-sm font-bold mb-1.5">1. Starting Position</h2>
-                <p className="text-sm leading-relaxed text-[#5A635C] dark:text-[#C8CFC9]">
-                  {activeExercise.startingPosition}
-                </p>
-              </div>
-
-              <div>
-                <h2 className="font-display text-sm font-bold mb-2">2. Movement Sequence</h2>
-                <ol className="space-y-2 text-sm text-[#5A635C] dark:text-[#C8CFC9]">
-                  {activeExercise.movementSequence.map((step, i) => (
-                    <li key={i} className="flex gap-2.5">
-                      <span className="font-mono-tabular text-xs font-bold text-[#B7F36B] mt-0.5">0{i + 1}.</span>
-                      <span>{step}</span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-
-              <div>
-                <h2 className="font-display text-sm font-bold mb-2">3. Correct Technique Cues</h2>
-                <ul className="space-y-1.5 text-sm text-[#5A635C] dark:text-[#C8CFC9]">
-                  {activeExercise.correctTechnique.map((tip, i) => (
-                    <li key={i} className="flex items-start gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-[#B7F36B] shrink-0 mt-0.5" />
-                      <span>{tip}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div>
-                <h2 className="font-display text-sm font-bold mb-1">4. Breathing Pattern</h2>
-                <p className="text-sm text-[#5A635C] dark:text-[#C8CFC9]">{activeExercise.breathingInstructions}</p>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2 border-t border-black/8 dark:border-white/8 pt-4">
-                <div>
-                  <h2 className="font-display text-sm font-bold mb-2">Common Mistakes</h2>
-                  <ul className="space-y-1.5 text-xs text-[#5A635C] dark:text-[#929B94]">
-                    {activeExercise.commonMistakes.map((m, i) => (
-                      <li key={i}>• {m}</li>
-                    ))}
-                  </ul>
-                </div>
-                <div>
-                  <h2 className="font-display text-sm font-bold mb-2 flex items-center gap-1.5">
-                    <ShieldAlert className="h-4 w-4 text-[#B7F36B]" />
-                    <span>Safety Tips</span>
-                  </h2>
-                  <ul className="space-y-1.5 text-xs text-[#5A635C] dark:text-[#929B94]">
-                    {activeExercise.safetyTips.map((s, i) => (
-                      <li key={i}>• {s}</li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </div>
+          <div className="lg:col-span-7 space-y-5 max-lg:order-3">
+            <FormGuide key={activeExercise.id} exercise={activeExercise} />
 
             {alternatives.length > 0 && (
-              <div className="space-y-2.5">
-                <h2 className="font-display text-base font-bold">Alternatives</h2>
-                <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
-                  Swap-ins that train the same muscles
-                  {user?.profile.availableEquipment?.length ? ', ranked for the equipment you own' : ''}.
-                </p>
+              <Disclosure title="Alternatives" count={alternatives.length}>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {alternatives.map((alt) => (
                     <button
                       key={alt.exercise.id}
                       type="button"
                       onClick={() => openExerciseDetail(alt.exercise.id)}
-                      className="min-h-[44px] rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-4 text-left hover:border-[#B7F36B] transition"
+                      className="min-h-[44px] rounded-xl border border-black/10 dark:border-white/10 p-3.5 text-left hover:border-[#B7F36B] transition"
                     >
-                      <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
-                        {alt.exercise.muscleGroup} · {alt.exercise.equipment}
-                      </p>
+                      <p className="text-xs text-[#5A635C] dark:text-[#929B94]">{alt.exercise.muscleGroup} · {alt.exercise.equipment}</p>
                       <p className="font-display text-sm font-bold mt-0.5">{alt.exercise.name}</p>
                       <p className="mt-1 text-xs font-semibold text-[#3d6b0f] dark:text-[#B7F36B]">{alt.reason}</p>
                     </button>
                   ))}
                 </div>
-              </div>
+              </Disclosure>
             )}
 
             {related.length > 0 && (
-              <div className="space-y-2.5">
-                <h2 className="font-display text-base font-bold">Variations & Related Exercises</h2>
+              <Disclosure title="Variations" count={related.length}>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {related.map((rel) => (
                     <button
                       key={rel.id}
                       type="button"
                       onClick={() => openExerciseDetail(rel.id)}
-                      className="rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-4 text-left hover:border-[#B7F36B] transition"
+                      className="min-h-[44px] rounded-xl border border-black/10 dark:border-white/10 p-3.5 text-left hover:border-[#B7F36B] transition"
                     >
-                      <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
-                        {rel.muscleGroup} · {rel.equipment}
-                      </p>
+                      <p className="text-xs text-[#5A635C] dark:text-[#929B94]">{rel.muscleGroup} · {rel.equipment}</p>
                       <p className="font-display text-sm font-bold mt-0.5">{rel.name}</p>
                     </button>
                   ))}
                 </div>
-              </div>
+              </Disclosure>
             )}
           </div>
         </div>

@@ -523,7 +523,7 @@ export const StickFigurePlayer: React.FC<StickFigurePlayerProps> = ({
               setPlaying(false);
               setProgress(Number(e.target.value));
             }}
-            className="w-full accent-[#B7F36B] cursor-pointer h-1.5"
+            className="w-full accent-[#B7F36B] cursor-pointer h-6 min-h-[24px]"
           />
         </div>
       )}

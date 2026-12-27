@@ -1,26 +1,96 @@
-import React, { useMemo } from 'react';
-import { View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useApp } from '@/state/AppContext';
 import { useTheme } from '@/theme';
-import { Button, Card, EmptyState, Header, Icon, Row, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, Header, Icon, Row, Screen, Segmented, Text } from '@/components/ui';
 import { StickFigure } from '@/components/StickFigure';
 import { ExerciseAnatomyPanel } from '@/components/anatomy/ExerciseAnatomyPanel';
 import { findAlternatives } from '@shared/utils/alternatives';
 import { userEquipmentTags } from '@shared/utils/exerciseFilters';
 import type { Exercise } from '@shared/types/repwise';
 
-const Bullets: React.FC<{ items: string[]; check?: boolean }> = ({ items, check }) => {
+const Dots: React.FC<{ items: string[]; color: string }> = ({ items, color }) => (
+  <View style={{ gap: 10 }}>
+    {items.map((s, i) => (
+      <Row key={i} style={{ alignItems: 'flex-start', gap: 10 }}>
+        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color, marginTop: 7 }} />
+        <Text v="small" tone="soft" style={{ flex: 1 }}>{s}</Text>
+      </Row>
+    ))}
+  </View>
+);
+
+const FormGuide: React.FC<{ ex: Exercise }> = ({ ex }) => {
   const t = useTheme();
+  const [tab, setTab] = useState<'form' | 'steps'>('form');
   return (
-    <View style={{ gap: 8 }}>
-      {items.map((s, i) => (
-        <Row key={i} style={{ alignItems: 'flex-start', gap: 8 }}>
-          {check ? <Icon name="checkmark-circle" size={18} color={t.accentText} /> : <Text v="small" tone="muted">•</Text>}
-          <Text v="small" tone="soft" style={{ flex: 1 }}>{s}</Text>
-        </Row>
-      ))}
+    <View style={{ gap: 12 }}>
+      <Segmented options={[{ value: 'form', label: 'Form' }, { value: 'steps', label: 'Steps' }]} value={tab} onChange={(v) => setTab(v as 'form' | 'steps')} />
+      {tab === 'form' ? (
+        <>
+          <Card style={{ gap: 12 }}>
+            <Row style={{ gap: 8 }}><Icon name="checkmark-circle" size={18} color={t.accentText} /><Text v="heading">Do</Text></Row>
+            <Dots items={ex.correctTechnique} color={t.accent} />
+          </Card>
+          {ex.commonMistakes.length > 0 ? (
+            <Card style={{ gap: 12, borderColor: 'rgba(239,68,68,0.35)', backgroundColor: 'rgba(239,68,68,0.06)' }}>
+              <Row style={{ gap: 8 }}><Icon name="close-circle" size={18} color="#EF4444" /><Text v="heading">Avoid</Text></Row>
+              <Dots items={ex.commonMistakes} color="#EF4444" />
+            </Card>
+          ) : null}
+          {ex.safetyTips.length > 0 ? (
+            <Card style={{ gap: 12, borderColor: 'rgba(245,158,11,0.4)', backgroundColor: 'rgba(245,158,11,0.07)' }}>
+              <Row style={{ gap: 8 }}><Icon name="shield-checkmark" size={18} color="#F59E0B" /><Text v="heading">Stay safe</Text></Row>
+              <View style={{ gap: 8 }}>{ex.safetyTips.map((x, i) => <Text key={i} v="small" tone="soft">{x}</Text>)}</View>
+            </Card>
+          ) : null}
+        </>
+      ) : (
+        <Card style={{ gap: 16 }}>
+          <View style={{ gap: 6 }}>
+            <Text v="heading">Set up</Text>
+            <Text v="small" tone="soft">{ex.startingPosition}</Text>
+          </View>
+          <View style={{ gap: 10 }}>
+            <Text v="heading">Move</Text>
+            {ex.movementSequence.map((step, i) => (
+              <Row key={i} style={{ alignItems: 'flex-start', gap: 12 }}>
+                <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text v="mono" style={{ color: t.onAccent, fontSize: 12, fontWeight: '700' }}>{i + 1}</Text>
+                </View>
+                <Text v="small" tone="soft" style={{ flex: 1, paddingTop: 2 }}>{step}</Text>
+              </Row>
+            ))}
+          </View>
+          <View style={{ height: 1, backgroundColor: t.border }} />
+          <View style={{ gap: 4 }}>
+            <Text v="heading">Breathe</Text>
+            <Text v="small" tone="soft">{ex.breathingInstructions}</Text>
+          </View>
+        </Card>
+      )}
     </View>
+  );
+};
+
+const Disclosure: React.FC<{ title: string; count: number; children: React.ReactNode }> = ({ title, count, children }) => {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <Card style={{ gap: 10, padding: 0 }}>
+      <Pressable
+        onPress={() => setOpen((o) => !o)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${title}, ${count}`}
+        style={{ minHeight: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+      >
+        <Text v="heading">{title} <Text v="small" tone="muted">({count})</Text></Text>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={t.muted} />
+      </Pressable>
+      {open ? <View style={{ gap: 10, padding: 16, paddingTop: 0 }}>{children}</View> : null}
+    </Card>
   );
 };
 
@@ -76,12 +146,11 @@ export default function ExerciseDetail() {
   return (
     <Screen>
       <Header title={ex.name} onBack={() => router.back()} />
-      <View style={{ gap: 4 }}>
-        <Text v="small" tone="muted">{ex.muscleGroup} · {ex.exerciseType} · {ex.difficulty} · {ex.location}</Text>
-        <Text v="small" tone="muted">
-          Equipment: {ex.equipment}
-          {ex.secondaryMuscles.length > 0 && ` · Secondary: ${ex.secondaryMuscles.join(', ')}`}
-        </Text>
+      <View style={{ gap: 8 }}>
+        <Row style={{ flexWrap: 'wrap', gap: 6 }}>
+          {[ex.muscleGroup, ex.exerciseType, ex.difficulty, ex.location, ex.equipment].map((c) => <Badge key={c} label={c} tone="muted" />)}
+        </Row>
+        {ex.secondaryMuscles.length > 0 ? <Text v="small" tone="muted">Also works: {ex.secondaryMuscles.join(', ')}</Text> : null}
       </View>
 
       {lockedPro ? (
@@ -95,7 +164,7 @@ export default function ExerciseDetail() {
       <ExerciseAnatomyPanel exercise={ex} exercises={exercises} onOpenExercise={(oid) => router.push(`/exercise/${oid}`)} />
 
       <Card>
-        <Text v="heading">Prescription Baseline</Text>
+        <Text v="heading">Suggested</Text>
         <Row style={{ gap: 10 }}>
           {[['Sets', String(ex.recommendedSets)], ['Reps', ex.recommendedReps], ['Rest', `${ex.recommendedRestSec}s`]].map(([l, v]) => (
             <View key={l} style={{ flex: 1, alignItems: 'center', padding: 10, borderRadius: 12, backgroundColor: t.surfaceAlt }}>
@@ -106,71 +175,30 @@ export default function ExerciseDetail() {
         </Row>
       </Card>
 
-      <Card style={{ gap: 18 }}>
-        <View style={{ gap: 6 }}>
-          <Text v="heading">1. Starting Position</Text>
-          <Text v="small" tone="soft">{ex.startingPosition}</Text>
-        </View>
-        <View style={{ gap: 8 }}>
-          <Text v="heading">2. Movement Sequence</Text>
-          {ex.movementSequence.map((step, i) => (
-            <Row key={i} style={{ alignItems: 'flex-start', gap: 10 }}>
-              <Text v="mono" tone="accent" style={{ fontSize: 12, fontWeight: '700' }}>0{i + 1}.</Text>
-              <Text v="small" tone="soft" style={{ flex: 1 }}>{step}</Text>
-            </Row>
-          ))}
-        </View>
-        <View style={{ gap: 8 }}>
-          <Text v="heading">3. Correct Technique Cues</Text>
-          <Bullets items={ex.correctTechnique} check />
-        </View>
-        <View style={{ gap: 6 }}>
-          <Text v="heading">4. Breathing Pattern</Text>
-          <Text v="small" tone="soft">{ex.breathingInstructions}</Text>
-        </View>
-        <View style={{ height: 1, backgroundColor: t.border }} />
-        <View style={{ gap: 8 }}>
-          <Text v="heading">Common Mistakes</Text>
-          <Bullets items={ex.commonMistakes} />
-        </View>
-        <View style={{ gap: 8 }}>
-          <Row style={{ gap: 6 }}>
-            <Icon name="shield-checkmark" size={18} color={t.accentText} />
-            <Text v="heading">Safety Tips</Text>
-          </Row>
-          <Bullets items={ex.safetyTips} />
-        </View>
-      </Card>
+      <FormGuide key={ex.id} ex={ex} />
 
-      <View style={{ gap: 10 }}>
-        <Text v="title">Alternatives</Text>
-        {alternatives.length === 0 ? (
-          <Card alt><Text v="small" tone="muted">No similar exercises found in the library.</Text></Card>
-        ) : (
-          <>
-            <Text v="small" tone="muted">Train the same muscles{equip?.length ? ', ranked by the equipment you own' : ''}.</Text>
-            {alternatives.map((a) => (
-              <Card key={a.exercise.id} onPress={() => router.push(`/exercise/${a.exercise.id}`)} style={{ gap: 2 }}>
-                <Text v="small" tone="muted">{a.exercise.muscleGroup} · {a.exercise.equipment}</Text>
-                <Text v="heading">{a.exercise.name}</Text>
-                <Text v="small" tone="accent">{a.reason}</Text>
-              </Card>
-            ))}
-          </>
-        )}
-      </View>
+      {alternatives.length > 0 ? (
+      <Disclosure title="Alternatives" count={alternatives.length}>
+        {alternatives.map((a) => (
+          <Card key={a.exercise.id} alt onPress={() => router.push(`/exercise/${a.exercise.id}`)} style={{ gap: 2 }}>
+            <Text v="small" tone="muted">{a.exercise.muscleGroup} · {a.exercise.equipment}</Text>
+            <Text v="heading">{a.exercise.name}</Text>
+            <Text v="small" tone="accent">{a.reason}</Text>
+          </Card>
+        ))}
+      </Disclosure>
+      ) : null}
 
-      {related.length > 0 && (
-        <View style={{ gap: 10 }}>
-          <Text v="title">Variations & Related Exercises</Text>
+      {related.length > 0 ? (
+        <Disclosure title="Variations" count={related.length}>
           {related.map((rel) => (
-            <Card key={rel.id} onPress={() => router.push(`/exercise/${rel.id}`)} style={{ gap: 2 }}>
+            <Card key={rel.id} alt onPress={() => router.push(`/exercise/${rel.id}`)} style={{ gap: 2 }}>
               <Text v="small" tone="muted">{rel.muscleGroup} · {rel.equipment}</Text>
               <Text v="heading">{rel.name}</Text>
             </Card>
           ))}
-        </View>
-      )}
+        </Disclosure>
+      ) : null}
     </Screen>
   );
 }
