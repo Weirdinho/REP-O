@@ -10,7 +10,7 @@ import { lookupProduct, searchOffByName } from './productLookup.ts';
 export type VisionFn = typeof generateVisionJson;
 
 export const MAX_BASE64_CHARS = 1_500_000; // about 1.1 MB of image; the apps downscale to well under this
-const DAILY_FREE = Number(process.env.RECOGNITION_DAILY_FREE) || 5;
+const DAILY_FREE = Number(process.env.RECOGNITION_DAILY_FREE) || 3;
 const DAILY_PRO = Number(process.env.RECOGNITION_DAILY_PRO) || 40;
 export const dailyLimit = (isPro: boolean) => (isPro ? DAILY_PRO : DAILY_FREE);
 
