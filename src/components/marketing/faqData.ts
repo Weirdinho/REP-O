@@ -9,7 +9,7 @@ export const FAQ_ITEMS: Array<{ q: string; a: string }> = [
   },
   {
     q: 'What do I get with Pro?',
-    a: 'Pro removes the 3-plan limit, adds advanced analytics (muscle distribution, per-exercise progression and a monthly report), adds calorie, macro and water tracking with the Nigerian and West African food database, and makes the AI coach nutrition-aware by letting it read your own food log.',
+    a: 'Pro removes the 3-plan limit, adds advanced analytics (muscle distribution, per-exercise progression and a monthly report), adds barcode scanning, saved meals, copy-day, pantry-matched and longer meal ideas (basic calorie, macro and water tracking with the Nigerian and West African food database is free), and makes the AI coach nutrition-aware by letting it read your own food log.',
   },
   {
     q: 'Is there a free trial, and how do I cancel?',

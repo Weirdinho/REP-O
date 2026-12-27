@@ -31,7 +31,13 @@ const ROWS: Array<{ group: string; items: Array<[string, Cell, Cell]> }> = [
   },
   {
     group: 'Nutrition',
-    items: [['Calorie, macro and water tracking with food database', false, true]],
+    items: [
+      ['Basic food, calorie, macro and water tracking, goals, custom foods, food database', true, true],
+      ['Meal ideas fitted to your remaining calories and macros, with one-tap logging', 'Up to 3 at a time', 'Up to 8 at a time'],
+      ['Pantry-matched meal ideas', false, true],
+      ['Barcode scanning and scan history', false, true],
+      ['Saved meals / templates and copy yesterday', false, true],
+    ],
   },
 ];
 

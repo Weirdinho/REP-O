@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Lock, Plus } from 'lucide-react';
+import { AlertTriangle, Plus } from 'lucide-react';
 import type { Meal } from '../../types/meals';
 import { MEAL_LABELS, MEAL_TYPES } from '../../types/nutrition';
 import type { MealType } from '../../types/nutrition';
-import { BTN_GHOST, BTN_PRIMARY, Field, INPUT, MUTED, MacroLine, QuantityStepper, Sheet, fmt } from './ui';
+import { BTN_PRIMARY, Field, INPUT, MUTED, MacroLine, QuantityStepper, Sheet, fmt } from './ui';
 import { ALLERGEN_LABELS, scaleMacros } from './mealUtils';
 import { FavoriteButton, MealBadges, MealMeta, MealTile } from './MealCard';
 
@@ -12,13 +12,11 @@ export const MealDetailSheet: React.FC<{
   servings: number;
   slot: MealType;
   favorite: boolean;
-  isPro: boolean;
   logging: boolean;
   onFavorite: () => void;
   onLog: (meal: MealType, servings: number) => void;
-  onUpgrade: () => void;
   onClose: () => void;
-}> = ({ meal, servings: initial, slot, favorite, isPro, logging, onFavorite, onLog, onUpgrade, onClose }) => {
+}> = ({ meal, servings: initial, slot, favorite, logging, onFavorite, onLog, onClose }) => {
   const [servings, setServings] = useState(initial);
   const [target, setTarget] = useState<MealType>(slot);
   const m = scaleMacros(meal.perServing, servings);
@@ -28,15 +26,9 @@ export const MealDetailSheet: React.FC<{
       title={meal.name}
       onClose={onClose}
       footer={
-        isPro ? (
-          <button type="button" onClick={() => onLog(target, servings)} disabled={logging} className={`${BTN_PRIMARY} w-full`}>
-            <Plus className="h-4 w-4" /> {logging ? 'Logging…' : `Log this meal to ${MEAL_LABELS[target]}`}
-          </button>
-        ) : (
-          <button type="button" onClick={onUpgrade} className={`${BTN_GHOST} w-full`}>
-            <Lock className="h-4 w-4" /> Upgrade to Pro to log meals
-          </button>
-        )
+        <button type="button" onClick={() => onLog(target, servings)} disabled={logging} className={`${BTN_PRIMARY} w-full`}>
+          <Plus className="h-4 w-4" /> {logging ? 'Logging…' : `Log this meal to ${MEAL_LABELS[target]}`}
+        </button>
       }
     >
       <div className="space-y-5">
@@ -57,7 +49,7 @@ export const MealDetailSheet: React.FC<{
             </label>
             <QuantityStepper id="md-servings" value={servings} onChange={setServings} step={0.5} min={0.5} max={4} label="Servings" />
           </div>
-          {isPro && (
+          {(
             <Field label="Log to" htmlFor="md-meal">
               <select id="md-meal" value={target} onChange={(e) => setTarget(e.target.value as MealType)} className={INPUT}>
                 {MEAL_TYPES.map((t) => (

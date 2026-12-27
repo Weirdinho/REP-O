@@ -4,7 +4,8 @@
  * numbers are invented. Safe to run repeatedly and from several instances at once.
  */
 import { SEED_EXERCISES } from '../data/exercises.ts';
-import { DEFAULT_PRICING, SEED_CONTENT_VIDEOS, SEED_PLANS, SEED_STUDIO_PROJECTS } from '../data/seedData.ts';
+import { DEFAULT_PRICING } from '../data/pricing.ts';
+import { SEED_CONTENT_VIDEOS, SEED_PLANS, SEED_STUDIO_PROJECTS } from '../data/seedData.ts';
 import {
   ContentProjectModel,
   ContentVideoModel,

@@ -400,6 +400,7 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
                   <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#B7F36B]" /> Core stick-figure library</li>
                   <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#B7F36B]" /> Up to 3 saved plans</li>
                   <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#B7F36B]" /> Workout logging & weight log</li>
+                  <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#B7F36B]" /> Basic food, calorie, macro & water tracking</li>
                 </ul>
               </div>
 
@@ -422,6 +423,7 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
                   <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#B7F36B]" /> Unlimited AI workout routines</li>
                   <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#B7F36B]" /> Full exercise breakdowns & Pro drills</li>
                   <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#B7F36B]" /> REPWISE AI Coach & deeper analytics</li>
+                  <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#B7F36B]" /> Barcode scanning, saved meals, copy day, pantry-matched & longer meal ideas</li>
                 </ul>
 
                 <div className="mt-auto space-y-2 border-t border-black/8 dark:border-white/8 pt-4">

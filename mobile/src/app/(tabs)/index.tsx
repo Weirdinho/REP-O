@@ -11,6 +11,8 @@ import { ActivityBarChart, CompletionRing } from '@/components/Charts';
 import { Avatar, Button, Card, EmptyState, Icon, Screen, SectionHeader, Text } from '@/components/ui';
 import { calculateWorkoutStreak } from '@shared/utils/fitnessMath';
 import { BellButton } from '@/components/notifications/BellButton';
+import { ReadinessCard } from '@/components/training/ReadinessCard';
+import { NextTargetsCard } from '@/components/training/NextTargetsCard';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -19,13 +21,11 @@ export default function HomeScreen() {
   const { user, plans, featuredPlan, sessions, personalRecords, exercises, refreshUserData } = useApp();
 
   const [food, setFood] = useState<NutritionDayLog | null>(null);
-  const nutritionPro = user?.planTier === 'pro';
   useFocusEffect(useCallback(() => {
-    if (!nutritionPro) { setFood(null); return; } // Free plan: no nutrition API calls.
     let live = true;
     api<NutritionDayLog>(`/api/nutrition/log?date=${todayLocal()}`).then((r) => { if (live) setFood(r); }).catch(() => {});
     return () => { live = false; };
-  }, [nutritionPro]));
+  }, []));
 
   const todayIndex = (new Date().getDay() + 6) % 7;
   const scheduledToday = plans.find((p) => p.scheduledDays.includes(DAYS[todayIndex]));
@@ -101,21 +101,11 @@ export default function HomeScreen() {
         </View>
       </View>
 
+      <ReadinessCard />
+      <NextTargetsCard />
+
       {/* Today's nutrition (hidden until goals exist) */}
-      {!nutritionPro ? (
-        <Card onPress={() => router.push('/subscription')} style={{ gap: 6 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-              <Icon name="lock-closed-outline" size={18} color={t.muted} />
-              <View style={{ flex: 1 }}>
-                <Text v="small" tone="muted">Today's nutrition</Text>
-                <Text v="small" tone="soft">Track calories and macros with Pro</Text>
-              </View>
-            </View>
-            <Icon name="chevron-forward" size={18} color={t.muted} />
-          </View>
-        </Card>
-      ) : food?.goals ? (
+      {food?.goals ? (
         <Card onPress={() => router.navigate('/nutrition')}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View>

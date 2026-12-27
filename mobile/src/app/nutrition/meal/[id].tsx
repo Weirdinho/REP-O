@@ -4,7 +4,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useApp } from '@/state/AppContext';
 import { api, errorMessage } from '@/lib/api';
 import { fonts, radius, useTheme } from '@/theme';
-import { isProRequired } from '@/components/nutritionLocked';
 import { Button, Card, Chip, ChipRow, Divider, ErrorBanner, Header, Icon, Loading, Screen, Text, success } from '@/components/ui';
 import { PortionPreview, StepStepper, dayLabel } from '@/components/nutritionUi';
 import { ALLERGEN_LABELS, FavouriteButton, MealBadges, MealMeta, MealTile } from '@/components/nutrition/mealUi';
@@ -19,8 +18,7 @@ const isMeal = (m: unknown): m is MealType => typeof m === 'string' && (MEAL_TYP
 
 export default function MealDetailScreen() {
   const t = useTheme();
-  const { user, notify } = useApp();
-  const isPro = user?.planTier === 'pro';
+  const { notify } = useApp();
   const params = useLocalSearchParams<{ id?: string; servings?: string; slot?: string; date?: string }>();
   const id = typeof params.id === 'string' ? params.id : '';
   const date = typeof params.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : todayLocal();
@@ -80,7 +78,7 @@ export default function MealDetailScreen() {
       notify(`${meal.name} logged to ${MEAL_LABELS[slot]}`, 'success');
       router.back();
     } catch (e) {
-      notify(isProRequired(e) ? 'Logging meals is part of REPWISE Pro.' : errorMessage(e, 'Could not log this meal.'), 'error');
+      notify(errorMessage(e, 'Could not log this meal.'), 'error');
     } finally {
       setBusy(false);
     }
@@ -91,11 +89,7 @@ export default function MealDetailScreen() {
       edges={['top', 'bottom']}
       footer={meal ? (
         <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, borderTopWidth: 1, borderTopColor: t.border, backgroundColor: t.surface }}>
-          {isPro ? (
-            <Button title={`Log to ${MEAL_LABELS[slot]} · ${dayLabel(date)}`} icon="add" onPress={log} loading={busy} />
-          ) : (
-            <Button title="Upgrade to Pro to log meals" icon="lock-closed-outline" variant="secondary" onPress={() => router.push('/subscription')} />
-          )}
+          <Button title={`Log to ${MEAL_LABELS[slot]} · ${dayLabel(date)}`} icon="add" onPress={log} loading={busy} />
         </View>
       ) : null}
     >
@@ -122,14 +116,10 @@ export default function MealDetailScreen() {
               </View>
               <StepStepper value={servings} onChange={setServings} step={0.5} min={0.5} max={4} label="servings" unit="servings" />
             </View>
-            {isPro ? (
-              <>
-                <Text v="caption" tone="soft">Log to</Text>
-                <ChipRow wrap>
-                  {MEAL_TYPES.map((tp) => <Chip key={tp} label={MEAL_LABELS[tp]} selected={slot === tp} onPress={() => setTarget(tp)} />)}
-                </ChipRow>
-              </>
-            ) : null}
+            <Text v="caption" tone="soft">Log to</Text>
+            <ChipRow wrap>
+              {MEAL_TYPES.map((tp) => <Chip key={tp} label={MEAL_LABELS[tp]} selected={slot === tp} onPress={() => setTarget(tp)} />)}
+            </ChipRow>
             <PortionPreview macros={m} />
             <Text v="caption" tone="muted">
               Estimate: calculated from typical recipes; portion, oil and meat change the numbers.{meal.estimateNote ? ` ${meal.estimateNote}` : ''}

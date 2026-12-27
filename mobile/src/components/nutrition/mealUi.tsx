@@ -88,14 +88,13 @@ export interface MealCardProps {
   onOpen: () => void;
   onLog: () => void;
   logging?: boolean;
-  isPro: boolean;
   reasons?: string[];
   pantryMatches?: string[];
   onReplace?: () => void;
   replacing?: boolean;
 }
 
-export const MealCard: React.FC<MealCardProps> = ({ meal, servings, onServings, slot, favourite, onFavourite, onOpen, onLog, logging, isPro, reasons = [], pantryMatches = [], onReplace, replacing }) => {
+export const MealCard: React.FC<MealCardProps> = ({ meal, servings, onServings, slot, favourite, onFavourite, onOpen, onLog, logging, reasons = [], pantryMatches = [], onReplace, replacing }) => {
   const t = useTheme();
   const m = scaleMacros(meal.perServing, servings);
   return (
@@ -134,11 +133,7 @@ export const MealCard: React.FC<MealCardProps> = ({ meal, servings, onServings, 
         </View>
       ) : null}
 
-      {isPro ? (
-        <Button title={`Log to ${MEAL_LABELS[slot]}`} icon="add" onPress={onLog} loading={logging} />
-      ) : (
-        <Button title="Log with Pro" icon="lock-closed-outline" variant="secondary" onPress={() => router.push('/subscription')} />
-      )}
+      <Button title={`Log to ${MEAL_LABELS[slot]}`} icon="add" onPress={onLog} loading={logging} />
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button title="Recipe & details" variant="secondary" small style={{ flex: 1 }} onPress={onOpen} />
         {onReplace ? <Button title="Show another" icon="refresh" variant="secondary" small style={{ flex: 1 }} onPress={onReplace} loading={replacing} /> : null}
@@ -147,20 +142,9 @@ export const MealCard: React.FC<MealCardProps> = ({ meal, servings, onServings, 
   );
 };
 
-/** Remaining-allowance header: Pro with goals, Pro without goals, or Free. */
-export const AllowanceHeader: React.FC<{ resp: MealRecommendationResponse }> = ({ resp }) => {
+/** Remaining-allowance header (Free and Pro): remaining calories/macros, or a prompt to set goals. Free gets a small Pro hint. */
+const AllowanceCard: React.FC<{ resp: MealRecommendationResponse }> = ({ resp }) => {
   const t = useTheme();
-  if (!resp.personalised) {
-    return (
-      <Card alt>
-        <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-          <Icon name="lock-closed-outline" size={18} color={t.accentText} />
-          <Text v="small" style={{ flex: 1 }}>Goal-based ideas; upgrade to match your remaining calories and pantry.</Text>
-        </View>
-        <Button title="Upgrade to Pro" icon="arrow-forward" small onPress={() => router.push('/subscription')} />
-      </Card>
-    );
-  }
   if (!resp.remaining) {
     return (
       <Card alt>
@@ -187,3 +171,17 @@ export const AllowanceHeader: React.FC<{ resp: MealRecommendationResponse }> = (
     </Card>
   );
 };
+
+export const AllowanceHeader: React.FC<{ resp: MealRecommendationResponse }> = ({ resp }) => (
+  <View style={{ gap: 8 }}>
+    <AllowanceCard resp={resp} />
+    {resp.pantryMatching ? null : (
+      <Pressable onPress={() => router.push('/subscription')} accessibilityRole="link" accessibilityLabel="Upgrade to Pro for pantry matching and more ideas">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Badge label="Pro" />
+          <Text v="small" tone="muted" style={{ flex: 1 }}>Match ideas to your pantry and see up to 8 at a time.</Text>
+        </View>
+      </Pressable>
+    )}
+  </View>
+);

@@ -103,10 +103,10 @@ export const getRecommendations = route(async (req: AuthedRequest, res) => {
   const [prefs, favorites, goalsDoc, shown] = await Promise.all([
     loadPrefs(user.id),
     favoriteIds(user.id),
-    isPro ? NutritionGoalModel.findById(user.id).lean() : Promise.resolve(null),
+    NutritionGoalModel.findById(user.id).lean(),
     MealShownModel.find({ userId: user.id, date: { $lt: date } }).select('mealId date').lean(),
   ]);
-  const dayEntries = isPro ? (await FoodEntryModel.find({ userId: user.id, date })).map(entryOut) : [];
+  const dayEntries = (await FoodEntryModel.find({ userId: user.id, date })).map(entryOut);
   const totals = sumMacros(dayEntries);
 
   const hasGoals = Boolean(goalsDoc);
@@ -140,7 +140,8 @@ export const getRecommendations = route(async (req: AuthedRequest, res) => {
     lastShownDaysAgo,
     shownCount,
     exclude,
-    personalised: isPro,
+    personalised: true,
+    usePantry: isPro,
     limit,
   });
 
@@ -153,7 +154,8 @@ export const getRecommendations = route(async (req: AuthedRequest, res) => {
   const out: MealRecommendationResponse = {
     mealType,
     date,
-    personalised: isPro,
+    personalised: true,
+    pantryMatching: isPro,
     remaining: remaining ? { ...remaining, hasGoals } : null,
     slotTarget: target,
     recommendations,
@@ -162,7 +164,7 @@ export const getRecommendations = route(async (req: AuthedRequest, res) => {
   res.json(out);
 });
 
-/** Logs a recommended meal as one food-log entry (editable like any other entry). Pro, with the rest of food logging. */
+/** Logs a recommended meal as one food-log entry (editable like any other entry). Free, like the rest of basic food logging. */
 export const logMeal = route(async (req: AuthedRequest, res) => {
   const user = req.authUser!;
   const meal: Meal | undefined = SEED_MEALS_BY_ID.get(String(req.params.id));

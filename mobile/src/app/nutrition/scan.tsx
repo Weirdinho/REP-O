@@ -7,7 +7,7 @@ import { useApp } from '@/state/AppContext';
 import { ApiError, api } from '@/lib/api';
 import { radius, useTheme } from '@/theme';
 import { Button, Card, Field, Header, Icon, Loading, Screen, Text, success, tap } from '@/components/ui';
-import { NutritionGate } from '@/components/nutritionLocked';
+import { ProScreenGate } from '@/components/nutritionLocked';
 import { dayLabel, fmtNum } from '@/components/nutritionUi';
 import { ProductSheet } from '@/components/nutrition/ProductSheet';
 import { ManualProductForm } from '@/components/nutrition/ManualProductForm';
@@ -28,7 +28,7 @@ type Step =
   | { id: 'error'; code: string; problem: LookupProblem };
 
 export default function ScanScreen() {
-  return <NutritionGate onBack={() => router.back()} title="Scan barcode"><ScanScreenInner /></NutritionGate>;
+  return <ProScreenGate title="Barcode scanning" description="Scan packaged foods, save them to your product library and add them to your log in a tap."><ScanScreenInner /></ProScreenGate>;
 }
 
 function ScanScreenInner() {

@@ -13,7 +13,7 @@ import {
   WorkoutSessionModel,
   toPlain,
 } from './models/index.ts';
-import { DEFAULT_PRICING } from '../data/seedData.ts';
+import { DEFAULT_PRICING } from '../data/pricing.ts';
 import { config } from './config.ts';
 import type {
   AIConversation,

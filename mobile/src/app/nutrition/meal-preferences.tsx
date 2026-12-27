@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/state/AppContext';
 import { api, errorMessage } from '@/lib/api';
 import { radius, useTheme } from '@/theme';
-import { Button, Card, Chip, ChipRow, ErrorBanner, Field, Header, Loading, Screen, Segmented, Text, success, tap } from '@/components/ui';
+import { Badge, Button, Card, Chip, ChipRow, ErrorBanner, Field, Header, Loading, Screen, Segmented, Text, success, tap } from '@/components/ui';
 import { mealStore } from '@/components/nutrition/mealStore';
 import { addTags } from '@shared/utils/mealClient.ts';
 import { ALLERGENS, DIET_OPTIONS } from '@shared/types/meals';
@@ -99,6 +99,13 @@ export default function MealPreferencesScreen() {
           </Card>
 
           <Card>
+            {!isPro ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Badge label="Pro" />
+                <Text v="small" tone="muted" style={{ flex: 1 }}>Pantry matching is part of Pro.</Text>
+                <Button title="Upgrade" small variant="secondary" onPress={() => router.push('/subscription')} />
+              </View>
+            ) : null}
             <TagEditor
               label="What is in your kitchen (pantry)"
               hint={isPro ? 'Ideas that use these rank higher.' : 'Saved for everyone; matching ideas to your pantry is a Pro feature.'}

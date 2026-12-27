@@ -5,7 +5,7 @@ import { useApp } from '@/state/AppContext';
 import { api, errorMessage } from '@/lib/api';
 import { fonts, useTheme } from '@/theme';
 import { Button, Card, ConfirmSheet, Divider, EmptyState, ErrorBanner, Header, Icon, Loading, Screen, Segmented, Text, tap } from '@/components/ui';
-import { NutritionGate, useProLock } from '@/components/nutritionLocked';
+import { ProScreenGate, useProLock } from '@/components/nutritionLocked';
 import { dayLabel, fmtNum } from '@/components/nutritionUi';
 import { ProductSheet, ProductThumb } from '@/components/nutrition/ProductSheet';
 import { mealStore } from '@/components/nutrition/mealStore';
@@ -17,7 +17,7 @@ import type { Macros, MealType, ScannedProductRecord } from '@shared/types/nutri
 const isMeal = (m: unknown): m is MealType => typeof m === 'string' && (MEAL_TYPES as string[]).includes(m);
 
 export default function ScanHistoryScreen() {
-  return <NutritionGate onBack={() => router.back()} title="Scanned products"><ScanHistoryInner /></NutritionGate>;
+  return <ProScreenGate title="Scanned products" description="Your scanned product library and history, ready to add to your log."><ScanHistoryInner /></ProScreenGate>;
 }
 
 function ScanHistoryInner() {

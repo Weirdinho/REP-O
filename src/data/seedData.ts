@@ -2,18 +2,11 @@ import type {
   BodyMeasurement,
   ContentProject,
   ContentVideo,
-  PricingConfig,
   WorkoutPlan,
   WorkoutSession,
 } from '../types/repwise';
 
-export const DEFAULT_PRICING: PricingConfig = {
-  usdMonthly: 14,
-  usdYearly: 108,
-  ngnMonthly: 9500,
-  ngnYearly: 78000,
-  trialDays: 7,
-};
+export { DEFAULT_PRICING } from './pricing';
 
 export const SEED_PLANS: WorkoutPlan[] = [
   {

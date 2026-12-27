@@ -200,7 +200,12 @@ export interface WorkoutPlan {
   createdAt: string;
 }
 
-export type SetType = 'normal' | 'warmup' | 'drop' | 'failure';
+export type SetType = 'normal' | 'warmup' | 'drop' | 'failure' | 'restpause';
+/**
+ * Every set type the API accepts and stores. `SetType` now includes 'restpause' (web UI chip); this alias is kept for
+ * existing imports.
+ */
+export type LoggedSetType = SetType | 'restpause';
 
 export interface LoggedSet {
   setNumber: number;
@@ -208,6 +213,12 @@ export interface LoggedSet {
   type?: SetType;
   /** Rate of perceived exertion 1-10 (optional). */
   rpe?: number;
+  /** Reps in reserve 0-10 (optional, older workouts do not have it). */
+  rir?: number;
+  /** Tempo as four parts "eccentric-pause-concentric-pause", each 0-9 or X (e.g. "3-1-1-0"). Optional. */
+  tempo?: string;
+  /** Rest actually taken before this set, in seconds (0-1800). Optional. */
+  actualRestSec?: number;
   reps: number;
   weightKg: number;
   completed: boolean;

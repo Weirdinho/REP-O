@@ -12,6 +12,7 @@ import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
 import { AppProvider, useApp } from '@/state/AppContext';
 import { BrandMark, Button, Text, ToastHost } from '@/components/ui';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
+import { SyncRunnerHost } from '@/components/SyncStatus';
 import { darkPalette, lightPalette } from '@/theme';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -78,6 +79,8 @@ function Gate() {
           <Stack.Screen name="exercise/[id]" />
           <Stack.Screen name="video/[id]" />
           <Stack.Screen name="progress" />
+          <Stack.Screen name="training/recommendations" />
+          <Stack.Screen name="training/readiness" />
           <Stack.Screen name="coach" />
           <Stack.Screen name="subscription" />
           <Stack.Screen name="account" />
@@ -95,6 +98,7 @@ function Gate() {
           <Stack.Screen name="admin" />
         </Stack.Protected>
       </Stack>
+      <SyncRunnerHost />
       <ToastHost toasts={toasts} />
     </>,
   );

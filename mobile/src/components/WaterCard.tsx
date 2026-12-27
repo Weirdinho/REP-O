@@ -1,4 +1,4 @@
-/** Daily water tracker (Pro; rendered inside the already-gated nutrition screen). Follows the selected date. */
+/** Daily water tracker (free). Follows the selected date. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { api, errorMessage } from '@/lib/api';

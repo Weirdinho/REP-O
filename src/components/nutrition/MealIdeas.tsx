@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Heart, Lock, Search, SlidersHorizontal, Target, UtensilsCrossed } from 'lucide-react';
+import { Heart, Search, SlidersHorizontal, Target, UtensilsCrossed } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
 import { defaultMealForHour } from '../../utils/barcodeClient';
@@ -8,7 +8,7 @@ import { DIET_OPTIONS } from '../../types/meals';
 import type { DietTag, Meal, MealPreferences, MealRecommendation, MealRecommendationResponse } from '../../types/meals';
 import { MEAL_LABELS, MEAL_TYPES } from '../../types/nutrition';
 import type { MealType } from '../../types/nutrition';
-import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED, Spinner, errMsg, fmt } from './ui';
+import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED, ProBadge, ProUpgradeSheet, Spinner, errMsg, fmt } from './ui';
 import { MealCard } from './MealCard';
 import { MealDetailSheet } from './MealDetailSheet';
 import { MealPreferencesSheet } from './MealPreferencesSheet';
@@ -28,7 +28,7 @@ interface Detail {
   slot: MealType;
 }
 
-/** Meal ideas: personalised recommendations, a searchable catalogue and favourites. Works for Free (goal-based, no logging) and Pro. */
+/** Meal ideas: recommendations fitted to remaining calories/macros (free), a searchable catalogue and favourites. Pro adds pantry matching and longer idea lists. */
 export const MealIdeas: React.FC<{ isPro: boolean; onGoals?: () => void }> = ({ isPro, onGoals }) => {
   const { notify, setConsumerTab } = useApp();
   const date = todayLocal();
@@ -49,6 +49,7 @@ export const MealIdeas: React.FC<{ isPro: boolean; onGoals?: () => void }> = ({ 
   const [detail, setDetail] = useState<Detail | null>(null);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [prefsVersion, setPrefsVersion] = useState(0);
+  const [proLog, setProLog] = useState(false);
 
   // Meals saved as favourites earlier, so hearts are right in every view.
   useEffect(() => {
@@ -75,7 +76,7 @@ export const MealIdeas: React.FC<{ isPro: boolean; onGoals?: () => void }> = ({ 
     setError(null);
     setNoMore(false);
     setExcluded([]);
-    apiRequest<MealRecommendationResponse>(query(mealType, 3, []))
+    apiRequest<MealRecommendationResponse>(query(mealType, maxPer, []))
       .then((r) => {
         if (cancelled) return;
         setResp(r);
@@ -147,7 +148,6 @@ export const MealIdeas: React.FC<{ isPro: boolean; onGoals?: () => void }> = ({ 
   };
 
   const logMeal = async (meal: Meal, slot: MealType, servings: number) => {
-    if (!isPro) return upgrade();
     setLoggingId(meal.id);
     try {
       await apiRequest(`/api/meals/${encodeURIComponent(meal.id)}/log`, { method: 'POST', body: JSON.stringify({ date, meal: slot, servings }) });
@@ -161,7 +161,11 @@ export const MealIdeas: React.FC<{ isPro: boolean; onGoals?: () => void }> = ({ 
       );
       setDetail(null);
     } catch (e) {
-      notify(errMsg(e, 'Could not log this meal.'), 'error');
+      // Logging is free, but if the server still answers PRO_REQUIRED show a plain upgrade prompt instead of a raw error.
+      if ((e as { status?: number; data?: { code?: string } }).status === 403 && (e as { data?: { code?: string } }).data?.code === 'PRO_REQUIRED') {
+        setDetail(null);
+        setProLog(true);
+      } else notify(errMsg(e, 'Could not log this meal.'), 'error');
     } finally {
       setLoggingId(null);
     }
@@ -173,7 +177,6 @@ export const MealIdeas: React.FC<{ isPro: boolean; onGoals?: () => void }> = ({ 
     return {
       meal,
       slot,
-      isPro,
       servings: servOf(meal.id),
       onServings: (n: number) => setServMap((p) => ({ ...p, [meal.id]: n })),
       favorite: favMap[meal.id] ?? false,
@@ -230,7 +233,7 @@ export const MealIdeas: React.FC<{ isPro: boolean; onGoals?: () => void }> = ({ 
             ))}
           </div>
 
-          {resp && !loading && <AllowanceHeader resp={resp} mealType={mealType} onGoals={onGoals} onUpgrade={upgrade} />}
+          {resp && !loading && <AllowanceHeader resp={resp} mealType={mealType} onGoals={onGoals} onUpgrade={upgrade} isPro={isPro} maxPer={maxPer} />}
 
           {error ? (
             <ErrorState message={error} onRetry={() => setNonce((n) => n + 1)} />
@@ -270,14 +273,13 @@ export const MealIdeas: React.FC<{ isPro: boolean; onGoals?: () => void }> = ({ 
           servings={detail.servings}
           slot={detail.slot}
           favorite={favMap[detail.meal.id] ?? false}
-          isPro={isPro}
           logging={loggingId === detail.meal.id}
           onFavorite={() => void setFavorite(detail.meal.id, !(favMap[detail.meal.id] ?? false))}
           onLog={(slot, servings) => void logMeal(detail.meal, slot, servings)}
-          onUpgrade={upgrade}
           onClose={() => setDetail(null)}
         />
       )}
+      {proLog && <ProUpgradeSheet feature="Log this meal" text="Logging this meal needs Pro on your account right now. Upgrade to log it in one tap." onClose={() => setProLog(false)} />}
       {prefsOpen && <MealPreferencesSheet isPro={isPro} onClose={() => setPrefsOpen(false)} onSaved={onPrefsSaved} />}
     </div>
   );
@@ -295,46 +297,69 @@ const EmptyIdeas: React.FC<{ text: string; onPrefs?: () => void }> = ({ text, on
   </div>
 );
 
-const AllowanceHeader: React.FC<{ resp: MealRecommendationResponse; mealType: MealType; onGoals?: () => void; onUpgrade: () => void }> = ({ resp, mealType, onGoals, onUpgrade }) => {
-  if (!resp.personalised) {
-    return (
-      <div className={`${CARD} flex flex-wrap items-center justify-between gap-3 p-4`}>
-        <p className="flex items-start gap-2 text-sm">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#B7F36B]" aria-hidden="true" />
-          <span>Goal-based ideas. Upgrade to Pro to match your remaining calories and pantry.</span>
+const IdeaCount: React.FC<{ isPro: boolean; maxPer: number; pantry: boolean; onUpgrade: () => void }> = ({ isPro, maxPer, pantry, onUpgrade }) => (
+  <div className={`${CARD} flex flex-wrap items-center justify-between gap-3 p-3`}>
+    {isPro ? (
+      <p className={`text-xs ${MUTED}`}>
+        Pro: up to {maxPer} ideas at a time{pantry ? ', matched to your pantry' : '. Add pantry items in Preferences to match ideas to what you have'}.
+      </p>
+    ) : (
+      <>
+        <p className="flex flex-wrap items-center gap-2 text-xs">
+          <ProBadge />
+          <span className={MUTED}>
+            Free shows {maxPer} ideas at a time. Pro shows up to 8 and matches ideas to your pantry.
+          </span>
         </p>
-        <button type="button" onClick={onUpgrade} className={BTN_PRIMARY}>
+        <button type="button" onClick={onUpgrade} className={BTN_GHOST}>
           Upgrade to Pro
         </button>
-      </div>
-    );
-  }
-  if (!resp.remaining) {
+      </>
+    )}
+  </div>
+);
+
+const AllowanceHeader: React.FC<{ resp: MealRecommendationResponse; mealType: MealType; onGoals?: () => void; onUpgrade: () => void; isPro: boolean; maxPer: number }> = ({
+  resp,
+  mealType,
+  onGoals,
+  onUpgrade,
+  isPro,
+  maxPer,
+}) => {
+  const count = <IdeaCount isPro={isPro} maxPer={maxPer} pantry={resp.pantryMatching === true} onUpgrade={onUpgrade} />;
+  if (!resp.remaining || !resp.remaining.hasGoals) {
     return (
-      <div className={`${CARD} flex flex-wrap items-center justify-between gap-3 p-4`}>
-        <p className="flex items-start gap-2 text-sm">
-          <Target className="mt-0.5 h-4 w-4 shrink-0 text-[#B7F36B]" aria-hidden="true" />
-          <span>Set your calorie goals to get ideas that fit what you have left today.</span>
-        </p>
-        {onGoals && (
-          <button type="button" onClick={onGoals} className={BTN_PRIMARY}>
-            Set your goals
-          </button>
-        )}
+      <div className="space-y-2">
+        <div className={`${CARD} flex flex-wrap items-center justify-between gap-3 p-4`}>
+          <p className="flex items-start gap-2 text-sm">
+            <Target className="mt-0.5 h-4 w-4 shrink-0 text-[#B7F36B]" aria-hidden="true" />
+            <span>Set your calorie goals to get ideas that fit what you have left today.</span>
+          </p>
+          {onGoals && (
+            <button type="button" onClick={onGoals} className={BTN_PRIMARY}>
+              Set your goals
+            </button>
+          )}
+        </div>
+        {count}
       </div>
     );
   }
   const t = resp.slotTarget;
   return (
-    <div className={`${CARD} p-4`}>
-      <p className="text-sm font-semibold">
-        Remaining today: <span className="font-mono-tabular">{fmt(resp.remaining.kcal)} kcal</span>, <span className="font-mono-tabular">{fmt(resp.remaining.proteinG)} g protein</span>
-      </p>
-      {t && (
-        <p className={`mt-0.5 text-xs ${MUTED}`}>
-          Aim for about <span className="font-mono-tabular">{fmt(t.kcal)} kcal</span> and <span className="font-mono-tabular">{fmt(t.proteinG)} g protein</span> at {mealType === 'snack' ? 'snack time' : mealType}.
+    <div className="space-y-2">
+      <div className={`${CARD} p-4`}>
+        <p className="text-sm font-semibold">
+          Remaining today: <span className="font-mono-tabular">{fmt(resp.remaining.kcal)} kcal</span>, <span className="font-mono-tabular">{fmt(resp.remaining.proteinG)} g protein</span>
         </p>
-      )}
+        {t && (
+          <p className={`mt-0.5 text-xs ${MUTED}`}>
+            Aim for about <span className="font-mono-tabular">{fmt(t.kcal)} kcal</span> and <span className="font-mono-tabular">{fmt(t.proteinG)} g protein</span> at {mealType === 'snack' ? 'snack time' : mealType}.
+          </p>
+        )}
+      </div>
+      {count}
     </div>
   );
 };

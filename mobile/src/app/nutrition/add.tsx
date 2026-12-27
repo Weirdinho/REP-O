@@ -12,7 +12,7 @@ import { PortionPreview, QuantityStepper, fmtNum, macroLine } from '@/components
 import { macrosForPortion, todayLocal } from '@shared/utils/nutritionMath';
 import { MEAL_LABELS, MEAL_TYPES } from '@shared/types/nutrition';
 import type { Food, FoodEntry, Macros, MealType, SavedMeal } from '@shared/types/nutrition';
-import { NutritionGate, useProLock } from '@/components/nutritionLocked';
+import { ProMark, useProFeature, useProLock } from '@/components/nutritionLocked';
 import { mealStore } from '@/components/nutrition/mealStore';
 
 const isMeal = (m: unknown): m is MealType => typeof m === 'string' && (MEAL_TYPES as string[]).includes(m);
@@ -23,11 +23,8 @@ function guessMeal(): MealType {
 const num = (s: string) => Number(s.replace(',', '.'));
 
 export default function AddFoodScreen() {
-  return <NutritionGate onBack={() => router.back()} title="Add food"><AddFoodScreenInner /></NutritionGate>;
-}
-
-function AddFoodScreenInner() {
   const lock = useProLock();
+  const { isPro, gate, prompt } = useProFeature();
   const t = useTheme();
   const { notify } = useApp();
   const params = useLocalSearchParams<{ date?: string; meal?: string }>();
@@ -229,9 +226,12 @@ function AddFoodScreenInner() {
       </ChipRow>
 
       <Segmented
-        options={[{ value: 'foods', label: 'Foods' }, { value: 'meals', label: 'Saved meals' }]}
+        options={[{ value: 'foods', label: 'Foods' }, { value: 'meals', label: isPro ? 'Saved meals' : 'Saved meals · Pro' }]}
         value={tab}
-        onChange={(v) => setTab(v as 'foods' | 'meals')}
+        onChange={(v) => {
+          if (v === 'meals' && !gate('Saved meals are Pro', 'Save meals you eat often as templates and log them again in one tap.')) return;
+          setTab(v as 'foods' | 'meals');
+        }}
       />
 
       {tab === 'foods' ? (
@@ -250,14 +250,16 @@ function AddFoodScreenInner() {
                 accessibilityLabel="Search foods"
               />
             </View>
+            <ProMark show={!isPro}>
             <Pressable
-              onPress={() => { tap(); router.push({ pathname: '/nutrition/scan', params: { date, meal } }); }}
+              onPress={() => { tap(); if (gate('Barcode scanning is Pro', 'Scan packaged foods, save them to your product library and add them to your log in a tap.')) router.push({ pathname: '/nutrition/scan', params: { date, meal } }); }}
               accessibilityRole="button"
               accessibilityLabel="Scan barcode"
               style={({ pressed }) => ({ width: 50, height: 50, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surface, borderWidth: 1, borderColor: t.border, opacity: pressed ? 0.6 : 1 })}
             >
               <Ionicons name="barcode-outline" size={24} color={t.accentText} />
             </Pressable>
+            </ProMark>
           </View>
           <ErrorBanner message={error} onRetry={() => loadFoods(debounced)} />
 
@@ -319,6 +321,7 @@ function AddFoodScreenInner() {
         </>
       )}
 
+      {prompt}
       <PortionSheet
         food={selected}
         meal={meal}

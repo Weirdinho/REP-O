@@ -5,7 +5,7 @@ A fitness platform: public website, authenticated web app, and a native iOS/Andr
 - **Train**: 237-exercise library with animated Front/Side stick-figure demos and muscle highlighting, workout plans (including supersets), active-workout tracking (rest timer, set types, previous performance, PRs), history and a training calendar.
 - **Understand**: weekly/monthly summaries, consistency vs your weekly target, body-weight and goal tracking, and (Pro) muscle-group balance, per-exercise strength progression and a monthly report. Everything is computed from the member's own logs.
 - **Coach**: an AI coach (Gemini) that knows the member's profile, equipment, recent training, consistency and body-weight goal, and recommends exercises from the real library.
-- **Eat**: calorie/macro/water tracking with Nigerian and international foods, goals from Mifflin-St Jeor, saved meals and trends (Pro).
+- **Eat**: calorie/macro/water tracking with Nigerian and international foods, goals from Mifflin-St Jeor and trends (free); barcode scanning, saved meals, copy day and pantry matching (Pro).
 - **Learn**: supplement and performance-drug education with references.
 
 ## Free vs Pro (enforced on the server)
@@ -18,17 +18,23 @@ A fitness platform: public website, authenticated web app, and a native iOS/Andr
 | Analytics: weekly/monthly summary, consistency, body weight and goal | Yes | Yes |
 | Analytics: muscle balance, exercise progression, monthly report | - | Yes |
 | AI coach | General coaching grounded in training data | + nutrition-aware coaching |
-| Food, calorie, macro and water tracking | - | Yes |
+| Basic food, calorie, macro and water tracking (goals, search, custom foods, log, summary, water) | Yes | Yes |
 | Circuit workouts (builder, rounds, rests, active mode, templates = saved plans) | Yes (counts toward the saved-plan limit) | Unlimited |
 | Cardio: 12 activities, timer/GPS/manual logging, history, summary, goals | Yes | Yes |
 | Cardio analytics (trends, pace/speed progression) | - | Yes |
-| Barcode lookup (Open Food Facts) | Yes | Yes |
-| Saving scanned products, scan history/frequent, logging food | - | Yes |
-| Meal ideas: browse, search, favourites, preferences, goal-based suggestions | Yes | Yes |
-| Meal ideas matched to remaining calories/macros and pantry, logging a meal | - | Yes |
+| Barcode scanning flow (saves scans), scan history/frequent | - | Yes |
+| Saved meals / templates, copy yesterday or day | - | Yes |
+| Meal ideas: browse, search, favourites, preferences, fitted to remaining calories/macros, logging a meal | Yes (3 ideas at a time) | Yes (up to 8 at a time) |
+| Meal ideas matched to your pantry | - | Yes |
 | Notification centre, preferences, deep links | Yes | Yes |
 | Badges, official challenges, joining by code, leaderboard (opt-in) | Yes | Yes |
 | Creating custom/private challenges | - | Yes |
+| Next-session weight/rep recommendations | Yes | Yes |
+| Stalled-lift, deload, substitution advice, AI explanation, weekly hard sets | - | Yes |
+| Readiness check-in + guidance | Yes | Yes |
+| Per-muscle recovery breakdown + history | - | Yes |
+
+**Adaptive training.** Next-session targets use double progression and are computed by pure, tested code (`src/utils/progressionEngine.ts`): build reps inside the rep range (default 8-12; heavy compound barbell lifts 5-8) at one weight, and add one equipment step (barbell/machine/cable 2.5 kg, dumbbell 2 kg; bodyweight = reps only) only when every working set reached the top of the range at RPE 9 or lower (or RIR 1+, or no RPE logged). Missing the bottom of the range once repeats the weight, twice in a row reduces about 7.5%, a gap of 14+ days restarts at about 95% (90% after 28 days), and the weight is never raised just because time passed. A lift is "stalled" after 3 sessions with no new best; a deload is only suggested when the log shows high effort (RPE 9+) on those sessions, or 6+ weeks of continuous loading with a falling estimated 1RM, and the reason lists the numbers. Weekly hard sets count logged sets (RPE 7+ or RIR 3 or less; sets with no RPE/RIR are counted and flagged) at 1 per primary and 0.5 per secondary muscle group; this is a set count, not a measure of muscle activation. Readiness (`src/utils/recoveryEngine.ts`) only uses logged training plus an optional self-reported check-in (soreness 0-3 per muscle group, fatigue 1-5, sleep hours); it is guidance, not a measurement of recovery or medical advice. The optional Pro AI explanation only rephrases the engine's output (numbers cannot change) and falls back to the deterministic reasons. API: `docs/feature-api.md` section 7.
 
 Entitlements are checked in the API (`requirePro` in `src/server/middleware/auth.ts`; `req.authUser.planTier` is downgraded when a Pro period expires). The clients only mirror those decisions.
 
@@ -85,7 +91,7 @@ mobile/                   Expo app; imports shared code from ../src via the @sha
 
 ### Main API routes (all under `/api`)
 
-`auth/*` sign-up, sign-in, Google, verification, reset - `exercises` - `plans` - `workouts` (sets support `type` normal/warmup/drop/failure, `rpe`; exercises support `supersetGroup`) - `progress`, `progress/insights`, `progress/exercise/:id` (Pro), `progress/measurement` - `ai/*` coach and plan generation (rate limited) - `nutrition/*` (Pro, includes `water` and `scans`) - `food/barcode/:code` (lookup, cached) - `meals/*` (recommendations, catalogue, favourites, preferences, log) - `cardio/*` (sessions, summary, goals, analytics [Pro]) - `notifications/*` (list, unread-count, read, preferences, `stream` SSE) - `challenges/*`, `badges`, `leaderboard/*` - `subscriptions/*` and payment webhooks - `admin/*` (passcode + role) - `public/config` (pricing and real catalogue sizes).
+`auth/*` sign-up, sign-in, Google, verification, reset - `exercises` - `plans` - `workouts` (sets support `type` normal/warmup/drop/failure/restpause, `rpe`, `rir`, `tempo`, `actualRestSec`; exercises support `supersetGroup`; `workouts/previous`) - `training/recommendations*` and `recovery/*` (adaptive training) - `progress`, `progress/insights`, `progress/exercise/:id` (Pro), `progress/measurement` - `ai/*` coach and plan generation (rate limited) - `nutrition/*` (free: goals, foods, custom foods, log, summary, water; Pro: `log/copy`, `meals*`, `scans*`) - `food/barcode/:code` (lookup, cached) - `meals/*` (recommendations, catalogue, favourites, preferences, log) - `cardio/*` (sessions, summary, goals, analytics [Pro]) - `notifications/*` (list, unread-count, read, preferences, `stream` SSE) - `challenges/*`, `badges`, `leaderboard/*` - `subscriptions/*` and payment webhooks - `admin/*` (passcode + role) - `public/config` (pricing and real catalogue sizes).
 
 ## Database changes in this release (all backward compatible)
 

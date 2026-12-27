@@ -36,8 +36,8 @@ export const FeaturesSection: React.FC<{ stats: PublicStats | null }> = ({ stats
     {
       title: 'Nutrition with food you actually eat',
       body: `Track calories, macros and water against goals. The database includes ${stats ? `${fmtCount(stats.foods)} foods` : 'a large food list'}, with Nigerian and West African dishes such as jollof rice, egusi soup, eba and akara. Nutrient values are estimates.`,
-      tag: 'Pro',
-      points: ['Calorie and macro goals', 'Saved meals and custom foods', 'Daily water tracking'],
+      tag: 'Free + Pro',
+      points: ['Free: calorie and macro goals, custom foods, daily water tracking, meal ideas for what you have left', 'Pro: barcode scanning, saved meals, copy day, pantry matching, longer meal ideas'],
     },
   ];
 

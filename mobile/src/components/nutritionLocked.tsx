@@ -1,149 +1,79 @@
-/** Locked (Free plan) state for the Pro-only Nutrition feature, plus helpers for the 403 PRO_REQUIRED response. */
+/**
+ * Pro-only nutrition extras. Basic tracking (log, goals, search, custom foods, water, trends, meal ideas incl. logging)
+ * is free; Pro adds barcode scanning + scan history, saved meals, copy day and pantry matching.
+ * This file holds the 403 PRO_REQUIRED helper and the small upgrade-prompt pieces for those extras.
+ */
 import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useApp } from '@/state/AppContext';
 import { ApiError } from '@/lib/api';
-import { radius, useTheme } from '@/theme';
-import { Badge, Button, Card, Header, Icon, Screen, Text } from './ui';
+import { Badge, Button, Card, Header, Screen, Sheet, Text } from './ui';
 
 export function isProRequired(err: unknown): boolean {
   return err instanceof ApiError && err.status === 403 && (err.data?.code === 'PRO_REQUIRED' || err.data?.upgradeRequired === true);
 }
 
-const LockCtx = React.createContext<() => void>(() => {});
-
 /**
- * Returns `handle(err)`: true when the error was a 403 PRO_REQUIRED (the gate then refreshes the user and shows
- * the locked state), so callers can skip their own error message.
+ * Returns `handle(err)`: true when the error was a 403 PRO_REQUIRED (the user is refreshed in case their plan
+ * changed and a short notice is shown), so callers can skip their own error message.
  */
 export function useProLock(): (err: unknown) => boolean {
-  const lock = React.useContext(LockCtx);
+  const { notify, refreshUser } = useApp();
   return useCallback((err: unknown) => {
     if (!isProRequired(err)) return false;
-    lock();
+    notify('That is part of REPWISE Pro.', 'error');
+    void refreshUser().catch(() => {});
     return true;
-  }, [lock]);
+  }, [notify, refreshUser]);
 }
 
-/** Renders `children` for Pro users only (so none of them mount and no nutrition API call is made otherwise). */
-export const NutritionGate: React.FC<{ children: React.ReactNode; onBack?: () => void; title?: string }> = ({ children, onBack, title }) => {
-  const { user, refreshUser } = useApp();
-  const [forced, setForced] = useState(false);
-  const lock = useCallback(() => {
-    setForced(true);
-    void refreshUser().catch(() => {});
-  }, [refreshUser]);
-  if (user?.planTier !== 'pro' || forced) return <NutritionLocked onBack={onBack} title={title} />;
-  return <LockCtx.Provider value={lock}>{children}</LockCtx.Provider>;
-};
+/** `isPro` plus an upgrade prompt: `gate(feature)` returns true when the user may continue, otherwise opens the prompt. */
+export function useProFeature() {
+  const { user } = useApp();
+  const isPro = user?.planTier === 'pro';
+  const [feature, setFeature] = useState<{ title: string; body: string } | null>(null);
+  const gate = useCallback((title: string, body: string): boolean => {
+    if (isPro) return true;
+    setFeature({ title, body });
+    return false;
+  }, [isPro]);
+  const prompt = <ProUpsellSheet feature={feature} onClose={() => setFeature(null)} />;
+  return { isPro, gate, prompt };
+}
 
-const BENEFITS = [
-  'Calorie and macro goals built from your own stats',
-  'Nigerian and international foods, with realistic portions',
-  'Protein, carbs and fat tracked day by day',
-  'Trends over weeks, so you can see what’s working',
-  'Insights tied to your workouts, including in AI Coach',
-];
+export const ProUpsellSheet: React.FC<{ feature: { title: string; body: string } | null; onClose: () => void }> = ({ feature, onClose }) => (
+  <Sheet visible={!!feature} onClose={onClose} title={feature?.title}>
+    <Badge label="Pro" />
+    <Text tone="soft">{feature?.body}</Text>
+    <Text v="small" tone="muted">Basic food, calorie, macro and water tracking stays free.</Text>
+    <Button title="Upgrade to Pro" icon="arrow-forward" onPress={() => { onClose(); router.push('/subscription'); }} />
+    <Button title="Not now" variant="ghost" onPress={onClose} />
+  </Sheet>
+);
 
-const Block: React.FC<{ w?: number | `${number}%`; h: number; r?: number; style?: object }> = ({ w = '100%', h, r = 6, style }) => {
-  const t = useTheme();
-  return <View style={[{ width: w, height: h, borderRadius: r, backgroundColor: t.surfaceAlt }, style]} />;
-};
+/** Wraps a control with a small "Pro" tag in its corner while the plan is Free. */
+export const ProMark: React.FC<{ show: boolean; children: React.ReactNode; style?: object }> = ({ show, children, style }) => (
+  <View style={[{ position: 'relative' }, style]}>
+    {children}
+    {show ? <View pointerEvents="none" style={{ position: 'absolute', top: -7, right: 6 }}><Badge label="Pro" /></View> : null}
+  </View>
+);
 
-/** Muted, shape-only preview of the dashboard. No numbers. */
-const Skeleton: React.FC = () => {
-  const t = useTheme();
-  return (
-    <View style={{ opacity: 0.55, gap: 12 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
-          <View style={{ width: 88, height: 88, borderRadius: 44, borderWidth: 9, borderColor: t.surfaceAlt }} />
-          <View style={{ flex: 1, gap: 12 }}>
-            <Block w="40%" h={10} />
-            <Block w="65%" h={16} />
-            <Block w="40%" h={10} />
-          </View>
-        </View>
-        {[0.7, 0.45, 0.3].map((f, i) => (
-          <View key={i} style={{ gap: 6 }}>
-            <Block w="30%" h={9} />
-            <View style={{ height: 8, borderRadius: 4, backgroundColor: t.surfaceAlt }}>
-              <View style={{ width: `${f * 100}%`, height: 8, borderRadius: 4, backgroundColor: t.border }} />
-            </View>
-          </View>
-        ))}
-      </Card>
-      {[0, 1].map((i) => (
-        <Card key={i} style={{ gap: 10 }}>
-          <Block w="35%" h={14} />
-          <Block h={10} />
-          <Block w="80%" h={10} />
-        </Card>
-      ))}
-    </View>
-  );
-};
-
-export const NutritionLocked: React.FC<{ onBack?: () => void; title?: string }> = ({ onBack, title = 'Nutrition' }) => {
-  const t = useTheme();
+/** Whole-screen guard for the Pro-only screens (scan, scan history): Free users see an upgrade card and no Pro API call is made. */
+export const ProScreenGate: React.FC<{ title: string; description: string; children: React.ReactNode }> = ({ title, description, children }) => {
+  const { user } = useApp();
+  if (user?.planTier === 'pro') return <>{children}</>;
   return (
     <Screen>
-      {onBack ? (
-        <Header title={title} onBack={onBack} />
-      ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Text v="display">{title}</Text>
-          <Badge label="Pro" />
-        </View>
-      )}
-
+      <Header title={title} onBack={() => router.back()} />
       <Card alt>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <View style={{ width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surface }}>
-            <Icon name="lock-closed-outline" size={18} color={t.accentText} />
-          </View>
-          <Text v="heading" style={{ flex: 1 }}>Nutrition is part of Pro</Text>
-        </View>
-        <Text v="small" tone="muted">Track what you eat and see how it supports your training.</Text>
-        <View style={{ gap: 8, marginTop: 2 }}>
-          {BENEFITS.map((b) => (
-            <View key={b} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-              <Icon name="checkmark" size={16} color={t.accentText} />
-              <Text v="small" tone="soft" style={{ flex: 1 }}>{b}</Text>
-            </View>
-          ))}
-        </View>
+        <Badge label="Pro" />
+        <Text v="heading">{title} is part of Pro</Text>
+        <Text v="small" tone="muted">{description}</Text>
+        <Text v="small" tone="soft">Basic food, calorie, macro and water tracking stays free.</Text>
         <Button title="Upgrade to Pro" icon="arrow-forward" onPress={() => router.push('/subscription')} />
       </Card>
-
-      <Skeleton />
-
-      {!onBack ? (
-        <Card onPress={() => router.push('/nutrition/meals')}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Icon name="restaurant-outline" size={22} color={t.accentText} />
-            <View style={{ flex: 1 }}>
-              <Text v="bodyStrong">Meal ideas</Text>
-              <Text v="small" tone="muted">Free goal-based ideas. Pro adds your remaining calories, pantry and one-tap logging</Text>
-            </View>
-            <Icon name="chevron-forward" size={18} color={t.muted} />
-          </View>
-        </Card>
-      ) : null}
-
-      {!onBack ? (
-        <Card onPress={() => router.push('/learn')}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Icon name="flask-outline" size={22} color={t.accentText} />
-            <View style={{ flex: 1 }}>
-              <Text v="bodyStrong">Supplements & performance drugs</Text>
-              <Text v="small" tone="muted">Free education: what works, what doesn’t, and the risks</Text>
-            </View>
-            <Icon name="chevron-forward" size={18} color={t.muted} />
-          </View>
-        </Card>
-      ) : null}
     </Screen>
   );
 };

@@ -24,8 +24,10 @@ import { deleteScan, listScans, saveScan } from '../controllers/barcodeControlle
 import { requirePro, requireUser } from '../middleware/auth.ts';
 
 export const nutritionRouter = Router();
-// Every nutrition endpoint is Pro-only and checked on the server.
-nutritionRouter.use(requireUser, requirePro('Food logging and calorie tracking'));
+// Basic food, calorie, macro and water tracking is free. Pro adds convenience and depth:
+// saved-meal templates, copying days, long-range summaries and the scanned-product library.
+nutritionRouter.use(requireUser);
+const proNutrition = requirePro('Advanced nutrition tools');
 
 nutritionRouter.get('/goals', getNutritionGoals);
 nutritionRouter.put('/goals', saveNutritionGoals);
@@ -38,20 +40,20 @@ nutritionRouter.delete('/foods/:id', deleteCustomFood);
 
 nutritionRouter.get('/log', getNutritionLog);
 nutritionRouter.post('/log', addNutritionEntry);
-nutritionRouter.post('/log/copy', copyNutritionEntries);
+nutritionRouter.post('/log/copy', proNutrition, copyNutritionEntries);
 nutritionRouter.put('/log/:id', updateNutritionEntry);
 nutritionRouter.delete('/log/:id', deleteNutritionEntry);
 
-nutritionRouter.get('/meals', getSavedMeals);
-nutritionRouter.post('/meals', createSavedMeal);
-nutritionRouter.delete('/meals/:id', deleteSavedMeal);
-nutritionRouter.post('/meals/:id/log', logSavedMeal);
+nutritionRouter.get('/meals', proNutrition, getSavedMeals);
+nutritionRouter.post('/meals', proNutrition, createSavedMeal);
+nutritionRouter.delete('/meals/:id', proNutrition, deleteSavedMeal);
+nutritionRouter.post('/meals/:id/log', proNutrition, logSavedMeal);
 
 nutritionRouter.get('/summary', getNutritionSummary);
 
 nutritionRouter.get('/water', getWater);
 nutritionRouter.put('/water', updateWater);
 
-nutritionRouter.get('/scans', listScans);
-nutritionRouter.post('/scans', saveScan);
-nutritionRouter.delete('/scans/:barcode', deleteScan);
+nutritionRouter.get('/scans', proNutrition, listScans);
+nutritionRouter.post('/scans', proNutrition, saveScan);
+nutritionRouter.delete('/scans/:barcode', proNutrition, deleteScan);

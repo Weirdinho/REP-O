@@ -143,6 +143,7 @@ export default function SubscriptionScreen() {
         <Feature label="Core stick-figure library" />
         <Feature label="Up to 3 saved plans" />
         <Feature label="Workout logging & weight log" />
+        <Feature label="Basic food, calorie, macro and water tracking" />
       </Card>
 
       <Card style={{ borderColor: t.accent }}>
@@ -156,6 +157,8 @@ export default function SubscriptionScreen() {
         <Feature label="Unlimited AI workout routines" />
         <Feature label="Full exercise breakdowns & Pro drills" />
         <Feature label="REPWISE AI Coach & deeper analytics" />
+        <Feature label="Barcode scanning & saved meals/templates" />
+        <Feature label="Copy a day, pantry matching & longer meal ideas" />
         <Divider />
         <Button title={checkingOut ? 'Redirecting…' : 'Subscribe'} icon="card-outline" onPress={subscribe} disabled={isPro} loading={checkingOut} />
         <Text v="caption" tone="muted" style={{ textAlign: 'center' }}>

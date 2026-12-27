@@ -3,7 +3,6 @@ import { ArrowRight, BookmarkPlus, CalendarDays, ChevronLeft, ChevronRight, Copy
 import { useApp } from '../context/AppContext';
 import { apiRequest, PRO_REQUIRED_EVENT } from '../utils/api';
 import type { User } from '../types/repwise';
-import { NutritionLocked } from '../components/nutrition/NutritionLocked';
 import { groupByMeal, shiftDate, todayLocal } from '../utils/nutritionMath';
 import { MEAL_LABELS, MEAL_TYPES } from '../types/nutrition';
 import type { FoodEntry, MealType, NutritionDayLog } from '../types/nutrition';
@@ -13,7 +12,7 @@ import { WaterCard } from '../components/nutrition/WaterCard';
 import { TrendsTab } from '../components/nutrition/TrendsTab';
 import { GoalsTab } from '../components/nutrition/GoalsTab';
 import { MealIdeas } from '../components/nutrition/MealIdeas';
-import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, MUTED, MacroLine, Spinner, errMsg, fmt } from '../components/nutrition/ui';
+import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, MUTED, MacroLine, ProBadge, ProUpgradeSheet, Spinner, errMsg, fmt } from '../components/nutrition/ui';
 
 type Tab = 'today' | 'ideas' | 'trends' | 'goals';
 const TABS: { id: Tab; label: string }[] = [
@@ -23,7 +22,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'goals', label: 'Goals' },
 ];
 
-type SheetState = { kind: 'add'; meal: MealType } | { kind: 'edit'; entry: FoodEntry } | { kind: 'save'; meal: MealType } | null;
+type SheetState = { kind: 'pro'; feature: string; text: string } | { kind: 'add'; meal: MealType } | { kind: 'edit'; entry: FoodEntry } | { kind: 'save'; meal: MealType } | null;
 
 function prettyDate(date: string): string {
   const today = todayLocal();
@@ -34,7 +33,10 @@ function prettyDate(date: string): string {
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
-const TodayTab: React.FC<{ onGoals: () => void }> = ({ onGoals }) => {
+const COPY_PRO = { feature: 'Copy yesterday', text: 'Copy a whole day or a single meal from yesterday in one tap with Pro.' };
+const SAVE_PRO = { feature: 'Saved meals', text: 'Save a meal as a template and re-log it in one tap with Pro.' };
+
+const TodayTab: React.FC<{ onGoals: () => void; isPro: boolean }> = ({ onGoals, isPro }) => {
   const { notify } = useApp();
   const [date, setDate] = useState(todayLocal());
   const [log, setLog] = useState<NutritionDayLog | null>(null);
@@ -60,6 +62,7 @@ const TodayTab: React.FC<{ onGoals: () => void }> = ({ onGoals }) => {
   const apply = (r: LogResult) => setLog((p) => (p ? { ...p, entries: r.entries, totals: r.totals } : p));
 
   const copy = async (meal?: MealType) => {
+    if (!isPro) return setSheet({ kind: 'pro', ...COPY_PRO });
     setCopying(true);
     try {
       const r = await apiRequest<LogResult>('/api/nutrition/log/copy', {
@@ -107,7 +110,7 @@ const TodayTab: React.FC<{ onGoals: () => void }> = ({ onGoals }) => {
           </button>
         )}
         <button type="button" onClick={() => copy()} disabled={copying} className={`${BTN_GHOST} sm:ml-auto`}>
-          <Copy className="h-3.5 w-3.5" /> Copy yesterday
+          <Copy className="h-3.5 w-3.5" /> Copy yesterday {!isPro && <ProBadge />}
         </button>
       </div>
 
@@ -216,12 +219,12 @@ const TodayTab: React.FC<{ onGoals: () => void }> = ({ onGoals }) => {
                   )}
                   <div className="mt-2 flex flex-wrap gap-2">
                     {items.length > 0 ? (
-                      <button type="button" onClick={() => setSheet({ kind: 'save', meal })} className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold hover:underline">
-                        <BookmarkPlus className="h-3.5 w-3.5" /> Save as meal
+                      <button type="button" onClick={() => setSheet(isPro ? { kind: 'save', meal } : { kind: 'pro', ...SAVE_PRO })} className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold hover:underline">
+                        <BookmarkPlus className="h-3.5 w-3.5" /> Save as meal {!isPro && <ProBadge />}
                       </button>
                     ) : (
                       <button type="button" onClick={() => copy(meal)} disabled={copying} className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold hover:underline">
-                        <Copy className="h-3.5 w-3.5" /> Copy yesterday’s {MEAL_LABELS[meal].toLowerCase()}
+                        <Copy className="h-3.5 w-3.5" /> Copy yesterday’s {MEAL_LABELS[meal].toLowerCase()} {!isPro && <ProBadge />}
                       </button>
                     )}
                   </div>
@@ -234,6 +237,7 @@ const TodayTab: React.FC<{ onGoals: () => void }> = ({ onGoals }) => {
 
       {sheet?.kind === 'add' && <AddFoodSheet date={date} meal={sheet.meal} onClose={() => setSheet(null)} onLogged={apply} />}
       {sheet?.kind === 'edit' && <EditEntrySheet entry={sheet.entry} onClose={() => setSheet(null)} onChanged={apply} />}
+      {sheet?.kind === 'pro' && <ProUpgradeSheet feature={sheet.feature} text={sheet.text} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'save' && <SaveMealSheet date={date} meal={sheet.meal} onClose={() => setSheet(null)} />}
     </div>
   );
@@ -242,16 +246,13 @@ const TodayTab: React.FC<{ onGoals: () => void }> = ({ onGoals }) => {
 export const NutritionPage: React.FC = () => {
   const { setConsumerTab, user, setUser } = useApp();
   const [tab, setTab] = useState<Tab>('today');
-  const [forceLocked, setForceLocked] = useState(false);
-  const [freeIdeas, setFreeIdeas] = useState(false);
   const isPro = user?.planTier === 'pro';
 
-  // Defensive: the plan may have expired mid-session. Any nutrition call answering 403 PRO_REQUIRED locks the page
-  // and refreshes the user so the rest of the app (nav badge, dashboard card) agrees.
+  // Defensive: a Pro plan may have expired mid-session. A Pro-only call answering 403 PRO_REQUIRED refreshes the user so
+  // the rest of the app agrees. Basic tracking stays available either way.
   useEffect(() => {
     const onProRequired = () => {
-      if (!isPro) return; // Free accounts already see the locked page; a gated meal action must not reset their view.
-      setForceLocked(true);
+      if (!isPro) return;
       apiRequest<{ user: User | null }>('/api/auth/me')
         .then((me) => me.user && setUser(me.user))
         .catch(() => undefined);
@@ -259,26 +260,6 @@ export const NutritionPage: React.FC = () => {
     window.addEventListener(PRO_REQUIRED_EVENT, onProRequired);
     return () => window.removeEventListener(PRO_REQUIRED_EVENT, onProRequired);
   }, [setUser, isPro]);
-
-  if (!isPro || forceLocked) {
-    if (freeIdeas) {
-      return (
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className={`text-xs font-medium ${MUTED}`}>Food log & calories</p>
-              <h1 className="font-display text-2xl font-bold tracking-tight">Meal ideas</h1>
-            </div>
-            <button type="button" onClick={() => setFreeIdeas(false)} className={BTN_GHOST}>
-              Back to Nutrition
-            </button>
-          </div>
-          <MealIdeas isPro={false} />
-        </div>
-      );
-    }
-    return <NutritionLocked onBrowseIdeas={() => setFreeIdeas(true)} />;
-  }
 
   return (
     <div className="space-y-5">
@@ -312,8 +293,8 @@ export const NutritionPage: React.FC = () => {
       </div>
 
       <div id="nut-panel" role="tabpanel" aria-labelledby={`nut-tab-${tab}`}>
-        {tab === 'today' && <TodayTab onGoals={() => setTab('goals')} />}
-        {tab === 'ideas' && <MealIdeas isPro onGoals={() => setTab('goals')} />}
+        {tab === 'today' && <TodayTab onGoals={() => setTab('goals')} isPro={isPro} />}
+        {tab === 'ideas' && <MealIdeas isPro={isPro} onGoals={() => setTab('goals')} />}
         {tab === 'trends' && <TrendsTab onGoals={() => setTab('goals')} />}
         {tab === 'goals' && <GoalsTab onSaved={() => setTab('today')} />}
       </div>

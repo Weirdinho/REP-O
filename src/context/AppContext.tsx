@@ -11,7 +11,7 @@ import type {
   WorkoutPlan,
   WorkoutSession,
 } from '../types/repwise';
-import { DEFAULT_PRICING } from '../data/seedData';
+import { DEFAULT_PRICING } from '../data/pricing';
 
 export type ConsumerTab =
   | 'home'

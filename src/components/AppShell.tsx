@@ -9,7 +9,6 @@ import {
   Home,
   Library,
   Pill,
-  Lock,
   Utensils,
   Moon,
   Sun,
@@ -19,6 +18,7 @@ import { useApp, type ConsumerTab } from '../context/AppContext';
 import { BrandLogo } from './BrandLogo';
 import { NotificationBell } from './NotificationBell';
 import { PWAInstallButton } from './PWAInstallButton';
+import { ResumeWorkoutBanner, SyncStatusChip } from './SyncStatus';
 
 interface NavItem {
   id: ConsumerTab;
@@ -49,17 +49,6 @@ const MOBILE_BOTTOM_NAV: NavItem[] = [
   { id: 'learn', label: 'Supplements', icon: Pill },
   { id: 'profile', label: 'Profile', icon: UserIcon },
 ];
-
-const ProBadge: React.FC<{ active: boolean }> = ({ active }) => (
-  <span
-    className={`ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
-      active ? 'bg-black/10 text-[#0B0D0C]' : 'border border-black/12 dark:border-white/12 text-[#5A635C] dark:text-[#929B94]'
-    }`}
-  >
-    <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-    Pro
-  </span>
-);
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { consumerTab, setConsumerTab, theme, toggleTheme, user, setView, activeWorkoutPlan } = useApp();
@@ -105,7 +94,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               >
                 <Icon className="h-4 w-4 shrink-0" />
                 <span>{item.label}</span>
-                {item.id === 'nutrition' && user?.planTier !== 'pro' && <ProBadge active={active} />}
               </button>
             );
           })}
@@ -181,7 +169,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
       {/* Main Content Area */}
       <main className={`flex-1 min-w-0 ${activeWorkoutPlan ? 'pb-6' : 'pb-20 lg:pb-10'}`}>
-        <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:px-8 lg:py-7">{children}</div>
+        <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
+          <div className="mb-2 flex justify-end empty:hidden">
+            <SyncStatusChip />
+          </div>
+          <ResumeWorkoutBanner />
+          {children}
+        </div>
       </main>
 
       {/* Mobile Bottom Tab Navigation (hidden during immersive active workout) */}
@@ -207,9 +201,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 >
                   <span className="relative">
                     <Icon className={`h-5 w-5 ${active ? 'stroke-[2.3]' : ''}`} />
-                    {item.id === 'nutrition' && user?.planTier !== 'pro' && (
-                      <Lock aria-label="Pro feature" className="absolute -right-1.5 -top-1 h-2.5 w-2.5 rounded-full bg-white p-px dark:bg-[#101311]" />
-                    )}
                   </span>
                   <span className="max-w-full truncate">{item.label}</span>
                 </button>

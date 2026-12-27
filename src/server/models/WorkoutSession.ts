@@ -6,8 +6,11 @@ const loggedSetSchema = subSchema({
   reps: { type: Number, required: true, min: 0, max: 1000 },
   weightKg: { type: Number, required: true, min: 0, max: 1000 },
   completed: { type: Boolean, default: false },
-  type: { type: String, enum: ['normal', 'warmup', 'drop', 'failure'], default: 'normal' },
+  type: { type: String, enum: ['normal', 'warmup', 'drop', 'failure', 'restpause'], default: 'normal' },
   rpe: { type: Number, min: 1, max: 10 },
+  rir: { type: Number, min: 0, max: 10 },
+  tempo: { type: String, match: /^[0-9X]-[0-9X]-[0-9X]-[0-9X]$/, maxlength: 7 },
+  actualRestSec: { type: Number, min: 0, max: 1800 },
   round: { type: Number, min: 1, max: 20 },
   durationSec: { type: Number, min: 0, max: 3600 },
   distanceM: { type: Number, min: 0, max: 50_000 },
@@ -36,6 +39,8 @@ const workoutSessionSchema = new mongoose.Schema(
     userId: { type: String, ref: 'User', required: true },
     /** Saved plan id, or "quick-<exerciseId>" for single-exercise drills. */
     planId: String,
+    /** Client-generated id so an offline-queued workout that is retried is stored only once. */
+    clientId: { type: String, maxlength: 64 },
     title: { type: String, required: true, trim: true, maxlength: 140 },
     kind: { type: String, enum: ['strength', 'circuit'], default: 'strength' },
     /** { plannedRounds, completedRounds, intensity }, validated in workoutController. */
@@ -54,5 +59,6 @@ const workoutSessionSchema = new mongoose.Schema(
 );
 
 workoutSessionSchema.index({ userId: 1, completedAt: -1 });
+workoutSessionSchema.index({ userId: 1, clientId: 1 }, { unique: true, partialFilterExpression: { clientId: { $type: 'string' } } });
 
 export const WorkoutSessionModel = mongoose.model('WorkoutSession', workoutSessionSchema);

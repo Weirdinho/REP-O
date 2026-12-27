@@ -15,8 +15,8 @@ const DEMOS = [
   { id: 'kettlebell-swing', label: 'Kettlebell Swing' },
 ];
 
-const FREE = ['Core stick-figure exercise library', 'Up to 3 saved workout plans', 'Live workout logging & rest timer', 'Body weight & basic progress history'];
-const PRO = ['Unlimited AI & custom workout plans', 'Full exercise database & Pro movement breakdowns', 'REPWISE AI personal fitness coach', 'Advanced volume, 1RM & measurement analytics'];
+const FREE = ['Core stick-figure exercise library', 'Up to 3 saved workout plans', 'Live workout logging & rest timer', 'Body weight & basic progress history', 'Basic food, calorie, macro and water tracking'];
+const PRO = ['Unlimited AI & custom workout plans', 'Full exercise database & Pro movement breakdowns', 'REPWISE AI personal fitness coach', 'Advanced volume, 1RM & measurement analytics', 'Barcode scanning, saved meals, copy day & pantry matching'];
 
 const Bullets: React.FC<{ items: string[] }> = ({ items }) => (
   <View style={{ gap: 8 }}>

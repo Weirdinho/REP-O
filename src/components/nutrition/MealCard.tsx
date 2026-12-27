@@ -1,5 +1,5 @@
 import React from 'react';
-import { Clock, Heart, Plus, RefreshCw, Sparkles, Lock } from 'lucide-react';
+import { Clock, Heart, Plus, RefreshCw, Sparkles } from 'lucide-react';
 import type { Meal } from '../../types/meals';
 import { MEAL_LABELS } from '../../types/nutrition';
 import type { MealType } from '../../types/nutrition';
@@ -80,12 +80,11 @@ export const MealCard: React.FC<{
   onOpen: () => void;
   onLog: () => void;
   logging?: boolean;
-  isPro: boolean;
   reasons?: string[];
   pantryMatches?: string[];
   onReplace?: () => void;
   replacing?: boolean;
-}> = ({ meal, servings, onServings, slot, favorite, onFavorite, onOpen, onLog, logging, isPro, reasons = [], pantryMatches = [], onReplace, replacing }) => {
+}> = ({ meal, servings, onServings, slot, favorite, onFavorite, onOpen, onLog, logging, reasons = [], pantryMatches = [], onReplace, replacing }) => {
   const m = scaleMacros(meal.perServing, servings);
   return (
     <article className={`${CARD} p-4`} aria-label={meal.name} aria-busy={replacing}>
@@ -143,16 +142,8 @@ export const MealCard: React.FC<{
       )}
 
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <button type="button" onClick={onLog} disabled={logging} className={`${isPro ? BTN_PRIMARY : BTN_GHOST} col-span-2 !text-sm`}>
-          {isPro ? (
-            <>
-              <Plus className="h-4 w-4" /> {logging ? 'Logging…' : `Log to ${MEAL_LABELS[slot]}`}
-            </>
-          ) : (
-            <>
-              <Lock className="h-4 w-4" /> Log with Pro
-            </>
-          )}
+        <button type="button" onClick={onLog} disabled={logging} className={`${BTN_PRIMARY} col-span-2 !text-sm`}>
+          <Plus className="h-4 w-4" /> {logging ? 'Logging…' : `Log to ${MEAL_LABELS[slot]}`}
         </button>
         <button type="button" onClick={onOpen} className={BTN_GHOST}>
           Recipe & details

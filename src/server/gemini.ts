@@ -439,3 +439,22 @@ Director note: ${params.instruction || 'Make the narration punchier and visual o
     durationSec: updated.durationSec || params.scene.durationSec,
   };
 }
+
+/**
+ * Rephrases deterministic training recommendations in plain language. The model only receives the engine's own output
+ * and must not change, add or recompute numbers (the caller also rejects any reply that contains a number it was not given).
+ */
+export async function generateTrainingExplanation(context: string): Promise<string> {
+  const ai = getClient();
+  const response = await generateFast(ai, {
+    model: geminiModel(),
+    contents: `Deterministic training recommendations for the athlete's next sessions (do not change them):\n${context}\n\nWrite a short, friendly explanation of what to do next and why, in plain language.`,
+    config: {
+      maxOutputTokens: 400,
+      temperature: 0.3,
+      systemInstruction:
+        'You rephrase training recommendations that REPWISE has already calculated. Use ONLY the facts and numbers in the context. Never change, round, add or recompute any number, weight, rep count or date, and do not introduce numbers that are not in the context. Do not give medical advice, do not diagnose or mention injuries, and do not claim anything about muscle activation or physiological recovery. Do not promise results. Keep it under 120 words, as short paragraphs or a few plain bullet points, without markdown headings.',
+    },
+  });
+  return (response.text ?? '').trim();
+}

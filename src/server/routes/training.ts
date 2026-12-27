@@ -3,7 +3,7 @@ import { getExercises } from '../controllers/exerciseController.ts';
 import { createPlan, deletePlan, getPlans, updatePlan } from '../controllers/planController.ts';
 import { updateProfile } from '../controllers/profileController.ts';
 import { getExerciseProgress, getInsights, getProgress, saveMeasurement } from '../controllers/progressController.ts';
-import { getWorkouts, logWorkout } from '../controllers/workoutController.ts';
+import { getPreviousPerformance, getWorkouts, logWorkout } from '../controllers/workoutController.ts';
 import { requirePro, requireUser } from '../middleware/auth.ts';
 
 export const trainingRouter = Router();
@@ -20,6 +20,7 @@ trainingRouter.delete('/plans/:id', requireUser, deletePlan);
 // ---------- WORKOUT SESSIONS ----------
 trainingRouter.get('/workouts', requireUser, getWorkouts);
 trainingRouter.post('/workouts', requireUser, logWorkout);
+trainingRouter.get('/workouts/previous', requireUser, getPreviousPerformance);
 
 // ---------- PROGRESS & BODY MEASUREMENTS ----------
 trainingRouter.get('/progress', requireUser, getProgress);

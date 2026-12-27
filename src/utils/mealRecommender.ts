@@ -100,13 +100,15 @@ export interface RecommendInput {
   shownCount: Map<string, number>;
   exclude: Set<string>;
   personalised: boolean;
+  /** Pantry matching is a Pro convenience; defaults to `personalised`. */
+  usePantry?: boolean;
   limit: number;
 }
 
 export function recommendMeals(input: RecommendInput): { recommendations: MealRecommendation[]; target: Macros } {
   const { meals, mealType, prefs, personalised } = input;
   const target = slotTarget(mealType, personalised ? input.remaining : null, input.loggedTypes, input.goal);
-  const pantry = personalised ? prefs.pantry : [];
+  const pantry = (input.usePantry ?? personalised) ? prefs.pantry : [];
 
   const scored = meals
     .filter((m) => !input.exclude.has(m.id) && isEligible(m, prefs, mealType))

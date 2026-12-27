@@ -7,7 +7,19 @@ import { listUserSessions, personalRecordsFrom } from '../repository.ts';
 import { HttpError, numberInRange, route, text } from '../utils/http.ts';
 import { afterActivity } from '../services/engagement.ts';
 import { seedTimezone } from '../services/notifications.ts';
+import { supersedePending } from '../services/adaptiveTraining.ts';
+import { previousPerformance } from '../../utils/progressionEngine.ts';
+import type { WorkoutSession } from '../../types/repwise.ts';
 import { sampleExpiry } from './helpers.ts';
+
+const isGiven = (v: unknown) => v !== undefined && v !== null && v !== '';
+
+/** Tempo is four parts (eccentric-pause-concentric-pause), each a digit 0-9 or X for explosive: "3-1-1-0". */
+function parseTempo(value: unknown): string {
+  const t = typeof value === 'string' ? value.trim().toUpperCase() : '';
+  if (!/^[0-9X]-[0-9X]-[0-9X]-[0-9X]$/.test(t)) throw new HttpError(400, 'Tempo must look like 3-1-1-0 (four parts, each 0-9 or X).');
+  return t;
+}
 
 export const getWorkouts = route(async (req: AuthedRequest, res) => {
   const sessions = await listUserSessions(req.authUser!.id);
@@ -20,7 +32,22 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
   const items = Array.isArray(req.body?.exercises) ? req.body.exercises.slice(0, 40) : [];
   if (!title || items.length === 0) throw new HttpError(400, 'Workout title and exercises are required.');
 
-  const SET_TYPES = ['normal', 'warmup', 'drop', 'failure'] as const;
+  // Idempotency: a retried offline save returns the stored session instead of creating a duplicate.
+  const clientId = typeof req.body?.clientId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(req.body.clientId) ? req.body.clientId : undefined;
+  if (clientId) {
+    const existing = await WorkoutSessionModel.findOne({ userId: user.id, clientId });
+    if (existing) {
+      res.status(200).json({
+        session: toPlain(existing),
+        personalRecords: personalRecordsFrom(await listUserSessions(user.id)),
+        newBadges: [],
+        duplicate: true,
+      });
+      return;
+    }
+  }
+
+  const SET_TYPES = ['normal', 'warmup', 'drop', 'failure', 'restpause'] as const;
   const exercises: LoggedExercise[] = items.map((ex: any) => ({
     ...(Number.isInteger(ex?.supersetGroup) && ex.supersetGroup >= 1 && ex.supersetGroup <= 20
       ? { supersetGroup: ex.supersetGroup }
@@ -37,7 +64,10 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
       ...(Number(s?.durationSec) > 0 ? { durationSec: Math.min(3600, Math.round(Number(s.durationSec))) } : {}),
       ...(Number(s?.distanceM) > 0 ? { distanceM: Math.min(50_000, Math.round(Number(s.distanceM))) } : {}),
       type: (SET_TYPES as readonly string[]).includes(s?.type) ? s.type : 'normal',
-      ...(s?.rpe !== undefined && s?.rpe !== null && s?.rpe !== '' ? { rpe: numberInRange(s.rpe, 1, 10, 'RPE') } : {}),
+      ...(isGiven(s?.rpe) ? { rpe: numberInRange(s.rpe, 1, 10, 'RPE') } : {}),
+      ...(isGiven(s?.rir) ? { rir: numberInRange(s.rir, 0, 10, 'RIR') } : {}),
+      ...(isGiven(s?.tempo) ? { tempo: parseTempo(s.tempo) } : {}),
+      ...(isGiven(s?.actualRestSec) ? { actualRestSec: Math.round(numberInRange(s.actualRestSec, 0, 1800, 'Rest (seconds)')) } : {}),
     })),
   }));
 
@@ -58,11 +88,20 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
           };
         })()
       : undefined;
-  const completedAt = new Date();
+  // A workout finished offline is saved with the time it actually ended (never in the future, at most 30 days back).
+  const claimed = req.body?.completedAt ? new Date(req.body.completedAt) : null;
+  const nowMs = Date.now();
+  const completedAt =
+    claimed && !Number.isNaN(claimed.getTime()) && claimed.getTime() <= nowMs + 60_000 && claimed.getTime() >= nowMs - 30 * 86_400_000
+      ? claimed
+      : new Date();
   const previous = personalRecordsFrom(await listUserSessions(user.id));
-  const session = await WorkoutSessionModel.create({
+  let session;
+  try {
+  session = await WorkoutSessionModel.create({
     userId: user.id,
     planId: text(req.body?.planId, 140) || undefined,
+    ...(clientId ? { clientId } : {}),
     title,
     kind,
     ...(circuit ? { circuit } : {}),
@@ -74,8 +113,22 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
     completedAt,
     expiresAt: await sampleExpiry(user),
   });
+  } catch (err) {
+    // Two concurrent retries of the same offline save: the unique (userId, clientId) index let one win.
+    if ((err as { code?: number }).code === 11000 && clientId) {
+      const winner = await WorkoutSessionModel.findOne({ userId: user.id, clientId });
+      if (winner) {
+        res.status(200).json({ session: toPlain(winner), personalRecords: personalRecordsFrom(await listUserSessions(user.id)), newBadges: [], duplicate: true });
+        return;
+      }
+    }
+    throw err;
+  }
+
 
   await seedTimezone(user.id, req.get('x-timezone'));
+  // Pending next-session recommendations for the exercises just trained are now out of date.
+  await supersedePending(user.id, [...new Set(exercises.map((e) => e.exerciseId))], String(session._id));
   const newBadges = await afterActivity(user.id, 'workout', {
     sessionId: String(session._id),
     title,
@@ -88,4 +141,20 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
     personalRecords: personalRecordsFrom(await listUserSessions(user.id)),
     newBadges,
   });
+});
+
+/**
+ * Last working-set summary per exercise, for "previous performance" next to the set inputs.
+ * GET /workouts/previous?exerciseIds=a,b  ->  { previous: { [exerciseId]: PreviousPerformance | null } }
+ */
+export const getPreviousPerformance = route(async (req: AuthedRequest, res) => {
+  const raw = typeof req.query.exerciseIds === 'string' ? req.query.exerciseIds : '';
+  const ids = [...new Set(raw.split(',').map((x) => x.trim().slice(0, 120)).filter(Boolean))].slice(0, 40);
+  if (ids.length === 0) throw new HttpError(400, 'exerciseIds is required (comma separated, up to 40).');
+  const docs = await WorkoutSessionModel.find({ userId: req.authUser!.id, kind: { $ne: 'circuit' }, 'exercises.exerciseId': { $in: ids } })
+    .sort({ completedAt: -1 })
+    .limit(100)
+    .lean();
+  const sessions = docs.map((d) => JSON.parse(JSON.stringify(toPlain<WorkoutSession>(d))) as WorkoutSession);
+  res.json({ previous: previousPerformance(sessions, ids) });
 });

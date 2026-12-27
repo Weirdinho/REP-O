@@ -6,6 +6,8 @@ import { useApp } from '@/state/AppContext';
 import { fonts } from '@/theme';
 import { Badge, Button, Card, ConfirmSheet, EmptyState, IconButton, Screen, Text } from '@/components/ui';
 import type { WorkoutPlan } from '@shared/types/repwise';
+import { ResumeWorkoutCard } from '@/components/ResumeWorkoutCard';
+import { SyncStatusPill } from '@/components/SyncStatus';
 import { estimatePlanSeconds, formatEstimate, stationFromPlanned, targetLabel } from '@shared/utils/circuitLogic';
 import { buildDuplicateBody } from '@shared/utils/planDuplicate';
 
@@ -68,6 +70,8 @@ export default function PlansScreen() {
         <Text v="small" tone="muted">Personalized Routine Builder · {plans.length} Saved Plans</Text>
         <Text v="display">Workout Planner</Text>
       </View>
+      <ResumeWorkoutCard />
+      <SyncStatusPill />
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button title="Build / AI plan" icon="sparkles" onPress={() => create('/plan/ai')} style={{ flex: 1 }} />
         <Button title="Custom plan" icon="add" variant="secondary" onPress={() => create('/plan/edit')} style={{ flex: 1 }} />

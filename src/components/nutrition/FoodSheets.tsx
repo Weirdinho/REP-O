@@ -7,7 +7,7 @@ import { MEAL_LABELS, MEAL_TYPES } from '../../types/nutrition';
 import type { Food, FoodEntry, Macros, MealType, SavedMeal, ScannedProductRecord } from '../../types/nutrition';
 import { BarcodeFlow, ProductPanel } from './ScannedProductSheet';
 import { ScanHistory } from './ScanHistory';
-import { BTN_GHOST, BTN_PRIMARY, Field, INPUT, MUTED, MacroLine, QuantityStepper, Sheet, Spinner, errMsg, fmt } from './ui';
+import { BTN_GHOST, BTN_PRIMARY, Field, INPUT, MUTED, MacroLine, ProBadge, ProPrompt, QuantityStepper, Sheet, Spinner, errMsg, fmt } from './ui';
 
 export interface LogResult {
   entries: FoodEntry[];
@@ -225,8 +225,10 @@ export const AddFoodSheet: React.FC<{
   onClose: () => void;
   onLogged: (r: LogResult) => void;
 }> = ({ date, meal, onClose, onLogged }) => {
-  const { notify } = useApp();
+  const { notify, user } = useApp();
+  const isPro = user?.planTier === 'pro';
   const [tab, setTab] = useState<AddTab>('search');
+  const [scanPro, setScanPro] = useState(false);
   const [q, setQ] = useState('');
   const dq = useDebounced(q.trim(), 250);
   const [foods, setFoods] = useState<Food[]>([]);
@@ -276,8 +278,8 @@ export const AddFoodSheet: React.FC<{
       .catch((e) => setSavedError(errMsg(e, 'Could not load saved meals.')));
   }, []);
   useEffect(() => {
-    if (tab === 'saved' && saved === null) loadSaved();
-  }, [tab, saved, loadSaved]);
+    if (isPro && tab === 'saved' && saved === null) loadSaved();
+  }, [tab, saved, loadSaved, isPro]);
 
   const deleteFood = async (f: Food) => {
     if (!window.confirm(`Delete custom food "${f.name}"? Past diary entries keep their numbers.`)) return;
@@ -406,12 +408,16 @@ export const AddFoodSheet: React.FC<{
                 type="button"
                 role="tab"
                 aria-selected={tab === t}
-                onClick={() => setTab(t)}
-                className={`min-h-[40px] rounded-lg text-xs font-semibold transition ${
+                onClick={() => {
+                  setTab(t);
+                  setScanPro(false);
+                }}
+                className={`inline-flex min-h-[40px] items-center justify-center gap-1 rounded-lg text-xs font-semibold transition ${
                   tab === t ? 'bg-[#B7F36B] text-[#0B0D0C]' : 'text-[#5A635C] dark:text-[#929B94]'
                 }`}
               >
                 {t === 'search' ? 'Search' : t === 'saved' ? 'Saved meals' : 'Scanned'}
+                {t !== 'search' && !isPro && <ProBadge />}
               </button>
             ))}
           </div>
@@ -431,10 +437,15 @@ export const AddFoodSheet: React.FC<{
                     className={`${INPUT} pl-9`}
                   />
                 </div>
-                <button type="button" onClick={() => setScanning(true)} aria-label="Scan barcode" className={`${BTN_GHOST} shrink-0 !px-3.5`}>
+                <button type="button" onClick={() => (isPro ? setScanning(true) : setScanPro(true))} aria-label={isPro ? 'Scan barcode' : 'Scan barcode (Pro)'} className={`${BTN_GHOST} shrink-0 !px-3.5`}>
                   <ScanLine className="h-4 w-4 text-[#B7F36B]" /> <span className="hidden min-[400px]:inline">Scan</span>
+                  {!isPro && <ProBadge />}
                 </button>
               </div>
+
+              {scanPro && (
+                <ProPrompt feature="Barcode scanning" text="Scan packaged foods and keep them in your scan history with Pro. You can still add any food by searching or creating a custom food, free." />
+              )}
 
               {error ? (
                 <div className="space-y-2 py-4 text-center" role="alert">
@@ -471,6 +482,12 @@ export const AddFoodSheet: React.FC<{
                 <Plus className="h-4 w-4" /> Create custom food
               </button>
             </>
+          ) : !isPro ? (
+            tab === 'scanned' ? (
+              <ProPrompt feature="Scan history" text="Barcode scanning and your scanned-product history are part of Pro. Search and custom foods stay free." />
+            ) : (
+              <ProPrompt feature="Saved meals" text="Save meals as templates and re-log them in one tap with Pro. Logging foods one by one stays free." />
+            )
           ) : tab === 'scanned' ? (
             <ScanHistory onOpen={setHistoryItem} onScan={() => setScanning(true)} />
           ) : savedError ? (

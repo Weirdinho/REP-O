@@ -3,7 +3,6 @@ import { View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useApp } from '@/state/AppContext';
 import { api, errorMessage } from '@/lib/api';
-import { isProRequired } from '@/components/nutritionLocked';
 import {
   Button, Chip, ChipRow, EmptyState, ErrorBanner, Field, Header, IconButton, Loading, Screen, Segmented, Text, success,
 } from '@/components/ui';
@@ -85,7 +84,7 @@ export default function MealsScreen() {
     setError(null);
     setNoMore(false);
     setExcluded([]);
-    api<MealRecommendationResponse>(recommendationPath({ mealType, date, limit: 3, exclude: [] }))
+    api<MealRecommendationResponse>(recommendationPath({ mealType, date, limit: isPro ? 8 : 3, exclude: [] }))
       .then((r) => {
         if (id !== reqId.current) return;
         setResp(r);
@@ -160,7 +159,7 @@ export default function MealsScreen() {
       logCursor.current = mealStore.logCount();
       setResp((p) => (p?.remaining ? { ...p, remaining: subtractLogged(p.remaining, m) } : p));
     } catch (e) {
-      notify(isProRequired(e) ? 'Logging meals is part of REPWISE Pro.' : errorMessage(e, 'Could not log this meal.'), 'error');
+      notify(errorMessage(e, 'Could not log this meal.'), 'error');
     } finally {
       setLoggingId(null);
     }
@@ -172,7 +171,6 @@ export default function MealsScreen() {
     return {
       meal,
       slot,
-      isPro,
       servings: servOf(meal.id),
       onServings: (n) => setServMap((p) => ({ ...p, [meal.id]: n })),
       favourite: favMap[meal.id] ?? false,

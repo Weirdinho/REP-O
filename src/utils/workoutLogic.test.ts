@@ -10,7 +10,8 @@ test('nextSetType cycles', () => {
   assert.equal(nextSetType(undefined), 'warmup');
   assert.equal(nextSetType('warmup'), 'drop');
   assert.equal(nextSetType('drop'), 'failure');
-  assert.equal(nextSetType('failure'), 'normal');
+  assert.equal(nextSetType('failure'), 'restpause');
+  assert.equal(nextSetType('restpause'), 'normal');
 });
 
 test('clampNumber', () => {
@@ -70,4 +71,14 @@ test('nextInSuperset rotates through the group', () => {
   assert.equal(nextInSuperset(g, [true, true, true], 1), 0);
   assert.equal(nextInSuperset(g, [false, false, true], 1), null);
   assert.equal(nextInSuperset(g, [true, true, true], 2), null);
+});
+
+test('tempo validation', async () => {
+  const { isValidTempo, sanitizeTempoInput } = await import('./workoutLogic.ts');
+  assert.equal(isValidTempo('3-1-1-0'), true);
+  assert.equal(isValidTempo('X-0-X-0'), true);
+  assert.equal(isValidTempo('3-1-1'), false);
+  assert.equal(isValidTempo('10-1-1-0'), false);
+  assert.equal(sanitizeTempoInput('3-1-1-0abc'), '3-1-1-0');
+  assert.equal(sanitizeTempoInput('x-1'), 'X-1');
 });

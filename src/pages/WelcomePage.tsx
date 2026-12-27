@@ -54,7 +54,7 @@ export const WelcomePage: React.FC = () => {
               </h1>
               <p className="max-w-xl text-lg leading-relaxed text-[#5A635C] dark:text-[#929B94]">
                 REPWISE is a strength-training app with animated front and side exercise demos, fast workout logging, progress analytics and an AI
-                coach. Free to start, with Nigerian and West African foods built into Pro nutrition tracking.
+                coach. Free to start, with Nigerian and West African foods in free calorie, macro and water tracking.
               </p>
               <div className="flex flex-wrap items-center gap-3">
                 <button

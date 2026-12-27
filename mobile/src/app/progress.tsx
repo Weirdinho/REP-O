@@ -75,6 +75,17 @@ export default function ProgressScreen() {
       />
       <Button title="Log Measurement" icon="add" onPress={() => { setFormError(null); setOpen(true); }} />
 
+      <Card onPress={() => router.push('/training/recommendations')}>
+        <Row>
+          <Icon name="trending-up" size={22} color={t.accentText} />
+          <View style={{ flex: 1 }}>
+            <Text v="bodyStrong">Next session targets</Text>
+            <Text v="small" tone="muted">Weight and rep suggestions from your own logs</Text>
+          </View>
+          <Icon name="chevron-forward" size={18} color={t.muted} />
+        </Row>
+      </Card>
+
       <ProgressInsights sessions={sessions} />
 
       <Row style={{ gap: 12, alignItems: 'stretch' }}>

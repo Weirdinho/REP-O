@@ -1,0 +1,31 @@
+import { Router } from 'express';
+import type { NextFunction, Request, Response } from 'express';
+import type { AuthedRequest } from '../auth.ts';
+import {
+  getReadiness,
+  getRecommendationHistory,
+  getRecommendations,
+  getRecoveryHistory,
+  respondToRecommendation,
+  saveCheckIn,
+} from '../controllers/adaptiveController.ts';
+import { isGeminiConfigured } from '../gemini.ts';
+import { requirePro, requireUser } from '../middleware/auth.ts';
+import { aiLimit, aiNetworkLimit } from './ai.ts';
+
+export const adaptiveRouter = Router();
+
+/** The AI explanation costs money, so it shares the hourly AI limits (only when it can actually run: Pro, Gemini configured). */
+const explainLimit = (req: Request, res: Response, next: NextFunction): void => {
+  const wants = req.query.explain === 'true' || req.query.explain === '1';
+  if (!wants || (req as AuthedRequest).authUser?.planTier !== 'pro' || !isGeminiConfigured()) return next();
+  aiNetworkLimit(req, res, (err?: unknown) => (err ? next(err) : aiLimit(req, res, next)));
+};
+
+adaptiveRouter.get('/training/recommendations', requireUser, explainLimit, getRecommendations);
+adaptiveRouter.get('/training/recommendations/history', requireUser, getRecommendationHistory);
+adaptiveRouter.post('/training/recommendations/:id/respond', requireUser, respondToRecommendation);
+
+adaptiveRouter.post('/recovery/checkin', requireUser, saveCheckIn);
+adaptiveRouter.get('/recovery/readiness', requireUser, getReadiness);
+adaptiveRouter.get('/recovery/history', requireUser, requirePro('Recovery history'), getRecoveryHistory);

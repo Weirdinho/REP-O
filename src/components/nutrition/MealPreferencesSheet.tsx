@@ -4,7 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
 import { ALLERGENS, DIET_OPTIONS } from '../../types/meals';
 import type { Allergen, DietTag, MealPreferences } from '../../types/meals';
-import { BTN_GHOST, BTN_PRIMARY, MUTED, Sheet, Spinner, INPUT, errMsg } from './ui';
+import { BTN_GHOST, BTN_PRIMARY, MUTED, ProBadge, Sheet, Spinner, INPUT, errMsg } from './ui';
 
 const TagInput: React.FC<{ label: string; hint: string; value: string[]; onChange: (v: string[]) => void; max: number; placeholder: string }> = ({
   label,
@@ -88,7 +88,7 @@ const Check: React.FC<{ checked: boolean; label: string; onChange: () => void }>
 );
 
 export const MealPreferencesSheet: React.FC<{ isPro: boolean; onClose: () => void; onSaved: (p: MealPreferences) => void }> = ({ isPro, onClose, onSaved }) => {
-  const { notify } = useApp();
+  const { notify, setConsumerTab } = useApp();
   const [prefs, setPrefs] = useState<MealPreferences | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -172,14 +172,26 @@ export const MealPreferencesSheet: React.FC<{ isPro: boolean; onClose: () => voi
             placeholder="e.g. okra, liver"
             onChange={(dislikes) => setPrefs({ ...prefs, dislikes })}
           />
-          <TagInput
-            label="What is in your kitchen (pantry)"
-            hint={isPro ? 'Ideas that use these rank higher.' : 'Saved for everyone; matching ideas to your pantry is a Pro feature.'}
-            value={prefs.pantry}
-            max={40}
-            placeholder="e.g. rice, eggs, beans"
-            onChange={(pantry) => setPrefs({ ...prefs, pantry })}
-          />
+          {isPro ? (
+            <TagInput
+              label="What is in your kitchen (pantry)"
+              hint="Ideas that use these rank higher."
+              value={prefs.pantry}
+              max={40}
+              placeholder="e.g. rice, eggs, beans"
+              onChange={(pantry) => setPrefs({ ...prefs, pantry })}
+            />
+          ) : (
+            <div className="space-y-1.5 rounded-xl border border-black/10 dark:border-white/10 p-3">
+              <p className="flex items-center gap-2 text-sm font-semibold">
+                Pantry matching <ProBadge />
+              </p>
+              <p className={`text-xs ${MUTED}`}>Tell us what is in your kitchen and Pro ranks ideas that use it higher. Everything else here is free.</p>
+              <button type="button" onClick={() => setConsumerTab('pricing')} className={BTN_GHOST}>
+                Upgrade to Pro
+              </button>
+            </div>
+          )}
 
           <fieldset className="space-y-2">
             <legend className="text-sm font-semibold">Budget</legend>

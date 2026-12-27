@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Calculator,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Link2,
@@ -19,7 +21,20 @@ import {
 import { useApp } from '../context/AppContext';
 import { StickFigurePlayer } from '../components/StickFigurePlayer';
 import { ModalSheet } from '../components/ModalSheet';
+import { NumField } from '../components/workout/NumField';
+import { PlateCalculatorModal } from '../components/workout/PlateCalculatorModal';
+import { SuggestedTarget } from '../components/workout/SuggestedTarget';
 import { apiRequest } from '../utils/api';
+import type { ApiError } from '../utils/api';
+import type { PreviousPerformance as ApiPreviousPerformance } from '../utils/progressionEngine';
+import { newClientId, syncRunner } from '../utils/syncQueue';
+import {
+  addRest, browserStorage, clearDraft, completeSet, elapsedSec, endRest, loadDraft, markNextSetStarted, newTimers,
+  pauseTimers, restRemainingSec, resumeTimers, saveDraft, timersOnResume, DRAFT_VERSION,
+  type DraftTimers, type WorkoutDraft,
+} from '../utils/workoutDraft';
+import { clearResumeRequest, peekResumeRequest } from '../utils/workoutResume';
+import { applyTarget, parseSuggestions, type Suggestion } from '../utils/workoutSuggest';
 import { announceBadges } from '../utils/badgeToast';
 import type { BadgeUnlock } from '../types/engagement.ts';
 import { calculateSessionMetrics } from '../utils/fitnessMath';
@@ -31,10 +46,12 @@ import {
   SET_TYPE_LABEL,
   buildPreviousMap,
   clampNumber,
+  isValidTempo,
   nextInSuperset,
   nextSetType,
   normalizeGroups,
   previousForSet,
+  sanitizeTempoInput,
   shouldStartRest,
   toggleSupersetWithNext,
 } from '../utils/workoutLogic';
@@ -75,54 +92,15 @@ const SET_CHIP_STYLE: Record<SetType, string> = {
   warmup: 'border-dashed border-amber-500/70 text-amber-600 dark:text-amber-300 bg-amber-500/10',
   drop: 'border-sky-500/60 text-sky-700 dark:text-sky-300 bg-sky-500/10',
   failure: 'border-red-500/60 text-red-700 dark:text-red-300 bg-red-500/10',
+  restpause: 'border-violet-500/60 text-violet-700 dark:text-violet-300 bg-violet-500/10',
 };
 
-/** Numeric text field that lets the user clear/retype freely, rejects negatives and clamps to a sensible range. */
-const NumField: React.FC<{
-  value: number | undefined;
-  onCommit: (v: number | undefined) => void;
-  label: string;
-  max: number;
-  min?: number;
-  integer?: boolean;
-  allowEmpty?: boolean;
-  placeholder?: string;
-}> = ({ value, onCommit, label, max, min = 0, integer, allowEmpty, placeholder }) => {
-  const [text, setText] = useState(value === undefined ? '' : String(value));
-  const focused = useRef(false);
-  useEffect(() => {
-    if (!focused.current) setText(value === undefined ? '' : String(value));
-  }, [value]);
-
-  return (
-    <input
-      type="text"
-      inputMode={integer ? 'numeric' : 'decimal'}
-      value={text}
-      placeholder={placeholder}
-      aria-label={label}
-      onFocus={(e) => {
-        focused.current = true;
-        e.currentTarget.select();
-      }}
-      onChange={(e) => {
-        const raw = e.target.value.replace(',', '.');
-        if (!(integer ? /^\d*$/ : /^\d*\.?\d{0,2}$/).test(raw)) return; // no negatives, letters or exponents
-        setText(raw);
-        if (raw === '' || raw === '.') {
-          if (allowEmpty) onCommit(undefined);
-          return;
-        }
-        onCommit(clampNumber(Number(raw), min, max, integer));
-      }}
-      onBlur={() => {
-        focused.current = false;
-        setText(value === undefined ? '' : String(value));
-      }}
-      className="w-full min-h-[44px] rounded-lg border border-black/12 dark:border-white/12 bg-transparent px-2.5 font-mono-tabular text-sm focus:border-[#B7F36B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B7F36B]/60"
-    />
-  );
-};
+interface SaveResponse {
+  session: WorkoutSession;
+  personalRecords?: PersonalRecord[];
+  newBadges?: BadgeUnlock[];
+  duplicate?: boolean;
+}
 
 interface ConfirmState {
   title: string;
@@ -151,20 +129,46 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
   );
   const isPro = user?.planTier === 'pro';
 
-  const [exIndex, setExIndex] = useState(0);
-  const [elapsedSec, setElapsedSec] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [restRemaining, setRestRemaining] = useState<number>(0);
-  const [sessionNotes, setSessionNotes] = useState('');
+  const userId = user?.id;
+  const storage = useMemo(() => browserStorage(), []);
+  // A draft is only restored when the athlete chose "Resume workout" for this plan.
+  const [resumedDraft] = useState<WorkoutDraft | null>(() => {
+    if (!userId || !peekResumeRequest(plan.id)) return null;
+    const d = loadDraft(storage, userId);
+    return d && d.plan.id === plan.id ? d : null;
+  });
+  useEffect(() => {
+    clearResumeRequest();
+  }, []);
+
+  const [exIndex, setExIndex] = useState(resumedDraft?.exIndex ?? 0);
+  // Timestamp-based timers: wall-clock instants, not counters, so a throttled/backgrounded tab is still right.
+  const [timers, setTimers] = useState<DraftTimers>(() =>
+    resumedDraft ? timersOnResume(resumedDraft.timers, resumedDraft.savedAt, Date.now()) : newTimers(Date.now())
+  );
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [sessionNotes, setSessionNotes] = useState(resumedDraft?.notes ?? '');
   const [submitting, setSubmitting] = useState(false);
   const [completedSummary, setCompletedSummary] = useState<WorkoutSession | null>(null);
+  const [queuedClientId, setQueuedClientId] = useState<string | null>(null);
   const [showRpe, setShowRpe] = useState<Record<string, boolean>>({});
+  const [openDetails, setOpenDetails] = useState<Record<string, boolean>>({});
+  const [plateSet, setPlateSet] = useState<number | null>(null);
   const [swapOpen, setSwapOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [addQuery, setAddQuery] = useState('');
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [apiPrev, setApiPrev] = useState<Record<string, ApiPreviousPerformance | null>>({});
+  const [prevStatus, setPrevStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [suggestions, setSuggestions] = useState<Map<string, Suggestion>>(new Map());
+  const [sugBusy, setSugBusy] = useState(false);
+
+  const paused = timers.pausedAtMs != null;
+  const elapsed = elapsedSec(timers, nowMs);
+  const restRemaining = restRemainingSec(timers, nowMs);
 
   const [loggedExercises, setLoggedExercises] = useState<SessionExercise[]>(() => {
+    if (resumedDraft) return resumedDraft.exercises;
     const groups = normalizeGroups(plan.exercises.map((pe) => pe.supersetGroup));
     return plan.exercises.map((pe, i) => {
       const cat = exercises.find((e) => e.id === pe.exerciseId);
@@ -184,19 +188,110 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
     });
   });
 
-  // Elapsed workout timer
+  // Display tick; every value shown is recomputed from timestamps, so skipped ticks (background tab) cost nothing.
   useEffect(() => {
-    if (paused || completedSummary) return;
-    const id = setInterval(() => setElapsedSec((s) => s + 1), 1000);
-    return () => clearInterval(id);
-  }, [paused, completedSummary]);
+    if (completedSummary) return;
+    const refresh = () => setNowMs(Date.now());
+    const id = setInterval(refresh, 1000);
+    const onVisible = () => document.visibilityState === 'visible' && refresh();
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('pageshow', refresh);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('pageshow', refresh);
+    };
+  }, [completedSummary]);
 
-  // Rest timer countdown
+  // ---- Draft persistence (offline-safe): debounced write on every change, heartbeat, and flush when hidden ----
+  const finishedRef = useRef(false);
+  const draftRef = useRef<WorkoutDraft | null>(null);
+  draftRef.current = userId
+    ? {
+        version: DRAFT_VERSION,
+        userId,
+        savedAt: 0,
+        plan,
+        exIndex,
+        notes: sessionNotes,
+        exercises: loggedExercises,
+        timers,
+      }
+    : null;
+  const flushDraft = React.useCallback(() => {
+    if (finishedRef.current || !draftRef.current) return;
+    saveDraft(storage, { ...draftRef.current, savedAt: Date.now() });
+  }, [storage]);
   useEffect(() => {
-    if (paused || restRemaining <= 0 || completedSummary) return;
-    const id = setInterval(() => setRestRemaining((r) => Math.max(0, r - 1)), 1000);
-    return () => clearInterval(id);
-  }, [paused, restRemaining, completedSummary]);
+    const id = setTimeout(flushDraft, 300);
+    return () => clearTimeout(id);
+  }, [loggedExercises, sessionNotes, exIndex, timers, flushDraft]);
+  useEffect(() => {
+    const beat = setInterval(flushDraft, 15_000);
+    const onHide = () => document.visibilityState === 'hidden' && flushDraft();
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', flushDraft);
+    return () => {
+      clearInterval(beat);
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', flushDraft);
+      flushDraft();
+    };
+  }, [flushDraft]);
+
+  // ---- Previous performance from the server (falls back to the locally loaded history when offline) ----
+  const exerciseIdsKey = useMemo(
+    () => [...new Set(loggedExercises.map((e) => e.exerciseId))].slice(0, 40).join(','),
+    [loggedExercises]
+  );
+  useEffect(() => {
+    if (!exerciseIdsKey) return;
+    let cancelled = false;
+    setPrevStatus('loading');
+    apiRequest<{ previous: Record<string, ApiPreviousPerformance | null> }>(
+      `/api/workouts/previous?exerciseIds=${encodeURIComponent(exerciseIdsKey)}`
+    )
+      .then((r) => {
+        if (cancelled) return;
+        setApiPrev((m) => ({ ...m, ...(r.previous ?? {}) }));
+        setPrevStatus('ready');
+      })
+      .catch(() => {
+        if (!cancelled) setPrevStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [exerciseIdsKey]);
+
+  // ---- Suggested targets (Free and Pro payloads share the fields used here) ----
+  useEffect(() => {
+    let cancelled = false;
+    apiRequest<unknown>('/api/training/recommendations')
+      .then((r) => {
+        if (!cancelled) setSuggestions(parseSuggestions(r));
+      })
+      .catch(() => {
+        /* no suggestion is better than a wrong one */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // A workout finished offline: show the server's numbers (PRs) once it syncs while this screen is open.
+  useEffect(() => {
+    if (!queuedClientId) return;
+    return syncRunner.onSynced(({ clientId, result }) => {
+      const res = result as Partial<SaveResponse> | null;
+      if (clientId === queuedClientId && res?.session) {
+        setCompletedSummary(res.session);
+        setQueuedClientId(null);
+      }
+    });
+  }, [queuedClientId]);
 
   const completedSetsCount = loggedExercises.reduce(
     (acc, ex) => acc + ex.sets.filter((s) => s.completed).length,
@@ -223,7 +318,19 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
   const totalSetsCount = loggedExercises.reduce((acc, ex) => acc + ex.sets.length, 0);
   const progressPct = totalSetsCount > 0 ? Math.round((completedSetsCount / totalSetsCount) * 100) : 0;
 
-  const prev = currentLogged ? previousMap.get(currentLogged.exerciseId) : undefined;
+  // Server previous performance (warm-ups already left out); local history is the offline fallback.
+  const prev = useMemo(() => {
+    if (!currentLogged) return undefined;
+    const api = apiPrev[currentLogged.exerciseId];
+    if (api && api.sets.length > 0) {
+      return {
+        date: api.date,
+        sets: api.sets.map((x) => ({ type: x.type as SetType, weightKg: x.weightKg, reps: x.reps })),
+      };
+    }
+    return previousMap.get(currentLogged.exerciseId);
+  }, [currentLogged, apiPrev, previousMap]);
+  const suggestion = currentLogged ? suggestions.get(currentLogged.exerciseId) : undefined;
 
   const patchCurrent = (fn: (ex: SessionExercise) => SessionExercise) =>
     setLoggedExercises((list) => list.map((ex, i) => (i === safeIndex ? fn(ex) : ex)));
@@ -238,17 +345,32 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       return;
     }
     const nowCompleted = !target.completed;
+    const tickMs = Date.now();
+    // Rest only after the last exercise of a superset round (or immediately for a normal exercise).
+    const restSec = nowCompleted && shouldStartRest(groups, safeIndex) ? currentLogged.restSec || 90 : 0;
+    // The rest taken BEFORE this set (since the previous completed set) is stored on this set.
+    const done = nowCompleted ? completeSet(timers, tickMs, restSec) : null;
+    if (done) setTimers(done.timers);
     const updated = loggedExercises.map((ex, i) =>
       i !== safeIndex
         ? ex
-        : { ...ex, sets: ex.sets.map((s, si) => (si === setIdx ? { ...s, completed: nowCompleted } : s)) }
+        : {
+            ...ex,
+            sets: ex.sets.map((s, si) => {
+              if (si !== setIdx) return s;
+              const { actualRestSec: _old, ...rest } = s;
+              return {
+                ...rest,
+                completed: nowCompleted,
+                ...(done?.actualRestSec !== undefined ? { actualRestSec: done.actualRestSec } : {}),
+              };
+            }),
+          }
     );
     setLoggedExercises(updated);
+    setNowMs(tickMs);
     if (!nowCompleted) return;
 
-    // Rest only after the last exercise of a superset round (or immediately for a normal exercise).
-    if (shouldStartRest(groups, safeIndex)) setRestRemaining(currentLogged.restSec || 90);
-    else setRestRemaining(0);
     const open = updated.map((ex) => ex.sets.some((s) => !s.completed));
     const next = nextInSuperset(groups, open, safeIndex);
     if (next !== null) setExIndex(next);
@@ -292,6 +414,62 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
         return p ? { ...s, weightKg: p.weightKg, reps: p.reps } : s;
       }),
     }));
+
+  const startNextSet = () => setTimers((t) => markNextSetStarted(t, Date.now()));
+
+  const respondToSuggestion = async (
+    sg: Suggestion,
+    body: { action: 'accept' | 'modify' | 'dismiss'; nextWeightKg?: number },
+    after: (res: 'ok' | 'gone' | 'failed') => void
+  ) => {
+    setSugBusy(true);
+    try {
+      await apiRequest(`/api/training/recommendations/${encodeURIComponent(sg.recommendationId)}/respond`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+      after('ok');
+    } catch (err) {
+      const status = (err as ApiError).status;
+      if (status === 404 || status === 409) after('gone');
+      else {
+        notify('Could not record your answer (offline?). The target is still applied here.', 'info');
+        after('failed');
+      }
+    } finally {
+      setSugBusy(false);
+    }
+  };
+
+  const setSuggestion = (id: string, next: Suggestion | null) =>
+    setSuggestions((m) => {
+      const c = new Map(m);
+      if (next) c.set(id, next);
+      else c.delete(id);
+      return c;
+    });
+
+  const acceptSuggestion = () => {
+    if (!suggestion) return;
+    patchCurrent((ex) => ({ ...ex, sets: applyTarget(ex.sets, suggestion.weightKg, suggestion.reps) }));
+    void respondToSuggestion(suggestion, { action: 'accept' }, (r) =>
+      setSuggestion(suggestion.exerciseId, r === 'gone' ? null : { ...suggestion, status: 'accepted' })
+    );
+  };
+
+  const modifySuggestion = (weightKg: number, reps: number) => {
+    if (!suggestion) return;
+    patchCurrent((ex) => ({ ...ex, sets: applyTarget(ex.sets, weightKg, reps) }));
+    void respondToSuggestion(suggestion, { action: 'modify', nextWeightKg: weightKg }, (r) =>
+      setSuggestion(suggestion.exerciseId, r === 'gone' ? null : { ...suggestion, weightKg, reps, status: 'modified' })
+    );
+  };
+
+  const dismissSuggestion = () => {
+    if (!suggestion) return;
+    setSuggestion(suggestion.exerciseId, null);
+    void respondToSuggestion(suggestion, { action: 'dismiss' }, () => undefined);
+  };
 
   const toggleSuperset = () =>
     setLoggedExercises((list) => {
@@ -382,6 +560,8 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       confirmLabel: 'Discard workout',
       onConfirm: () => {
         setConfirm(null);
+        finishedRef.current = true;
+        clearDraft(storage, userId);
         closeActiveWorkout();
       },
     });
@@ -392,9 +572,17 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       notify('Mark at least one working set (not a warm-up) as done before finishing.', 'error');
       return;
     }
+    for (const ex of loggedExercises) {
+      const bad = ex.sets.findIndex((s) => s.tempo && !isValidTempo(s.tempo));
+      if (bad >= 0) {
+        notify(`${ex.exerciseName}, set ${bad + 1}: tempo must look like 3-1-1-0 (four parts, each 0-9 or X).`, 'error');
+        return;
+      }
+    }
 
     setSubmitting(true);
     try {
+      const finishedAtMs = Date.now();
       const payloadExercises: LoggedExercise[] = loggedExercises
         .filter((ex) => ex.sets.some((s) => s.completed))
         .map((ex) => ({
@@ -409,24 +597,64 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
             weightKg: s.weightKg,
             completed: s.completed,
             ...(s.rpe !== undefined ? { rpe: s.rpe } : {}),
+            ...(s.rir !== undefined ? { rir: s.rir } : {}),
+            ...(s.tempo ? { tempo: s.tempo.trim().toUpperCase() } : {}),
+            ...(s.completed && s.actualRestSec !== undefined ? { actualRestSec: s.actualRestSec } : {}),
           })),
         }));
-      const res = await apiRequest<{ session: WorkoutSession; personalRecords: PersonalRecord[]; newBadges?: BadgeUnlock[] }>('/api/workouts', {
-        method: 'POST',
-        body: JSON.stringify({
+      const durationSec = Math.max(60, elapsedSec(timers, finishedAtMs));
+      // Stable id generated at finish: a retried (or doubly fired) save can never create a second session.
+      const clientId = newClientId();
+      const completedAt = new Date(finishedAtMs).toISOString();
+      const payload = {
+        clientId,
+        planId: plan.id,
+        title: plan.title,
+        durationSec,
+        exercises: payloadExercises,
+        notes: sessionNotes,
+        completedAt,
+      };
+      const outcome = await syncRunner.submit(payload, plan.title);
+
+      if (outcome.status === 'rejected') {
+        // Definitive validation error: show it and keep the draft so nothing is lost.
+        notify(outcome.message || 'The server rejected this workout.', 'error');
+        return;
+      }
+      if (outcome.status === 'storage_failed') {
+        notify(
+          'Could not reach the server and this browser cannot store the workout offline. Keep this screen open and try Finish again once you are back online.',
+          'error'
+        );
+        return;
+      }
+
+      finishedRef.current = true;
+      clearDraft(storage, userId);
+      markWorkoutSaved();
+      if (outcome.status === 'synced') {
+        const res = outcome.result as SaveResponse;
+        setCompletedSummary(res.session);
+        notify('Workout session saved to history.', 'success');
+      } else {
+        // Queued (offline / server trouble): summary is computed locally, PRs and badges follow after the sync.
+        const metrics = calculateSessionMetrics(payloadExercises);
+        setCompletedSummary({
+          id: `local-${clientId}`,
+          userId: userId ?? '',
           planId: plan.id,
           title: plan.title,
-          durationSec: Math.max(60, elapsedSec),
+          durationSec,
+          ...metrics,
           exercises: payloadExercises,
           notes: sessionNotes,
-        }),
-      });
-      announceBadges(notify, res.newBadges);
-      setSessions((prev) => [res.session, ...prev]);
-      setPersonalRecords(res.personalRecords);
-      setCompletedSummary(res.session);
-      markWorkoutSaved();
-      notify('Workout session saved to history.', 'success');
+          newPRs: [],
+          completedAt,
+        });
+        setQueuedClientId(clientId);
+        notify('Workout saved on this device. It will sync automatically when you are back online.', 'info');
+      }
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to save workout.', 'error');
     } finally {
@@ -446,7 +674,9 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
             <p className="text-xs font-semibold text-[#111412] dark:text-[#B7F36B]">Session Complete</p>
             <h1 className="font-display text-3xl font-bold">{completedSummary.title}</h1>
             <p className="text-sm text-[#5A635C] dark:text-[#929B94]">
-              Logged and synced to your progress timeline.
+              {queuedClientId
+                ? 'Saved on this device. It will sync to your progress timeline automatically when you are back online.'
+                : 'Logged and synced to your progress timeline.'}
             </p>
           </div>
 
@@ -502,6 +732,10 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                 </div>
               ))}
             </div>
+          ) : queuedClientId ? (
+            <p className="text-xs text-[#5A635C] dark:text-[#929B94]" role="status">
+              Personal records and badges are checked after this workout syncs.
+            </p>
           ) : (
             <p className="text-xs text-[#5A635C] dark:text-[#929B94]">No new personal records this session.</p>
           )}
@@ -657,7 +891,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
           <div className="min-w-0">
             <p className="font-display text-sm font-bold truncate">{plan.title}</p>
             <p className="font-mono-tabular text-xs text-[#5A635C] dark:text-[#929B94]">
-              {formatClock(elapsedSec)} · {completedSetsCount}/{totalSetsCount} sets ({progressPct}%)
+              {formatClock(elapsed)} · {completedSetsCount}/{totalSetsCount} sets ({progressPct}%)
             </p>
           </div>
         </div>
@@ -665,7 +899,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setPaused((p) => !p)}
+            onClick={() => setTimers((t) => (t.pausedAtMs != null ? resumeTimers(t, Date.now()) : pauseTimers(t, Date.now())))}
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-black/12 dark:border-white/12 px-3 text-xs font-semibold"
           >
             {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
@@ -710,14 +944,14 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setRestRemaining((r) => r + 15)}
+              onClick={() => setTimers((t) => addRest(t, Date.now(), 15))}
               className="min-h-[44px] rounded-lg border border-white/15 px-3.5 font-mono-tabular text-xs font-semibold"
             >
               +15s
             </button>
             <button
               type="button"
-              onClick={() => setRestRemaining(0)}
+              onClick={() => setTimers((t) => endRest(t, Date.now()))}
               className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-[#B7F36B] px-3.5 text-xs font-semibold text-[#0B0D0C]"
             >
               <SkipForward className="h-3.5 w-3.5" />
@@ -869,6 +1103,18 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
 
             {restHint && <p className="text-xs text-[#5A635C] dark:text-[#929B94]">{restHint}</p>}
 
+            {/* Suggested target from the member's own history (nothing is shown without enough data) */}
+            {suggestion && (
+              <SuggestedTarget
+                key={`${currentLogged.exerciseId}:${suggestion.recommendationId}`}
+                suggestion={suggestion}
+                busy={sugBusy}
+                onAccept={acceptSuggestion}
+                onModify={modifySuggestion}
+                onDismiss={dismissSuggestion}
+              />
+            )}
+
             {/* Previous performance summary */}
             {prev && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-black/4 dark:bg-white/4 px-3 py-2">
@@ -895,6 +1141,16 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
               </div>
             )}
 
+            {!prev && (
+              <p className="rounded-xl bg-black/4 dark:bg-white/4 px-3 py-2 text-xs text-[#5A635C] dark:text-[#929B94]" role="status">
+                {prevStatus === 'loading'
+                  ? 'Loading your last performance…'
+                  : prevStatus === 'error'
+                    ? 'Last performance is unavailable right now (offline?).'
+                    : 'No previous session for this exercise yet.'}
+              </p>
+            )}
+
             {/* Sets Logger */}
             <div className="space-y-2">
               <div className="grid grid-cols-[3.5rem_1fr_1fr_2.75rem] gap-2 px-1 text-[11px] font-medium text-[#5A635C] dark:text-[#929B94]">
@@ -907,6 +1163,8 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
               {currentLogged.sets.map((s, si) => {
                 const type = s.type ?? 'normal';
                 const p = previousForSet(prev, currentLogged.sets, si);
+                const detailKey = `${currentLogged.key}:${si}`;
+                const detailsOpen = openDetails[detailKey] ?? (s.rir !== undefined || !!s.tempo);
                 return (
                   <div
                     key={si}
@@ -926,12 +1184,13 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                         className={`flex min-h-[44px] flex-col items-center justify-center rounded-lg border leading-tight ${SET_CHIP_STYLE[type]}`}
                       >
                         <span className="font-mono-tabular text-sm font-bold">{si + 1}</span>
-                        <span className="text-[10px] font-semibold">{SET_TYPE_LABEL[type]}</span>
+                        <span className={`font-semibold ${type === 'restpause' ? 'text-[9px]' : 'text-[10px]'}`}>{SET_TYPE_LABEL[type]}</span>
                       </button>
                       <NumField
                         value={s.weightKg}
                         max={MAX_WEIGHT_KG}
                         label={`Set ${si + 1} weight in kg`}
+                        onFocusField={s.completed ? undefined : startNextSet}
                         onCommit={(v) => patchSet(si, { weightKg: v ?? 0 })}
                       />
                       <NumField
@@ -939,6 +1198,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                         max={MAX_REPS}
                         integer
                         label={`Set ${si + 1} repetitions`}
+                        onFocusField={s.completed ? undefined : startNextSet}
                         onCommit={(v) => patchSet(si, { reps: v ?? 0 })}
                       />
                       <button
@@ -956,44 +1216,108 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                       </button>
                     </div>
 
-                    {(p || rpeOpen || type === 'warmup') && (
-                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-1">
-                        {p && (
-                          <button
-                            type="button"
-                            onClick={() => usePreviousForSet(si)}
-                            aria-label={`Use previous for set ${si + 1}: ${fmtKg(p.weightKg)} kilograms for ${p.reps} reps`}
-                            className="inline-flex min-h-[44px] items-center gap-1.5 text-xs text-[#5A635C] dark:text-[#929B94]"
-                          >
-                            <span>Prev</span>
-                            <span className="font-mono-tabular font-semibold text-[#111412] dark:text-[#F4F6F2]">
-                              {fmtKg(p.weightKg)} kg × {p.reps}
-                            </span>
-                            <span className="rounded-md border border-[#B7F36B]/60 px-2 py-1 font-semibold text-[#111412] dark:text-[#B7F36B]">
-                              Use
-                            </span>
-                          </button>
-                        )}
-                        {rpeOpen && (
-                          <label className="inline-flex items-center gap-2 text-xs text-[#5A635C] dark:text-[#929B94]">
-                            RPE
-                            <span className="w-20">
-                              <NumField
-                                value={s.rpe}
-                                min={1}
-                                max={10}
-                                allowEmpty
-                                placeholder="1–10"
-                                label={`Set ${si + 1} RPE, 1 to 10`}
-                                onCommit={(v) => patchSet(si, { rpe: v })}
-                              />
-                            </span>
-                          </label>
-                        )}
-                        {type === 'warmup' && (
-                          <span className="text-[11px] text-amber-700 dark:text-amber-300">
-                            Warm-up — not counted in volume or PRs
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-1">
+                      {p && (
+                        <button
+                          type="button"
+                          onClick={() => usePreviousForSet(si)}
+                          aria-label={`Use last time for set ${si + 1}: ${fmtKg(p.weightKg)} kilograms for ${p.reps} reps`}
+                          className="inline-flex min-h-[44px] items-center gap-1.5 text-xs text-[#5A635C] dark:text-[#929B94]"
+                        >
+                          <span>Last:</span>
+                          <span className="font-mono-tabular font-semibold text-[#111412] dark:text-[#F4F6F2]">
+                            {fmtKg(p.weightKg)} kg × {p.reps}
                           </span>
+                          <span className="rounded-md border border-[#B7F36B]/60 px-2 py-1 font-semibold text-[#111412] dark:text-[#B7F36B]">
+                            Use
+                          </span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setPlateSet(si)}
+                        aria-label={`Plate calculator for set ${si + 1}`}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold text-[#5A635C] dark:text-[#929B94]"
+                      >
+                        <Calculator className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Plates</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setOpenDetails((m) => ({ ...m, [detailKey]: !detailsOpen }))}
+                        aria-expanded={detailsOpen}
+                        aria-label={`Set ${si + 1} details: RIR, tempo`}
+                        className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-[#5A635C] dark:text-[#929B94]"
+                      >
+                        <span>Details</span>
+                        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${detailsOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+                      </button>
+                      {type === 'warmup' && (
+                        <span className="text-[11px] text-amber-700 dark:text-amber-300">
+                          Warm-up — not counted in volume or PRs
+                        </span>
+                      )}
+                    </div>
+
+                    {(detailsOpen || rpeOpen) && (
+                      <div className="mt-1 grid grid-cols-3 gap-2 pl-1">
+                        <label className="space-y-1 text-[11px] text-[#5A635C] dark:text-[#929B94]">
+                          RPE
+                          <NumField
+                            value={s.rpe}
+                            min={1}
+                            max={10}
+                            allowEmpty
+                            placeholder="1–10"
+                            label={`Set ${si + 1} RPE, 1 to 10`}
+                            onCommit={(v) => patchSet(si, { rpe: v })}
+                          />
+                        </label>
+                        {detailsOpen && (
+                          <>
+                            <label className="space-y-1 text-[11px] text-[#5A635C] dark:text-[#929B94]">
+                              RIR
+                              <NumField
+                                value={s.rir}
+                                min={0}
+                                max={10}
+                                integer
+                                allowEmpty
+                                placeholder="0–10"
+                                label={`Set ${si + 1} reps in reserve, 0 to 10`}
+                                onCommit={(v) => patchSet(si, { rir: v })}
+                              />
+                            </label>
+                            <label className="space-y-1 text-[11px] text-[#5A635C] dark:text-[#929B94]">
+                              Tempo
+                              <input
+                                type="text"
+                                inputMode="text"
+                                value={s.tempo ?? ''}
+                                placeholder="3-1-1-0"
+                                maxLength={7}
+                                aria-label={`Set ${si + 1} tempo, like 3-1-1-0`}
+                                aria-invalid={!!s.tempo && !isValidTempo(s.tempo)}
+                                onChange={(e) => {
+                                  const v = sanitizeTempoInput(e.target.value);
+                                  patchSet(si, { tempo: v === '' ? undefined : v });
+                                }}
+                                className={`w-full min-h-[44px] rounded-lg border bg-transparent px-2.5 font-mono-tabular text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B7F36B]/60 ${
+                                  s.tempo && !isValidTempo(s.tempo) ? 'border-red-500/70' : 'border-black/12 dark:border-white/12 focus:border-[#B7F36B]'
+                                }`}
+                              />
+                            </label>
+                            {s.tempo && !isValidTempo(s.tempo) && (
+                              <p className="col-span-3 text-[11px] text-red-600 dark:text-red-300">
+                                Tempo needs four parts, each 0-9 or X (for example 3-1-1-0).
+                              </p>
+                            )}
+                            {s.actualRestSec !== undefined && (
+                              <p className="col-span-3 text-[11px] text-[#5A635C] dark:text-[#929B94]">
+                                Rest before this set: {formatClock(s.actualRestSec)} (recorded automatically)
+                              </p>
+                            )}
+                          </>
                         )}
                       </div>
                     )}
@@ -1003,7 +1327,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
             </div>
 
             <p className="text-[11px] text-[#5A635C] dark:text-[#929B94]">
-              Tap a set's tag to cycle Normal → Warm-up → Drop → Failure. Warm-up sets don't count toward volume,
+              Tap a set's tag to cycle Normal → Warm-up → Drop → Failure → Rest-pause. Warm-up sets don't count toward volume,
               set totals or personal records.
             </p>
 
@@ -1064,6 +1388,18 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
           </div>
         </div>
       </div>
+
+      {plateSet !== null && currentLogged.sets[plateSet] && (
+        <PlateCalculatorModal
+          initialKg={currentLogged.sets[plateSet].weightKg}
+          exerciseName={currentLogged.exerciseName}
+          onClose={() => setPlateSet(null)}
+          onUse={(kg) => {
+            patchSet(plateSet, { weightKg: kg });
+            setPlateSet(null);
+          }}
+        />
+      )}
 
       {/* Swap exercise */}
       {swapOpen && (

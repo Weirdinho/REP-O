@@ -1,14 +1,15 @@
 import type { LoggedSet, SetType, WorkoutSession } from '../types/repwise.ts';
 
-export const SET_TYPE_ORDER: SetType[] = ['normal', 'warmup', 'drop', 'failure'];
+export const SET_TYPE_ORDER: SetType[] = ['normal', 'warmup', 'drop', 'failure', 'restpause'];
 export const SET_TYPE_LABEL: Record<SetType, string> = {
   normal: 'Normal',
   warmup: 'Warm-up',
   drop: 'Drop',
   failure: 'Failure',
+  restpause: 'Rest-pause',
 };
 
-/** Next set type when the chip is tapped: Normal → Warm-up → Drop → Failure → Normal. */
+/** Next set type when the chip is tapped: Normal → Warm-up → Drop → Failure → Rest-pause → Normal. */
 export function nextSetType(t: SetType | undefined): SetType {
   const i = SET_TYPE_ORDER.indexOf(t ?? 'normal');
   return SET_TYPE_ORDER[(i + 1) % SET_TYPE_ORDER.length];
@@ -121,3 +122,9 @@ export function nextInSuperset(groups: Groups, hasOpenSets: boolean[], idx: numb
   const open = members.find((i) => hasOpenSets[i]);
   return open === undefined || open === idx ? null : open;
 }
+
+/** Tempo: four parts (eccentric-pause-concentric-pause), each 0-9 or X, e.g. "3-1-1-0". */
+export const TEMPO_PATTERN = /^[0-9Xx]-[0-9Xx]-[0-9Xx]-[0-9Xx]$/;
+export const isValidTempo = (t: string): boolean => TEMPO_PATTERN.test(t.trim());
+/** Keep only characters a tempo can contain while typing (digits, X, dashes), max 7 chars. */
+export const sanitizeTempoInput = (t: string): string => t.replace(/[^0-9xX-]/g, '').toUpperCase().slice(0, 7);

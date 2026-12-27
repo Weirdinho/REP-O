@@ -38,3 +38,28 @@ export async function savePref(key: string, value: string | null): Promise<void>
     // ignore
   }
 }
+
+/**
+ * Keyed JSON-ish blobs for offline data (workout draft, sync queue). Prefixed `repwise_`, never throws on read.
+ * `saveRawStrict` DOES throw on a failed write so callers can keep the in-memory copy and avoid clearing anything.
+ */
+export async function loadRaw(key: string): Promise<string | null> {
+  try {
+    return await AsyncStorage.getItem(`repwise_${key}`);
+  } catch {
+    return null;
+  }
+}
+
+export async function saveRawStrict(key: string, value: string): Promise<void> {
+  await AsyncStorage.setItem(`repwise_${key}`, value);
+}
+
+export async function removeRaw(key: string): Promise<boolean> {
+  try {
+    await AsyncStorage.removeItem(`repwise_${key}`);
+    return true;
+  } catch {
+    return false;
+  }
+}

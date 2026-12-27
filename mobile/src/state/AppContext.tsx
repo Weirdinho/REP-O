@@ -32,13 +32,8 @@ export interface ToastItem {
 
 export type BootState = 'loading' | 'ready' | 'offline';
 
-export const DEFAULT_PRICING: PricingConfig = {
-  usdMonthly: 9.99,
-  usdYearly: 79,
-  ngnMonthly: 4900,
-  ngnYearly: 39000,
-  trialDays: 7,
-};
+export { DEFAULT_PRICING } from '@shared/data/pricing';
+import { DEFAULT_PRICING } from '@shared/data/pricing';
 
 const DEFAULT_INTEGRATIONS: PlatformSettings['integrations'] = {
   geminiConfigured: false,

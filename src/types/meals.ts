@@ -91,6 +91,8 @@ export interface MealRecommendationResponse {
   date: string;
   /** False for free accounts: goal-based ideas only, no remaining-allowance or pantry matching. */
   personalised: boolean;
+  /** Pantry matching is Pro; everything else in the response is free. */
+  pantryMatching?: boolean;
   remaining: (Macros & { hasGoals: boolean }) | null;
   /** Calories aimed at for this meal slot. */
   slotTarget: Macros | null;

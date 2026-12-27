@@ -13,6 +13,7 @@ import {
   SummaryCards,
   WorkoutCalendar,
 } from '../components/insights/InsightSections';
+import { RecommendationsSection } from '../components/training/RecommendationsSection';
 import { TrainingMixCard } from '../components/insights/TrainingMixCard';
 import { BTN_GHOST, BTN_PRIMARY, CARD, MUTED } from '../components/nutrition/ui';
 
@@ -267,6 +268,8 @@ export const ProgressDashboard: React.FC = () => {
           )}
         </div>
       </div>
+
+      <RecommendationsSection />
 
       {insights.data && <AdvancedAnalytics plan={insights.data.plan} advanced={insights.data.advanced} />}
 

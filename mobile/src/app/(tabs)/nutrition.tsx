@@ -10,7 +10,7 @@ import {
 } from '@/components/ui';
 import { CalorieRing, MacroBar, MACRO_COLORS } from '@/components/NutritionCharts';
 import { WaterCard } from '@/components/WaterCard';
-import { NutritionGate, useProLock } from '@/components/nutritionLocked';
+import { ProMark, useProFeature, useProLock } from '@/components/nutritionLocked';
 import { DateNav, PortionPreview, QuantityStepper, dayLabel, fmtNum, macroLine } from '@/components/nutritionUi';
 import { groupByMeal, shiftDate, sumMacros, todayLocal } from '@shared/utils/nutritionMath';
 import { MEAL_LABELS, MEAL_TYPES } from '@shared/types/nutrition';
@@ -18,13 +18,10 @@ import type { FoodEntry, Macros, MealType, NutritionDayLog } from '@shared/types
 
 type MutationRes = { entries: FoodEntry[]; totals: Macros };
 
-export default function NutritionTab() {
-  return <NutritionGate><NutritionScreen /></NutritionGate>;
-}
-
-function NutritionScreen() {
+export default function NutritionScreen() {
   const t = useTheme();
   const lock = useProLock();
+  const { isPro, gate, prompt } = useProFeature();
   const { notify } = useApp();
   const [date, setDate] = useState(todayLocal());
   const [log, setLog] = useState<NutritionDayLog | null>(null);
@@ -82,7 +79,12 @@ function NutritionScreen() {
       <DateNav date={date} onChange={changeDate} />
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button title="Scan barcode" icon="barcode-outline" variant="secondary" small style={{ flex: 1 }} onPress={() => router.push({ pathname: '/nutrition/scan', params: { date } })} />
+        <ProMark show={!isPro} style={{ flex: 1 }}>
+          <Button
+            title="Scan barcode" icon="barcode-outline" variant="secondary" small
+            onPress={() => { if (gate('Barcode scanning is Pro', 'Scan packaged foods, save them to your product library and add them to your log in a tap.')) router.push({ pathname: '/nutrition/scan', params: { date } }); }}
+          />
+        </ProMark>
         <Button title="Meal ideas" icon="restaurant-outline" variant="secondary" small style={{ flex: 1 }} onPress={() => router.push({ pathname: '/nutrition/meals', params: { date } })} />
       </View>
 
@@ -169,11 +171,15 @@ function NutritionScreen() {
           })}
 
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button title="Copy from…" icon="copy-outline" variant="secondary" small style={{ flex: 1 }} onPress={() => setCopyOpen(true)} />
-            <Button title="Save as meal" icon="bookmark-outline" variant="secondary" small style={{ flex: 1 }} disabled={log.entries.length === 0} onPress={() => setSaveOpen(true)} />
+            <ProMark show={!isPro} style={{ flex: 1 }}>
+              <Button title="Copy from…" icon="copy-outline" variant="secondary" small onPress={() => { if (gate('Copy a day is Pro', 'Repeat yesterday, or the same day last week, in one tap.')) setCopyOpen(true); }} />
+            </ProMark>
+            <ProMark show={!isPro} style={{ flex: 1 }}>
+              <Button title="Save as meal" icon="bookmark-outline" variant="secondary" small disabled={log.entries.length === 0} onPress={() => { if (gate('Saved meals are Pro', 'Save meals you eat often as templates and log them again in one tap.')) setSaveOpen(true); }} />
+            </ProMark>
           </View>
 
-          {log.entries.length === 0 ? (
+          {log.entries.length === 0 && isPro ? (
             <Text v="small" tone="muted" style={{ textAlign: 'center' }}>Tip: use “Copy from…” to repeat yesterday in one tap.</Text>
           ) : null}
         </>
@@ -192,6 +198,7 @@ function NutritionScreen() {
         </View>
       </Card>
 
+      {prompt}
       <EditEntrySheet
         entry={editing}
         onClose={() => setEditing(null)}

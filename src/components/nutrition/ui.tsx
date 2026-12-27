@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { Loader2, X } from 'lucide-react';
+import { Loader2, Lock, X } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
 
 export const CARD = 'rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917]';
 export const MUTED = 'text-[#5A635C] dark:text-[#929B94]';
@@ -183,4 +184,38 @@ export const MacroLine: React.FC<{ proteinG: number; carbsG: number; fatG: numbe
   <span className={`font-mono-tabular text-[11px] ${MUTED} ${className}`}>
     P {fmt(proteinG, 1)} · C {fmt(carbsG, 1)} · F {fmt(fatG, 1)}
   </span>
+);
+
+/** Small "Pro" marker for the few nutrition features that stay Pro-only. */
+export const ProBadge: React.FC<{ className?: string }> = ({ className = '' }) => (
+  <span
+    className={`inline-flex items-center gap-1 rounded-md border border-black/12 dark:border-white/12 px-1.5 py-0.5 text-[10px] font-semibold leading-none ${className}`}
+    title="Pro feature"
+  >
+    <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+    Pro
+  </span>
+);
+
+/** Inline upgrade prompt for a Pro-only feature. Basic tracking stays free. */
+export const ProPrompt: React.FC<{ feature: string; text: string }> = ({ feature, text }) => {
+  const { setConsumerTab } = useApp();
+  return (
+    <div className={`${CARD} space-y-3 p-5 text-center`} role="note">
+      <ProBadge />
+      <p className="font-display text-base font-bold">{feature}</p>
+      <p className={`text-sm ${MUTED}`}>{text}</p>
+      <button type="button" onClick={() => setConsumerTab('pricing')} className={BTN_PRIMARY}>
+        Upgrade to Pro
+      </button>
+    </div>
+  );
+};
+
+/** Sheet shown when a Free user taps a Pro-only action. */
+export const ProUpgradeSheet: React.FC<{ feature: string; text: string; onClose: () => void }> = ({ feature, text, onClose }) => (
+  <Sheet title={feature} onClose={onClose}>
+    <ProPrompt feature={feature} text={text} />
+    <p className={`mt-3 text-center text-xs ${MUTED}`}>Food, calorie, macro and water tracking stay free.</p>
+  </Sheet>
 );
