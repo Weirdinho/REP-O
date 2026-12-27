@@ -7,7 +7,6 @@ import { useApp } from '@/state/AppContext';
 import { ApiError, api } from '@/lib/api';
 import { radius, useTheme } from '@/theme';
 import { Button, Card, Field, Header, Icon, Loading, Screen, Text, success, tap } from '@/components/ui';
-import { ProScreenGate } from '@/components/nutritionLocked';
 import { dayLabel, fmtNum } from '@/components/nutritionUi';
 import { ProductSheet } from '@/components/nutrition/ProductSheet';
 import { ManualProductForm } from '@/components/nutrition/ManualProductForm';
@@ -25,10 +24,11 @@ type Step =
   | { id: 'lookup'; code: string }
   | { id: 'product'; product: BarcodeProduct }
   | { id: 'new'; barcode: string; title: string; intro: string }
+  | { id: 'notfound'; barcode: string; insufficient: boolean }
   | { id: 'error'; code: string; problem: LookupProblem };
 
 export default function ScanScreen() {
-  return <ProScreenGate title="Barcode scanning" description="Scan packaged foods, save them to your product library and add them to your log in a tap."><ScanScreenInner /></ProScreenGate>;
+  return <ScanScreenInner />;
 }
 
 function ScanScreenInner() {
@@ -54,16 +54,7 @@ function ScanScreenInner() {
       .then((r) => {
         if (cancelled) return;
         if (r.found && r.product) setStep({ id: 'product', product: r.product });
-        else {
-          setStep({
-            id: 'new',
-            barcode: r.barcode || step.code,
-            title: 'We don’t have this product yet',
-            intro: r.reason === 'insufficient'
-              ? 'The community database has almost no nutrition data for this barcode. Enter it from the label and it will be saved to your products.'
-              : 'Enter the nutrition information from the label. It is saved to your own products so next time it is one tap.',
-          });
-        }
+        else setStep({ id: 'notfound', barcode: r.barcode || step.code, insufficient: r.reason === 'insufficient' });
       })
       .catch((err) => {
         if (cancelled) return;
@@ -126,6 +117,21 @@ function ScanScreenInner() {
         </Card>
       ) : null}
 
+      {step.id === 'notfound' ? (
+        <Card>
+          <View accessibilityRole="alert" style={{ gap: 6 }}>
+            <Text v="heading">{step.insufficient ? 'This barcode has almost no nutrition data' : 'We could not find this product'}</Text>
+            <Text v="small" tone="muted">
+              {step.insufficient ? 'The databases know the barcode but not its nutrition.' : 'The product databases we check do not have this barcode yet.'} Pick another way to add it. Barcode {step.barcode}.
+            </Text>
+          </View>
+          <Button title="Photograph the package" icon="camera" onPress={() => router.push({ pathname: '/nutrition/photo', params: { date, meal, mode: 'package', barcode: step.barcode } })} />
+          <Button title="Search foods" icon="search" variant="secondary" onPress={() => router.replace({ pathname: '/nutrition/add', params: { date, meal } })} />
+          <Button title="Enter by hand" icon="create-outline" variant="secondary" onPress={() => setStep({ id: 'new', barcode: step.barcode, title: 'Enter this product by hand', intro: 'Enter the nutrition information from the label.' })} />
+          <Button title="Scan another" icon="scan-outline" variant="ghost" onPress={() => setStep({ id: 'scan' })} />
+        </Card>
+      ) : null}
+
       {step.id === 'new' ? (
         <>
           <ManualProductForm barcode={step.barcode} title={step.title} intro={step.intro} onProduct={(product) => setStep({ id: 'product', product })} />
@@ -142,6 +148,8 @@ function ScanScreenInner() {
           {step.problem.kind !== 'invalid' && step.problem.kind !== 'pro' ? (
             <Button title="Try again" icon="refresh" variant="secondary" onPress={() => { setStep({ id: 'lookup', code: step.code }); setLookupNonce((n) => n + 1); }} />
           ) : null}
+          <Button title="Photograph the package" icon="camera" variant="secondary" onPress={() => router.push({ pathname: '/nutrition/photo', params: { date, meal, mode: 'package', barcode: step.code } })} />
+          <Button title="Search foods" icon="search" variant="secondary" onPress={() => router.replace({ pathname: '/nutrition/add', params: { date, meal } })} />
           {step.problem.offerManual ? (
             <Button
               title="Enter nutrition by hand"

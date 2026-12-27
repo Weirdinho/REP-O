@@ -29,7 +29,7 @@ export const ManualProductForm: React.FC<{ barcode: string; title: string; intro
     <Card>
       <Text v="heading">{title}</Text>
       <Text v="small" tone="muted">{intro}</Text>
-      <Text v="caption" tone="muted" style={{ fontFamily: fonts.mono }}>Barcode {barcode}</Text>
+      {barcode ? <Text v="caption" tone="muted" style={{ fontFamily: fonts.mono }}>Barcode {barcode}</Text> : null}
       <Field label="Product name" value={f.name} onChangeText={set('name')} maxLength={120} error={errors.name} />
       <Field label="Brand (optional)" value={f.brand} onChangeText={set('brand')} maxLength={60} />
       <View style={{ flexDirection: 'row', gap: 10 }}>

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  addNutritionBatch,
   addNutritionEntry,
   copyNutritionEntries,
   createCustomFood,
@@ -40,6 +41,7 @@ nutritionRouter.delete('/foods/:id', deleteCustomFood);
 
 nutritionRouter.get('/log', getNutritionLog);
 nutritionRouter.post('/log', addNutritionEntry);
+nutritionRouter.post('/log/batch', addNutritionBatch);
 nutritionRouter.post('/log/copy', proNutrition, copyNutritionEntries);
 nutritionRouter.put('/log/:id', updateNutritionEntry);
 nutritionRouter.delete('/log/:id', deleteNutritionEntry);

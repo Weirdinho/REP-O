@@ -105,8 +105,9 @@ export function buildManualProduct(f: ManualForm): { ok: true; product: BarcodeP
   const errors: ManualErrors = {};
   const name = f.name.trim();
   if (name.length < 2) errors.name = 'Give the product a name (at least 2 letters).';
-  const code = normalizeBarcode(f.barcode);
-  if (!code) errors.barcode = 'Not a valid barcode.';
+  // A barcode is optional when the product was entered without scanning (for example after a package photo).
+  const code = f.barcode.trim() === '' ? null : normalizeBarcode(f.barcode);
+  if (f.barcode.trim() !== '' && !code) errors.barcode = 'Not a valid barcode.';
 
   const read = (key: 'servingGrams' | MacroKey, min: number, max: number, label: string): number => {
     const raw = f[key].trim().replace(',', '.');
@@ -139,14 +140,14 @@ export function buildManualProduct(f: ManualForm): { ok: true; product: BarcodeP
       errors.proteinG = 'Protein, carbs and fat add up to more than 100 g per 100 g. Check the label.';
     }
   }
-  if (Object.keys(errors).length || !code) return { ok: false, errors };
+  if (Object.keys(errors).length) return { ok: false, errors };
 
   const per100g: Macros = { kcal: r1(kcal * mult), proteinG: r1(proteinG * mult), carbsG: r1(carbsG * mult), fatG: r1(fatG * mult) };
   const brand = f.brand.trim();
   return {
     ok: true,
     product: {
-      barcode: code.code,
+      barcode: code ? code.code : '',
       name,
       ...(brand ? { brand } : {}),
       servingLabel,
@@ -158,6 +159,7 @@ export function buildManualProduct(f: ManualForm): { ok: true; product: BarcodeP
       quality: 'complete',
       warnings: [],
       source: 'manual',
+      provenance: 'manual',
     },
   };
 }

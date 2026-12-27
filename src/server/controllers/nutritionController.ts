@@ -621,3 +621,40 @@ export const updateWater = route(async (req: AuthedRequest, res) => {
   );
   res.json(await waterDay(user, date));
 });
+
+/**
+ * Logs several items from one photo in a single request (a plate recognised as rice, stew and plantain).
+ * An item is either a known food (foodId, resolved on the server) or an inline estimate {name, per100g}; inline items are
+ * saved without a foodId and carry "(photo estimate)" in their label so they are never mistaken for database values.
+ */
+export const addNutritionBatch = route(async (req: AuthedRequest, res) => {
+  const user = req.authUser!;
+  const body = req.body ?? {};
+  const date = validDate(body.date);
+  const meal = mealOf(body.meal);
+  if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 12) throw new HttpError(400, 'Choose between 1 and 12 items to log.');
+  const docs = [];
+  for (const it of body.items) {
+    const grams = numberInRange(it?.grams, 1, 5000, 'Amount (g)');
+    if (it?.foodId) {
+      const food = await findFood(user.id, String(it.foodId));
+      const macros = macrosForPortion(food, grams, 1);
+      docs.push({ userId: user.id, date, meal, foodId: food.id, name: food.name, servingLabel: text(it.servingLabel, 80) || `${grams} g`, servingGrams: grams, quantity: 1, grams: round1(grams), ...macros });
+      continue;
+    }
+    const name = text(it?.name, 80);
+    if (!name) throw new HttpError(400, 'Every item needs a name.');
+    const per = it?.per100g ?? {};
+    const per100g: Macros = {
+      kcal: numberInRange(per.kcal, 0, 900, 'Calories per 100 g'),
+      proteinG: numberInRange(per.proteinG, 0, 100, 'Protein per 100 g'),
+      carbsG: numberInRange(per.carbsG, 0, 100, 'Carbohydrate per 100 g'),
+      fatG: numberInRange(per.fatG, 0, 100, 'Fat per 100 g'),
+    };
+    if (per100g.proteinG + per100g.carbsG + per100g.fatG > 105) throw new HttpError(400, `The values for ${name} add up to more than 100 g per 100 g.`);
+    const macros = macrosForPortion({ per100g } as Food, grams, 1);
+    docs.push({ userId: user.id, date, meal, name, servingLabel: text(it.servingLabel, 80) || `~${Math.round(grams)} g (photo estimate)`, servingGrams: grams, quantity: 1, grams: round1(grams), ...macros });
+  }
+  const entries = await FoodEntryModel.insertMany(docs);
+  res.status(201).json({ added: entries.map(entryOut), ...(await dayLog(user.id, date)) });
+});

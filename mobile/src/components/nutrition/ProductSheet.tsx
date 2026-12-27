@@ -5,7 +5,7 @@ import { api, errorMessage } from '@/lib/api';
 import { fonts, radius, useTheme } from '@/theme';
 import { Button, Chip, ChipRow, ErrorBanner, Field, Icon, Sheet, Text, success } from '@/components/ui';
 import { QuantityStepper, dayLabel } from '@/components/nutritionUi';
-import { useProLock } from '@/components/nutritionLocked';
+import { useProFeature, useProLock } from '@/components/nutritionLocked';
 import { isSafeImageUrl, scanSaveBody } from '@shared/utils/barcodeClient.ts';
 import {
   PRODUCT_MACRO_FIELDS, checkProductValues, extraRows, initialValues, previewMacros, productEdited, productServings,
@@ -42,6 +42,7 @@ export const ProductSheet: React.FC<{
 }> = ({ product, record, date, meal: initialMeal, onClose, onLogged, onSaved }) => {
   const t = useTheme();
   const lock = useProLock();
+  const { isPro } = useProFeature();
   const [name, setName] = useState(product.name);
   const [values, setValues] = useState<Record<MacroKey, string>>(() => initialValues(product));
   const [editing, setEditing] = useState(false);
@@ -63,7 +64,10 @@ export const ProductSheet: React.FC<{
   const extras = extraRows(product.extras, totalGrams);
   const fixed = (k: MacroKey) => !!record || (!editing && !product.missing.includes(k));
   const editable = PRODUCT_MACRO_FIELDS.filter((f) => !fixed(f.key));
-  const source = product.source === 'manual' ? 'Entered by you. Check the label.' : 'Open Food Facts, community data: check the label.';
+  const prov = edited ? 'manual' : product.provenance;
+  const provText = { database: 'From a product database', label: 'Read from the label · check it', estimated: 'Estimate', manual: 'Entered by you' }[prov ?? 'database'];
+  const source = edited ? 'Values corrected by you.' : product.sourceName ? `${product.sourceName}. Check the label.` : product.source === 'manual' ? 'Entered by you. Check the label.' : 'Product database. Check the label.';
+  const canSave = !record && isPro && !!product.barcode;
 
   const ensureSaved = async (): Promise<ScannedProductRecord> => {
     if (record) return record;
@@ -85,6 +89,17 @@ export const ProductSheet: React.FC<{
     if (!record && check.problem) return;
     setBusy(mode);
     try {
+      if (mode === 'log' && !record && !canSave) {
+        // Logging never needs the Pro product library: the reviewed values go straight into the day's log.
+        const bn = name.trim();
+        await api('/api/nutrition/log/batch', {
+          method: 'POST',
+          body: { date, meal, items: [{ name: (product.brand ? `${bn} (${product.brand})` : bn).slice(0, 80), grams: totalGrams, per100g: check.per100g, servingLabel: qty === 1 ? serving.label : `${qty} × ${serving.label}` }] },
+        });
+        success();
+        onLogged(macros, bn);
+        return;
+      }
       const rec = await ensureSaved();
       if (mode === 'save') {
         success();
@@ -115,7 +130,8 @@ export const ProductSheet: React.FC<{
           <Text v="small" tone="muted">
             Serving: {product.servingLabel}{product.servingAssumed ? ' (serving size assumed)' : ''}
           </Text>
-          <Text v="caption" tone="muted" style={{ fontFamily: fonts.mono }}>{product.barcode}</Text>
+          {product.category ? <Text v="caption" tone="muted">{product.category}</Text> : null}
+          {product.barcode ? <Text v="caption" tone="muted" style={{ fontFamily: fonts.mono }}>{product.barcode}</Text> : null}
         </View>
       </View>
 
@@ -195,7 +211,7 @@ export const ProductSheet: React.FC<{
 
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
         <Icon name="information-circle-outline" size={16} color={t.muted} />
-        <Text v="caption" tone="muted" style={{ flex: 1 }}>{source}</Text>
+        <Text v="caption" tone="muted" style={{ flex: 1 }}>{provText}. {source}</Text>
       </View>
 
       <Text v="caption" tone="soft">Meal · {dayLabel(date)}</Text>
@@ -209,7 +225,7 @@ export const ProductSheet: React.FC<{
 
       {showProblem ? <Text v="small" tone="danger" accessibilityRole="alert">{check.problem}</Text> : null}
       <Button title={`Add to ${MEAL_LABELS[meal]}`} icon="add" onPress={() => void submit('log')} loading={busy === 'log'} disabled={busy !== null} />
-      {!record ? <Button title="Save without logging" variant="secondary" onPress={() => void submit('save')} loading={busy === 'save'} disabled={busy !== null} /> : null}
+      {canSave ? <Button title="Save without logging" variant="secondary" onPress={() => void submit('save')} loading={busy === 'save'} disabled={busy !== null} /> : null}
     </Sheet>
   );
 };

@@ -74,33 +74,42 @@ const clean = (v: unknown, max: number): string | undefined => {
   return t || undefined;
 };
 
+export interface RawProduct {
+  barcode: string;
+  name?: string;
+  brand?: string;
+  image?: string;
+  /** Per 100 g (or 100 ml). Undefined means the source did not state it. */
+  kcal?: number;
+  proteinG?: number;
+  carbsG?: number;
+  fatG?: number;
+  servingG?: number;
+  servingText?: string;
+  fiberG?: number;
+  sugarG?: number;
+  saturatedFatG?: number;
+  saltG?: number;
+  sodiumMg?: number;
+  category?: string;
+  source: BarcodeProduct['source'];
+  sourceName: string;
+  provenance: NonNullable<BarcodeProduct['provenance']>;
+}
+
 /**
- * Turns an Open Food Facts product record into a BarcodeProduct, without ever inventing values:
- * anything absent or implausible is listed in `missing` and the person must supply it.
+ * Shared validation for every source (Open Food Facts, USDA, label reading): never invents values.
+ * Anything absent or implausible is listed in `missing` and the person must supply it.
  */
-export function normalizeOffProduct(json: unknown, barcode: string): BarcodeProduct | null {
-  const payload = json as { status?: number; product?: Record<string, any> } | null;
-  const p = payload?.product;
-  if (!p || payload?.status === 0) return null;
-  const n = (p.nutriments ?? {}) as Record<string, unknown>;
+export function buildProduct(raw: RawProduct): BarcodeProduct {
   const warnings: string[] = [];
   const missing: MacroKey[] = [];
-
-  let kcal = num(n['energy-kcal_100g']);
-  if (kcal === undefined) {
-    const kj = num(n['energy_100g']) ?? num(n['energy-kj_100g']);
-    if (kj !== undefined) kcal = r1(kj / 4.184);
-  }
-  const protein = num(n['proteins_100g']);
-  const carbs = num(n['carbohydrates_100g']);
-  const fat = num(n['fat_100g']);
-
   const checked = (value: number | undefined, key: MacroKey, max: number): number => {
     if (value === undefined) {
       missing.push(key);
       return 0;
     }
-    if (value > max) {
+    if (!Number.isFinite(value) || value < 0 || value > max) {
       missing.push(key);
       warnings.push('One nutrition value in this record looked impossible and was ignored.');
       return 0;
@@ -108,10 +117,10 @@ export function normalizeOffProduct(json: unknown, barcode: string): BarcodeProd
     return r1(value);
   };
   const per100g = {
-    kcal: checked(kcal, 'kcal', 900),
-    proteinG: checked(protein, 'proteinG', 100),
-    carbsG: checked(carbs, 'carbsG', 100),
-    fatG: checked(fat, 'fatG', 100),
+    kcal: checked(raw.kcal, 'kcal', 900),
+    proteinG: checked(raw.proteinG, 'proteinG', 100),
+    carbsG: checked(raw.carbsG, 'carbsG', 100),
+    fatG: checked(raw.fatG, 'fatG', 100),
   };
 
   let inconsistent = false;
@@ -128,17 +137,14 @@ export function normalizeOffProduct(json: unknown, barcode: string): BarcodeProd
     }
   }
 
-  const name = clean(p.product_name_en, 120) ?? clean(p.product_name, 120) ?? clean(p.generic_name, 120);
-  const brand = clean(String(p.brands ?? '').split(',')[0], 60);
+  const name = clean(raw.name, 120);
   if (!name) warnings.push('This product has no name in the database. Please name it.');
   if (missing.length) warnings.push('Some nutrition values are missing. Fill them in from the label before logging.');
 
-  const servingG = num(p.serving_quantity);
-  const servingAssumed = !(servingG && servingG > 0 && servingG <= 2000);
-  const servingGrams = servingAssumed ? 100 : r1(servingG!);
-  const servingText = clean(p.serving_size, 40);
+  const servingAssumed = !(raw.servingG && raw.servingG > 0 && raw.servingG <= 2000);
+  const servingGrams = servingAssumed ? 100 : r1(raw.servingG!);
+  const servingText = clean(raw.servingText, 40);
   if (servingAssumed) warnings.push('No serving size is recorded, so 100 g is used. Adjust the amount you ate.');
-
   const servingLabel = servingAssumed
     ? '100 g'
     : servingText
@@ -149,23 +155,23 @@ export function normalizeOffProduct(json: unknown, barcode: string): BarcodeProd
 
   const extras: ProductExtras = {};
   const setExtra = (k: keyof ProductExtras, v: number | undefined, max: number) => {
-    if (v !== undefined && v <= max) extras[k] = r1(v);
+    if (v !== undefined && Number.isFinite(v) && v >= 0 && v <= max) extras[k] = r1(v);
   };
-  setExtra('fiberG', num(n['fiber_100g']), 100);
-  setExtra('sugarG', num(n['sugars_100g']), 100);
-  setExtra('saturatedFatG', num(n['saturated-fat_100g']), 100);
-  setExtra('saltG', num(n['salt_100g']), 100);
-  const sodiumG = num(n['sodium_100g']);
-  if (sodiumG !== undefined && sodiumG <= 40) extras.sodiumMg = Math.round(sodiumG * 1000);
+  setExtra('fiberG', raw.fiberG, 100);
+  setExtra('sugarG', raw.sugarG, 100);
+  setExtra('saturatedFatG', raw.saturatedFatG, 100);
+  setExtra('saltG', raw.saltG, 100);
+  if (raw.sodiumMg !== undefined && Number.isFinite(raw.sodiumMg) && raw.sodiumMg >= 0 && raw.sodiumMg <= 40_000) extras.sodiumMg = Math.round(raw.sodiumMg);
 
-  const image = clean(p.image_front_small_url ?? p.image_small_url ?? p.image_url, 400);
-  const quality: BarcodeProduct['quality'] =
-    missing.length >= 3 ? 'insufficient' : missing.length || inconsistent ? 'partial' : 'complete';
-
+  const image = clean(raw.image, 400);
+  const category = clean(raw.category, 60);
+  const brand = clean(raw.brand, 60);
+  const quality: BarcodeProduct['quality'] = missing.length >= 3 ? 'insufficient' : missing.length || inconsistent ? 'partial' : 'complete';
   return {
-    barcode,
+    barcode: raw.barcode,
     name: name ?? 'Unnamed product',
     ...(brand ? { brand } : {}),
+    ...(category ? { category } : {}),
     ...(image && /^https:\/\//.test(image) ? { imageUrl: image } : {}),
     servingLabel,
     servingGrams,
@@ -175,6 +181,101 @@ export function normalizeOffProduct(json: unknown, barcode: string): BarcodeProd
     extras,
     quality,
     warnings: [...new Set(warnings)],
-    source: 'openfoodfacts',
+    source: raw.source,
+    sourceName: raw.sourceName,
+    provenance: raw.provenance,
   };
 }
+
+/** Turns an Open Food Facts record (API v2, or v3 once mapped by `offV3ToV2`) into a BarcodeProduct. */
+export function normalizeOffProduct(json: unknown, barcode: string): BarcodeProduct | null {
+  const payload = json as { status?: number | string; product?: Record<string, any> } | null;
+  const p = payload?.product;
+  if (!p || payload?.status === 0 || payload?.status === 'failure') return null;
+  const n = (p.nutriments ?? {}) as Record<string, unknown>;
+  let kcal = num(n['energy-kcal_100g']);
+  if (kcal === undefined) {
+    const kj = num(n['energy_100g']) ?? num(n['energy-kj_100g']);
+    if (kj !== undefined) kcal = r1(kj / 4.184);
+  }
+  const sodiumG = num(n['sodium_100g']);
+  const firstCategory = String(p.categories ?? '').split(',')[0];
+  return buildProduct({
+    barcode,
+    name: clean(p.product_name_en, 120) ?? clean(p.product_name, 120) ?? clean(p.generic_name, 120),
+    brand: String(p.brands ?? '').split(',')[0],
+    image: p.image_front_small_url ?? p.image_small_url ?? p.image_url,
+    kcal,
+    proteinG: num(n['proteins_100g']),
+    carbsG: num(n['carbohydrates_100g']),
+    fatG: num(n['fat_100g']),
+    servingG: num(p.serving_quantity),
+    servingText: p.serving_size,
+    fiberG: num(n['fiber_100g']),
+    sugarG: num(n['sugars_100g']),
+    saturatedFatG: num(n['saturated-fat_100g']),
+    saltG: num(n['salt_100g']),
+    sodiumMg: sodiumG !== undefined && sodiumG <= 40 ? sodiumG * 1000 : undefined,
+    category: firstCategory.includes(':') ? firstCategory.split(':').pop() : firstCategory,
+    source: 'openfoodfacts',
+    sourceName: 'Open Food Facts (community database)',
+    provenance: 'database',
+  });
+}
+
+// ---------- USDA FOODDATA CENTRAL ----------
+/** USDA nutrient numbers as they appear in FoodData Central search results. */
+const USDA = { kcal: '208', protein: '203', fat: '204', carbs: '205', fiber: '291', sugar: '269', satFat: '606', sodium: '307' } as const;
+
+/** GTIN digits without leading zeros, so a 12-digit UPC from USDA matches our 13-digit canonical code. */
+export const gtinKey = (v: unknown): string => String(v ?? '').replace(/\D/g, '').replace(/^0+/, '');
+
+/**
+ * Picks the Branded Foods record whose GTIN/UPC equals the scanned code (a text search can return near matches, and a
+ * near match is a different product) and maps it. Branded Foods nutrient values are per 100 g or 100 ml.
+ */
+export function normalizeUsdaProduct(json: unknown, barcode: string): BarcodeProduct | null {
+  const foods = (json as { foods?: Array<Record<string, any>> } | null)?.foods;
+  if (!Array.isArray(foods)) return null;
+  const f = foods.find((x) => gtinKey(x.gtinUpc) === gtinKey(barcode) && gtinKey(barcode) !== '');
+  if (!f) return null;
+  const nutrients = new Map<string, number>();
+  for (const x of Array.isArray(f.foodNutrients) ? f.foodNutrients : []) {
+    const key = String(x.nutrientNumber ?? '');
+    const v = num(x.value);
+    if (key && v !== undefined) nutrients.set(key, v);
+  }
+  const unit = String(f.servingSizeUnit ?? '').toLowerCase();
+  const servingG = (unit === 'g' || unit === 'grm' || unit === 'ml' || unit === 'mlt') ? num(f.servingSize) : undefined;
+  const household = clean(f.householdServingFullText, 40);
+  const category = clean(f.foodCategory, 60);
+  return buildProduct({
+    barcode,
+    name: clean(String(f.description ?? '').toLowerCase().replace(/(^|\s)\S/g, (c: string) => c.toUpperCase()), 120),
+    brand: f.brandName ?? f.brandOwner,
+    kcal: nutrients.get(USDA.kcal),
+    proteinG: nutrients.get(USDA.protein),
+    carbsG: nutrients.get(USDA.carbs),
+    fatG: nutrients.get(USDA.fat),
+    servingG,
+    servingText: household,
+    fiberG: nutrients.get(USDA.fiber),
+    sugarG: nutrients.get(USDA.sugar),
+    saturatedFatG: nutrients.get(USDA.satFat),
+    sodiumMg: nutrients.get(USDA.sodium),
+    category,
+    source: 'usda',
+    sourceName: 'USDA FoodData Central (Branded Foods, from manufacturer labels)',
+    provenance: 'database',
+  });
+}
+
+/** Open Food Facts API v3 answers `{status: "success" | "failure", product}`; map it onto the shape the normaliser reads. */
+export function offV3ToV2(json: unknown): { status: number; product?: Record<string, any> } {
+  const j = json as { status?: string | number; product?: Record<string, any> } | null;
+  const ok = (j?.status === 'success' || j?.status === 1) && j?.product;
+  return ok ? { status: 1, product: j!.product } : { status: 0 };
+}
+
+/** Quality order used to choose between sources. */
+export const QUALITY_RANK: Record<BarcodeProduct['quality'], number> = { complete: 3, partial: 2, insufficient: 1 };

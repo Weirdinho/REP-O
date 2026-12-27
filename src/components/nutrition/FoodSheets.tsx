@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, BookmarkPlus, Check, Plus, ScanLine, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, BookmarkPlus, Camera, Check, Plus, ScanLine, Search, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
 import { macrosForPortion } from '../../utils/nutritionMath';
 import { MEAL_LABELS, MEAL_TYPES } from '../../types/nutrition';
 import type { Food, FoodEntry, Macros, MealType, SavedMeal, ScannedProductRecord } from '../../types/nutrition';
 import { BarcodeFlow, ProductPanel } from './ScannedProductSheet';
+import { MealPhotoFlow } from './PhotoRecognition';
 import { ScanHistory } from './ScanHistory';
 import { BTN_GHOST, BTN_PRIMARY, Field, INPUT, MUTED, MacroLine, ProBadge, ProPrompt, QuantityStepper, Sheet, Spinner, errMsg, fmt } from './ui';
 
@@ -228,7 +229,6 @@ export const AddFoodSheet: React.FC<{
   const { notify, user } = useApp();
   const isPro = user?.planTier === 'pro';
   const [tab, setTab] = useState<AddTab>('search');
-  const [scanPro, setScanPro] = useState(false);
   const [q, setQ] = useState('');
   const dq = useDebounced(q.trim(), 250);
   const [foods, setFoods] = useState<Food[]>([]);
@@ -243,6 +243,7 @@ export const AddFoodSheet: React.FC<{
   const [busyId, setBusyId] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
   const [scanning, setScanning] = useState(false);
+  const [mealPhoto, setMealPhoto] = useState(false);
   const [historyItem, setHistoryItem] = useState<ScannedProductRecord | null>(null);
 
   useEffect(() => {
@@ -330,7 +331,7 @@ export const AddFoodSheet: React.FC<{
   const handleScanLogged = (r: LogResult, name: string) => {
     onLogged(r);
     setAddedCount((c) => c + 1);
-    setScanning(false);
+    // Scanning stays open so several products can be added in one go; BarcodeFlow offers "Scan next" and "Done".
     setHistoryItem(null);
     setTab('search');
     notify(`${name} added to ${MEAL_LABELS[meal]}`, 'success');
@@ -371,13 +372,13 @@ export const AddFoodSheet: React.FC<{
     </li>
   );
 
-  const title = scanning ? 'Scan barcode' : historyItem ? 'Scanned product' : `Add to ${MEAL_LABELS[meal]}`;
+  const title = mealPhoto ? 'Photo of your meal' : scanning ? 'Scan barcode' : historyItem ? 'Scanned product' : `Add to ${MEAL_LABELS[meal]}`;
   return (
     <Sheet
       title={title}
       onClose={onClose}
       footer={
-        addedCount > 0 && !selected && !creating && !scanning && !historyItem ? (
+        addedCount > 0 && !selected && !creating && !scanning && !mealPhoto && !historyItem ? (
           <button type="button" onClick={onClose} className={`${BTN_PRIMARY} w-full`}>
             <Check className="h-4 w-4" /> Done ({addedCount} added)
           </button>
@@ -386,6 +387,19 @@ export const AddFoodSheet: React.FC<{
     >
       {selected ? (
         <PortionStep food={selected} meal={meal} date={date} onBack={() => setSelected(null)} onLogged={handleLogged} />
+      ) : mealPhoto ? (
+        <MealPhotoFlow
+          date={date}
+          meal={meal}
+          onBack={() => setMealPhoto(false)}
+          onSearch={() => setMealPhoto(false)}
+          onLogged={(r, n) => {
+            onLogged(r);
+            setAddedCount((c) => c + n);
+            setMealPhoto(false);
+            notify(`${n} item${n === 1 ? '' : 's'} added to ${MEAL_LABELS[meal]}`, 'success');
+          }}
+        />
       ) : scanning ? (
         <BarcodeFlow date={date} meal={meal} onExit={() => setScanning(false)} onLogged={handleScanLogged} />
       ) : historyItem ? (
@@ -410,7 +424,6 @@ export const AddFoodSheet: React.FC<{
                 aria-selected={tab === t}
                 onClick={() => {
                   setTab(t);
-                  setScanPro(false);
                 }}
                 className={`inline-flex min-h-[40px] items-center justify-center gap-1 rounded-lg text-xs font-semibold transition ${
                   tab === t ? 'bg-[#B7F36B] text-[#0B0D0C]' : 'text-[#5A635C] dark:text-[#929B94]'
@@ -437,15 +450,16 @@ export const AddFoodSheet: React.FC<{
                     className={`${INPUT} pl-9`}
                   />
                 </div>
-                <button type="button" onClick={() => (isPro ? setScanning(true) : setScanPro(true))} aria-label={isPro ? 'Scan barcode' : 'Scan barcode (Pro)'} className={`${BTN_GHOST} shrink-0 !px-3.5`}>
-                  <ScanLine className="h-4 w-4 text-[#B7F36B]" /> <span className="hidden min-[400px]:inline">Scan</span>
-                  {!isPro && <ProBadge />}
-                </button>
               </div>
 
-              {scanPro && (
-                <ProPrompt feature="Barcode scanning" text="Scan packaged foods and keep them in your scan history with Pro. You can still add any food by searching or creating a custom food, free." />
-              )}
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setScanning(true)} className={BTN_GHOST}>
+                  <ScanLine className="h-4 w-4 text-[#B7F36B]" /> Scan barcode
+                </button>
+                <button type="button" onClick={() => setMealPhoto(true)} className={BTN_GHOST}>
+                  <Camera className="h-4 w-4 text-[#B7F36B]" /> Food photo
+                </button>
+              </div>
 
               {error ? (
                 <div className="space-y-2 py-4 text-center" role="alert">
@@ -479,12 +493,12 @@ export const AddFoodSheet: React.FC<{
               )}
 
               <button type="button" onClick={() => setCreating(true)} className={`${BTN_GHOST} w-full`}>
-                <Plus className="h-4 w-4" /> Create custom food
+                <Plus className="h-4 w-4" /> Enter food manually
               </button>
             </>
           ) : !isPro ? (
             tab === 'scanned' ? (
-              <ProPrompt feature="Scan history" text="Barcode scanning and your scanned-product history are part of Pro. Search and custom foods stay free." />
+              <ProPrompt feature="Scan history" text="Your scanned-product history is part of Pro. Scanning barcodes and photos to log food is free." />
             ) : (
               <ProPrompt feature="Saved meals" text="Save meals as templates and re-log them in one tap with Pro. Logging foods one by one stays free." />
             )

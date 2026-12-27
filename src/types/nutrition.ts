@@ -161,7 +161,17 @@ export interface BarcodeProduct {
   /** complete = all four macros present and consistent; partial = something missing or inconsistent; insufficient = unusable. */
   quality: 'complete' | 'partial' | 'insufficient';
   warnings: string[];
-  source: 'openfoodfacts' | 'manual' | 'cache';
+  /** Where the record came from. 'cache' only appears on responses served from our shared cache; see sourceName for the origin. */
+  source: 'openfoodfacts' | 'usda' | 'label' | 'estimate' | 'manual' | 'cache';
+  /** Human-readable origin, shown in the UI. */
+  sourceName?: string;
+  /** Food category when the source has one. */
+  category?: string;
+  /**
+   * database = from a product database (community or manufacturer-label data, not independently verified by REPWISE);
+   * label = read from a package label photo and confirmed by you; estimated = an AI estimate; manual = typed by you.
+   */
+  provenance?: 'database' | 'label' | 'estimated' | 'manual';
 }
 
 export interface BarcodeLookupResponse {
@@ -170,6 +180,8 @@ export interface BarcodeLookupResponse {
   product?: BarcodeProduct;
   /** Set when found is false. */
   reason?: 'not_found' | 'insufficient';
+  /** Whether the server also searches USDA FoodData Central (needs USDA_API_KEY). */
+  usdaConfigured?: boolean;
 }
 
 /** A product the person scanned and saved. Its `food` can be logged with POST /nutrition/log (foodId = food.id). */

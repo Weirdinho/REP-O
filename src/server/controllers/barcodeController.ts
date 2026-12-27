@@ -3,55 +3,50 @@ import { normalizeBarcode, normalizeOffProduct } from '../../utils/barcode.ts';
 import type { AuthedRequest } from '../auth.ts';
 import { CustomFoodModel, ProductCacheModel, ScannedProductModel } from '../models/index.ts';
 import { HttpError, numberInRange, oneOf, route, text } from '../utils/http.ts';
+import { lookupProduct, usdaKey } from '../services/productLookup.ts';
 import { customFoodOut } from './nutritionController.ts';
 
-const OFF_BASE = (process.env.OPENFOODFACTS_URL || 'https://world.openfoodfacts.org').replace(/\/+$/, '');
-const OFF_FIELDS = 'code,product_name,product_name_en,generic_name,brands,serving_size,serving_quantity,image_front_small_url,image_small_url,nutriments';
 const round1 = (n: number) => Math.round(n * 10) / 10;
+const NEGATIVE_CACHE_MS = 24 * 3600_000; // a miss is re-checked after a day: databases gain products
 
-async function fetchOff(code: string): Promise<unknown | null> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 7000);
-  try {
-    const r = await fetch(`${OFF_BASE}/api/v2/product/${code}.json?fields=${OFF_FIELDS}`, {
-      headers: { 'User-Agent': 'REPWISE/1.0 (https://github.com/Weirdinho/REP-O)', Accept: 'application/json' },
-      signal: ctrl.signal,
-    });
-    if (r.status === 404) return { status: 0 };
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    return await r.json();
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/** Looks a barcode up, with a shared cache so each product is fetched from Open Food Facts at most every two weeks. */
+/**
+ * Looks a barcode up (Open Food Facts v3, then USDA when configured), with a shared cache so each product is fetched at most
+ * every two weeks. Only a definite "not found" from every source is cached, never a network failure.
+ */
 export const lookupBarcode = route(async (req: AuthedRequest, res) => {
   const norm = normalizeBarcode(String(req.params.code ?? ''), typeof req.query.format === 'string' ? req.query.format : undefined);
   if (!norm) throw new HttpError(400, 'That is not a valid EAN or UPC barcode. Check the digits and try again.');
   const code = norm.code;
 
   const cached = await ProductCacheModel.findById(code).lean();
-  if (cached) {
+  if (cached && (cached.found || Date.now() - new Date(cached.fetchedAt as Date).getTime() < NEGATIVE_CACHE_MS)) {
     const out: BarcodeLookupResponse = cached.found && cached.product
-      ? { barcode: code, found: true, product: { ...(cached.product as BarcodeProduct), source: 'cache' } }
-      : { barcode: code, found: false, reason: 'not_found' };
+      ? { barcode: code, found: true, product: { ...(cached.product as BarcodeProduct), source: 'cache' as const } }
+      : { barcode: code, found: false, reason: 'not_found', usdaConfigured: Boolean(usdaKey()) };
     return res.json(out);
   }
-  // Barcodes stored by Open Food Facts for UPC-A items are 13 digits with a leading zero, which is our canonical form.
-  const raw = await fetchOff(code);
-  if (raw === null) throw new HttpError(503, 'The product database could not be reached. You can enter the nutrition information manually.');
-  const product = normalizeOffProduct(raw, code);
-  await ProductCacheModel.updateOne(
-    { _id: code },
-    { $set: { found: Boolean(product), ...(product ? { product } : {}), fetchedAt: new Date() }, ...(product ? {} : { $unset: { product: 1 } }) },
-    { upsert: true },
-  ).catch(() => undefined);
-  const out: BarcodeLookupResponse = product ? { barcode: code, found: true, product } : { barcode: code, found: false, reason: 'not_found' };
+  const outcome = await lookupProduct(code);
+  if (outcome.unavailable) throw new HttpError(503, 'The product database could not be reached. You can photograph the package or enter the nutrition information manually.');
+  if (outcome.product || outcome.definitiveMiss) {
+    await ProductCacheModel.updateOne(
+      { _id: code },
+      { $set: { found: Boolean(outcome.product), ...(outcome.product ? { product: outcome.product } : {}), fetchedAt: new Date() }, ...(outcome.product ? {} : { $unset: { product: 1 } }) },
+      { upsert: true },
+    ).catch(() => undefined);
+  }
+  const out: BarcodeLookupResponse = outcome.product
+    ? { barcode: code, found: true, product: outcome.product }
+    : { barcode: code, found: false, reason: 'not_found', usdaConfigured: Boolean(usdaKey()) };
   res.json(out);
 });
+
+const PROVENANCE: Record<string, Pick<BarcodeProduct, 'provenance' | 'sourceName'>> = {
+  openfoodfacts: { provenance: 'database', sourceName: 'Open Food Facts (community database)' },
+  usda: { provenance: 'database', sourceName: 'USDA FoodData Central (Branded Foods, from manufacturer labels)' },
+  label: { provenance: 'label', sourceName: 'Read from the package label and confirmed by you' },
+  estimate: { provenance: 'estimated', sourceName: 'Estimated by AI from a photo' },
+  manual: { provenance: 'manual', sourceName: 'Entered by you' },
+};
 
 function recordOut(doc: any): ScannedProductRecord {
   const missing: BarcodeProduct['missing'] = [];
@@ -69,6 +64,7 @@ function recordOut(doc: any): ScannedProductRecord {
     quality: doc.quality,
     warnings: [],
     source: doc.source,
+    ...PROVENANCE[doc.source as string],
   };
   const food = doc.__food ?? {
     id: doc.customFoodId ?? '',
@@ -115,7 +111,7 @@ export const saveScan = route(async (req: AuthedRequest, res) => {
     const v = Number(b.extras?.[k]);
     if (Number.isFinite(v) && v >= 0 && v <= 100_000) extras[k] = round1(v);
   }
-  const source = oneOf(b.source ?? 'manual', ['openfoodfacts', 'manual', 'cache'] as const, 'source');
+  const source = oneOf(b.source ?? 'manual', ['openfoodfacts', 'usda', 'label', 'estimate', 'manual', 'cache'] as const, 'source');
   const imageUrl = typeof b.imageUrl === 'string' && /^https:\/\/[^\s]{1,380}$/.test(b.imageUrl) ? b.imageUrl : undefined;
 
   const existing = await ScannedProductModel.findOne({ userId: user.id, barcode: norm.code });

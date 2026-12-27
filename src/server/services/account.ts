@@ -39,6 +39,7 @@ import {
   UserModel,
   WaterLogModel,
   ProgrammeModel,
+  RecognitionUsageModel,
   ShareLinkModel,
   WorkoutFeedbackModel,
   WorkoutPlanModel,
@@ -61,6 +62,7 @@ export const USER_DATA: readonly OwnedCollection[] = [
   { key: 'workoutSessions', model: WorkoutSessionModel, ownerField: 'userId', exported: true },
   { key: 'workoutFeedback', model: WorkoutFeedbackModel, ownerField: 'userId', exported: true },
   { key: 'programmes', model: ProgrammeModel, ownerField: 'userId', exported: true },
+  { key: 'recognitionUsage', model: RecognitionUsageModel, ownerField: 'userId', exported: false },
   { key: 'shareLinks', model: ShareLinkModel, ownerField: 'userId', exported: false },
   { key: 'workoutPlans', model: WorkoutPlanModel, ownerField: 'userId', exported: true },
   { key: 'bodyMeasurements', model: BodyMeasurementModel, ownerField: 'userId', exported: true },
@@ -101,6 +103,7 @@ export const NOT_PLAIN_USER_DATA = [
   'ContentProject', // admin content
   'Setting', // site settings
   'ProductCache', // public product lookups, no user reference
+  'RecognitionCache', // extracted text of a photo keyed by an image hash: no image, no user reference, expires in a day
 ] as const;
 
 const NEVER_EXPORT_FIELDS = new Set(['__v', 'expiresAt', 'passwordHash', 'tokenVersion', 'codeHash']);

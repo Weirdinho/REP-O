@@ -79,12 +79,10 @@ export default function NutritionScreen() {
       <DateNav date={date} onChange={changeDate} />
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <ProMark show={!isPro} style={{ flex: 1 }}>
-          <Button
-            title="Scan barcode" icon="barcode-outline" variant="secondary" small
-            onPress={() => { if (gate('Barcode scanning is Pro', 'Scan packaged foods, save them to your product library and add them to your log in a tap.')) router.push({ pathname: '/nutrition/scan', params: { date } }); }}
-          />
-        </ProMark>
+        <Button title="Scan barcode" icon="barcode-outline" variant="secondary" small style={{ flex: 1 }} onPress={() => router.push({ pathname: '/nutrition/scan', params: { date } })} />
+        <Button title="Food photo" icon="camera-outline" variant="secondary" small style={{ flex: 1 }} onPress={() => router.push({ pathname: '/nutrition/photo', params: { date, mode: 'meal' } })} />
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button title="Meal ideas" icon="restaurant-outline" variant="secondary" small style={{ flex: 1 }} onPress={() => router.push({ pathname: '/nutrition/meals', params: { date } })} />
       </View>
 
