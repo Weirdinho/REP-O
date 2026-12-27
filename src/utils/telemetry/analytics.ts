@@ -24,7 +24,7 @@ export interface AnalyticsDeps {
 }
 
 interface Queued {
-  event: EventName;
+  event: EventName | '$exception';
   distinct_id: string;
   properties: Record<string, unknown>;
   timestamp: string;
@@ -104,6 +104,30 @@ export function createAnalytics(deps: AnalyticsDeps) {
         event,
         distinct_id: userId ?? deps.anonymousId(),
         properties: { ...base(), ...sanitizeProps(event, props) },
+        timestamp: new Date(now()).toISOString(),
+      });
+      if (queue.length >= FLUSH_AT) void flush();
+      else if (!timer) timer = setTimeout(() => void flush(), 5000);
+      return true;
+    },
+    /**
+     * Uncaught browser error, sent as PostHog's `$exception` so it lands in Error tracking. Same consent gate
+     * and queue as `track`. Only the error class and where it surfaced are sent: no message, stack or URL, which
+     * can hold personal or health data (the full report goes to Sentry, which has its own scrubbing).
+     */
+    trackException(errorType: string, source: 'window_error' | 'unhandled_rejection'): boolean {
+      if (deps.platform !== 'web' || !enabled()) return false;
+      const type = /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(errorType) ? errorType : 'Error';
+      queue.push({
+        event: '$exception',
+        distinct_id: userId ?? deps.anonymousId(),
+        properties: {
+          ...base(),
+          $exception_type: type,
+          $exception_message: `Uncaught ${source === 'window_error' ? 'error' : 'promise rejection'} (details withheld)`,
+          $exception_handled: false,
+          exception_source: source,
+        },
         timestamp: new Date(now()).toISOString(),
       });
       if (queue.length >= FLUSH_AT) void flush();

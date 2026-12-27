@@ -7,6 +7,8 @@ import mongoose from 'mongoose';
 import { resumePendingDeletions } from './src/server/services/account.ts';
 import { initAuthSecret, verifyMutationOrigin } from './src/server/auth.ts';
 import { initMonitoring } from './src/server/monitoring.ts';
+import { shutdownPostHogAi } from './src/server/gemini.ts';
+import { initPostHogLogs, serverLog, shutdownPostHogLogs } from './src/server/posthogLogs.ts';
 import { config, isProduction, telemetryConfig } from './src/server/config.ts';
 import { connectDatabase } from './src/server/db.ts';
 import { errorHandler } from './src/server/middleware/errorHandler.ts';
@@ -32,6 +34,7 @@ import { seedDatabase } from './src/server/seed.ts';
 import { getPlatformIntegrations } from './src/server/services/integrations.ts';
 
 initMonitoring();
+initPostHogLogs();
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
@@ -121,7 +124,10 @@ async function startServer() {
   await initAuthSecret();
   await seedDatabase();
   const resumed = await resumePendingDeletions();
-  if (resumed) console.log(`Finished ${resumed} interrupted account deletion(s).`);
+  if (resumed) {
+    console.log(`Finished ${resumed} interrupted account deletion(s).`);
+    serverLog.info('Resumed interrupted account deletions', { resumed_count: resumed });
+  }
 
   if (!isProduction) {
     const { createServer } = await import('vite');
@@ -145,11 +151,21 @@ async function startServer() {
 
   app.listen(config.port, '0.0.0.0', () => {
     console.log(`REPWISE server listening on http://0.0.0.0:${config.port} (${isProduction ? 'production' : 'development'})`);
+    serverLog.info('Server started', { port: config.port, mode: isProduction ? 'production' : 'development' });
+  });
+}
+
+// Flush buffered PostHog logs on shutdown only; never block startup or request handling on delivery.
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, () => {
+    serverLog.info('Server shutting down', { signal });
+    void Promise.all([shutdownPostHogLogs(), shutdownPostHogAi()]).finally(() => process.exit(0));
   });
 }
 
 startServer().catch((err) => {
   // Driver messages can echo the connection string, so credentials are masked before logging.
   console.error('Startup failed:', String(err?.message ?? err).replace(/\/\/[^@/\s]+@/g, '//***@'));
-  process.exit(1);
+  serverLog.error('Server startup failed', { error_name: String(err?.name ?? 'Error') });
+  void shutdownPostHogLogs(2000).finally(() => process.exit(1));
 });

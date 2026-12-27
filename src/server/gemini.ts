@@ -1,5 +1,9 @@
+import crypto from 'node:crypto';
 import { equipmentTags, userEquipmentTags } from '../utils/exerciseFilters.ts';
+import { GoogleGenAI as PostHogGoogleGenAI } from '@posthog/ai/gemini';
 import { GoogleGenAI, Type } from '@google/genai';
+import { PostHog } from 'posthog-node';
+import { isProduction, telemetryConfig } from './config.ts';
 import type {
   ContentCategory,
   ContentProject,
@@ -21,21 +25,66 @@ export function isGeminiConfigured(): boolean {
   return Boolean(key && key.length > 10 && key !== 'MY_GEMINI_API_KEY');
 }
 
-function getClient(): GoogleGenAI {
+/**
+ * PostHog AI Observability client. Privacy mode is ON because REPWISE's analytics rules (docs/ANALYTICS.md) forbid
+ * health data and free text in events, and these prompts carry both (limitations, nutrition, body weight, chat messages).
+ * Only model, token counts, cost and latency are sent. Set privacyMode to false here to also capture prompts/completions.
+ */
+let posthogClient: PostHog | null = null;
+function getPostHog(): PostHog | null {
+  const key = telemetryConfig.posthogKey;
+  if (!key) {
+    if (!isProduction) {
+      console.warn(
+        'POSTHOG_KEY variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once POSTHOG_KEY is configured',
+      );
+    }
+    return null;
+  }
+  return (posthogClient ??= new PostHog(key, { host: telemetryConfig.posthogHost, privacyMode: true }));
+}
+
+/** Flushes buffered AI events at shutdown; the wait is bounded and a failure is ignored. */
+export async function shutdownPostHogAi(): Promise<void> {
+  await posthogClient?.shutdown(3000).catch(() => undefined);
+}
+
+function getClient(): PostHogGoogleGenAI {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key || key === 'MY_GEMINI_API_KEY') {
     throw new Error('GEMINI_NOT_CONFIGURED');
   }
-  return new GoogleGenAI({
+  const options = {
     apiKey: key,
     httpOptions: {
       headers: {
         'User-Agent': 'aistudio-build',
       },
     },
-  });
+  };
+  const posthog = getPostHog();
+  // Without a PostHog key the plain Google client is used unchanged.
+  return posthog
+    ? new PostHogGoogleGenAI({ ...options, posthog })
+    : (new GoogleGenAI(options) as unknown as PostHogGoogleGenAI);
 }
 
+/** Who a generation belongs to. Pass distinctId only for people who agreed to analytics. */
+export type AiTrace = { distinctId?: string; sessionId?: string };
+
+/**
+ * Per-turn PostHog fields: one trace id for every Gemini call a request makes (including retries/fallbacks).
+ * One-shot features have no conversation, so the request is its own session; the coach passes its conversation id.
+ */
+function traceFields(trace?: AiTrace) {
+  const traceId = crypto.randomUUID();
+  const sessionId = (trace?.sessionId ?? traceId).replace(/[^A-Za-z0-9\-_~.@()!':|]/g, '_');
+  return {
+    posthogTraceId: traceId,
+    posthogProperties: { $ai_session_id: sessionId },
+    ...(trace?.distinctId ? { posthogDistinctId: trace.distinctId } : {}),
+  };
+}
 
 /** Model name; override with GEMINI_MODEL in .env if your key cannot use the default. */
 function geminiModel(): string {
@@ -51,12 +100,12 @@ function isBusy(err: unknown): boolean {
   return status === 429 || status === 500 || status === 503 || status === 504;
 }
 
-type GenerateRequest = Parameters<GoogleGenAI['models']['generateContent']>[0];
+type GenerateRequest = Parameters<PostHogGoogleGenAI['models']['generateContent']>[0];
 
 // Models that rejected the "thinking off" setting; they are sent without it from then on.
 const noThinkingControl = new Set<string>();
 
-async function generateOnce(ai: GoogleGenAI, request: GenerateRequest) {
+async function generateOnce(ai: PostHogGoogleGenAI, request: GenerateRequest) {
   // "Thinking" off is the biggest latency saver for short coaching answers and JSON plans.
   // Not every model accepts it (Google answers 400 "invalid argument"), so the same request is retried without it.
   const model = String(request.model);
@@ -77,7 +126,7 @@ async function generateOnce(ai: GoogleGenAI, request: GenerateRequest) {
  * Fast generation that survives Google's "high demand" errors: the chosen model is tried twice with a short
  * pause, then a lighter fallback model (GEMINI_FALLBACK_MODEL, default gemini-3.5-flash-lite) is tried once.
  */
-async function generateFast(ai: GoogleGenAI, request: GenerateRequest) {
+async function generateFast(ai: PostHogGoogleGenAI, request: GenerateRequest) {
   const fallback = process.env.GEMINI_FALLBACK_MODEL?.trim() || FALLBACK_MODEL;
   const attempts = [request.model, request.model, fallback].filter(
     (model, i) => i < 2 || model !== request.model,
@@ -105,6 +154,7 @@ export async function generateAIWorkoutPlan(params: {
   split: TrainingSplit;
   daysPerWeek: number;
   catalog: Exercise[];
+  trace?: AiTrace;
 }): Promise<{
   title: string;
   scheduledDays: string[];
@@ -144,6 +194,7 @@ Rules:
 
   const response = await generateFast(ai, {
     model: geminiModel(),
+    ...traceFields(params.trace),
     contents: prompt,
     config: {
       maxOutputTokens: 1800,
@@ -231,6 +282,7 @@ export async function generateAICoachReply(params: {
   library?: string;
   /** Real training-history digest (consistency, volume, body-weight goal; Pro adds muscle balance). */
   training?: string;
+  trace?: AiTrace;
 }): Promise<string> {
   const ai = getClient();
   const recentSummary = params.sessions.slice(0, 4).map((s) => ({
@@ -259,6 +311,7 @@ export async function generateAICoachReply(params: {
 
   const response = await generateFast(ai, {
     model: geminiModel(),
+    ...traceFields(params.trace),
     contents: `${contextBlock}\n\nConversation so far:\n${transcript}\n\nAthlete: ${params.message}`,
     config: {
       maxOutputTokens: 700,
@@ -317,6 +370,7 @@ Pick the closest matching exerciseId and poseLabel from the available rigs for e
 
   const response = await ai.models.generateContent({
     model: geminiModel(),
+    ...traceFields(),
     contents: prompt,
     config: {
       systemInstruction:
@@ -412,6 +466,7 @@ export async function regenerateStudioScene(params: {
   const ai = getClient();
   const response = await ai.models.generateContent({
     model: geminiModel(),
+    ...traceFields(),
     contents: `Regenerate and sharpen scene #${params.scene.sceneNumber} for video "${params.projectTitle}".
 Current scene: ${JSON.stringify(params.scene)}
 Director note: ${params.instruction || 'Make the narration punchier and visual on-screen text clearer.'}`,
@@ -448,6 +503,7 @@ export async function generateTrainingExplanation(context: string): Promise<stri
   const ai = getClient();
   const response = await generateFast(ai, {
     model: geminiModel(),
+    ...traceFields(),
     contents: `Deterministic training recommendations for the athlete's next sessions (do not change them):\n${context}\n\nWrite a short, friendly explanation of what to do next and why, in plain language.`,
     config: {
       maxOutputTokens: 400,

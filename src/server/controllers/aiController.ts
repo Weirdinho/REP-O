@@ -87,6 +87,7 @@ export const generateWorkoutPlan = route(async (req: AuthedRequest, res) => {
       targetMuscles: req.body?.targetMuscles || user.profile.targetMuscles,
       daysPerWeek: Number(req.body?.daysPerWeek) || user.profile.daysPerWeek,
       catalog: await listExercises(),
+      trace: { distinctId: user.analyticsConsent === true ? user.id : undefined },
     });
   } catch (err) {
     reportIssue('ai', err);
@@ -149,6 +150,7 @@ export const askCoach = route(async (req: AuthedRequest, res) => {
       isPro,
       library: libraryDigest(await listExercises()),
       training: await trainingDigest(user, sessions, isPro, lastAt),
+      trace: { distinctId: user.analyticsConsent === true ? user.id : undefined, sessionId: String(conv.id) },
     });
   } catch (err) {
     reportIssue('ai', err);
