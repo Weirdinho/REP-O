@@ -9,6 +9,10 @@ import { HomeDashboard } from './pages/HomeDashboard';
 import { ExerciseLibrary } from './pages/ExerciseLibrary';
 import { WorkoutPlanner } from './pages/WorkoutPlanner';
 import { ActiveWorkout } from './pages/ActiveWorkout';
+import { ActiveCircuit } from './pages/ActiveCircuit';
+import { CardioPage } from './pages/CardioPage';
+import { CommunityPage } from './pages/CommunityPage';
+import { NotificationsPage } from './pages/NotificationsPage';
 import { ProgressDashboard } from './pages/ProgressDashboard';
 import { AICoachPage } from './pages/AICoachPage';
 import { ExplorePage } from './pages/ExplorePage';
@@ -70,7 +74,7 @@ const RootRouter: React.FC = () => {
   return (
     <AppShell>
       {activeWorkoutPlan ? (
-        <ActiveWorkout plan={activeWorkoutPlan} />
+        activeWorkoutPlan.kind === 'circuit' ? <ActiveCircuit plan={activeWorkoutPlan} /> : <ActiveWorkout plan={activeWorkoutPlan} />
       ) : consumerTab === 'home' ? (
         <HomeDashboard />
       ) : consumerTab === 'workouts' ? (
@@ -87,6 +91,12 @@ const RootRouter: React.FC = () => {
         <NutritionPage />
       ) : consumerTab === 'learn' ? (
         <SupplementEducationPage />
+      ) : consumerTab === 'cardio' ? (
+        <CardioPage />
+      ) : consumerTab === 'community' ? (
+        <CommunityPage />
+      ) : consumerTab === 'notifications' ? (
+        <NotificationsPage />
       ) : consumerTab === 'pricing' ? (
         <ProfileSettingsPage initialFocusPricing />
       ) : (

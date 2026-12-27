@@ -40,6 +40,19 @@
       "expo-web-browser",
       "expo-font",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "REPWISE uses the camera only to scan food barcodes so it can look up nutrition information.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "REPWISE uses your location only while you track an outdoor run, walk, ride or hike, to measure distance."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#0B0D0C",

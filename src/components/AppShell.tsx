@@ -2,6 +2,8 @@ import React from 'react';
 import {
   Activity,
   Bot,
+  HeartPulse,
+  Trophy,
   Compass,
   Dumbbell,
   Home,
@@ -15,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useApp, type ConsumerTab } from '../context/AppContext';
 import { BrandLogo } from './BrandLogo';
+import { NotificationBell } from './NotificationBell';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface NavItem {
@@ -26,9 +29,11 @@ interface NavItem {
 const DESKTOP_NAV: NavItem[] = [
   { id: 'home', label: 'Overview', icon: Home },
   { id: 'workouts', label: 'Workouts', icon: Dumbbell },
+  { id: 'cardio', label: 'Cardio', icon: HeartPulse },
   { id: 'exercises', label: 'Exercise Library', icon: Library },
   { id: 'explore', label: 'Explore', icon: Compass },
   { id: 'progress', label: 'Progress', icon: Activity },
+  { id: 'community', label: 'Community', icon: Trophy },
   { id: 'nutrition', label: 'Nutrition', icon: Utensils },
   { id: 'learn', label: 'Supplements', icon: Pill },
   { id: 'coach', label: 'AI Coach', icon: Bot },
@@ -72,6 +77,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           >
             <BrandLogo />
           </button>
+          <NotificationBell className="mr-1" />
           <button
             type="button"
             onClick={toggleTheme}
@@ -161,6 +167,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <Bot className={`h-3.5 w-3.5 ${consumerTab === 'coach' ? 'text-[#0B0D0C]' : 'text-[#5A635C] dark:text-[#B7F36B]'}`} />
             <span>AI Coach</span>
           </button>
+          <NotificationBell />
           <button
             type="button"
             onClick={toggleTheme}

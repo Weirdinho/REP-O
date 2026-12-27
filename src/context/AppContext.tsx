@@ -23,7 +23,10 @@ export type ConsumerTab =
   | 'nutrition'
   | 'learn'
   | 'profile'
-  | 'pricing';
+  | 'pricing'
+  | 'cardio'
+  | 'community'
+  | 'notifications';
 
 export type AppView =
   | 'welcome'
@@ -75,6 +78,10 @@ interface AppContextValue {
   setView: (v: AppView) => void;
   consumerTab: ConsumerTab;
   setConsumerTab: (t: ConsumerTab) => void;
+  /** Optional destination inside a screen (set by notification deep links and cross-links). Read it on mount, then call clearTabIntent. */
+  tabIntent: { section?: string; id?: string } | null;
+  openTab: (tab: ConsumerTab, intent?: { section?: string; id?: string }) => void;
+  clearTabIntent: () => void;
   user: User | null;
   setUser: (u: User | null) => void;
   loadingAuth: boolean;
@@ -120,6 +127,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [view, setView] = useState<AppView>('welcome');
   const [consumerTab, setTab] = useState<ConsumerTab>('home');
+  const [tabIntent, setTabIntent] = useState<{ section?: string; id?: string } | null>(null);
   const [authIntent, setAuthIntent] = useState<AuthIntent>({ mode: 'login', startTrial: false });
   const [featuredPlan, setFeaturedPlan] = useState<WorkoutPlan | null>(null);
   const workoutInProgress = useRef(false);
@@ -343,10 +351,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setActiveWorkoutPlan(null);
       setSelectedExerciseId(null);
       setSelectedVideoId(null);
+      setTabIntent(null);
       setTab(tab);
     },
     [notify]
   );
+
+  const openTab = useCallback(
+    (tab: ConsumerTab, intent?: { section?: string; id?: string }) => {
+      if (workoutInProgress.current) {
+        notify('Finish or close your workout to switch screens.', 'info');
+        return;
+      }
+      setActiveWorkoutPlan(null);
+      setSelectedExerciseId(null);
+      setSelectedVideoId(null);
+      setTabIntent(intent ?? null);
+      setTab(tab);
+    },
+    [notify]
+  );
+  const clearTabIntent = useCallback(() => setTabIntent(null), []);
 
   const markWorkoutSaved = useCallback(() => {
     workoutInProgress.current = false;
@@ -385,6 +410,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setView,
         consumerTab,
         setConsumerTab,
+        tabIntent,
+        openTab,
+        clearTabIntent,
         authIntent,
         openAuth,
         featuredPlan,
