@@ -7,6 +7,7 @@ import { CSV_DATASETS, buildCsv, buildUserExport, deleteAccount } from '../servi
 import type { CsvDataset } from '../services/account.ts';
 import { isEmailConfigured, sendEmail } from '../services/email.ts';
 import { HttpError, route, text } from '../utils/http.ts';
+import { reportIssue } from '../monitoring.ts';
 
 const hashCode = (code: string) => crypto.createHash('sha256').update(code).digest('hex');
 const stamp = () => new Date().toISOString().slice(0, 10);
@@ -55,7 +56,7 @@ export const requestDeletionCode = route(async (req: AuthedRequest, res) => {
     { upsert: true },
   );
   if (isEmailConfigured()) {
-    await sendEmail(user.email, 'Confirm deleting your REPWISE account', `Your confirmation code is ${code}. It expires in 15 minutes. If you did not ask to delete your account, ignore this email and consider changing how you sign in.`).catch((err) => console.error('[email] deletion code failed:', err));
+    await sendEmail(user.email, 'Confirm deleting your REPWISE account', `Your confirmation code is ${code}. It expires in 15 minutes. If you did not ask to delete your account, ignore this email and consider changing how you sign in.`).catch((err) => reportIssue('email', err));
     return void res.json({ sent: true });
   }
   res.json({ sent: true, previewCode: code }); // development only: no mail service
@@ -91,4 +92,12 @@ export const removeAccount = route(async (req: AuthedRequest, res) => {
     await sendEmail(email, 'Your REPWISE account was deleted', 'Your REPWISE account and its training, nutrition and profile data have been deleted. Payment records are kept without your name for accounting purposes. If you did not do this, contact support.').catch((err) => console.error('[email] deletion notice failed:', err));
   }
   res.json(report);
+});
+
+/** Records the person's analytics choice so server-side events (payments) respect it. */
+export const setAnalyticsConsent = route(async (req: AuthedRequest, res) => {
+  const value = (req.body ?? {}).analytics;
+  if (typeof value !== 'boolean') throw new HttpError(400, 'analytics must be true or false.');
+  await UserModel.updateOne({ _id: req.authUser!.id }, { $set: { analyticsConsent: value } });
+  res.json({ analytics: value });
 });

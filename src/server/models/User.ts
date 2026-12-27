@@ -42,6 +42,8 @@ const userSchema = new mongoose.Schema(
     /** When paid or trial access ends. Empty means no end date (granted by an administrator). */
     proUntil: Date,
     trialUsedAt: Date,
+    /** Whether the person agreed to product analytics. Unset until they choose; server-side events need `true`. */
+    analyticsConsent: { type: Boolean },
     appliedPaymentIds: { type: [String], default: [] },
     /** Bumped to sign out every existing session (password reset). */
     tokenVersion: { type: Number, default: 0 },

@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react';
+import { track } from '@/lib/telemetry';
+import React, { useEffect, useMemo } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useApp } from '@/state/AppContext';
@@ -29,6 +30,7 @@ export default function ExerciseDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { exercises, user, notify, setActivePlan } = useApp();
   const ex = exercises.find((e) => e.id === id);
+  useEffect(() => { if (ex) track('exercise_viewed', { exercise_id: ex.id, muscle_group: ex.muscleGroup }); }, [ex?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const equip = user?.profile.availableEquipment;
   const alternatives = useMemo(
     () => (ex ? findAlternatives(ex, exercises, { owned: equip?.length ? userEquipmentTags(equip) : undefined, limit: 6 }) : []),

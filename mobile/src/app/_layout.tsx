@@ -13,6 +13,7 @@ import { AppProvider, useApp } from '@/state/AppContext';
 import { BrandMark, Button, Text, ToastHost } from '@/components/ui';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { SyncRunnerHost } from '@/components/SyncStatus';
+import { ConsentSheet } from '@/components/ConsentSheet';
 import { FloatingCoachButton } from '@/components/FloatingCoachButton';
 import { darkPalette, lightPalette } from '@/theme';
 
@@ -103,6 +104,7 @@ function Gate() {
         </Stack.Protected>
       </Stack>
       <SyncRunnerHost />
+      {!!user && onboarded && <ConsentSheet />}
       {!!user && onboarded && <FloatingCoachButton />}
       <ToastHost toasts={toasts} />
     </>,

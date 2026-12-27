@@ -2,6 +2,7 @@
 
 import type { NextFunction, Request, Response } from 'express';
 import mongoose from 'mongoose';
+import { reportServerError } from '../monitoring.ts';
 import { HttpError } from '../utils/http.ts';
 
 export function errorHandler(err: any, _req: Request, res: Response, _next: NextFunction): void {
@@ -17,7 +18,7 @@ export function errorHandler(err: any, _req: Request, res: Response, _next: Next
   } else if (err?.type === 'entity.parse.failed' || err?.type === 'entity.too.large') {
     res.status(err.status).json({ error: 'The request body could not be read.' });
   } else {
-    console.error(err);
+    reportServerError(err, _req as any);
     res.status(500).json({ error: 'Something went wrong on our side. Please try again.' });
   }
 }

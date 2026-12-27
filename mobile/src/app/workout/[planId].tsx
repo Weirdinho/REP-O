@@ -1,3 +1,4 @@
+import { track } from '@/lib/telemetry';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler, Pressable, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
@@ -206,6 +207,10 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
     setActivePlan(plan);
     return () => setActivePlan(null);
   }, [plan, setActivePlan]);
+  // A resumed draft is the same workout, so only a fresh start counts.
+  useEffect(() => {
+    if (!restored) track('workout_started', { kind: plan.kind === 'circuit' ? 'circuit' : 'strength', exercise_count: plan.exercises?.length });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const finished = !!summary || !!offline;
   const paused = timer.runningSince === null;
@@ -533,6 +538,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
 
   const discard = async () => {
     setConfirmExit(false);
+    track('workout_abandoned', { kind: plan.kind === 'circuit' ? 'circuit' : 'strength', elapsed_min: Math.round((Date.now() - startedAt.current) / 60000) });
     writer.close();
     if (userId) await clearDraft(userId);
     exit();

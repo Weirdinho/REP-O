@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import type { User } from '../types/repwise.ts';
 import { config } from './config.ts';
 import { SettingModel, UserModel } from './models/index.ts';
+import { trackForUser } from './services/telemetry.ts';
 import { getSetting, serializeUser } from './repository.ts';
 
 export const USER_COOKIE_NAME = 'repwise_session';
@@ -148,10 +149,13 @@ export async function loadSessionUser(req: Request): Promise<User | null> {
 
   const now = new Date();
   if (doc.planTier === 'pro' && doc.proUntil && doc.proUntil < now) {
+    const lapsedInterval = doc.billingInterval;
+    const wasPaid = doc.subscriptionStatus !== 'trial';
     doc.planTier = 'free';
     doc.subscriptionStatus = 'free';
     doc.proUntil = undefined;
     await doc.save();
+    if (wasPaid) void trackForUser(String(doc._id), 'subscription_expired', { interval: lapsedInterval }, doc.analyticsConsent === true);
   }
   if (!doc.lastSeenAt || now.getTime() - doc.lastSeenAt.getTime() > 60 * 60 * 1000) {
     await UserModel.updateOne({ _id: doc._id }, { $set: { lastSeenAt: now } });

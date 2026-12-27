@@ -1,3 +1,4 @@
+import { track } from '../utils/telemetry/web';
 import { EQUIPMENT_FILTERS, equipmentTags, categoryOptions, primaryMuscleOptions, filterExercises, userEquipmentTags } from '../utils/exerciseFilters';
 import { findAlternatives } from '../utils/alternatives';
 import { MUSCLES } from '../utils/anatomy';
@@ -45,6 +46,12 @@ export const ExerciseLibrary: React.FC = () => {
   const [locationFilter, setLocationFilter] = useState<string>('All');
   const [typeFilter, setTypeFilter] = useState<string>('All');
   const [equipmentFilter, setEquipmentFilter] = useState<string>('All');
+
+  React.useEffect(() => {
+    if (!detailId) return;
+    const ex = exercises.find((e) => e.id === detailId);
+    if (ex) track('exercise_viewed', { exercise_id: ex.id, muscle_group: ex.muscleGroup });
+  }, [detailId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sync external selection from Home/Explore/Progress
   React.useEffect(() => {

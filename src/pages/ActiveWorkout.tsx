@@ -1,3 +1,4 @@
+import { track } from '../utils/telemetry/web';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calculator,
@@ -208,6 +209,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
 
   // ---- Draft persistence (offline-safe): debounced write on every change, heartbeat, and flush when hidden ----
   const finishedRef = useRef(false);
+  const startedAtRef = useRef(Date.now());
   const draftRef = useRef<WorkoutDraft | null>(null);
   draftRef.current = userId
     ? {
@@ -562,6 +564,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       onConfirm: () => {
         setConfirm(null);
         finishedRef.current = true;
+        track('workout_abandoned', { kind: 'strength', elapsed_min: Math.round((Date.now() - startedAtRef.current) / 60000), sets_logged: completedSetsCount });
         clearDraft(storage, userId);
         closeActiveWorkout();
       },

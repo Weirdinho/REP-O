@@ -15,13 +15,15 @@ async function providerRequest(url: string, secret: string, init: RequestInit = 
   });
   const json: any = await res.json().catch(() => ({}));
   if (!res.ok || json?.status === false) {
-    console.error('Payment provider error', res.status, json?.error?.message ?? json?.message);
+    reportIssue('payment', new Error(`Provider returned ${res.status}: ${json?.error?.message ?? json?.message ?? 'unknown'}`), { status: res.status });
     throw new HttpError(502, 'The payment provider could not process this request. Please try again.');
   }
   return json;
 }
 
+import { reportIssue } from '../monitoring.ts';
 import { notify } from './notifications.ts';
+import { trackForUser } from './telemetry.ts';
 
 export async function createCheckout(params: {
   provider: 'stripe' | 'paystack';
@@ -125,6 +127,7 @@ export async function confirmPayment(reference: string): Promise<boolean> {
       }
     );
     if (applied.modifiedCount > 0) {
+      void trackForUser(String(user._id), 'subscription_payment_completed', { interval: payment.interval, currency: (payment as any).currency, provider: (payment as any).provider }, (user as any).analyticsConsent === true);
       await notify(String(user._id), {
         category: 'billing',
         title: 'Payment received: REPWISE Pro is active',

@@ -3,6 +3,7 @@ import { NOTIFICATION_CATEGORIES } from '../../types/engagement.ts';
 import type { AppNotification, NotificationCategory, NotificationLink, NotificationPreferences } from '../../types/engagement.ts';
 import { isValidTimezone } from '../../utils/tz.ts';
 import { NotificationModel, NotificationPrefModel } from '../models/index.ts';
+import { reportIssue } from '../monitoring.ts';
 
 const LOCKED = new Set<NotificationCategory>(NOTIFICATION_CATEGORIES.filter((c) => c.locked).map((c) => c.id));
 const VALID = new Set<NotificationCategory>(NOTIFICATION_CATEGORIES.map((c) => c.id));
@@ -99,7 +100,7 @@ export async function notify(userId: string, input: NotifyInput): Promise<AppNot
     publish(userId, 'unread', { unreadCount: await unreadCount(userId) });
     return out;
   } catch (err: any) {
-    if (err?.code !== 11000) console.error('notify failed:', String(err?.message ?? err));
+    if (err?.code !== 11000) reportIssue('notification', err);
     return null;
   }
 }

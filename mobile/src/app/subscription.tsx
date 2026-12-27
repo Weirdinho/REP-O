@@ -1,3 +1,4 @@
+import { track } from '@/lib/telemetry';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
@@ -24,6 +25,7 @@ const Feature: React.FC<{ label: string }> = ({ label }) => {
 export default function SubscriptionScreen() {
   const t = useTheme();
   const { user, setUser, pricing, integrations, notify, refreshUser } = useApp();
+  useEffect(() => { track('subscription_page_viewed', { plan_tier: user?.planTier }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [currency, setCurrency] = useState<'USD' | 'NGN'>('USD');
   const [interval, setInterval] = useState<'monthly' | 'yearly'>('yearly');
   const [payments, setPayments] = useState<PaymentRecord[] | null>(null);
