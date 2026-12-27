@@ -1,26 +1,57 @@
-import { LegalPage, legalSlugFromPath } from './pages/LegalPage';
 import React from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { AppShell } from './components/AppShell';
 import { OfflineIndicator } from './components/PWAInstallButton';
-import { WelcomePage } from './pages/WelcomePage';
-import { AuthScreens } from './pages/AuthScreens';
-import { OnboardingFlow } from './pages/OnboardingFlow';
-import { HomeDashboard } from './pages/HomeDashboard';
-import { ExerciseLibrary } from './pages/ExerciseLibrary';
-import { WorkoutPlanner } from './pages/WorkoutPlanner';
-import { ActiveWorkout } from './pages/ActiveWorkout';
-import { ActiveCircuit } from './pages/ActiveCircuit';
-import { CardioPage } from './pages/CardioPage';
-import { CommunityPage } from './pages/CommunityPage';
-import { NotificationsPage } from './pages/NotificationsPage';
-import { ProgressDashboard } from './pages/ProgressDashboard';
-import { AICoachPage } from './pages/AICoachPage';
-import { ExplorePage } from './pages/ExplorePage';
-import { ProfileSettingsPage } from './pages/ProfileSettingsPage';
-import { NutritionPage } from './pages/NutritionPage';
-import { SupplementEducationPage } from './pages/SupplementEducationPage';
-import { AdminPortal } from './pages/admin/AdminPortal';
+import { legalSlugFromPath } from './utils/legalPath';
+
+/** Loads a page's code only when it is first shown, keeping the first download small. */
+function lazyNamed<M extends Record<string, unknown>, K extends keyof M>(load: () => Promise<M>, name: K) {
+  return React.lazy(() => load().then((m) => ({ default: m[name] as React.ComponentType<any> })));
+}
+
+const WelcomePage = lazyNamed(() => import('./pages/WelcomePage'), 'WelcomePage');
+const AuthScreens = lazyNamed(() => import('./pages/AuthScreens'), 'AuthScreens');
+const OnboardingFlow = lazyNamed(() => import('./pages/OnboardingFlow'), 'OnboardingFlow');
+const HomeDashboard = lazyNamed(() => import('./pages/HomeDashboard'), 'HomeDashboard');
+const ExerciseLibrary = lazyNamed(() => import('./pages/ExerciseLibrary'), 'ExerciseLibrary');
+const WorkoutPlanner = lazyNamed(() => import('./pages/WorkoutPlanner'), 'WorkoutPlanner');
+const ActiveWorkout = lazyNamed(() => import('./pages/ActiveWorkout'), 'ActiveWorkout');
+const ActiveCircuit = lazyNamed(() => import('./pages/ActiveCircuit'), 'ActiveCircuit');
+const CardioPage = lazyNamed(() => import('./pages/CardioPage'), 'CardioPage');
+const CommunityPage = lazyNamed(() => import('./pages/CommunityPage'), 'CommunityPage');
+const NotificationsPage = lazyNamed(() => import('./pages/NotificationsPage'), 'NotificationsPage');
+const ProgressDashboard = lazyNamed(() => import('./pages/ProgressDashboard'), 'ProgressDashboard');
+const AICoachPage = lazyNamed(() => import('./pages/AICoachPage'), 'AICoachPage');
+const ExplorePage = lazyNamed(() => import('./pages/ExplorePage'), 'ExplorePage');
+const ProfileSettingsPage = lazyNamed(() => import('./pages/ProfileSettingsPage'), 'ProfileSettingsPage');
+const NutritionPage = lazyNamed(() => import('./pages/NutritionPage'), 'NutritionPage');
+const SupplementEducationPage = lazyNamed(() => import('./pages/SupplementEducationPage'), 'SupplementEducationPage');
+const AdminPortal = lazyNamed(() => import('./pages/admin/AdminPortal'), 'AdminPortal');
+const LegalPage = lazyNamed(() => import('./pages/LegalPage'), 'LegalPage');
+
+/**
+ * Start downloading the page this visitor will almost certainly see first, in parallel with the sign-in check,
+ * instead of after it. A device that has signed in before gets the dashboard; anyone else gets the landing page.
+ */
+if (typeof window !== 'undefined' && !legalSlugFromPath(window.location.pathname) && !window.location.pathname.startsWith('/admin')) {
+  let returning = false;
+  try {
+    returning = window.localStorage.getItem('repwise_returning') === '1';
+  } catch {
+    // storage blocked: assume a first visit
+  }
+  void (returning ? import('./pages/HomeDashboard') : import('./pages/WelcomePage')).catch(() => {});
+}
+
+const PageLoading: React.FC<{ full?: boolean }> = ({ full }) => (
+  <div
+    role="status"
+    aria-live="polite"
+    className={`flex items-center justify-center text-sm text-[#929B94] ${full ? 'min-h-screen bg-[#0B0D0C]' : 'min-h-[40vh]'}`}
+  >
+    Loading…
+  </div>
+);
 
 const ToastStack: React.FC = () => {
   const { toasts } = useApp();
@@ -77,6 +108,7 @@ const RootRouter: React.FC = () => {
 
   return (
     <AppShell>
+      <React.Suspense fallback={<PageLoading />}>
       {activeWorkoutPlan ? (
         activeWorkoutPlan.kind === 'circuit' ? <ActiveCircuit plan={activeWorkoutPlan} /> : <ActiveWorkout plan={activeWorkoutPlan} />
       ) : consumerTab === 'home' ? (
@@ -106,6 +138,7 @@ const RootRouter: React.FC = () => {
       ) : (
         <ProfileSettingsPage />
       )}
+      </React.Suspense>
     </AppShell>
   );
 };
@@ -113,7 +146,9 @@ const RootRouter: React.FC = () => {
 export default function App() {
   return (
     <AppProvider>
-      <RootRouter />
+      <React.Suspense fallback={<PageLoading full />}>
+        <RootRouter />
+      </React.Suspense>
       <ToastStack />
       <OfflineIndicator />
     </AppProvider>

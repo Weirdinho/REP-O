@@ -285,6 +285,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const me = await apiRequest<{ user: User | null }>('/api/auth/me');
         if (me.user) {
           setUser(me.user);
+          try {
+            localStorage.setItem('repwise_returning', '1'); // lets the next visit start loading the dashboard early
+          } catch {
+            // storage blocked: only a small speed-up is lost
+          }
           await refreshUserData();
         }
 

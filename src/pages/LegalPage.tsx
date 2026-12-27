@@ -73,9 +73,3 @@ export const LegalPage: React.FC<{ slug: 'privacy' | 'terms' }> = ({ slug }) => 
     </div>
   );
 };
-
-/** Returns the legal page slug for the current address, if any. */
-export function legalSlugFromPath(pathname: string): 'privacy' | 'terms' | null {
-  const p = pathname.replace(/\/+$/, '');
-  return p === '/privacy' ? 'privacy' : p === '/terms' ? 'terms' : null;
-}
