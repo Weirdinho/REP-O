@@ -63,3 +63,14 @@ export async function removeRaw(key: string): Promise<boolean> {
     return false;
   }
 }
+
+/** After an account is deleted: removes every saved draft, queue and preference on this phone except the theme. */
+export async function clearDeviceDataAfterDeletion(): Promise<void> {
+  try {
+    const keys = await AsyncStorage.getAllKeys();
+    const mine = keys.filter((k) => k.startsWith('repwise_') && k !== 'repwise_theme');
+    if (mine.length) await AsyncStorage.multiRemove(mine);
+  } catch {
+    // device storage unavailable: nothing else to clear
+  }
+}

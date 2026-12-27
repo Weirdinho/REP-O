@@ -66,6 +66,7 @@ function Gate() {
     <>
       <StatusBar style={palette.isDark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.bg }, animation: 'slide_from_right' }}>
+        <Stack.Screen name="legal/[slug]" />
         <Stack.Protected guard={!user}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
@@ -86,6 +87,7 @@ function Gate() {
           <Stack.Screen name="coach" />
           <Stack.Screen name="subscription" />
           <Stack.Screen name="account" />
+          <Stack.Screen name="privacy-data" />
           <Stack.Screen name="notifications" />
           <Stack.Screen name="notification-settings" />
           <Stack.Screen name="community/index" />

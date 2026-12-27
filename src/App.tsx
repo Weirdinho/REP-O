@@ -1,3 +1,4 @@
+import { LegalPage, legalSlugFromPath } from './pages/LegalPage';
 import React from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { AppShell } from './components/AppShell';
@@ -45,7 +46,10 @@ const ToastStack: React.FC = () => {
 };
 
 const RootRouter: React.FC = () => {
+  const legal = legalSlugFromPath(window.location.pathname);
   const { view, consumerTab, activeWorkoutPlan, loadingAuth } = useApp();
+
+  if (legal) return <LegalPage slug={legal} />;
 
   if (loadingAuth) {
     return (

@@ -75,7 +75,8 @@ More detail: `SETUP.md` (production, Render, legacy data) and `mobile/README.md`
 | `npm run dev` | Start API + Vite web app |
 | `npm run build` / `npm start` | Production web build / start the server |
 | `npm run lint` | Typecheck (`tsc --noEmit`) |
-| `npm test` | Unit tests (maths, insights, filters, alternatives, exercise-library integrity) |
+| `npm test` | Unit tests (maths, insights, filters, alternatives, exercise-library integrity, legal text, account-data registry). Set `TEST_MONGODB_URI` (database name must contain `test`) to also run the export/deletion integration tests |
+| `BASE=http://127.0.0.1:3055 node scripts/e2e-account.mjs` | Export and deletion checks against a running server on a throwaway database |
 | `NODE_PATH=$(npm root -g) npx tsx scripts/render-library.ts <module> <outDir> [id]` | Render exercise poses to PNG for visual QA (needs Playwright) |
 
 ## How it fits together
@@ -97,8 +98,13 @@ mobile/                   Expo app; imports shared code from ../src via the @sha
 
 `auth/*` sign-up, sign-in, Google, verification, reset - `exercises` - `plans` - `workouts` (sets support `type` normal/warmup/drop/failure/restpause, `rpe`, `rir`, `tempo`, `actualRestSec`; exercises support `supersetGroup`; `workouts/previous`) - `training/recommendations*` and `recovery/*` (adaptive training) - `progress`, `progress/insights`, `progress/exercise/:id` (Pro), `progress/measurement` - `ai/*` coach and plan generation (rate limited) - `nutrition/*` (free: goals, foods, custom foods, log, summary, water; Pro: `log/copy`, `meals*`, `scans*`) - `food/barcode/:code` (lookup, cached) - `meals/*` (recommendations, catalogue, favourites, preferences, log) - `cardio/*` (sessions, summary, goals, analytics [Pro]) - `notifications/*` (list, unread-count, read, preferences, `stream` SSE) - `challenges/*`, `badges`, `leaderboard/*` - `subscriptions/*` and payment webhooks - `admin/*` (passcode + role) - `public/config` (pricing and real catalogue sizes).
 
+### Privacy, export and deletion
+
+`GET /api/account/export` (JSON, or CSV per dataset), `GET /api/account/delete/info`, `POST /api/account/delete/code`, `POST /api/account/delete`, public `GET /api/account/contact`. Policy pages live at `/privacy` and `/terms` (text in `src/data/legal.ts`, shared with the native app; **needs legal review**). How deletion and retention work: `docs/DATA_RETENTION.md`. Environment: `SUPPORT_EMAIL`, `PAYMENT_RETENTION_YEARS`.
+
 ## Database changes in this release (all backward compatible)
 
+- New collection `accountdeletions` (deletion bookkeeping; completed records hold no user id and expire after 180 days). `Payment` gained optional `anonymisedAt` and `retainUntil`. `ActionToken.type` accepts `delete`.
 - `Exercise`: new optional `category`, `aliases`, `muscles`, `sidePoses`; 214 exercises added by migration `exercise-library-v1`.
 - `WorkoutSession` sets: optional `type`, `rpe`; exercises: optional `supersetGroup`. `WorkoutPlan` exercises: optional `supersetGroup`.
 - `User.profile.targetWeightKg` (optional).

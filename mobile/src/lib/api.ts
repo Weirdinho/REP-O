@@ -109,3 +109,30 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 export function errorMessage(err: unknown, fallback = 'Something went wrong. Please try again.'): string {
   return err instanceof Error && err.message ? err.message : fallback;
 }
+
+/** Authenticated GET that returns the raw response text (used for CSV and JSON data exports). */
+export async function apiText(path: string, timeoutMs = 60_000): Promise<string> {
+  const headers: Record<string, string> = { 'X-Requested-With': 'REPWISE-App' };
+  if (userToken) headers.Authorization = `Bearer ${userToken}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${API_URL}${path}`, { headers, signal: controller.signal });
+    const raw = await res.text();
+    if (!res.ok) {
+      let message = `Request failed (${res.status}).`;
+      try {
+        message = String((JSON.parse(raw) as { error?: string }).error || message);
+      } catch {
+        // keep the generic message
+      }
+      throw new ApiError(message, res.status);
+    }
+    return raw;
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    throw new ApiError('Could not reach REPWISE. Check your internet connection and try again.', 0, {}, true);
+  } finally {
+    clearTimeout(timer);
+  }
+}

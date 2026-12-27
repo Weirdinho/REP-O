@@ -29,6 +29,6 @@ export const FAQ_ITEMS: Array<{ q: string; a: string }> = [
   },
   {
     q: 'What happens to my data?',
-    a: 'Your workouts, measurements and food logs are saved to your account so you can see your history and analytics on any device. A dedicated privacy policy page is not published on this site yet, so avoid storing anything in the app you would not want kept in your account.',
+    a: 'Your workouts, measurements and food logs are saved to your account so you can see your history and analytics on any device. You can download your data or permanently delete your account in your Profile (Preferences tab). See the Privacy Policy and Terms of Service linked in the footer for details.',
   },
 ];

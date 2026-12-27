@@ -3,12 +3,21 @@
   REPWISE is a single-page app with one public URL (the marketing page); everything else is behind sign-in.
   Sitemaps require absolute URLs: replace rep-o.onrender.com with the production domain before deploying
   (and update <link rel="canonical">, og:url and og:image in index.html the same way).
-  Add Privacy/Terms pages here once they exist.
 -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://rep-o.onrender.com/</loc>
     <changefreq>monthly</changefreq>
     <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://rep-o.onrender.com/privacy</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://rep-o.onrender.com/terms</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
   </url>
 </urlset>

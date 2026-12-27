@@ -62,6 +62,7 @@ export default function ProfileScreen() {
         <ListRow icon="notifications-outline" title="Notifications" subtitle={unreadCount > 0 ? `${unreadCount} unread · settings and reminders` : 'Inbox, settings and reminders'} onPress={() => router.push('/notifications')} />
         <ListRow icon="podium-outline" title="Leaderboard profile" subtitle="Choose what you share and who you follow" onPress={() => router.push('/community/leaderboard-settings')} />
         <ListRow icon="sparkles-outline" title="AI Coach" subtitle="Ask REPWISE anything about training" onPress={() => router.push('/coach')} />
+        <ListRow icon="lock-closed-outline" title="Privacy and data" subtitle="Export your data, delete your account, policies" onPress={() => router.push('/privacy-data')} />
         <ListRow icon="flask-outline" title="Supplements & performance drugs (education)" subtitle="Evidence-based facts and risks" onPress={() => router.push('/learn')} />
         {user?.canAccessAdmin ? (
           <ListRow icon="shield-checkmark-outline" title="Admin Studio" subtitle="Manage content, programs and platform settings" onPress={() => router.push('/admin')} />

@@ -38,6 +38,10 @@ export const MarketingFooter: React.FC<Props> = ({ onStart, onLogin, onAdmin, si
       </nav>
     </div>
     <div className="mx-auto mt-10 max-w-6xl border-t border-black/8 px-5 pt-6 text-xs text-[#5A635C] dark:border-white/8 dark:text-[#929B94]">
+      <p className="mb-2 flex flex-wrap gap-x-5 gap-y-1">
+        <a className={link} href="/privacy">Privacy Policy</a>
+        <a className={link} href="/terms">Terms of Service</a>
+      </p>
       © {new Date().getFullYear()} REPWISE. General fitness information, not medical advice.
     </div>
   </footer>

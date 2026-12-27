@@ -14,6 +14,10 @@ const paymentSchema = new mongoose.Schema(
     interval: { type: String, enum: ['monthly', 'yearly'], required: true },
     status: { type: String, enum: ['succeeded', 'pending', 'refunded'], default: 'pending' },
     planLabel: { type: String, required: true },
+    /** Set when the account is deleted: the record stays for accounting but no longer identifies a person. */
+    anonymisedAt: { type: Date },
+    /** Earliest date the retained financial record may be removed (see docs/DATA_RETENTION.md). */
+    retainUntil: { type: Date },
   },
   { timestamps: true, versionKey: false },
 );

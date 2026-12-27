@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { DataPrivacyPanel } from '../components/DataPrivacyPanel';
 import { Check, CreditCard, Info, LogOut, MailCheck, Moon, Shield, Sun } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiRequest } from '../utils/api';
@@ -515,6 +516,8 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
           </div>
 
           <ProfileEngagementRows />
+
+          <DataPrivacyPanel />
 
           {user?.canAccessAdmin && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/8 dark:border-white/8 pb-4">

@@ -4,6 +4,7 @@ import path from 'node:path';
 import compression from 'compression';
 import express, { type Request, type Response } from 'express';
 import mongoose from 'mongoose';
+import { resumePendingDeletions } from './src/server/services/account.ts';
 import { initAuthSecret, verifyMutationOrigin } from './src/server/auth.ts';
 import { config, isProduction } from './src/server/config.ts';
 import { connectDatabase } from './src/server/db.ts';
@@ -13,6 +14,7 @@ import { DEFAULT_TAGLINE, getPricingConfig, getSetting, listTemplatePlans } from
 import { adminRouter, studioRouter } from './src/server/routes/admin.ts';
 import { adaptiveRouter } from './src/server/routes/adaptive.ts';
 import { aiRouter } from './src/server/routes/ai.ts';
+import { accountRouter } from './src/server/routes/account.ts';
 import { authRouter } from './src/server/routes/auth.ts';
 import { billingRouter } from './src/server/routes/billing.ts';
 import { contentRouter } from './src/server/routes/content.ts';
@@ -82,6 +84,7 @@ app.get(
 );
 
 app.use('/api/auth', authRouter);
+app.use('/api/account', accountRouter);
 app.use('/api/content', contentRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/ai/studio', studioRouter);
@@ -106,6 +109,8 @@ async function startServer() {
   await connectDatabase();
   await initAuthSecret();
   await seedDatabase();
+  const resumed = await resumePendingDeletions();
+  if (resumed) console.log(`Finished ${resumed} interrupted account deletion(s).`);
 
   if (!isProduction) {
     const { createServer } = await import('vite');

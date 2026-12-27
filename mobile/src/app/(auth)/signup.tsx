@@ -77,6 +77,11 @@ export default function Signup() {
         right={<Button title={show ? 'Hide' : 'Show'} variant="ghost" small onPress={() => setShow((s) => !s)} />}
       />
       <Field label="Confirm Password" value={confirm} onChangeText={setConfirm} error={errors.confirm} placeholder="Re-enter your password" secureTextEntry={!show} autoCapitalize="none" autoComplete="new-password" textContentType="newPassword" returnKeyType="go" onSubmitEditing={submit} accessibilityLabel="Confirm password" />
+      <Text v="caption" tone="muted">
+        By creating an account you agree to the{' '}
+        <Text v="caption" tone="accent" accessibilityRole="link" onPress={() => router.push({ pathname: '/legal/[slug]', params: { slug: 'terms' } })}>Terms of Service</Text> and{' '}
+        <Text v="caption" tone="accent" accessibilityRole="link" onPress={() => router.push({ pathname: '/legal/[slug]', params: { slug: 'privacy' } })}>Privacy Policy</Text>.
+      </Text>
       <Button title="Create Account" onPress={submit} loading={busy} />
       <GoogleButton disabled={busy} onError={setError} />
       <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4 }}>

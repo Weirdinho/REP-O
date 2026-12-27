@@ -67,3 +67,31 @@ export async function apiRequest<T>(
 
   return json as T;
 }
+
+/** Downloads a file the API returns (data export). Uses the same credentials and headers as apiRequest. */
+export async function downloadApiFile(url: string, fallbackName: string): Promise<void> {
+  const headers: Record<string, string> = { 'X-Requested-With': 'REPWISE-App' };
+  if (userBearerToken) headers.Authorization = `Bearer ${userBearerToken}`;
+  const res = await fetch(url, { headers, credentials: 'same-origin' });
+  if (!res.ok) {
+    let message = `Download failed (${res.status})`;
+    try {
+      const j = (await res.json()) as { error?: string };
+      if (j.error) message = j.error;
+    } catch {
+      // keep the generic message
+    }
+    throw new Error(message);
+  }
+  const disposition = res.headers.get('Content-Disposition') ?? '';
+  const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName;
+  const blob = await res.blob();
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 10_000);
+}

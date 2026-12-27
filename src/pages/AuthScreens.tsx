@@ -329,6 +329,14 @@ export const AuthScreens: React.FC = () => {
               </>
             )}
 
+            {mode === 'signup' && (
+              <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
+                By creating an account you agree to the{' '}
+                <a className="underline" href="/terms" target="_blank" rel="noopener">Terms of Service</a> and{' '}
+                <a className="underline" href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.
+              </p>
+            )}
+
             <button
               type="submit"
               disabled={submitting}

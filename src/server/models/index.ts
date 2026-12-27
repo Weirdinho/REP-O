@@ -1,5 +1,6 @@
 import { UserModel } from './User.ts';
 import { ActionTokenModel } from './ActionToken.ts';
+import { AccountDeletionModel } from './AccountDeletion.ts';
 import { ExerciseModel } from './Exercise.ts';
 import { WorkoutPlanModel } from './WorkoutPlan.ts';
 import { WorkoutSessionModel } from './WorkoutSession.ts';
@@ -19,6 +20,7 @@ import { CustomFoodModel, FoodEntryModel, NutritionGoalModel, SavedMealModel, Wa
 
 export * from './User.ts';
 export * from './ActionToken.ts';
+export * from './AccountDeletion.ts';
 export * from './Exercise.ts';
 export * from './WorkoutPlan.ts';
 export * from './WorkoutSession.ts';
@@ -40,6 +42,7 @@ export * from './shared.ts';
 export const ALL_MODELS: Array<{ init: () => Promise<unknown> }> = [
   UserModel,
   ActionTokenModel,
+  AccountDeletionModel,
   ExerciseModel,
   WorkoutPlanModel,
   WorkoutSessionModel,
