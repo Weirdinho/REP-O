@@ -181,7 +181,6 @@ export const FloatingCoachButton: React.FC<{ onOpen: () => void; hidden?: boolea
       data-testid="floating-coach"
       aria-label="Open AI Coach"
       aria-describedby="floating-coach-hint"
-      title="AI Coach (drag to move)"
       onClick={() => {
         if (suppressClick.current) return;
         onOpen();
@@ -205,20 +204,6 @@ export const FloatingCoachButton: React.FC<{ onOpen: () => void; hidden?: boolea
       </span>
       <span aria-hidden className="repwise-fab-glow pointer-events-none absolute inset-0 rounded-full" />
       <Bot className="relative h-6 w-6" strokeWidth={2.25} aria-hidden />
-      <span
-        aria-hidden
-        className="absolute -right-0.5 -top-0.5 rounded-full bg-[#0B0D0C] px-1 text-[9px] font-bold leading-4 tracking-wide text-[#B7F36B] dark:bg-[#0B0D0C]"
-      >
-        AI
-      </span>
-      <span
-        aria-hidden
-        className={`pointer-events-none absolute top-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-[#0B0D0C] px-3 py-1.5 text-xs font-semibold text-[#F4F6F2] opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none ${
-          dragging ? 'hidden' : ''
-        } ${side === 'right' ? 'right-full mr-2' : 'left-full ml-2'}`}
-      >
-        AI Coach
-      </span>
     </button>
   );
 };

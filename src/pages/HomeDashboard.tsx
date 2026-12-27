@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Bot, Calendar, Clock, Flame, Play, Trophy, Utensils } from 'lucide-react';
+import { ArrowRight, Calendar, Clock, Flame, Play, Trophy, Utensils } from 'lucide-react';
 import { apiRequest } from '../utils/api';
 import { todayLocal } from '../utils/nutritionMath';
 import type { NutritionDayLog } from '../types/nutrition';
@@ -129,14 +129,6 @@ export const HomeDashboard: React.FC = () => {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setConsumerTab('coach')}
-          className="hidden md:inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-black/12 dark:border-white/12 bg-white dark:bg-[#151917] px-4 py-2 text-xs font-semibold hover:border-[#B7F36B] transition"
-        >
-          <Bot className="h-4 w-4 text-[#B7F36B]" />
-          <span>Ask REPWISE AI</span>
-        </button>
       </div>
 
       {/* Hero Row: Today's Workout Card + Daily Completion Ring */}

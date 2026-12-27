@@ -69,7 +69,6 @@ export default function HomeScreen() {
           <Text v="small" tone="muted">{greeting} · {user?.profile.goal ?? 'Training'}</Text>
           <Text v="title" numberOfLines={1}>{user?.name ?? 'Athlete'}</Text>
         </View>
-        <Button title="Ask AI" icon="sparkles" variant="secondary" small onPress={() => router.push('/coach')} />
         <BellButton />
       </View>
 

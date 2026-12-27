@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, PanResponder, Text as RNText, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Animated, PanResponder, useWindowDimensions, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -240,13 +240,6 @@ export function FloatingCoachButton() {
           }}
         >
           <Ionicons name="sparkles" size={24} color={t.onAccent} />
-          <View
-            style={{ position: 'absolute', top: -2, right: -2, backgroundColor: t.onAccent, borderRadius: 8, paddingHorizontal: 4, minWidth: 18, alignItems: 'center' }}
-          >
-            <RNText allowFontScaling={false} style={{ color: t.accent, fontSize: 9, fontWeight: '800', lineHeight: 15, letterSpacing: 0.4 }}>
-              AI
-            </RNText>
-          </View>
         </View>
       </Animated.View>
     </View>
