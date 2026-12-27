@@ -86,7 +86,7 @@ const RootRouter: React.FC = () => {
       ) : consumerTab === 'progress' ? (
         <ProgressDashboard />
       ) : consumerTab === 'coach' ? (
-        <AICoachPage />
+        <div className="repwise-page-in"><AICoachPage /></div>
       ) : consumerTab === 'nutrition' ? (
         <NutritionPage />
       ) : consumerTab === 'learn' ? (

@@ -17,6 +17,7 @@ import {
 import { useApp, type ConsumerTab } from '../context/AppContext';
 import { BrandLogo } from './BrandLogo';
 import { NotificationBell } from './NotificationBell';
+import { FloatingCoachButton } from './FloatingCoachButton';
 import { PWAInstallButton } from './PWAInstallButton';
 import { ResumeWorkoutBanner, SyncStatusChip } from './SyncStatus';
 
@@ -56,7 +57,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   return (
     <div className="min-h-screen bg-[#F6F7F4] text-[#111412] dark:bg-[#0B0D0C] dark:text-[#F4F6F2] flex flex-col lg:flex-row">
       {/* Desktop Left Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-r border-black/8 dark:border-white/8 bg-white dark:bg-[#101311] sticky top-0 h-screen">
+      <aside data-fab-avoid="left" className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-r border-black/8 dark:border-white/8 bg-white dark:bg-[#101311] sticky top-0 h-screen">
         <div className="flex items-center justify-between px-5 py-5 border-b border-black/8 dark:border-white/8">
           <button
             type="button"
@@ -120,7 +121,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       </aside>
 
       {/* Mobile Compact Header (52px) */}
-      <header className="lg:hidden sticky top-0 z-30 flex h-[52px] items-center justify-between border-b border-black/8 dark:border-white/8 bg-[#F6F7F4]/90 dark:bg-[#0B0D0C]/90 px-4 backdrop-blur-md">
+      <header data-fab-avoid="top" className="lg:hidden sticky top-0 z-30 flex h-[52px] items-center justify-between border-b border-black/8 dark:border-white/8 bg-[#F6F7F4]/90 dark:bg-[#0B0D0C]/90 px-4 backdrop-blur-md">
         <button
           type="button"
           onClick={() => setConsumerTab('home')}
@@ -142,18 +143,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           >
             <Library className={`h-3.5 w-3.5 ${consumerTab === 'exercises' ? 'text-[#0B0D0C]' : 'text-[#5A635C] dark:text-[#B7F36B]'}`} />
             <span className="hidden min-[440px]:inline">Library</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setConsumerTab('coach')}
-            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
-              consumerTab === 'coach'
-                ? 'bg-[#B7F36B] text-[#0B0D0C]'
-                : 'border border-black/12 dark:border-white/12 text-[#111412] dark:text-[#F4F6F2]'
-            }`}
-          >
-            <Bot className={`h-3.5 w-3.5 ${consumerTab === 'coach' ? 'text-[#0B0D0C]' : 'text-[#5A635C] dark:text-[#B7F36B]'}`} />
-            <span>AI Coach</span>
           </button>
           <NotificationBell />
           <button
@@ -181,6 +170,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       {/* Mobile Bottom Tab Navigation (hidden during immersive active workout) */}
       {!activeWorkoutPlan && (
         <nav
+          data-fab-avoid="bottom"
           aria-label="Mobile bottom navigation"
           className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-black/10 dark:border-white/10 bg-white/95 dark:bg-[#101311]/95 backdrop-blur-md pb-safe"
         >
@@ -209,6 +199,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
         </nav>
       )}
+      <FloatingCoachButton
+        onOpen={() => setConsumerTab('coach')}
+        hidden={Boolean(activeWorkoutPlan) || consumerTab === 'coach'}
+        layoutKey={`${consumerTab}-${Boolean(activeWorkoutPlan)}`}
+      />
     </div>
   );
 };

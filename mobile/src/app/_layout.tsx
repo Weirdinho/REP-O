@@ -13,6 +13,7 @@ import { AppProvider, useApp } from '@/state/AppContext';
 import { BrandMark, Button, Text, ToastHost } from '@/components/ui';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { SyncRunnerHost } from '@/components/SyncStatus';
+import { FloatingCoachButton } from '@/components/FloatingCoachButton';
 import { darkPalette, lightPalette } from '@/theme';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -100,6 +101,7 @@ function Gate() {
         </Stack.Protected>
       </Stack>
       <SyncRunnerHost />
+      {!!user && onboarded && <FloatingCoachButton />}
       <ToastHost toasts={toasts} />
     </>,
   );
