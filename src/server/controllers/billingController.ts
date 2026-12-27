@@ -14,7 +14,6 @@ import { HttpError, originOf, route, text } from '../utils/http.ts';
 type RawRequest = Request & { rawBody?: Buffer };
 
 import { notify } from '../services/notifications.ts';
-import { trackForUser } from '../services/telemetry.ts';
 
 export const getSubscription = route(async (req: AuthedRequest, res) => {
   const user = req.authUser!;
@@ -90,7 +89,6 @@ export const cancelSubscription = route(async (req: AuthedRequest, res) => {
       : { $set: { planTier: 'free', subscriptionStatus: 'cancelled' }, $unset: { proUntil: 1 } },
     { returnDocument: 'after' },
   );
-  void trackForUser(user.id, 'subscription_cancelled', { interval: user.billingInterval }, user.analyticsConsent === true);
   await notify(user.id, {
     category: 'billing',
     title: 'Subscription cancelled',

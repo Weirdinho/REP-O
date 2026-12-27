@@ -1,4 +1,3 @@
-import { ConsentBanner } from './components/ConsentBanner';
 import React from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { AppShell } from './components/AppShell';
@@ -152,7 +151,6 @@ export default function App() {
       </React.Suspense>
       <ToastStack />
       <OfflineIndicator />
-      <ConsentBanner />
     </AppProvider>
   );
 }

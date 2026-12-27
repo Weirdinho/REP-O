@@ -6,7 +6,6 @@ import { advancedInsights, basicInsights } from '../../utils/insights.ts';
 import { lastSessionAt, listExercises, listRecentSessions, listUserConversations, listUserMeasurements, listUserPersonalRecords } from '../repository.ts';
 import { HttpError, route, text } from '../utils/http.ts';
 import { buildCoachNutritionContext } from './nutritionController.ts';
-import { reportIssue } from '../monitoring.ts';
 
 const LOCKED_NUTRITION_REPLY =
   'This answer used your logged nutrition data, which is available with REPWISE Pro.';
@@ -89,7 +88,7 @@ export const generateWorkoutPlan = route(async (req: AuthedRequest, res) => {
       catalog: await listExercises(),
     });
   } catch (err) {
-    reportIssue('ai', err);
+    console.error(err);
     throw new HttpError(502, 'The AI planner could not create a routine just now. Please try again.');
   }
   if (generated.exercises.length === 0) {
@@ -151,7 +150,7 @@ export const askCoach = route(async (req: AuthedRequest, res) => {
       training: await trainingDigest(user, sessions, isPro, lastAt),
     });
   } catch (err) {
-    reportIssue('ai', err);
+    console.error(err);
     throw new HttpError(502, 'REPWISE AI could not respond just now. Please try again.');
   }
 

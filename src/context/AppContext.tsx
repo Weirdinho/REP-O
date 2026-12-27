@@ -1,5 +1,3 @@
-import { track as trackEvent, configureTelemetry, identifyUser, onConsentChanged, trackSessionStart } from '../utils/telemetry/web';
-import type { TelemetryConfig } from '../utils/telemetry/web';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { apiRequest, setMemoryUserToken } from '../utils/api';
 import type {
@@ -193,12 +191,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           pricing: PricingConfig;
           integrations: PlatformSettings['integrations'];
           featuredPlan: WorkoutPlan | null;
-          telemetry?: TelemetryConfig;
         }>('/api/public/config'),
         apiRequest<{ exercises: Exercise[] }>('/api/exercises'),
         apiRequest<{ videos: ContentVideo[]; favoriteIds: string[] }>('/api/content'),
       ]);
-      configureTelemetry(cfg.telemetry);
       setPricing(cfg.pricing);
       setIntegrations(cfg.integrations);
       setExercises(exRes.exercises);
@@ -209,23 +205,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       notify('Could not reach REPWISE. Check your connection and refresh.', 'error');
     }
   }, [notify]);
-
-  useEffect(() => {
-    if (!user) return;
-    if (consumerTab === 'progress') trackEvent('progress_viewed', { section: 'dashboard' });
-    if (consumerTab === 'pricing') trackEvent('subscription_page_viewed', { plan_tier: user.planTier });
-  }, [consumerTab, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Telemetry follows the signed-in person (opaque id only) and their consent choice.
-  useEffect(() => {
-    identifyUser(user?.id ?? null, user?.analyticsConsent);
-    if (user) trackSessionStart(user.planTier);
-  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    onConsentChanged((granted) => {
-      apiRequest('/api/account/consent', { method: 'POST', body: JSON.stringify({ analytics: granted }) }).catch(() => undefined);
-    });
-  }, []);
 
   const refreshUserData = useCallback(async () => {
     try {
@@ -405,7 +384,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const startWorkoutPlan = useCallback((plan: WorkoutPlan) => {
     workoutInProgress.current = true;
-    trackEvent('workout_started', { kind: plan.kind === 'circuit' ? 'circuit' : 'strength', exercise_count: plan.exercises?.length });
     setActiveWorkoutPlan(plan);
     setTab('workouts');
     setView('consumer');

@@ -6,8 +6,7 @@ import express, { type Request, type Response } from 'express';
 import mongoose from 'mongoose';
 import { resumePendingDeletions } from './src/server/services/account.ts';
 import { initAuthSecret, verifyMutationOrigin } from './src/server/auth.ts';
-import { initMonitoring } from './src/server/monitoring.ts';
-import { config, isProduction, telemetryConfig } from './src/server/config.ts';
+import { config, isProduction } from './src/server/config.ts';
 import { connectDatabase } from './src/server/db.ts';
 import { errorHandler } from './src/server/middleware/errorHandler.ts';
 import { HttpError, route } from './src/server/utils/http.ts';
@@ -31,7 +30,6 @@ import { ExerciseModel } from './src/server/models/index.ts';
 import { seedDatabase } from './src/server/seed.ts';
 import { getPlatformIntegrations } from './src/server/services/integrations.ts';
 
-initMonitoring();
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
@@ -81,15 +79,6 @@ app.get(
       featuredPlan: templates[0] ?? null,
       /** Real catalogue sizes, shown on the marketing site. */
       stats: { exercises: exerciseCount, foods: SEED_FOODS.length },
-      /** Public client identifiers only (never secrets). Empty strings mean the feature is off. */
-      telemetry: {
-        posthogKey: telemetryConfig.posthogKey,
-        posthogHost: telemetryConfig.posthogHost,
-        sentryDsn: telemetryConfig.sentryWebDsn,
-        sentryMobileDsn: telemetryConfig.sentryMobileDsn,
-        environment: telemetryConfig.environment,
-        release: telemetryConfig.release,
-      },
     });
   })
 );
