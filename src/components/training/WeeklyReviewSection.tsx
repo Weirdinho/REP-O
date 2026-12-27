@@ -4,6 +4,7 @@ import { apiRequest } from '../../utils/api';
 import type { WeeklyReview } from '../../utils/weeklyReview';
 import { BTN_GHOST, CARD, MUTED } from '../nutrition/ui';
 import { LockedProPanel } from './ProPanels';
+import { ProgrammeCard } from './ProgrammeCard';
 
 interface ReviewResponse {
   plan: 'free' | 'pro';
@@ -53,6 +54,8 @@ export const WeeklyReviewSection: React.FC<{ refreshKey?: number }> = ({ refresh
           </div>
         )}
       </div>
+
+      <ProgrammeCard />
 
       {loading && !data ? <div className={`${CARD} h-40 animate-pulse`} role="status" aria-label="Loading weekly review" /> : null}
       {error && !data ? (

@@ -1,5 +1,6 @@
 import { PushPrompt } from '@/components/PushPrompt';
 import { FeedbackCard } from '@/components/workout/FeedbackCard';
+import { ShareWorkout } from '@/components/workout/ShareWorkout';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler, Pressable, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
@@ -625,6 +626,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
           ) : null}
           {summary.notes ? <Text v="small" tone="muted"><Text v="small" style={{ fontFamily: fonts.bodyBold }}>Notes: </Text>{summary.notes}</Text> : null}
           {summary.id.startsWith('local-') ? null : <FeedbackCard sessionId={summary.id} />}
+          {summary.id.startsWith('local-') ? null : <ShareWorkout sessionId={summary.id} />}
           <PushPrompt />
           <Button title="View Progress Analytics" onPress={() => { setActivePlan(null); router.replace('/progress'); }} />
           <Button title="Done" variant="secondary" onPress={exit} />

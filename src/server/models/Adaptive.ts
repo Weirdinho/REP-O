@@ -73,3 +73,47 @@ const workoutFeedbackSchema = new mongoose.Schema(
 workoutFeedbackSchema.index({ userId: 1, sessionId: 1 }, { unique: true });
 workoutFeedbackSchema.index({ userId: 1, sessionAt: -1 });
 export const WorkoutFeedbackModel = mongoose.model('WorkoutFeedback', workoutFeedbackSchema);
+
+/**
+ * A multi-week programme built from one of the person's plans. The plan's exercises are copied in, so editing the plan later
+ * does not silently change a programme in progress. At most one is active per person.
+ */
+const programmeSchema = new mongoose.Schema(
+  {
+    _id: idField('prg'),
+    userId: { type: String, required: true },
+    planId: { type: String, required: true },
+    title: { type: String, required: true, maxlength: 120 },
+    weeks: { type: Number, required: true, min: 3, max: 12 },
+    /** Local calendar date (YYYY-MM-DD) the first week starts. */
+    startDate: { type: String, required: true },
+    status: { type: String, enum: ['active', 'ended'], default: 'active' },
+    baseExercises: {
+      type: [subSchema({ exerciseId: { type: String, required: true }, exerciseName: { type: String, required: true }, sets: { type: Number, min: 1, max: 20, required: true }, reps: { type: String, maxlength: 30, required: true } })],
+      default: [],
+    },
+    expiresAt: expiresAtField,
+  },
+  { timestamps: true, versionKey: false },
+);
+programmeSchema.index({ userId: 1, status: 1 });
+programmeSchema.index({ userId: 1 }, { unique: true, partialFilterExpression: { status: 'active' } });
+export const ProgrammeModel = mongoose.model('Programme', programmeSchema);
+
+/**
+ * An opt-in public link to one finished workout. Only a hash of the token is stored, so a database leak does not reveal live
+ * links. Links expire after 30 days (TTL) and can be revoked at any time. One active link per workout.
+ */
+const shareLinkSchema = new mongoose.Schema(
+  {
+    _id: idField('shr'),
+    userId: { type: String, required: true },
+    sessionId: { type: String, required: true },
+    tokenHash: { type: String, required: true, unique: true },
+    showName: { type: Boolean, default: false },
+    expiresAt: { type: Date, required: true, expires: 0 },
+  },
+  { timestamps: true, versionKey: false },
+);
+shareLinkSchema.index({ userId: 1, sessionId: 1 }, { unique: true });
+export const ShareLinkModel = mongoose.model('ShareLink', shareLinkSchema);

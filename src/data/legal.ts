@@ -43,6 +43,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Nutrition: food and water logs, calorie and macro goals, saved meals, food preferences, allergies and diets you select, and products you scan by barcode.',
         'Cardio: activity type, time, distance, calories and notes. If you use GPS tracking, your phone uses location during the session to measure distance; REPWISE stores the resulting distance and time, not a map of your route.',
         'AI Coach conversations: the messages you send and the replies.',
+        'Workout share links you choose to create: a random link to one workout, stored as a hash, which expires after 30 days and can be turned off at any time. The page shows the exercises, sets and weights, and your first name only if you choose that.',
         'Workout feedback you choose to give after a session: effort rating, areas of discomfort you select, and an optional private note. The note is never sent to the AI.',
         'Community, if you opt in: the display name and handle you choose, friends you add, challenges you join and your progress in them.',
         'Notifications, your preferences for them (including quiet hours and whether you want the weekly summary email), and, if you allow push notifications, a push token that identifies your phone to Apple or Google plus a short history of which pushes were sent or held back.',

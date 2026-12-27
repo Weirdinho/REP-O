@@ -10,6 +10,7 @@ import {
   respondToRecommendation,
   saveCheckIn,
 } from '../controllers/adaptiveController.ts';
+import { createProgramme, endProgramme, getProgramme } from '../controllers/programmeController.ts';
 import { isGeminiConfigured } from '../gemini.ts';
 import { requirePro, requireUser } from '../middleware/auth.ts';
 import { aiLimit, aiNetworkLimit } from './ai.ts';
@@ -28,6 +29,10 @@ adaptiveRouter.get('/training/recommendations/history', requireUser, getRecommen
 adaptiveRouter.post('/training/recommendations/:id/respond', requireUser, respondToRecommendation);
 
 adaptiveRouter.get('/training/weekly-review', requireUser, explainLimit, getWeeklyReview);
+
+adaptiveRouter.get('/training/programme', requireUser, getProgramme);
+adaptiveRouter.post('/training/programme', requireUser, requirePro('Multi-week programmes'), createProgramme);
+adaptiveRouter.delete('/training/programme', requireUser, endProgramme);
 
 adaptiveRouter.post('/recovery/checkin', requireUser, saveCheckIn);
 adaptiveRouter.get('/recovery/readiness', requireUser, getReadiness);

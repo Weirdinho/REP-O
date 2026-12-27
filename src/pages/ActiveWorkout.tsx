@@ -27,6 +27,7 @@ import { PlateCalculatorModal } from '../components/workout/PlateCalculatorModal
 import { SuggestedTarget } from '../components/workout/SuggestedTarget';
 import { apiRequest } from '../utils/api';
 import { FeedbackCard } from '../components/workout/FeedbackCard';
+import { ShareWorkout } from '../components/workout/ShareWorkout';
 import type { ApiError } from '../utils/api';
 import type { PreviousPerformance as ApiPreviousPerformance } from '../utils/progressionEngine';
 import { newClientId, syncRunner } from '../utils/syncQueue';
@@ -743,6 +744,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
           )}
 
           {!completedSummary.id.startsWith('local-') && <FeedbackCard sessionId={completedSummary.id} />}
+          {!completedSummary.id.startsWith('local-') && <ShareWorkout sessionId={completedSummary.id} />}
 
           {completedSummary.notes && (
             <div className="text-sm text-[#5A635C] dark:text-[#929B94]">

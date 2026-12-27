@@ -38,6 +38,8 @@ import {
   UserBadgeModel,
   UserModel,
   WaterLogModel,
+  ProgrammeModel,
+  ShareLinkModel,
   WorkoutFeedbackModel,
   WorkoutPlanModel,
   WorkoutSessionModel,
@@ -58,6 +60,8 @@ interface OwnedCollection {
 export const USER_DATA: readonly OwnedCollection[] = [
   { key: 'workoutSessions', model: WorkoutSessionModel, ownerField: 'userId', exported: true },
   { key: 'workoutFeedback', model: WorkoutFeedbackModel, ownerField: 'userId', exported: true },
+  { key: 'programmes', model: ProgrammeModel, ownerField: 'userId', exported: true },
+  { key: 'shareLinks', model: ShareLinkModel, ownerField: 'userId', exported: false },
   { key: 'workoutPlans', model: WorkoutPlanModel, ownerField: 'userId', exported: true },
   { key: 'bodyMeasurements', model: BodyMeasurementModel, ownerField: 'userId', exported: true },
   { key: 'foodEntries', model: FoodEntryModel, ownerField: 'userId', exported: true },

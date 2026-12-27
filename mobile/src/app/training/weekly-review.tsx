@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { router } from 'expo-router';
 import { Badge, Button, Card, Divider, ErrorBanner, Header, Loading, Row, Screen, Text } from '@/components/ui';
 import { ProLockedPanel } from '@/components/training/ui';
+import { ProgrammeCard } from '@/components/training/ProgrammeCard';
 import { api, errorMessage } from '@/lib/api';
 import type { WeeklyReview } from '@shared/utils/weeklyReview';
 
@@ -57,6 +58,7 @@ export default function WeeklyReviewScreen() {
   return (
     <Screen onRefresh={() => load(week)}>
       <Header title="Weekly review" subtitle={r ? `${r.weekStart} to ${r.weekEnd}${r.complete ? '' : ' (in progress)'}` : 'Built from your own logs'} onBack={() => router.back()} />
+      <ProgrammeCard />
       {loading && !data ? <Loading label="Loading weekly review…" /> : null}
       {error ? <ErrorBanner message={error} onRetry={() => load(week)} /> : null}
       {data && r ? (

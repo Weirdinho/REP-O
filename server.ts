@@ -4,6 +4,7 @@ import path from 'node:path';
 import compression from 'compression';
 import express, { type Request, type Response } from 'express';
 import mongoose from 'mongoose';
+import { viewShared } from './src/server/controllers/shareController.ts';
 import { unsubscribePage, unsubscribeDo } from './src/server/controllers/notificationController.ts';
 import { rateLimit } from './src/server/middleware/rateLimit.ts';
 import { startScheduler } from './src/server/services/scheduler.ts';
@@ -98,6 +99,8 @@ app.use('/api/meals', mealsRouter);
 app.use('/api/cardio', cardioRouter);
 // Public: opened from the weekly email. The token in the link identifies the person, so no sign-in is needed.
 app.get('/api/notifications/unsubscribe', unsubscribePage);
+// Public: a workout the owner chose to share. Unguessable token, expires, can be revoked; rate limited.
+app.get('/api/share/workout/:token', rateLimit(60, 60_000), viewShared);
 app.post('/api/notifications/unsubscribe', express.urlencoded({ extended: false, limit: '2kb' }), rateLimit(20, 60 * 60_000), route(unsubscribeDo));
 app.use('/api/notifications', notificationsRouter);
 app.use('/api/challenges', challengesRouter);

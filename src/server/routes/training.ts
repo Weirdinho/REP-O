@@ -4,6 +4,7 @@ import { createPlan, deletePlan, getPlans, updatePlan } from '../controllers/pla
 import { updateProfile } from '../controllers/profileController.ts';
 import { getExerciseProgress, getInsights, getProgress, saveMeasurement } from '../controllers/progressController.ts';
 import { getPreviousPerformance, getWorkoutFeedback, getWorkouts, logWorkout, saveWorkoutFeedback } from '../controllers/workoutController.ts';
+import { createShare, getShare, revokeShare } from '../controllers/shareController.ts';
 import { requirePro, requireUser } from '../middleware/auth.ts';
 
 export const trainingRouter = Router();
@@ -23,6 +24,9 @@ trainingRouter.post('/workouts', requireUser, logWorkout);
 trainingRouter.get('/workouts/previous', requireUser, getPreviousPerformance);
 trainingRouter.put('/workouts/:id/feedback', requireUser, saveWorkoutFeedback);
 trainingRouter.get('/workouts/:id/feedback', requireUser, getWorkoutFeedback);
+trainingRouter.post('/workouts/:id/share', requireUser, createShare);
+trainingRouter.get('/workouts/:id/share', requireUser, getShare);
+trainingRouter.delete('/workouts/:id/share', requireUser, revokeShare);
 
 // ---------- PROGRESS & BODY MEASUREMENTS ----------
 trainingRouter.get('/progress', requireUser, getProgress);
