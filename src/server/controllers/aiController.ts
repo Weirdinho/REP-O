@@ -2,7 +2,8 @@ import crypto from 'node:crypto';
 import type { AuthedRequest } from '../auth.ts';
 import { generateAICoachReply, generateAIWorkoutPlan, isGeminiConfigured } from '../gemini.ts';
 import { ConversationModel, UserModel, toPlain } from '../models/index.ts';
-import { listExercises, listUserConversations, listUserSessions, personalRecordsFrom } from '../repository.ts';
+import { advancedInsights, basicInsights } from '../../utils/insights.ts';
+import { listExercises, listUserConversations, listUserMeasurements, listUserSessions, personalRecordsFrom } from '../repository.ts';
 import { HttpError, route, text } from '../utils/http.ts';
 import { buildCoachNutritionContext } from './nutritionController.ts';
 
@@ -26,6 +27,38 @@ function libraryDigest(exercises: Array<{ name: string; muscleGroup: string }>):
   const groups = new Map<string, string[]>();
   for (const e of exercises) groups.set(e.muscleGroup, [...(groups.get(e.muscleGroup) ?? []), e.name]);
   return Array.from(groups, ([g, names]) => `${g}: ${names.join('; ')}`).join('\n');
+}
+
+/** Plain-text digest of the member's real training history for the coach (advanced parts only for Pro). */
+async function trainingDigest(user: any, sessions: any[], isPro: boolean): Promise<string> {
+  const b = basicInsights(sessions, await listUserMeasurements(user.id), user.profile);
+  const w = b.summary.week;
+  const pw = b.summary.previousWeek;
+  const lines = [
+    `This week: ${w.workouts}/${b.consistency.targetPerWeek} workouts, ${w.sets} sets, ${w.volumeKg} kg volume (last week: ${pw.workouts} workouts, ${pw.volumeKg} kg).`,
+    `Average ${b.consistency.avgPerWeek} workouts/week over the last 11 full weeks; ${b.consistency.weekStreak}-week streak of hitting the weekly target; ${
+      b.consistency.daysSinceLastWorkout === null ? 'no workouts logged yet' : `${b.consistency.daysSinceLastWorkout} day(s) since the last workout`
+    }.`,
+  ];
+  if (b.bodyweight) {
+    const bw = b.bodyweight;
+    lines.push(
+      `Body weight: ${bw.startKg} kg at start, ${bw.currentKg} kg now (${bw.changeKg >= 0 ? '+' : ''}${bw.changeKg} kg)${
+        bw.targetKg ? `; target ${bw.targetKg} kg${bw.progressPct !== undefined ? ` (${bw.progressPct}% of the way)` : ''}` : ''
+      }.`,
+    );
+  }
+  if (isPro) {
+    const a = advancedInsights(sessions, user.profile);
+    if (a.muscleDistribution.length) {
+      lines.push(`Last 30 days set share by muscle group: ${a.muscleDistribution.map((m) => `${m.group} ${m.pct}%`).join(', ')}.`);
+    }
+    if (a.report.topLifts.length) {
+      lines.push(`Top lifts (30 days): ${a.report.topLifts.map((l) => `${l.name} ${l.weightKg} kg x ${l.reps}`).join('; ')}.`);
+    }
+    lines.push(...a.report.notes);
+  }
+  return lines.join('\n');
 }
 
 const notAvailable = (feature: string) =>
@@ -112,6 +145,7 @@ export const askCoach = route(async (req: AuthedRequest, res) => {
       nutrition,
       isPro,
       library: libraryDigest(await listExercises()),
+      training: await trainingDigest(user, sessions, isPro),
     });
   } catch (err) {
     console.error(err);

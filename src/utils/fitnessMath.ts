@@ -105,7 +105,7 @@ export function calculateSessionMetrics(exercises: LoggedExercise[]): {
 
   for (const ex of exercises) {
     for (const s of ex.sets) {
-      if (!s.completed) continue;
+      if (!s.completed || s.type === 'warmup') continue;
       totalSets += 1;
       totalReps += Math.max(0, s.reps);
       if (s.weightKg > 0 && s.reps > 0) {
@@ -137,7 +137,7 @@ export function detectNewPersonalRecords(
     let sessionBest1RM = 0;
     let bestSet: { weightKg: number; reps: number } | null = null;
     for (const s of ex.sets) {
-      if (!s.completed || s.weightKg <= 0 || s.reps <= 0) continue;
+      if (!s.completed || s.type === 'warmup' || s.weightKg <= 0 || s.reps <= 0) continue;
       const e1rm = estimateOneRepMax(s.weightKg, s.reps);
       if (e1rm > sessionBest1RM) {
         sessionBest1RM = e1rm;

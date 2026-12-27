@@ -1,363 +1,142 @@
-import React, { useState } from 'react';
-import { ArrowRight, Check, Dumbbell, Shield, Sparkles } from 'lucide-react';
+import React from 'react';
+import { ArrowRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { BrandLogo } from '../components/BrandLogo';
 import { StickFigurePlayer } from '../components/StickFigurePlayer';
-import { MEDIA_ASSETS } from '../data/mediaAssets';
-import { calculateSubscriptionDisplay } from '../utils/fitnessMath';
+import { MarketingHeader } from '../components/marketing/MarketingHeader';
+import { DemoSection, prefersReducedMotion } from '../components/marketing/DemoSection';
+import { FeaturesSection } from '../components/marketing/FeaturesSection';
+import { AnalyticsIllustration } from '../components/marketing/AnalyticsIllustration';
+import { CoachSection } from '../components/marketing/CoachSection';
+import { PricingSection } from '../components/marketing/PricingSection';
+import { FaqSection } from '../components/marketing/FaqSection';
+import { MarketingFooter } from '../components/marketing/MarketingFooter';
+import { fmtCount, usePublicStats } from '../components/marketing/usePublicStats';
+
+const focus =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C8A12] dark:focus-visible:outline-[#B7F36B]';
 
 export const WelcomePage: React.FC = () => {
-  const { setView, openAuth, user, setConsumerTab, exercises, featuredPlan, pricing,  theme, toggleTheme } =
-    useApp();
-  const muscleGroupCount = new Set(exercises.map((e) => e.muscleGroup)).size;
+  const { setView, openAuth, user, setConsumerTab, exercises, featuredPlan, pricing, theme, toggleTheme } = useApp();
+  const { stats } = usePublicStats();
+
   /** Signed-in visitors go back into the app instead of the sign-in screen. */
   const enter = (startTrial = false, mode: 'login' | 'signup' = 'signup') => {
     if (!user) return openAuth(mode, startTrial);
     setConsumerTab(startTrial ? 'pricing' : 'home');
     setView(user.profile.onboardingCompleted ? 'consumer' : 'onboarding');
   };
-  const [selectedDemoId, setSelectedDemoId] = useState('barbell-back-squat');
-  const [billingInterval, setBillingInterval] = useState<'monthly' | 'yearly'>('yearly');
-  const [currency, setCurrency] = useState<'USD' | 'NGN'>('USD');
 
-  const showcaseExercise =
-    exercises.find((e) => e.id === selectedDemoId) || exercises[0];
-  const priceDisplay = calculateSubscriptionDisplay(pricing, currency, billingInterval);
+  const heroExercise = exercises.find((e) => e.id === 'barbell-back-squat') ?? exercises[0];
 
   return (
-    <div className="min-h-screen bg-[#F6F7F4] text-[#111412] dark:bg-[#0B0D0C] dark:text-[#F4F6F2]">
-      {/* Strict 3-Zone Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-black/8 dark:border-white/8 bg-[#F6F7F4]/90 dark:bg-[#0B0D0C]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-5 py-4">
-          <a href="#top" className="whitespace-nowrap shrink-0">
-            <BrandLogo />
-          </a>
+    <div id="top" className="min-h-screen bg-[#F6F7F4] text-[#111412] dark:bg-[#0B0D0C] dark:text-[#F4F6F2]">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-[#B7F36B] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#0B0D0C]"
+      >
+        Skip to content
+      </a>
+      <MarketingHeader
+        onStart={() => enter()}
+        onLogin={() => enter(false, 'login')}
+        signedIn={!!user}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#5A635C] dark:text-[#929B94]">
-            <a href="#features" className="hover:text-[#111412] dark:hover:text-[#F4F6F2] transition whitespace-nowrap shrink-0">
-              Platform
-            </a>
-            <a href="#movement-lab" className="hover:text-[#111412] dark:hover:text-[#F4F6F2] transition whitespace-nowrap shrink-0">
-              Movement Lab
-            </a>
-            <a href="#pricing" className="hover:text-[#111412] dark:hover:text-[#F4F6F2] transition whitespace-nowrap shrink-0">
-              Pricing
-            </a>
-            <button
-              type="button"
-              onClick={() => setView('admin')}
-              className="hover:text-[#111412] dark:hover:text-[#F4F6F2] transition whitespace-nowrap shrink-0"
-            >
-              Studio Admin
-            </button>
-          </nav>
-
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => enter(false, 'login')}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#B7F36B] px-4 py-2 text-xs font-semibold text-[#0B0D0C] transition hover:brightness-95 whitespace-nowrap shrink-0"
-            >
-              <span>Start Training</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Hero Section */}
-      <section id="top" className="mx-auto max-w-6xl px-5 pt-10 pb-16 lg:pt-16 lg:pb-20">
-        <div className="grid gap-10 lg:grid-cols-12 lg:items-stretch">
-          <div className="flex flex-col justify-between lg:col-span-6 space-y-6">
-            <div className="space-y-5">
-              <p className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-                Visual Exercise Education · Adaptive Programming · Personal Tracking
-              </p>
-              <h1 className="font-display text-[clamp(2.35rem,4.4vw,3.9rem)] font-bold leading-[1.06] text-balance">
-                Understand every rep before you lift.
-              </h1>
-              <p className="max-w-xl text-base leading-relaxed text-[#5A635C] dark:text-[#929B94]">
-                REPWISE pairs minimalist stick-figure biomechanics with personalized workout planning, live session logging, and AI coaching—built for gym floors and living rooms alike.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => enter()}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#B7F36B] px-6 py-3 text-sm font-semibold text-[#0B0D0C] transition hover:brightness-95"
-              >
-                <span>Create Free Account</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-3 gap-4 border-t border-black/8 dark:border-white/8 pt-6">
-              <div>
-                <div className="font-mono-tabular text-2xl font-bold">{muscleGroupCount || 12}</div>
-                <div className="text-xs text-[#5A635C] dark:text-[#929B94]">Muscle Groups</div>
-              </div>
-              <div>
-                <div className="font-mono-tabular text-2xl font-bold">{exercises.length || 22}</div>
-                <div className="text-xs text-[#5A635C] dark:text-[#929B94]">Animated Drills</div>
-              </div>
-              <div>
-                <div className="font-mono-tabular text-2xl font-bold">9:16</div>
-                <div className="text-xs text-[#5A635C] dark:text-[#929B94]">AI Video Studio</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="lg:col-span-6 relative overflow-hidden rounded-2xl border border-black/10 dark:border-white/10 bg-[#151917] min-h-[340px]">
-            <img
-              src={MEDIA_ASSETS.heroStudio}
-              alt="Minimalist strength training studio with barbell rack"
-              referrerPolicy="no-referrer"
-              className="h-full w-full object-cover opacity-90"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0B0D0C] via-[#0B0D0C]/30 to-transparent" />
-            <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4 text-[#F4F6F2]">
-              <div>
-                <p className="text-xs text-[#B7F36B] font-medium">
-                  Featured Blueprint{featuredPlan ? ` · ${featuredPlan.title}` : ''}
-                </p>
-                <p className="font-display text-lg font-bold">
-                  {featuredPlan
-                    ? `${featuredPlan.durationMin} min · ${featuredPlan.exercises.length} Compound & Accessory Lifts`
-                    : 'Structured strength & hypertrophy sessions'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => enter()}
-                className="rounded-xl bg-[#B7F36B] px-4 py-2 text-xs font-semibold text-[#0B0D0C] shrink-0"
-              >
-                Open App
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Interactive Stick-Figure Movement Showcase */}
-      <section id="movement-lab" className="border-t border-black/8 dark:border-white/8 py-16">
-        <div className="mx-auto max-w-6xl px-5">
+      <main id="main">
+        {/* Hero */}
+        <section aria-labelledby="hero-title" className="mx-auto max-w-6xl px-5 pb-16 pt-10 lg:pb-20 lg:pt-16">
           <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
-            <div className="lg:col-span-6 space-y-5">
-              <p className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-                01. Visual Form Education
+            <div className="space-y-7 lg:col-span-7">
+              <h1 id="hero-title" className="font-display text-[clamp(2.5rem,5.2vw,4.4rem)] font-bold leading-[1.04] text-balance">
+                See every rep. Log every set. Know it’s working.
+              </h1>
+              <p className="max-w-xl text-lg leading-relaxed text-[#5A635C] dark:text-[#929B94]">
+                REPWISE is a strength-training app with animated front and side exercise demos, fast workout logging, progress analytics and an AI
+                coach. Free to start, with Nigerian and West African foods built into Pro nutrition tracking.
               </p>
-              <h2 className="font-display text-3xl font-bold leading-tight text-balance">
-                Minimalist stick figures built for instant spatial clarity.
-              </h2>
-              <p className="text-sm leading-relaxed text-[#5A635C] dark:text-[#929B94]">
-                Instead of noisy gym clips where camera angles hide spinal alignment, REPWISE isolates joint positions, bar paths, and active muscle zones in real time. Scrub any phase or slow down to 0.5x speed.
-              </p>
-
-              <div className="flex flex-wrap gap-2">
-                {[
-                  { id: 'barbell-back-squat', label: 'Back Squat' },
-                  { id: 'barbell-bench-press', label: 'Bench Press' },
-                  { id: 'pull-up', label: 'Strict Pull-Up' },
-                  { id: 'romanian-deadlift', label: 'Romanian Deadlift' },
-                  { id: 'kettlebell-swing', label: 'Kettlebell Swing' },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setSelectedDemoId(opt.id)}
-                    className={`min-h-[40px] rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-                      selectedDemoId === opt.id
-                        ? 'bg-[#B7F36B] text-[#0B0D0C]'
-                        : 'border border-black/12 dark:border-white/12 text-[#5A635C] dark:text-[#929B94] hover:text-[#111412] dark:hover:text-[#F4F6F2]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => enter()}
+                  className={`inline-flex min-h-[52px] items-center gap-2 rounded-xl bg-[#B7F36B] px-7 text-base font-semibold text-[#0B0D0C] transition hover:brightness-95 ${focus}`}
+                >
+                  {user ? 'Open app' : 'Start free'}
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <a
+                  href="#demo"
+                  className={`inline-flex min-h-[52px] items-center rounded-xl border border-black/20 px-6 text-base font-semibold transition hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/5 ${focus}`}
+                >
+                  See the product
+                </a>
               </div>
-            </div>
-
-            <div className="lg:col-span-6">
-              {showcaseExercise && <StickFigurePlayer exercise={showcaseExercise} />}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Connected Ecosystem Capabilities */}
-      <section id="features" className="border-t border-black/8 dark:border-white/8 py-16">
-        <div className="mx-auto max-w-6xl px-5 space-y-8">
-          <div className="max-w-2xl space-y-2">
-            <p className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">02. One Connected Ecosystem</p>
-            <h2 className="font-display text-3xl font-bold">
-              From short-form discovery to logged personal records.
-            </h2>
-          </div>
-
-          <div className="grid gap-5 md:grid-cols-3">
-            <div className="md:col-span-2 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-6 flex flex-col justify-between gap-6">
-              <div className="grid gap-6 sm:grid-cols-2 items-center">
-                <div className="space-y-3">
-                  <Dumbbell className="h-5 w-5 text-[#B7F36B]" />
-                  <h3 className="font-display text-xl font-bold">Adaptive AI Planner & Active Workout</h3>
-                  <p className="text-sm text-[#5A635C] dark:text-[#929B94] leading-relaxed">
-                    Generate Push/Pull/Legs, Upper/Lower, or Home Bodyweight splits tuned to your equipment and schedule—then execute sets with rest timers and automatic 1RM PR detection.
-                  </p>
-                </div>
-                <img
-                  src={MEDIA_ASSETS.hypertrophyCover}
-                  alt="Matte black dumbbells on slate bench"
-                  referrerPolicy="no-referrer"
-                  className="h-44 w-full rounded-xl object-cover"
-                />
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-6 flex flex-col justify-between gap-4">
-              <div className="space-y-3">
-                <Sparkles className="h-5 w-5 text-[#B7F36B]" />
-                <h3 className="font-display text-xl font-bold">AI Content Studio</h3>
-                <p className="text-sm text-[#5A635C] dark:text-[#929B94] leading-relaxed">
-                  Internal 9:16 short-form video creator turning exercise topics into scripts, stick-figure scenes, timed captions, and Explore feed tutorials.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setView('admin')}
-                className="inline-flex items-center gap-2 text-xs font-semibold text-[#111412] dark:text-[#B7F36B] hover:underline"
-              >
-                <span>Open Studio Portal</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Pricing Section */}
-      <section id="pricing" className="border-t border-black/8 dark:border-white/8 py-16">
-        <div className="mx-auto max-w-6xl px-5 space-y-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="space-y-2">
-              <p className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">03. Transparent Plans</p>
-              <h2 className="font-display text-3xl font-bold">Start free, upgrade when you want deeper guidance.</h2>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-1">
-                {(['USD', 'NGN'] as const).map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setCurrency(c)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      currency === c
-                        ? 'bg-[#B7F36B] text-[#0B0D0C]'
-                        : 'text-[#5A635C] dark:text-[#929B94]'
-                    }`}
-                  >
-                    {c === 'USD' ? 'USD (Stripe)' : 'NGN (Paystack)'}
-                  </button>
-                ))}
-              </div>
-              <div className="inline-flex rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-1">
-                {(['monthly', 'yearly'] as const).map((intv) => (
-                  <button
-                    key={intv}
-                    type="button"
-                    onClick={() => setBillingInterval(intv)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      billingInterval === intv
-                        ? 'bg-[#111412] text-white dark:bg-white/15 dark:text-[#F4F6F2]'
-                        : 'text-[#5A635C] dark:text-[#929B94]'
-                    }`}
-                  >
-                    {intv === 'monthly' ? 'Monthly' : `Yearly (-${priceDisplay.savingsPct}%)`}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-7 flex flex-col justify-between gap-6">
-              <div className="space-y-4">
+              <dl className="grid max-w-md grid-cols-3 gap-4 border-t border-black/8 pt-6 dark:border-white/8">
                 <div>
-                  <h3 className="font-display text-xl font-bold">REPWISE Free</h3>
-                  <p className="text-sm text-[#5A635C] dark:text-[#929B94]">For athletes building a consistent baseline</p>
+                  <dt className="text-xs text-[#5A635C] dark:text-[#929B94]">Exercises</dt>
+                  <dd className="font-mono-tabular text-2xl font-bold">{stats ? `${fmtCount(stats.exercises)}` : '—'}</dd>
                 </div>
-                <div className="font-mono-tabular text-3xl font-bold">$0</div>
-                <ul className="space-y-2.5 text-sm text-[#5A635C] dark:text-[#929B94]">
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-[#B7F36B]" /> Core stick-figure exercise library</li>
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-[#B7F36B]" /> Up to 3 saved workout plans</li>
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-[#B7F36B]" /> Live workout logging & rest timer</li>
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-[#B7F36B]" /> Body weight & basic progress history</li>
-                </ul>
-              </div>
-              <button
-                type="button"
-                onClick={() => enter()}
-                className="w-full min-h-[44px] rounded-xl border border-black/15 dark:border-white/15 py-2.5 text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/5 transition"
-              >
-                Get Started Free
-              </button>
+                <div>
+                  <dt className="text-xs text-[#5A635C] dark:text-[#929B94]">Foods</dt>
+                  <dd className="font-mono-tabular text-2xl font-bold">{stats ? `${fmtCount(stats.foods)}` : '—'}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-[#5A635C] dark:text-[#929B94]">Muscle groups</dt>
+                  <dd className="font-mono-tabular text-2xl font-bold">{exercises.length ? new Set(exercises.map((e) => e.muscleGroup)).size : '—'}</dd>
+                </div>
+              </dl>
             </div>
 
-            <div className="rounded-2xl border border-[#B7F36B]/50 bg-[#151917] text-[#F4F6F2] p-7 flex flex-col justify-between gap-6">
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="font-display text-xl font-bold">REPWISE Pro</h3>
-                    <p className="text-sm text-[#929B94]">For dedicated lifters & guided progression</p>
-                  </div>
-                  {pricing.trialDays > 0 && (
-                    <span className="text-xs font-semibold text-[#B7F36B]">{pricing.trialDays}-day trial</span>
-                  )}
-                </div>
-                <div className="flex items-baseline gap-2">
-                  <span className="font-mono-tabular text-3xl font-bold">{priceDisplay.formatted}</span>
-                  <span className="text-xs text-[#929B94]">/ {billingInterval === 'yearly' ? 'year' : 'month'}</span>
-                </div>
-                <ul className="space-y-2.5 text-sm text-[#D6DCD7]">
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-[#B7F36B]" /> Unlimited AI & custom workout plans</li>
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-[#B7F36B]" /> Full exercise database & Pro movement breakdowns</li>
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-[#B7F36B]" /> REPWISE AI personal fitness coach</li>
-                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-[#B7F36B]" /> Advanced volume, 1RM & measurement analytics</li>
-                </ul>
+            <div className="lg:col-span-5">
+              <div className="mx-auto w-full max-w-[400px]">
+                {heroExercise ? (
+                  <StickFigurePlayer exercise={heroExercise} showControls={false} autoPlay={!prefersReducedMotion()} />
+                ) : (
+                  <div className="aspect-square w-full rounded-2xl border border-black/10 bg-[#101311] dark:border-white/10" aria-hidden="true" />
+                )}
+                {featuredPlan && (
+                  <p className="mt-3 text-sm text-[#5A635C] dark:text-[#929B94]">
+                    Starter plan in the app: <span className="font-semibold text-[#111412] dark:text-[#F4F6F2]">{featuredPlan.title}</span> ·{' '}
+                    {featuredPlan.exercises.length} exercises · {featuredPlan.durationMin} min
+                  </p>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => enter(true)}
-                className="w-full min-h-[44px] rounded-xl bg-[#B7F36B] py-2.5 text-sm font-semibold text-[#0B0D0C] hover:brightness-95 transition"
-              >
-                Start REPWISE Pro
-              </button>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Quiet Footer */}
-      <footer className="border-t border-black/8 dark:border-white/8 py-8">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 text-xs text-[#5A635C] dark:text-[#929B94]">
-          <div className="flex items-center gap-4">
-            <BrandLogo />
-            <span>© 2026 REPWISE Fitness Technologies</span>
-          </div>
-          <div className="flex items-center gap-5">
-            <button type="button" onClick={toggleTheme} className="hover:text-[#111412] dark:hover:text-[#F4F6F2]">
-              {theme === 'dark' ? 'Light Theme' : 'Dark Theme'}
-            </button>
+        <DemoSection exercises={exercises} stats={stats} onStart={() => enter()} />
+        <FeaturesSection stats={stats} />
+        <AnalyticsIllustration />
+        <CoachSection onStart={() => enter()} />
+        <PricingSection pricing={pricing} onStartFree={() => enter()} onStartPro={() => enter(true)} />
+        <FaqSection />
+
+        <section aria-labelledby="cta-title" className="border-t border-black/8 py-16 dark:border-white/8 lg:py-24">
+          <div className="mx-auto max-w-3xl space-y-6 px-5 text-center">
+            <h2 id="cta-title" className="font-display text-4xl font-bold leading-tight text-balance">
+              Your next session starts with a plan you can see.
+            </h2>
+            <p className="text-base text-[#5A635C] dark:text-[#929B94]">Create a free account and start logging today. Upgrade only if you want the deeper tools.</p>
             <button
               type="button"
-              onClick={() => setView('admin')}
-              className="inline-flex items-center gap-1.5 hover:text-[#111412] dark:hover:text-[#F4F6F2]"
+              onClick={() => enter()}
+              className={`inline-flex min-h-[52px] items-center gap-2 rounded-xl bg-[#B7F36B] px-8 text-base font-semibold text-[#0B0D0C] transition hover:brightness-95 ${focus}`}
             >
-              <Shield className="h-3.5 w-3.5" />
-              <span>Admin & Content Studio</span>
+              {user ? 'Open app' : 'Start free'}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-        </div>
-      </footer>
+        </section>
+      </main>
+
+      <MarketingFooter
+        onStart={() => enter()}
+        onLogin={() => enter(false, 'login')}
+        onAdmin={() => setView('admin')}
+        signedIn={!!user}
+      />
     </div>
   );
 };

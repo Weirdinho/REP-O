@@ -17,6 +17,8 @@ import { billingRouter } from './src/server/routes/billing.ts';
 import { contentRouter } from './src/server/routes/content.ts';
 import { nutritionRouter } from './src/server/routes/nutrition.ts';
 import { trainingRouter } from './src/server/routes/training.ts';
+import { SEED_FOODS } from './src/data/foods.ts';
+import { ExerciseModel } from './src/server/models/index.ts';
 import { seedDatabase } from './src/server/seed.ts';
 import { getPlatformIntegrations } from './src/server/services/integrations.ts';
 
@@ -55,16 +57,19 @@ app.get('/api/health', (_req: Request, res: Response) => {
 app.get(
   '/api/public/config',
   route(async (_req, res) => {
-    const [pricing, brandTagline, templates] = await Promise.all([
+    const [pricing, brandTagline, templates, exerciseCount] = await Promise.all([
       getPricingConfig(),
       getSetting<string>('brand_tagline'),
       listTemplatePlans(),
+      ExerciseModel.estimatedDocumentCount(),
     ]);
     res.json({
       pricing,
       integrations: getPlatformIntegrations(),
       brandTagline: brandTagline || DEFAULT_TAGLINE,
       featuredPlan: templates[0] ?? null,
+      /** Real catalogue sizes, shown on the marketing site. */
+      stats: { exercises: exerciseCount, foods: SEED_FOODS.length },
     });
   })
 );

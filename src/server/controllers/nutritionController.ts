@@ -18,6 +18,7 @@ import {
   FoodEntryModel,
   NutritionGoalModel,
   SavedMealModel,
+  WaterLogModel,
   newId,
   toPlain,
 } from '../models/index.ts';
@@ -28,7 +29,7 @@ import { today } from './helpers.ts';
 const SEED_BY_ID = new Map(SEED_FOODS.map((f) => [f.id, f]));
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-function validDate(value: unknown, allowFuture = false): string {
+export function validDate(value: unknown, allowFuture = false): string {
   const d = typeof value === 'string' && value ? value : today();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d))) throw new HttpError(400, 'Please choose a valid date.');
   // Clients send their local date, which can be a day ahead of the server's UTC date.
@@ -588,3 +589,34 @@ export async function buildCoachNutritionContext(user: { id: string }): Promise<
   if (summary.insights.length) lines.push(`- System insights: ${summary.insights.map((i) => `${i.title} — ${i.body}`).join(' | ')}`);
   return lines.join('\n');
 }
+
+
+// ---------- water intake ----------
+const waterGoalMl = (weightKg: number) => Math.round(Math.min(5000, Math.max(1500, weightKg * 35)) / 50) * 50;
+
+async function waterDay(user: { id: string; profile: { weightKg: number } }, date: string) {
+  const doc = await WaterLogModel.findOne({ userId: user.id, date }).lean();
+  return { date, ml: doc?.ml ?? 0, goalMl: waterGoalMl(user.profile.weightKg) };
+}
+
+export const getWater = route(async (req: AuthedRequest, res) => {
+  res.json(await waterDay(req.authUser!, validDate(req.query.date, true)));
+});
+
+/** Add (or subtract, with a negative `deltaMl`) water for a day, or set it exactly with `ml`. */
+export const updateWater = route(async (req: AuthedRequest, res) => {
+  const user = req.authUser!;
+  const body = req.body ?? {};
+  const date = validDate(body.date);
+  const current = (await WaterLogModel.findOne({ userId: user.id, date }).lean())?.ml ?? 0;
+  const next =
+    body.ml !== undefined
+      ? numberInRange(body.ml, 0, 10000, 'Water (ml)')
+      : Math.min(10000, Math.max(0, current + numberInRange(body.deltaMl, -5000, 5000, 'Water change (ml)')));
+  await WaterLogModel.updateOne(
+    { userId: user.id, date },
+    { $set: { ml: Math.round(next), updatedAt: new Date() } },
+    { upsert: true, setDefaultsOnInsert: true },
+  );
+  res.json(await waterDay(user, date));
+});

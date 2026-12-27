@@ -35,6 +35,9 @@ async function planFields(body: any, user: User): Promise<Partial<WorkoutPlan>> 
       const found = byId.get(text(item?.exerciseId, 120));
       if (!found) throw new HttpError(400, 'One of the exercises is no longer in the library.');
       return {
+        ...(Number.isInteger(item?.supersetGroup) && item.supersetGroup >= 1 && item.supersetGroup <= 20
+          ? { supersetGroup: item.supersetGroup }
+          : {}),
         exerciseId: String(found._id),
         exerciseName: found.name,
         targetMuscles: [found.muscleGroup, ...found.secondaryMuscles.slice(0, 1)],

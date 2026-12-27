@@ -9,6 +9,7 @@ import {
   Button, Card, ChipRow, Chip, ConfirmSheet, Divider, EmptyState, ErrorBanner, Field, Icon, Loading, Screen, Segmented, Sheet, Text, success, tap,
 } from '@/components/ui';
 import { CalorieRing, MacroBar, MACRO_COLORS } from '@/components/NutritionCharts';
+import { WaterCard } from '@/components/WaterCard';
 import { NutritionGate, useProLock } from '@/components/nutritionLocked';
 import { DateNav, PortionPreview, QuantityStepper, dayLabel, fmtNum, macroLine } from '@/components/nutritionUi';
 import { groupByMeal, shiftDate, sumMacros, todayLocal } from '@shared/utils/nutritionMath';
@@ -124,6 +125,8 @@ function NutritionScreen() {
               ) : null}
             </Card>
           )}
+
+          <WaterCard date={date} />
 
           {MEAL_TYPES.map((meal) => {
             const items = groups[meal];

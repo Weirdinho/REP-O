@@ -20,6 +20,10 @@ export const updateProfile = route(async (req: AuthedRequest, res) => {
   if (has('age')) profile.age = numberInRange(body.age, 13, 100, 'Age');
   if (has('heightCm')) profile.heightCm = numberInRange(body.heightCm, 90, 250, 'Height (cm)');
   if (has('weightKg')) profile.weightKg = numberInRange(body.weightKg, 25, 350, 'Weight (kg)');
+  if (has('targetWeightKg')) {
+    if (body.targetWeightKg === null || body.targetWeightKg === '') delete profile.targetWeightKg;
+    else profile.targetWeightKg = numberInRange(body.targetWeightKg, 25, 350, 'Target weight (kg)');
+  }
   if (has('daysPerWeek')) profile.daysPerWeek = numberInRange(body.daysPerWeek, 1, 7, 'Training days');
   if (has('sessionDurationMin')) {
     profile.sessionDurationMin = numberInRange(body.sessionDurationMin, 15, 150, 'Session duration');

@@ -3,18 +3,43 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>REPWISE — Intelligent Visual Fitness Platform</title>
+    <title>REPWISE — Strength training with animated exercise demos</title>
     <meta
       name="description"
-      content="Master every movement with minimalist animated stick-figure demonstrations, AI-personalized workout plans, progress tracking, and REPWISE AI coaching."
+      content="Free strength-training app: animated front and side exercise demos, fast workout logging with rest timer and PRs, progress analytics, an AI coach and Nigerian food tracking."
     />
-    <meta property="og:title" content="REPWISE — Intelligent Visual Fitness Platform" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <!-- Canonical URL is set at runtime from the serving origin (Vite would try to resolve a static href="/").
+         For crawlers that don't run JS, and for og:image/og:url (which scrapers need as absolute URLs),
+         set them to your production domain before deploying — see public/sitemap.xml. -->
+    <script>
+      (function () {
+        var l = document.createElement('link');
+        l.rel = 'canonical';
+        l.href = location.origin + '/';
+        document.head.appendChild(l);
+      })();
+    </script>
+    <meta property="og:site_name" content="REPWISE" />
+    <meta property="og:title" content="REPWISE — See every rep. Log every set. Know it’s working." />
     <meta
       property="og:description"
-      content="Master every movement with minimalist animated stick-figure demonstrations, AI-personalized workout plans, progress tracking, and REPWISE AI coaching."
+      content="Animated front and side exercise demos, workout logging, progress analytics and an AI coach. Free to start."
     />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="REPWISE logo and a stick figure holding a bar, with the line: See every rep. Log every set. Know it's working." />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="REPWISE — See every rep. Log every set. Know it’s working." />
+    <meta
+      name="twitter:description"
+      content="Animated front and side exercise demos, workout logging, progress analytics and an AI coach. Free to start."
+    />
+    <meta name="twitter:image" content="/og-image.png" />
+    <meta name="twitter:image:alt" content="REPWISE logo and a stick figure holding a bar." />
     <meta name="theme-color" content="#0B0D0C" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -29,9 +54,97 @@
       href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "REPWISE",
+  "applicationCategory": "HealthApplication",
+  "operatingSystem": "Web browser (installable web app)",
+  "description": "Strength-training app with animated front and side exercise demonstrations, workout logging, progress analytics and an AI coach.",
+  "offers": {
+    "@type": "Offer",
+    "name": "REPWISE Free",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "featureList": [
+    "Animated front and side exercise demonstrations",
+    "Workout logging with rest timer and personal records",
+    "Progress analytics",
+    "AI fitness coach",
+    "Nutrition tracking with Nigerian and West African foods (Pro)"
+  ]
+}
+    </script>
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Is REPWISE really free to start?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. The free plan includes unlimited workout logging with a rest timer, personal-record detection and history, the full exercise library, up to 3 saved workout plans, the AI coach with general advice, and basic analytics (weekly and monthly summaries, consistency, body-weight and goal tracking, measurements and a calendar). No card is needed to sign up."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What do I get with Pro?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Pro removes the 3-plan limit, adds advanced analytics (muscle distribution, per-exercise progression and a monthly report), adds calorie, macro and water tracking with the Nigerian and West African food database, and makes the AI coach nutrition-aware by letting it read your own food log."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is there a free trial, and how do I cancel?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "When a trial is available you will see it on the Pro plan, and it is offered once per account. You can cancel from your profile settings at any time. If you have paid for a period, you keep Pro until that period ends; a trial ends immediately when cancelled."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How does the AI coach work, and can I trust it?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The coach is an AI assistant that sees your profile and training history and answers in plain language. It gives general fitness guidance, not medical advice, and it can be wrong, so see a healthcare professional for pain or injury. On the free plan it never receives your nutrition logs; on Pro it can use them."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which currencies and payment methods are supported?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Pro is priced in US dollars and Nigerian naira. Card payments in USD go through Stripe and NGN payments go through Paystack. Prices on this page are loaded live from the app, so what you see is what you pay."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Where does REPWISE work?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "REPWISE runs in your browser on phone, tablet or desktop and can be installed to your home screen as a web app. Native mobile apps are in development and are not released yet."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What happens to my data?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Your workouts, measurements and food logs are saved to your account so you can see your history and analytics on any device. A dedicated privacy policy page is not published on this site yet, so avoid storing anything in the app you would not want kept in your account."
+      }
+    }
+  ]
+}
+    </script>
   </head>
   <body class="bg-[#F6F7F4] text-[#111412] dark:bg-[#0B0D0C] dark:text-[#F4F6F2] antialiased selection:bg-[#B7F36B] selection:text-[#0B0D0C]">
     <div id="root"></div>
+    <noscript>REPWISE needs JavaScript to run. Enable it to browse exercise demos and log workouts.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

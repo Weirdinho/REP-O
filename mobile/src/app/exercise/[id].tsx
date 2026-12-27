@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useApp } from '@/state/AppContext';
 import { useTheme } from '@/theme';
 import { Button, Card, EmptyState, Header, Icon, Row, Screen, Text } from '@/components/ui';
 import { StickFigure } from '@/components/StickFigure';
+import { findAlternatives } from '@shared/utils/alternatives';
+import { userEquipmentTags } from '@shared/utils/exerciseFilters';
 import type { Exercise } from '@shared/types/repwise';
 
 const Bullets: React.FC<{ items: string[]; check?: boolean }> = ({ items, check }) => {
@@ -26,6 +28,11 @@ export default function ExerciseDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { exercises, user, notify, setActivePlan } = useApp();
   const ex = exercises.find((e) => e.id === id);
+  const equip = user?.profile.availableEquipment;
+  const alternatives = useMemo(
+    () => (ex ? findAlternatives(ex, exercises, { owned: equip?.length ? userEquipmentTags(equip) : undefined, limit: 6 }) : []),
+    [ex, exercises, equip],
+  );
 
   if (!ex) {
     return (
@@ -131,6 +138,24 @@ export default function ExerciseDetail() {
           <Bullets items={ex.safetyTips} />
         </View>
       </Card>
+
+      <View style={{ gap: 10 }}>
+        <Text v="title">Alternatives</Text>
+        {alternatives.length === 0 ? (
+          <Card alt><Text v="small" tone="muted">No similar exercises found in the library.</Text></Card>
+        ) : (
+          <>
+            <Text v="small" tone="muted">Train the same muscles{equip?.length ? ', ranked by the equipment you own' : ''}.</Text>
+            {alternatives.map((a) => (
+              <Card key={a.exercise.id} onPress={() => router.push(`/exercise/${a.exercise.id}`)} style={{ gap: 2 }}>
+                <Text v="small" tone="muted">{a.exercise.muscleGroup} · {a.exercise.equipment}</Text>
+                <Text v="heading">{a.exercise.name}</Text>
+                <Text v="small" tone="accent">{a.reason}</Text>
+              </Card>
+            ))}
+          </>
+        )}
+      </View>
 
       {related.length > 0 && (
         <View style={{ gap: 10 }}>

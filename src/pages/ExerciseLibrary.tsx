@@ -1,4 +1,5 @@
-import { EQUIPMENT_FILTERS, equipmentTags, categoryOptions, primaryMuscleOptions, filterExercises } from '../utils/exerciseFilters';
+import { EQUIPMENT_FILTERS, equipmentTags, categoryOptions, primaryMuscleOptions, filterExercises, userEquipmentTags } from '../utils/exerciseFilters';
+import { findAlternatives } from '../utils/alternatives';
 import { MUSCLES } from '../utils/anatomy';
 import React, { useMemo, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Lock, Plus, Search, ShieldAlert } from 'lucide-react';
@@ -105,6 +106,10 @@ export const ExerciseLibrary: React.FC = () => {
   if (activeExercise) {
     const lockedPro = activeExercise.isPro && user?.planTier !== 'pro';
     const related = exercises.filter((e) => activeExercise.relatedIds.includes(e.id));
+    const alternatives = findAlternatives(activeExercise, exercises, {
+      owned: user?.profile.availableEquipment?.length ? userEquipmentTags(user.profile.availableEquipment) : undefined,
+      limit: 6,
+    });
 
     return (
       <div className="space-y-6">
@@ -239,6 +244,32 @@ export const ExerciseLibrary: React.FC = () => {
                 </div>
               </div>
             </div>
+
+            {alternatives.length > 0 && (
+              <div className="space-y-2.5">
+                <h2 className="font-display text-base font-bold">Alternatives</h2>
+                <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
+                  Swap-ins that train the same muscles
+                  {user?.profile.availableEquipment?.length ? ', ranked for the equipment you own' : ''}.
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {alternatives.map((alt) => (
+                    <button
+                      key={alt.exercise.id}
+                      type="button"
+                      onClick={() => openExerciseDetail(alt.exercise.id)}
+                      className="min-h-[44px] rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-4 text-left hover:border-[#B7F36B] transition"
+                    >
+                      <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
+                        {alt.exercise.muscleGroup} · {alt.exercise.equipment}
+                      </p>
+                      <p className="font-display text-sm font-bold mt-0.5">{alt.exercise.name}</p>
+                      <p className="mt-1 text-xs font-semibold text-[#3d6b0f] dark:text-[#B7F36B]">{alt.reason}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {related.length > 0 && (
               <div className="space-y-2.5">

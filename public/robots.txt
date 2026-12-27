@@ -1,0 +1,7 @@
+# Only the marketing page is public. The app itself is behind sign-in.
+User-agent: *
+Allow: /
+Disallow: /api/
+
+# Replace with your production domain before deploying:
+Sitemap: https://YOUR-DOMAIN.example/sitemap.xml

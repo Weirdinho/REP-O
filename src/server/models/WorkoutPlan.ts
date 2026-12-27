@@ -10,6 +10,7 @@ import {
 } from './shared.ts';
 
 const plannedExerciseSchema = subSchema({
+  supersetGroup: { type: Number, min: 1, max: 20 },
   exerciseId: { type: String, ref: 'Exercise', required: true },
   exerciseName: { type: String, required: true },
   targetMuscles: [String],

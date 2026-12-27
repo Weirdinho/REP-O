@@ -22,6 +22,7 @@ const profileSchema = subSchema({
   sessionDurationMin: { type: Number, min: 15, max: 150, default: 40 },
   targetMuscles: { type: [{ type: String, enum: MUSCLE_GROUPS }], default: ['Chest', 'Back', 'Quadriceps'] },
   limitations: { type: String, default: '', maxlength: 1000 },
+  targetWeightKg: { type: Number, min: 25, max: 350 },
   onboardingCompleted: { type: Boolean, default: false },
   avatarUrl: String,
 });

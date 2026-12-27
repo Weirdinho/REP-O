@@ -24,3 +24,19 @@ test('query matching is multi-word and alias aware', () => {
   assert.ok(matchesQuery(ex, 'chest isolation'));
   assert.ok(!matchesQuery(ex, 'barbell'));
 });
+
+import { findAlternatives } from './alternatives.ts';
+test('alternatives share a primary muscle and honour owned equipment', () => {
+  const mk = (id: string, equipment: string, category: string, primary: any[]): any => ({ id, name: id, muscleGroup: primary[0] === 'quads' ? 'Quadriceps' : 'Chest', secondaryMuscles: [], equipment, category, exerciseType: 'Compound', relatedIds: [], muscles: { primary, secondary: [] } });
+  const all = [mk('bb', 'Barbell', 'Press', ['chest']), mk('db', 'Dumbbell', 'Press', ['chest']), mk('cable', 'Cable', 'Fly', ['chest']), mk('squat', 'Barbell', 'Squat', ['quads'])];
+  const alts = findAlternatives(all[0], all, { owned: new Set(['Dumbbell', 'Bodyweight']) });
+  assert.deepEqual(alts.map((a) => a.exercise.id), ['db', 'cable']);
+  assert.equal(alts[0].reason, 'Same movement, different equipment');
+});
+
+test('alternatives do not suggest a different muscle group that only shares a secondary mover', () => {
+  const mk = (id: string, group: string, primary: any[]): any => ({ id, name: id, muscleGroup: group, secondaryMuscles: [], equipment: 'Dumbbell', category: 'Press', exerciseType: 'Compound', relatedIds: [], muscles: { primary, secondary: [] } });
+  const incline = mk('incline', 'Chest', ['chest', 'shoulders']);
+  const all = [incline, mk('flat', 'Chest', ['chest']), mk('cuban', 'Shoulders', ['shoulders']), mk('arnold', 'Shoulders', ['shoulders', 'triceps'])];
+  assert.deepEqual(findAlternatives(incline, all).map((a) => a.exercise.id), ['flat']);
+});

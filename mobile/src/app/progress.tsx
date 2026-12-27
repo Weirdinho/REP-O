@@ -6,6 +6,7 @@ import { api, errorMessage } from '@/lib/api';
 import { useTheme } from '@/theme';
 import { Button, Card, EmptyState, Field, Header, Icon, Row, Screen, Segmented, Sheet, Stat, Text, success } from '@/components/ui';
 import { ActivityBarChart, CompletionRing, TrendLineChart } from '@/components/Charts';
+import { ProgressInsights } from '@/components/ProgressInsights';
 import type { BodyMeasurement } from '@shared/types/repwise';
 
 type TimeRange = '1W' | '1M' | '3M' | '1Y';
@@ -73,6 +74,8 @@ export default function ProgressScreen() {
         onChange={(v) => setRange(v as TimeRange)}
       />
       <Button title="Log Measurement" icon="add" onPress={() => { setFormError(null); setOpen(true); }} />
+
+      <ProgressInsights sessions={sessions} />
 
       <Row style={{ gap: 12, alignItems: 'stretch' }}>
         <Stat

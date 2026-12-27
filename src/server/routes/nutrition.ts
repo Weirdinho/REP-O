@@ -11,12 +11,14 @@ import {
   getNutritionLog,
   getNutritionSummary,
   getSavedMeals,
+  getWater,
   logSavedMeal,
   previewNutritionGoals,
   recentNutritionFoods,
   saveNutritionGoals,
   searchNutritionFoods,
   updateNutritionEntry,
+  updateWater,
 } from '../controllers/nutritionController.ts';
 import { requirePro, requireUser } from '../middleware/auth.ts';
 
@@ -45,3 +47,6 @@ nutritionRouter.delete('/meals/:id', deleteSavedMeal);
 nutritionRouter.post('/meals/:id/log', logSavedMeal);
 
 nutritionRouter.get('/summary', getNutritionSummary);
+
+nutritionRouter.get('/water', getWater);
+nutritionRouter.put('/water', updateWater);

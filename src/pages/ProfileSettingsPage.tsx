@@ -31,6 +31,9 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
   const [daysPerWeek, setDaysPerWeek] = useState(user?.profile.daysPerWeek ?? 4);
   const [sessionDurationMin, setSessionDurationMin] = useState(user?.profile.sessionDurationMin ?? 45);
   const [limitations, setLimitations] = useState(user?.profile.limitations ?? '');
+  const [targetWeight, setTargetWeight] = useState(
+    user?.profile.targetWeightKg ? String(user.profile.targetWeightKg) : ''
+  );
   const [savingProfile, setSavingProfile] = useState(false);
 
   const [currency, setCurrency] = useState<'USD' | 'NGN'>('USD');
@@ -52,6 +55,12 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmedTarget = targetWeight.trim();
+    const targetNum = trimmedTarget === '' ? null : Number(trimmedTarget);
+    if (targetNum !== null && (!Number.isFinite(targetNum) || targetNum < 25 || targetNum > 350)) {
+      notify('Target body weight must be between 25 and 350 kg, or left empty.', 'error');
+      return;
+    }
     setSavingProfile(true);
     try {
       const res = await apiRequest<{ user: User }>('/api/profile', {
@@ -64,6 +73,7 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
           daysPerWeek,
           sessionDurationMin,
           limitations,
+          targetWeightKg: targetNum,
         }),
       });
       setUser(res.user);
@@ -259,6 +269,38 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
                 onChange={(e) => setSessionDurationMin(Number(e.target.value))}
                 className="w-full min-h-[42px] rounded-xl border border-black/12 dark:border-white/12 bg-transparent px-3.5 font-mono-tabular text-sm"
               />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="prof-target-weight" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
+                Target body weight (kg)
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="prof-target-weight"
+                  type="number"
+                  inputMode="decimal"
+                  min={25}
+                  max={350}
+                  step="0.1"
+                  placeholder="Optional"
+                  aria-describedby="prof-target-weight-hint"
+                  value={targetWeight}
+                  onChange={(e) => setTargetWeight(e.target.value)}
+                  className="w-full min-h-[42px] rounded-xl border border-black/12 dark:border-white/12 bg-transparent px-3.5 font-mono-tabular text-sm"
+                />
+                {targetWeight !== '' && (
+                  <button
+                    type="button"
+                    onClick={() => setTargetWeight('')}
+                    className="min-h-[42px] shrink-0 rounded-xl border border-black/12 dark:border-white/12 px-3 text-xs font-semibold"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              <p id="prof-target-weight-hint" className="text-[11px] text-[#5A635C] dark:text-[#929B94]">
+                Used for goal progress on the Progress page. Leave empty for no target.
+              </p>
             </div>
             <div className="sm:col-span-2 space-y-1.5">
               <label htmlFor="prof-limits" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">

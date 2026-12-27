@@ -229,6 +229,8 @@ export async function generateAICoachReply(params: {
   isPro: boolean;
   /** Compact list of REPWISE library exercise names grouped by muscle group. */
   library?: string;
+  /** Real training-history digest (consistency, volume, body-weight goal; Pro adds muscle balance). */
+  training?: string;
 }): Promise<string> {
   const ai = getClient();
   const recentSummary = params.sessions.slice(0, 4).map((s) => ({
@@ -248,7 +250,7 @@ export async function generateAICoachReply(params: {
 - Limitations: ${params.user.profile.limitations || 'None noted'}
 - Recent Workouts: ${JSON.stringify(recentSummary)}
 - Recent PRs: ${JSON.stringify(params.prs.slice(0, 4))}
-- Plan: ${params.isPro ? 'REPWISE Pro' : 'Free'}${params.library ? `\n\nREPWISE exercise library (exact names, grouped by muscle group):\n${params.library}` : ''}${params.nutrition ? `\n\nPrivate nutrition tracking data (REPWISE Pro, from the athlete's own food log):\n${params.nutrition}` : ''}`;
+- Training insights (from the athlete's real logs):\n${params.training || 'No workouts logged yet.'}\n- Plan: ${params.isPro ? 'REPWISE Pro' : 'Free'}${params.library ? `\n\nREPWISE exercise library (exact names, grouped by muscle group):\n${params.library}` : ''}${params.nutrition ? `\n\nPrivate nutrition tracking data (REPWISE Pro, from the athlete's own food log):\n${params.nutrition}` : ''}`;
 
   const transcript = params.history
     .slice(-8)
@@ -262,7 +264,7 @@ export async function generateAICoachReply(params: {
       maxOutputTokens: 700,
       temperature: 0.6,
       systemInstruction:
-        'You are REPWISE AI, an intelligent, practical, visual fitness coach. Give clear, concise, biomechanically accurate coaching grounded in the athlete profile and training history. Never promise guaranteed medical or clinical outcomes, and recommend consulting a healthcare professional for pain or injury. Keep answers under about 150 words unless asked for more. Write clean, readable paragraphs and short bullet points without excessive markdown clutter. When you recommend specific exercises, prefer ones from the REPWISE exercise library listed in the context and use their exact names so the athlete can find them in the app.' +
+        'You are REPWISE AI, an intelligent, practical, visual fitness coach. Give clear, concise, biomechanically accurate coaching grounded in the athlete profile and training history. Never promise guaranteed medical or clinical outcomes, and recommend consulting a healthcare professional for pain or injury. Keep answers under about 150 words unless asked for more. Write clean, readable paragraphs and short bullet points without excessive markdown clutter. Ground progress, consistency and adjustment advice in the training insights provided (quote real numbers; if there is little data, say so rather than guessing). When asked for an exercise substitution, pick from the library with the same primary muscles that fits the athlete\'s equipment and limitations. When you recommend specific exercises, prefer ones from the REPWISE exercise library listed in the context and use their exact names so the athlete can find them in the app.' +
         (params.nutrition
           ? ' You have access to this athlete\'s logged nutrition data (shown above). Use it to give personalised, practical advice that combines training and nutrition; quote real numbers from it and never invent intake data that is not shown.'
           : params.isPro

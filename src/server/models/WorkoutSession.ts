@@ -6,9 +6,12 @@ const loggedSetSchema = subSchema({
   reps: { type: Number, required: true, min: 0, max: 1000 },
   weightKg: { type: Number, required: true, min: 0, max: 1000 },
   completed: { type: Boolean, default: false },
+  type: { type: String, enum: ['normal', 'warmup', 'drop', 'failure'], default: 'normal' },
+  rpe: { type: Number, min: 1, max: 10 },
 });
 
 const loggedExerciseSchema = subSchema({
+  supersetGroup: { type: Number, min: 1, max: 20 },
   exerciseId: { type: String, ref: 'Exercise', required: true },
   exerciseName: { type: String, required: true },
   muscleGroup: { type: String, enum: MUSCLE_GROUPS, default: 'Full Body' },

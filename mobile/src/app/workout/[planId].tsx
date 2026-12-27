@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -6,15 +6,48 @@ import * as Haptics from 'expo-haptics';
 import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import { fonts, useTheme } from '@/theme';
-import { calculateSessionMetrics } from '@shared/utils/fitnessMath';
-import type { LoggedExercise, PersonalRecord, WorkoutPlan, WorkoutSession } from '@shared/types/repwise';
+import { findAlternatives } from '@shared/utils/alternatives';
+import { DEFAULT_FILTERS, filterExercises, userEquipmentTags } from '@shared/utils/exerciseFilters';
+import type { Exercise, LoggedExercise, LoggedSet, PersonalRecord, SetType, WorkoutPlan, WorkoutSession } from '@shared/types/repwise';
 import { StickFigure } from '@/components/StickFigure';
 import {
-  Button, Card, ConfirmSheet, EmptyState, Field, Header, Icon, IconButton, ProgressBar, Screen, Text, success, tap,
+  Button, Card, ConfirmSheet, EmptyState, Field, Header, Icon, IconButton, ListRow, ProgressBar, Screen, Sheet, Text, success, tap,
 } from '@/components/ui';
 
 const clock = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
 const num = (v: string) => Math.max(0, Number(v.replace(',', '.')) || 0);
+
+type Item = LoggedExercise & { key: string; restSec: number };
+const SET_TYPES: Array<{ value: SetType; label: string; short: string; hint: string }> = [
+  { value: 'normal', label: 'Normal', short: '', hint: 'A regular working set. Counts toward volume and PRs.' },
+  { value: 'warmup', label: 'Warm-up', short: 'W', hint: 'Not counted toward volume, set totals or personal records.' },
+  { value: 'drop', label: 'Drop set', short: 'D', hint: 'Reduced weight straight after a working set. Counts toward volume.' },
+  { value: 'failure', label: 'Failure', short: 'F', hint: 'Taken to technical failure. Counts toward volume.' },
+];
+const typeOf = (s: LoggedSet): SetType => s.type ?? 'normal';
+let keySeq = 0;
+const newKey = () => `ex${++keySeq}`;
+
+/** Superset groups must be runs of ≥2 consecutive exercises: renumber runs 1..n and clear singletons. */
+function normalizeGroups(items: Item[]): Item[] {
+  const out = items.map((e) => ({ ...e }));
+  let n = 0;
+  let i = 0;
+  while (i < out.length) {
+    const g = out[i].supersetGroup;
+    let j = i + 1;
+    if (g !== undefined) while (j < out.length && out[j].supersetGroup === g) j++;
+    if (g !== undefined && j - i >= 2) {
+      n += 1;
+      for (let k = i; k < j; k++) out[k].supersetGroup = n;
+    } else {
+      for (let k = i; k < j; k++) delete out[k].supersetGroup;
+    }
+    i = j;
+  }
+  return out;
+}
+const groupLetter = (g: number) => String.fromCharCode(64 + ((g - 1) % 26) + 1);
 
 export default function WorkoutScreen() {
   const { planId } = useLocalSearchParams<{ planId: string }>();
@@ -34,10 +67,26 @@ export default function WorkoutScreen() {
   return <ActiveWorkout plan={plan} />;
 }
 
+const ToolButton: React.FC<{ icon: React.ComponentProps<typeof Icon>['name']; label: string; onPress: () => void; danger?: boolean }> = ({ icon, label, onPress, danger }) => {
+  const t = useTheme();
+  const c = danger ? t.danger : t.text;
+  return (
+    <Pressable
+      onPress={() => { tap(); onPress(); }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: danger ? t.danger : t.border, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.7 : 1 })}
+    >
+      <Icon name={icon} size={16} color={c} />
+      <Text v="caption" style={{ color: c }}>{label}</Text>
+    </Pressable>
+  );
+};
+
 function ActiveWorkout({ plan }: { plan: WorkoutPlan }) {
   useKeepAwake();
   const t = useTheme();
-  const { exercises, setActivePlan, setSessions, setPersonalRecords, refreshUserData, notify } = useApp();
+  const { exercises, user, sessions, setActivePlan, setSessions, setPersonalRecords, refreshUserData, notify } = useApp();
 
   const [exIndex, setExIndex] = useState(0);
   const [elapsed, setElapsed] = useState(0);
@@ -47,19 +96,29 @@ function ActiveWorkout({ plan }: { plan: WorkoutPlan }) {
   const [submitting, setSubmitting] = useState(false);
   const [summary, setSummary] = useState<WorkoutSession | null>(null);
   const [confirmExit, setConfirmExit] = useState(false);
-  const [logged, setLogged] = useState<LoggedExercise[]>(() =>
-    plan.exercises.map((pe) => {
+  const [logged, setLogged] = useState<Item[]>(() =>
+    normalizeGroups(plan.exercises.map((pe) => {
       const cat = exercises.find((e) => e.id === pe.exerciseId);
       const reps = Number.parseInt(pe.reps, 10) || 10;
       const weight = pe.suggestedWeightKg ?? (cat?.equipment === 'Bodyweight' ? 0 : 20);
       return {
+        key: newKey(),
+        restSec: pe.restSec ?? 90,
+        supersetGroup: pe.supersetGroup,
         exerciseId: pe.exerciseId,
         exerciseName: pe.exerciseName,
         muscleGroup: cat?.muscleGroup ?? pe.targetMuscles[0] ?? 'Full Body',
-        sets: Array.from({ length: pe.sets }, (_, i) => ({ setNumber: i + 1, reps, weightKg: weight, completed: false })),
+        sets: Array.from({ length: pe.sets }, (_, i) => ({ setNumber: i + 1, type: 'normal' as SetType, reps, weightKg: weight, completed: false })),
       };
-    }),
+    })),
   );
+  const [rev, setRev] = useState(0); // bumps input keys when values are changed programmatically
+  const [typeSheet, setTypeSheet] = useState<number | null>(null);
+  const [rpeOpen, setRpeOpen] = useState<string[]>([]);
+  const [swapOpen, setSwapOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [confirmRemove, setConfirmRemove] = useState(false);
 
   useEffect(() => {
     setActivePlan(plan);
@@ -110,38 +169,142 @@ function ActiveWorkout({ plan }: { plan: WorkoutPlan }) {
   const cur = logged[exIndex];
   const catalog = exercises.find((e) => e.id === cur?.exerciseId);
   const next = logged[exIndex + 1];
+  const counted = (s: LoggedSet) => s.completed;
   const total = logged.reduce((a, e) => a + e.sets.length, 0);
-  const done = logged.reduce((a, e) => a + e.sets.filter((s) => s.completed).length, 0);
+  const done = logged.reduce((a, e) => a + e.sets.filter(counted).length, 0);
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
 
-  const patchCur = (fn: (e: LoggedExercise) => LoggedExercise) =>
+  // Previous: the user's most recent real session containing this exercise (sessions are newest first).
+  const prevSets = useMemo(() => {
+    if (!cur) return [] as LoggedSet[];
+    for (const sess of sessions) {
+      const ex = sess.exercises.find((e) => e.exerciseId === cur.exerciseId);
+      const work = ex?.sets.filter((s) => s.completed && typeOf(s) !== 'warmup') ?? [];
+      if (work.length) return work;
+    }
+    return [] as LoggedSet[];
+  }, [sessions, cur?.exerciseId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const patchCur = (fn: (e: Item) => Item) =>
     setLogged((prev) => prev.map((e, i) => (i === exIndex ? fn(e) : e)));
-  const setField = (si: number, field: 'reps' | 'weightKg', v: number) =>
-    patchCur((e) => ({ ...e, sets: e.sets.map((s, i) => (i === si ? { ...s, [field]: v } : s)) }));
+  const patchSet = (si: number, p: Partial<LoggedSet>) =>
+    patchCur((e) => ({ ...e, sets: e.sets.map((s, i) => (i === si ? { ...s, ...p } : s)) }));
+  const setField = (si: number, field: 'reps' | 'weightKg', v: number) => patchSet(si, { [field]: v });
+
+  const groupInfo = (idx: number) => {
+    const g = logged[idx]?.supersetGroup;
+    if (g === undefined) return { g: undefined, first: idx, last: idx };
+    let first = idx, last = idx;
+    while (first > 0 && logged[first - 1].supersetGroup === g) first--;
+    while (last < logged.length - 1 && logged[last + 1].supersetGroup === g) last++;
+    return { g, first, last };
+  };
+  const gi = groupInfo(exIndex);
+
   const toggle = (si: number) => {
     const was = cur.sets[si].completed;
-    patchCur((e) => ({ ...e, sets: e.sets.map((s, i) => (i === si ? { ...s, completed: !s.completed } : s)) }));
+    patchSet(si, { completed: !was });
     if (!was) {
       success();
-      setRest(plan.exercises[exIndex]?.restSec ?? 90);
+      // In a superset the rest starts only after the last exercise of the round.
+      if (gi.g === undefined || exIndex === gi.last) setRest(logged[gi.last].restSec || 90);
     }
   };
   const addSet = () =>
     patchCur((e) => {
       const last = e.sets[e.sets.length - 1];
-      return { ...e, sets: [...e.sets, { setNumber: e.sets.length + 1, reps: last?.reps ?? 10, weightKg: last?.weightKg ?? 0, completed: false }] };
+      return { ...e, sets: [...e.sets, { setNumber: e.sets.length + 1, type: 'normal', reps: last?.reps ?? 10, weightKg: last?.weightKg ?? 0, completed: false }] };
     });
+  const prefill = (si: number, p: LoggedSet) => {
+    tap();
+    patchSet(si, { weightKg: p.weightKg, reps: p.reps });
+    setRev((r) => r + 1);
+  };
+  const toggleLink = () => {
+    if (exIndex === 0) return;
+    setLogged((prev) => {
+      const linked = prev[exIndex].supersetGroup !== undefined && prev[exIndex].supersetGroup === prev[exIndex - 1].supersetGroup;
+      const next2 = prev.map((e) => ({ ...e }));
+      if (linked) {
+        next2[exIndex].supersetGroup = undefined;
+      } else {
+        const g = next2[exIndex - 1].supersetGroup ?? Math.min(20, Math.max(0, ...next2.map((e) => e.supersetGroup ?? 0)) + 1);
+        next2[exIndex - 1].supersetGroup = g;
+        // joining pulls the whole group of this exercise into the previous one
+        const old = next2[exIndex].supersetGroup;
+        next2.forEach((e, i) => { if (i === exIndex || (old !== undefined && e.supersetGroup === old)) e.supersetGroup = g; });
+      }
+      return normalizeGroups(next2);
+    });
+  };
+  const swapTo = (alt: Exercise) => {
+    const bw = alt.equipment === 'Bodyweight';
+    patchCur((e) => ({
+      ...e,
+      exerciseId: alt.id,
+      exerciseName: alt.name,
+      muscleGroup: alt.muscleGroup,
+      sets: e.sets.map((s) => ({ ...s, completed: false, rpe: undefined, weightKg: bw ? 0 : s.weightKg })),
+    }));
+    setRev((r) => r + 1);
+    setSwapOpen(false);
+    notify(`Swapped to ${alt.name}.`, 'success');
+  };
+  const addExercise = (ex: Exercise) => {
+    setLogged((prev) => [...prev, {
+      key: newKey(),
+      restSec: ex.recommendedRestSec,
+      exerciseId: ex.id,
+      exerciseName: ex.name,
+      muscleGroup: ex.muscleGroup,
+      sets: Array.from({ length: ex.recommendedSets }, (_, i) => ({
+        setNumber: i + 1, type: 'normal' as SetType, reps: Number.parseInt(ex.recommendedReps, 10) || 10, weightKg: ex.equipment === 'Bodyweight' ? 0 : 20, completed: false,
+      })),
+    }]);
+    setExIndex(logged.length);
+    setAddOpen(false);
+    setQuery('');
+  };
+  const removeCurrent = () => {
+    setConfirmRemove(false);
+    if (logged.length <= 1) {
+      notify('A workout needs at least one exercise.', 'error');
+      return;
+    }
+    setLogged((prev) => normalizeGroups(prev.filter((_, i) => i !== exIndex)));
+    setExIndex((i) => Math.max(0, Math.min(i, logged.length - 2)));
+    setRev((r) => r + 1);
+  };
+
+  const alternatives = useMemo(() => {
+    if (!swapOpen || !catalog) return [];
+    const owned = user?.profile.availableEquipment?.length ? userEquipmentTags(user.profile.availableEquipment) : undefined;
+    return findAlternatives(catalog, exercises, { owned, limit: 8 });
+  }, [swapOpen, catalog, exercises, user?.profile.availableEquipment]);
+  const addResults = useMemo(
+    () => (addOpen ? filterExercises(exercises, { ...DEFAULT_FILTERS, query }).slice(0, 40) : []),
+    [addOpen, exercises, query],
+  );
 
   const finish = async () => {
-    if (calculateSessionMetrics(logged).totalSets === 0) {
-      notify('Mark at least one set as done before finishing the workout.', 'error');
+    if (!logged.some((e) => e.sets.some((x) => x.completed && typeOf(x) !== 'warmup'))) {
+      notify('Mark at least one working set as done (warm-ups don\'t count) before finishing.', 'error');
       return;
     }
     setSubmitting(true);
     try {
       const res = await api<{ session: WorkoutSession; personalRecords: PersonalRecord[] }>('/api/workouts', {
         method: 'POST',
-        body: { planId: plan.id, title: plan.title, durationSec: Math.max(60, elapsed), exercises: logged, notes },
+        body: {
+          planId: plan.id,
+          title: plan.title,
+          durationSec: Math.max(60, elapsed),
+          exercises: logged.map(({ key: _k, restSec: _r, ...e }) => ({
+            ...e,
+            sets: e.sets.map((st, i) => ({ ...st, setNumber: i + 1, type: typeOf(st), rpe: st.rpe && st.rpe >= 1 && st.rpe <= 10 ? st.rpe : undefined })),
+          })),
+          notes,
+        },
       });
       setSessions((prev) => [res.session, ...prev]);
       setPersonalRecords(res.personalRecords);
@@ -241,59 +404,143 @@ function ActiveWorkout({ plan }: { plan: WorkoutPlan }) {
             <Text v="small" tone="muted">Exercise {exIndex + 1} of {logged.length} · {cur.muscleGroup}</Text>
             <Text v="title">{cur.exerciseName}</Text>
           </View>
-          <IconButton name="chevron-back" label="Previous exercise" onPress={() => exIndex > 0 && setExIndex(exIndex - 1)} color={exIndex === 0 ? t.muted : undefined} />
-          <IconButton name="chevron-forward" label="Next exercise" onPress={() => exIndex < logged.length - 1 && setExIndex(exIndex + 1)} color={exIndex >= logged.length - 1 ? t.muted : undefined} />
+          <IconButton name="chevron-back" label="Previous exercise" onPress={() => exIndex > 0 && setExIndex(exIndex - 1)} color={exIndex === 0 ? t.muted : undefined} style={{ width: 44, height: 44 }} />
+          <IconButton name="chevron-forward" label="Next exercise" onPress={() => exIndex < logged.length - 1 && setExIndex(exIndex + 1)} color={exIndex >= logged.length - 1 ? t.muted : undefined} style={{ width: 44, height: 44 }} />
+        </View>
+
+        {gi.g !== undefined ? (
+          <View style={{ borderRadius: 10, borderWidth: 1, borderColor: t.accent, padding: 10, gap: 2 }}>
+            <Text v="caption" tone="accent">Superset {groupLetter(gi.g)} · {exIndex - gi.first + 1} of {gi.last - gi.first + 1}</Text>
+            <Text v="small" tone="muted">
+              {exIndex === gi.last
+                ? 'Last exercise of the round — the rest timer starts after each set here.'
+                : `No rest yet: go straight to ${logged[exIndex + 1].exerciseName}.`}
+            </Text>
+          </View>
+        ) : null}
+
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {exIndex > 0 ? (
+            <ToolButton
+              icon="link"
+              label={cur.supersetGroup !== undefined && cur.supersetGroup === logged[exIndex - 1].supersetGroup ? 'Unlink superset' : 'Superset with previous'}
+              onPress={toggleLink}
+            />
+          ) : null}
+          <ToolButton icon="swap-horizontal" label="Swap exercise" onPress={() => setSwapOpen(true)} />
+          <ToolButton
+            icon="speedometer-outline"
+            label={rpeOpen.includes(cur.key) ? 'Hide RPE' : 'Add RPE'}
+            onPress={() => setRpeOpen((o) => (o.includes(cur.key) ? o.filter((k) => k !== cur.key) : [...o, cur.key]))}
+          />
+          <ToolButton icon="trash-outline" label="Remove" danger onPress={() => setConfirmRemove(true)} />
         </View>
 
         <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 4 }}>
-          <Text v="caption" tone="muted" style={{ width: 28 }}>Set</Text>
+          <Text v="caption" tone="muted" style={{ width: 44 }}>Set</Text>
           <Text v="caption" tone="muted" style={{ flex: 1 }}>Weight (kg)</Text>
           <Text v="caption" tone="muted" style={{ flex: 1 }}>Reps</Text>
           <Text v="caption" tone="muted" style={{ width: 44, textAlign: 'right' }}>Done</Text>
         </View>
-        {cur.sets.map((s, si) => (
-          <View
-            key={`${cur.exerciseId}-${s.setNumber}`}
-            style={{
-              flexDirection: 'row', alignItems: 'center', gap: 8, padding: 6, borderRadius: 12, borderWidth: 1,
-              borderColor: s.completed ? t.accent : t.border, backgroundColor: s.completed ? 'rgba(183,243,107,0.10)' : 'transparent',
-            }}
-          >
-            <Text v="bodyStrong" style={{ width: 28, fontFamily: fonts.mono }}>{s.setNumber}</Text>
-            <View style={{ flex: 1 }}>
-              <Field
-                keyboardType="decimal-pad"
-                defaultValue={String(s.weightKg)}
-                key={`w-${cur.exerciseId}-${si}-${cur.sets.length}`}
-                onChangeText={(v) => setField(si, 'weightKg', num(v))}
-                selectTextOnFocus
-                accessibilityLabel={`Set ${s.setNumber} weight in kg`}
-                style={{ minHeight: 42, fontFamily: fonts.mono }}
-              />
+        {cur.sets.map((s, si) => {
+          const st = typeOf(s);
+          const meta = SET_TYPES.find((x) => x.value === st)!;
+          const warm = st === 'warmup';
+          const workIdx = cur.sets.slice(0, si).filter((x) => typeOf(x) !== 'warmup').length;
+          const label = meta.short || String(workIdx + 1);
+          const prev = warm ? undefined : prevSets[workIdx];
+          const fk = `${cur.key}-${si}-${rev}`;
+          return (
+            <View key={`${cur.key}-${si}`} style={{ gap: 2 }}>
+              <View
+                style={{
+                  flexDirection: 'row', alignItems: 'center', gap: 8, padding: 6, borderRadius: 12, borderWidth: 1,
+                  borderStyle: warm ? 'dashed' : 'solid',
+                  borderColor: s.completed ? t.accent : t.border, backgroundColor: s.completed ? 'rgba(183,243,107,0.10)' : 'transparent',
+                  opacity: warm && !s.completed ? 0.85 : 1,
+                }}
+              >
+                <Pressable
+                  onPress={() => { tap(); setTypeSheet(si); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Set ${si + 1}, ${meta.label}. Change set type`}
+                  style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceAlt, borderWidth: 1, borderColor: st === 'normal' ? t.border : t.accent }}
+                >
+                  <Text v="bodyStrong" style={{ fontFamily: fonts.mono, color: st === 'normal' ? t.text : t.accentText }}>{label}</Text>
+                </Pressable>
+                <View style={{ flex: 1 }}>
+                  <Field
+                    keyboardType="decimal-pad"
+                    defaultValue={String(s.weightKg)}
+                    key={`w-${fk}`}
+                    onChangeText={(v) => setField(si, 'weightKg', num(v))}
+                    selectTextOnFocus
+                    accessibilityLabel={`Set ${si + 1} weight in kg`}
+                    style={{ minHeight: 44, fontFamily: fonts.mono }}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Field
+                    keyboardType="number-pad"
+                    defaultValue={String(s.reps)}
+                    key={`r-${fk}`}
+                    onChangeText={(v) => setField(si, 'reps', Math.floor(num(v)))}
+                    selectTextOnFocus
+                    accessibilityLabel={`Set ${si + 1} repetitions`}
+                    style={{ minHeight: 44, fontFamily: fonts.mono }}
+                  />
+                </View>
+                <Pressable
+                  onPress={() => toggle(si)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: s.completed }}
+                  accessibilityLabel={`Mark set ${si + 1} ${s.completed ? 'incomplete' : 'complete'}`}
+                  style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: s.completed ? t.accent : 'transparent', borderWidth: s.completed ? 0 : 1, borderColor: t.border }}
+                >
+                  <Icon name="checkmark" color={s.completed ? t.onAccent : t.muted} />
+                </Pressable>
+              </View>
+              {warm ? (
+                <Text v="caption" tone="muted" style={{ paddingHorizontal: 8 }}>Warm-up · not counted toward volume, sets or PRs</Text>
+              ) : st !== 'normal' ? (
+                <Text v="caption" tone="muted" style={{ paddingHorizontal: 8 }}>{meta.label}</Text>
+              ) : null}
+              {prev ? (
+                <Pressable
+                  onPress={() => prefill(si, prev)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Previous ${prev.weightKg} kilograms for ${prev.reps} reps. Tap to use`}
+                  style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}
+                >
+                  <Text v="small" tone="muted">
+                    Previous: <Text v="small" tone="accent" style={{ fontFamily: fonts.mono }}>{prev.weightKg} kg × {prev.reps}</Text>  · tap to use
+                  </Text>
+                </Pressable>
+              ) : null}
+              {rpeOpen.includes(cur.key) ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, paddingBottom: 4 }}>
+                  <Text v="caption" tone="muted" style={{ width: 120 }}>RPE (1–10, optional)</Text>
+                  <View style={{ width: 90 }}>
+                    <Field
+                      keyboardType="decimal-pad"
+                      defaultValue={s.rpe ? String(s.rpe) : ''}
+                      key={`p-${fk}`}
+                      placeholder="–"
+                      maxLength={4}
+                      onChangeText={(v) => {
+                        const n = Number(v.replace(',', '.'));
+                        patchSet(si, { rpe: v.trim() && Number.isFinite(n) && n >= 1 && n <= 10 ? n : undefined });
+                      }}
+                      accessibilityLabel={`Set ${si + 1} RPE`}
+                      style={{ minHeight: 44, fontFamily: fonts.mono }}
+                    />
+                  </View>
+                </View>
+              ) : null}
             </View>
-            <View style={{ flex: 1 }}>
-              <Field
-                keyboardType="number-pad"
-                defaultValue={String(s.reps)}
-                key={`r-${cur.exerciseId}-${si}-${cur.sets.length}`}
-                onChangeText={(v) => setField(si, 'reps', Math.floor(num(v)))}
-                selectTextOnFocus
-                accessibilityLabel={`Set ${s.setNumber} repetitions`}
-                style={{ minHeight: 42, fontFamily: fonts.mono }}
-              />
-            </View>
-            <Pressable
-              onPress={() => toggle(si)}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: s.completed }}
-              accessibilityLabel={`Mark set ${s.setNumber} ${s.completed ? 'incomplete' : 'complete'}`}
-              style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: s.completed ? t.accent : 'transparent', borderWidth: s.completed ? 0 : 1, borderColor: t.border }}
-            >
-              <Icon name="checkmark" color={s.completed ? t.onAccent : t.muted} />
-            </Pressable>
-          </View>
-        ))}
-        <Button title="Add Set" icon="add" variant="secondary" small onPress={() => { tap(); addSet(); }} />
+          );
+        })}
+        <Button title="Add Set" icon="add" variant="secondary" onPress={() => { tap(); addSet(); }} />
       </Card>
 
       <Field label="Session notes" multiline value={notes} onChangeText={setNotes} placeholder="Form cues, energy level, or weight notes..." style={{ minHeight: 70 }} />
@@ -301,8 +548,57 @@ function ActiveWorkout({ plan }: { plan: WorkoutPlan }) {
       <Card>
         <Text v="small" tone="muted">Up Next</Text>
         <Text v="heading">{next ? next.exerciseName : 'Final Exercise — Ready to Finish'}</Text>
-        {next ? <Button title={`Jump to ${next.exerciseName}`} variant="ghost" small onPress={() => setExIndex(exIndex + 1)} /> : null}
+        {next ? <Button title={`Jump to ${next.exerciseName}`} variant="ghost" onPress={() => setExIndex(exIndex + 1)} /> : null}
+        <Button title="Add exercise" icon="add" variant="secondary" onPress={() => setAddOpen(true)} />
       </Card>
+
+      <Sheet visible={typeSheet !== null} onClose={() => setTypeSheet(null)} title="Set type">
+        {SET_TYPES.map((o) => {
+          const active = typeSheet !== null && typeOf(cur.sets[typeSheet] ?? { type: 'normal' } as LoggedSet) === o.value;
+          return (
+            <Pressable
+              key={o.value}
+              onPress={() => { if (typeSheet !== null) patchSet(typeSheet, { type: o.value }); setTypeSheet(null); }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              style={{ minHeight: 56, borderRadius: 12, borderWidth: 1, borderColor: active ? t.accent : t.border, padding: 12, justifyContent: 'center' }}
+            >
+              <Text v="bodyStrong">{o.label}{active ? '  ✓' : ''}</Text>
+              <Text v="small" tone="muted">{o.hint}</Text>
+            </Pressable>
+          );
+        })}
+      </Sheet>
+
+      <Sheet visible={swapOpen} onClose={() => setSwapOpen(false)} title={`Swap ${cur.exerciseName}`}>
+        <Text v="small" tone="muted">Alternatives that train the same muscles{user?.profile.availableEquipment?.length ? ', ranked by the equipment you own' : ''}. Sets reset to not done.</Text>
+        {alternatives.length === 0 ? (
+          <Text tone="muted">No alternatives found for this exercise.</Text>
+        ) : (
+          alternatives.map((a) => (
+            <ListRow key={a.exercise.id} icon="swap-horizontal" title={a.exercise.name} subtitle={`${a.reason} · ${a.exercise.equipment}`} onPress={() => swapTo(a.exercise)} />
+          ))
+        )}
+      </Sheet>
+
+      <Sheet visible={addOpen} onClose={() => setAddOpen(false)} title="Add exercise">
+        <Field placeholder="Search exercises, muscles or equipment" value={query} onChangeText={setQuery} autoCorrect={false} accessibilityLabel="Search exercises" />
+        {addResults.length === 0 ? (
+          <Text tone="muted">No exercises match your search.</Text>
+        ) : (
+          addResults.map((e) => <ListRow key={e.id} icon="barbell-outline" title={e.name} subtitle={`${e.muscleGroup} · ${e.equipment}`} onPress={() => addExercise(e)} />)
+        )}
+      </Sheet>
+
+      <ConfirmSheet
+        visible={confirmRemove}
+        title={`Remove ${cur.exerciseName}?`}
+        body="Its sets are dropped from this session. They won't be saved."
+        confirmLabel="Remove exercise"
+        destructive
+        onConfirm={removeCurrent}
+        onClose={() => setConfirmRemove(false)}
+      />
 
       <ConfirmSheet
         visible={confirmExit}

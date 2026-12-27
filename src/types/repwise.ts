@@ -131,6 +131,8 @@ export interface UserProfile {
   sessionDurationMin: number;
   targetMuscles: MuscleGroup[];
   limitations: string;
+  /** Optional goal body weight for progress tracking. */
+  targetWeightKg?: number;
   onboardingCompleted: boolean;
   avatarUrl?: string;
 }
@@ -154,6 +156,7 @@ export interface User {
 }
 
 export interface PlannedExercise {
+  supersetGroup?: number;
   exerciseId: string;
   exerciseName: string;
   targetMuscles: MuscleGroup[];
@@ -179,14 +182,22 @@ export interface WorkoutPlan {
   createdAt: string;
 }
 
+export type SetType = 'normal' | 'warmup' | 'drop' | 'failure';
+
 export interface LoggedSet {
   setNumber: number;
+  /** Warm-up sets are logged but excluded from volume and personal records. Defaults to 'normal'. */
+  type?: SetType;
+  /** Rate of perceived exertion 1-10 (optional). */
+  rpe?: number;
   reps: number;
   weightKg: number;
   completed: boolean;
 }
 
 export interface LoggedExercise {
+  /** Exercises sharing a group number are performed as a superset / circuit. */
+  supersetGroup?: number;
   exerciseId: string;
   exerciseName: string;
   muscleGroup: MuscleGroup;

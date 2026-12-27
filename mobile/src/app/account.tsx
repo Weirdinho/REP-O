@@ -30,6 +30,7 @@ export default function AccountScreen() {
   const [experience, setExperience] = useState<FitnessExperience>(p?.experience ?? 'Intermediate');
   const [location, setLocation] = useState<WorkoutLocation>(p?.location ?? 'Both');
   const [equipment, setEquipment] = useState<string[]>(p?.availableEquipment ?? []);
+  const [targetW, setTargetW] = useState(p?.targetWeightKg ? String(p.targetWeightKg) : '');
   const [days, setDays] = useState(String(p?.daysPerWeek ?? 4));
   const [duration, setDuration] = useState(String(p?.sessionDurationMin ?? 45));
   const [limitations, setLimitations] = useState(p?.limitations ?? '');
@@ -51,9 +52,14 @@ export default function AccountScreen() {
       daysPerWeek: num(days),
       sessionDurationMin: num(duration),
       limitations,
+      targetWeightKg: targetW.trim() === '' ? null : Number(targetW.replace(',', '.')),
     };
     if ([body.age, body.heightCm, body.weightKg, body.daysPerWeek, body.sessionDurationMin].some(Number.isNaN)) {
       setError('Please fill in age, height, weight, weekly days and session duration.');
+      return;
+    }
+    if (targetW.trim() !== '' && !(Number(targetW.replace(',', '.')) > 0 && Number(targetW.replace(',', '.')) < 500)) {
+      setError('Target body weight must be a number in kg, or leave it empty.');
       return;
     }
     setSaving(true);
@@ -108,6 +114,7 @@ export default function AccountScreen() {
           <View style={{ flex: 1 }}><Field label="Height (cm)" value={height} onChangeText={setHeight} keyboardType="decimal-pad" /></View>
           <View style={{ flex: 1 }}><Field label="Weight (kg)" value={weight} onChangeText={setWeight} keyboardType="decimal-pad" /></View>
         </View>
+        <Field label="Target body weight (kg)" value={targetW} onChangeText={setTargetW} keyboardType="decimal-pad" placeholder="Optional" hint="Used for goal progress on the Progress screen. Clear to remove." />
         <Text v="caption" tone="soft">Primary Goal</Text>
         <ChipRow wrap>{GOALS.map((g) => <Chip key={g} label={g} selected={goal === g} onPress={() => setGoal(g)} />)}</ChipRow>
         <Text v="caption" tone="soft">Experience</Text>

@@ -1,9 +1,19 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Ruler, Scale, Trophy } from 'lucide-react';
+import { Dumbbell, Plus, Ruler, Scale, Trophy } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ActivityBarChart, CompletionRing, TrendLineChart } from '../components/Charts';
 import { apiRequest } from '../utils/api';
 import type { BodyMeasurement } from '../types/repwise';
+import { useInsights } from '../components/insights/useInsights';
+import {
+  AdvancedAnalytics,
+  BodyWeightGoalCard,
+  ConsistencyCard,
+  InsightsSkeleton,
+  SummaryCards,
+  WorkoutCalendar,
+} from '../components/insights/InsightSections';
+import { BTN_GHOST, BTN_PRIMARY, CARD, MUTED } from '../components/nutrition/ui';
 
 type TimeRange = '1W' | '1M' | '3M' | '1Y';
 
@@ -16,8 +26,11 @@ export const ProgressDashboard: React.FC = () => {
     setMeasurements,
     openExerciseDetail,
     notify,
+    setConsumerTab,
   } = useApp();
 
+
+  const insights = useInsights(`${sessions.length}:${measurements.length}:${user?.profile.targetWeightKg ?? ''}:${user?.profile.daysPerWeek ?? ''}:${user?.planTier ?? ''}`);
   const [range, setRange] = useState<TimeRange>('1M');
   const [showLogModal, setShowLogModal] = useState(false);
   const [weightKg, setWeightKg] = useState(String(user?.profile.weightKg ?? 75));
@@ -104,6 +117,61 @@ export const ProgressDashboard: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setShowLogModal(true)}
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#B7F36B] px-4 text-xs font-semibold text-[#0B0D0C]"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Log Measurement</span>
+          </button>
+        </div>
+      </div>
+
+
+      {/* Real insights from /api/progress/insights */}
+      {insights.loading && !insights.data ? (
+        <InsightsSkeleton />
+      ) : insights.error && !insights.data ? (
+        <div className={`${CARD} p-6 text-center space-y-3`} role="alert">
+          <p className="text-sm font-semibold">{insights.error}</p>
+          <button type="button" onClick={insights.retry} className={BTN_GHOST}>
+            Try again
+          </button>
+        </div>
+      ) : insights.data ? (
+        <div className="space-y-5" aria-busy={insights.loading}>
+          {sessions.length === 0 ? (
+            <div className={`${CARD} p-8 text-center space-y-3`}>
+              <Dumbbell className="mx-auto h-7 w-7 text-[#B7F36B]" aria-hidden="true" />
+              <h2 className="font-display text-lg font-bold">Your progress starts with workout one</h2>
+              <p className={`mx-auto max-w-md text-sm ${MUTED}`}>
+                Log a workout to unlock weekly and monthly comparisons, your consistency chart, calendar and personal records.
+              </p>
+              <button type="button" onClick={() => setConsumerTab('workouts')} className={BTN_PRIMARY}>
+                Start a workout
+              </button>
+            </div>
+          ) : (
+            <>
+              <SummaryCards summary={insights.data.summary} />
+              <div className="grid gap-5 lg:grid-cols-2">
+                <ConsistencyCard c={insights.data.consistency} />
+                <WorkoutCalendar sessions={sessions} />
+              </div>
+            </>
+          )}
+          <BodyWeightGoalCard
+            bw={insights.data.bodyweight}
+            targetKg={user?.profile.targetWeightKg}
+            onLog={() => setShowLogModal(true)}
+          />
+        </div>
+      ) : null}
+
+      {/* Range-based trends */}
+      <div className="flex flex-wrap items-end justify-between gap-3 pt-2">
+        <h2 className="font-display text-xl font-bold">Trends</h2>
           <div className="inline-flex rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-1">
             {(['1W', '1M', '3M', '1Y'] as TimeRange[]).map((r) => (
               <button
@@ -121,15 +189,6 @@ export const ProgressDashboard: React.FC = () => {
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowLogModal(true)}
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#B7F36B] px-4 text-xs font-semibold text-[#0B0D0C]"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Log Measurement</span>
-          </button>
-        </div>
       </div>
 
       {/* Summary Metrics */}
@@ -206,6 +265,8 @@ export const ProgressDashboard: React.FC = () => {
           )}
         </div>
       </div>
+
+      {insights.data && <AdvancedAnalytics plan={insights.data.plan} advanced={insights.data.advanced} />}
 
       {/* Personal Records & Workout History */}
       <div className="grid gap-5 lg:grid-cols-12">

@@ -18,7 +18,11 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
   const items = Array.isArray(req.body?.exercises) ? req.body.exercises.slice(0, 40) : [];
   if (!title || items.length === 0) throw new HttpError(400, 'Workout title and exercises are required.');
 
+  const SET_TYPES = ['normal', 'warmup', 'drop', 'failure'] as const;
   const exercises: LoggedExercise[] = items.map((ex: any) => ({
+    ...(Number.isInteger(ex?.supersetGroup) && ex.supersetGroup >= 1 && ex.supersetGroup <= 20
+      ? { supersetGroup: ex.supersetGroup }
+      : {}),
     exerciseId: text(ex?.exerciseId, 120),
     exerciseName: text(ex?.exerciseName, 120),
     muscleGroup: MUSCLE_GROUPS.includes(ex?.muscleGroup) ? ex.muscleGroup : 'Full Body',
@@ -27,6 +31,8 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
       reps: numberInRange(s?.reps, 0, 1000, 'Reps'),
       weightKg: numberInRange(s?.weightKg, 0, 1000, 'Weight (kg)'),
       completed: Boolean(s?.completed),
+      type: (SET_TYPES as readonly string[]).includes(s?.type) ? s.type : 'normal',
+      ...(s?.rpe !== undefined && s?.rpe !== null && s?.rpe !== '' ? { rpe: numberInRange(s.rpe, 1, 10, 'RPE') } : {}),
     })),
   }));
 

@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { Info, Play, Plus, RefreshCw, Save, Sparkles, Trash2 } from 'lucide-react';
+import { Info, Link2, Link2Off, Play, Plus, RefreshCw, Save, Sparkles, Trash2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiRequest } from '../utils/api';
 import { buildStructuredPlan } from '../utils/fitnessMath';
+import { normalizeGroups, toggleSupersetWithNext } from '../utils/workoutLogic';
+import type { ApiError } from '../utils/api';
 import type {
   FitnessExperience,
   FitnessGoal,
@@ -62,6 +64,7 @@ export const WorkoutPlanner: React.FC = () => {
   const [generating, setGenerating] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [upgradePrompt, setUpgradePrompt] = useState<string | null>(null);
 
   const toggleMuscle = (m: MuscleGroup) => {
     setTargetMuscles((prev) => (prev.includes(m) ? prev.filter((x) => x !== m) : [...prev, m]));
@@ -118,20 +121,30 @@ export const WorkoutPlanner: React.FC = () => {
   const handleSaveDraft = async () => {
     if (!draftPlan) return;
     setSaving(true);
+    setUpgradePrompt(null);
     try {
+      const groups = normalizeGroups(draftPlan.exercises.map((e) => e.supersetGroup));
+      const body = {
+        ...draftPlan,
+        exercises: draftPlan.exercises.map(({ supersetGroup: _g, ...rest }, i) =>
+          groups[i] ? { ...rest, supersetGroup: groups[i] } : rest
+        ),
+      };
       const res = await apiRequest<{ plan: WorkoutPlan }>('/api/plans', {
         method: 'POST',
-        body: JSON.stringify(draftPlan),
+        body: JSON.stringify(body),
       });
       setPlans((prev) => [res.plan, ...prev]);
       setSelectedPlan(res.plan);
       setDraftPlan(null);
       notify('Workout plan saved to your library.', 'success');
     } catch (err) {
+      const apiErr = err as ApiError;
       const msg = err instanceof Error ? err.message : 'Could not save plan.';
-      notify(msg, 'error');
-      if (msg.toLowerCase().includes('upgrade')) {
-        setConsumerTab('pricing');
+      if (apiErr.status === 403 && apiErr.data?.upgradeRequired) {
+        setUpgradePrompt(msg);
+      } else {
+        notify(msg, 'error');
       }
     } finally {
       setSaving(false);
@@ -154,6 +167,20 @@ export const WorkoutPlanner: React.FC = () => {
     const next = [...draftPlan.exercises];
     next[idx] = { ...next[idx], [field]: val };
     setDraftPlan({ ...draftPlan, exercises: next });
+  };
+
+  const toggleDraftSuperset = (idx: number) => {
+    if (!draftPlan) return;
+    const g = toggleSupersetWithNext(
+      draftPlan.exercises.map((e) => e.supersetGroup),
+      idx
+    );
+    setDraftPlan({
+      ...draftPlan,
+      exercises: draftPlan.exercises.map(({ supersetGroup: _g, ...rest }, i) =>
+        g[i] ? { ...rest, supersetGroup: g[i] } : rest
+      ),
+    });
   };
 
   return (
@@ -365,9 +392,31 @@ export const WorkoutPlanner: React.FC = () => {
             </div>
           </div>
 
-          <div className="divide-y divide-black/8 dark:divide-white/8">
-            {draftPlan.exercises.map((ex, idx) => (
-              <div key={`${ex.exerciseId}-${idx}`} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
+          {upgradePrompt && (
+            <div role="alert" className="rounded-xl border border-[#B7F36B]/50 bg-[#B7F36B]/10 p-4 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm">{upgradePrompt}</p>
+              <button
+                type="button"
+                onClick={() => setConsumerTab('pricing')}
+                className="min-h-[44px] rounded-xl bg-[#B7F36B] px-4 text-sm font-semibold text-[#0B0D0C]"
+              >
+                See REPWISE Pro
+              </button>
+            </div>
+          )}
+
+          <div>
+            {draftPlan.exercises.map((ex, idx) => {
+              const linkedNext = !!ex.supersetGroup && draftPlan.exercises[idx + 1]?.supersetGroup === ex.supersetGroup;
+              const linkedPrev = !!ex.supersetGroup && draftPlan.exercises[idx - 1]?.supersetGroup === ex.supersetGroup;
+              const isLast = idx === draftPlan.exercises.length - 1;
+              return (
+              <React.Fragment key={`${ex.exerciseId}-${idx}`}>
+              <div
+                className={`py-3.5 flex flex-wrap items-center justify-between gap-3 ${
+                  ex.supersetGroup ? 'border-l-4 border-[#B7F36B] pl-3' : ''
+                } ${linkedPrev ? '' : 'border-t border-black/8 dark:border-white/8 first:border-t-0'}`}
+              >
                 <div className="min-w-0">
                   <button
                     type="button"
@@ -415,7 +464,28 @@ export const WorkoutPlanner: React.FC = () => {
                   </label>
                 </div>
               </div>
-            ))}
+              {!isLast && (
+                <div className={`flex ${linkedNext ? 'border-l-4 border-[#B7F36B] pl-3' : ''}`}>
+                  <button
+                    type="button"
+                    onClick={() => toggleDraftSuperset(idx)}
+                    aria-pressed={linkedNext}
+                    className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold ${
+                      linkedNext
+                        ? 'bg-[#B7F36B]/20 text-[#3d6b0f] dark:text-[#B7F36B]'
+                        : 'text-[#5A635C] dark:text-[#929B94] hover:bg-black/5 dark:hover:bg-white/5'
+                    }`}
+                  >
+                    {linkedNext ? <Link2Off className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
+                    <span>
+                      {linkedNext ? 'Linked as superset — tap to unlink' : `Superset ${ex.exerciseName} with next`}
+                    </span>
+                  </button>
+                </div>
+              )}
+              </React.Fragment>
+              );
+            })}
           </div>
         </div>
       )}
@@ -455,7 +525,7 @@ export const WorkoutPlanner: React.FC = () => {
                       type="button"
                       onClick={() => handleDeletePlan(plan.id)}
                       aria-label={`Delete ${plan.title}`}
-                      className="p-2 text-[#929B94] hover:text-red-400"
+                      className="inline-flex h-11 w-11 items-center justify-center text-[#929B94] hover:text-red-400"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -463,11 +533,15 @@ export const WorkoutPlanner: React.FC = () => {
                   <div className="mt-3 flex items-center justify-between">
                     <span className="font-mono-tabular text-xs text-[#5A635C] dark:text-[#929B94]">
                       {plan.exercises.length} exercises
+                      {new Set(plan.exercises.map((e) => e.supersetGroup).filter(Boolean)).size > 0 &&
+                        ` · ${new Set(plan.exercises.map((e) => e.supersetGroup).filter(Boolean)).size} superset${
+                          new Set(plan.exercises.map((e) => e.supersetGroup).filter(Boolean)).size === 1 ? '' : 's'
+                        }`}
                     </span>
                     <button
                       type="button"
                       onClick={() => startWorkoutPlan(plan)}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#B7F36B] px-3.5 text-xs font-semibold text-[#0B0D0C]"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#B7F36B] px-3.5 text-xs font-semibold text-[#0B0D0C]"
                     >
                       <Play className="h-3.5 w-3.5 fill-current" />
                       <span>Start</span>
@@ -506,8 +580,19 @@ export const WorkoutPlanner: React.FC = () => {
 
                     <div className="divide-y divide-black/8 dark:divide-white/8">
                       {active.exercises.map((ex, i) => (
-                        <div key={`${ex.exerciseId}-${i}`} className="py-3.5 flex items-center justify-between gap-4">
+                        <div
+                          key={`${ex.exerciseId}-${i}`}
+                          className={`py-3.5 flex items-center justify-between gap-4 ${
+                            ex.supersetGroup ? 'border-l-4 border-[#B7F36B] pl-3' : ''
+                          }`}
+                        >
                           <div className="min-w-0">
+                            {ex.supersetGroup && active.exercises[i - 1]?.supersetGroup !== ex.supersetGroup && (
+                              <span className="mb-0.5 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#3d6b0f] dark:text-[#B7F36B]">
+                                <Link2 className="h-3 w-3" aria-hidden="true" /> Superset ·{' '}
+                                {active.exercises.filter((x) => x.supersetGroup === ex.supersetGroup).length} exercises
+                              </span>
+                            )}
                             <button
                               type="button"
                               onClick={() => openExerciseDetail(ex.exerciseId)}

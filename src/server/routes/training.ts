@@ -2,9 +2,9 @@ import { Router } from 'express';
 import { getExercises } from '../controllers/exerciseController.ts';
 import { createPlan, deletePlan, getPlans, updatePlan } from '../controllers/planController.ts';
 import { updateProfile } from '../controllers/profileController.ts';
-import { getProgress, saveMeasurement } from '../controllers/progressController.ts';
+import { getExerciseProgress, getInsights, getProgress, saveMeasurement } from '../controllers/progressController.ts';
 import { getWorkouts, logWorkout } from '../controllers/workoutController.ts';
-import { requireUser } from '../middleware/auth.ts';
+import { requirePro, requireUser } from '../middleware/auth.ts';
 
 export const trainingRouter = Router();
 
@@ -24,3 +24,5 @@ trainingRouter.post('/workouts', requireUser, logWorkout);
 // ---------- PROGRESS & BODY MEASUREMENTS ----------
 trainingRouter.get('/progress', requireUser, getProgress);
 trainingRouter.post('/progress/measurement', requireUser, saveMeasurement);
+trainingRouter.get('/progress/insights', requireUser, getInsights);
+trainingRouter.get('/progress/exercise/:exerciseId', requireUser, requirePro('Exercise progression analytics'), getExerciseProgress);

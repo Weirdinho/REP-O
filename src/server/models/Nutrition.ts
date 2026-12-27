@@ -87,3 +87,16 @@ const nutritionGoalSchema = new mongoose.Schema(
   { versionKey: false },
 );
 export const NutritionGoalModel = mongoose.model('NutritionGoal', nutritionGoalSchema);
+
+const waterLogSchema = new mongoose.Schema(
+  {
+    _id: idField('water'),
+    userId: { type: String, ref: 'User', required: true },
+    date: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
+    ml: { type: Number, required: true, min: 0, max: 20000, default: 0 },
+    updatedAt: { type: Date, default: Date.now },
+  },
+  { versionKey: false },
+);
+waterLogSchema.index({ userId: 1, date: 1 }, { unique: true });
+export const WaterLogModel = mongoose.model('WaterLog', waterLogSchema);

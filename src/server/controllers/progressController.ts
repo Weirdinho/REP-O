@@ -3,6 +3,7 @@ import type { AuthedRequest } from '../auth.ts';
 import { BodyMeasurementModel, UserModel, toPlain } from '../models/index.ts';
 import { listUserMeasurements, listUserSessions, personalRecordsFrom } from '../repository.ts';
 import { HttpError, numberInRange, route, text } from '../utils/http.ts';
+import { advancedInsights, basicInsights, exerciseProgression } from '../../utils/insights.ts';
 import { sampleExpiry, today } from './helpers.ts';
 
 export const getProgress = route(async (req: AuthedRequest, res) => {
@@ -46,4 +47,26 @@ export const saveMeasurement = route(async (req: AuthedRequest, res) => {
   await UserModel.updateOne({ _id: user.id }, { $set: { 'profile.weightKg': latest.weightKg } });
 
   res.status(201).json({ measurement: toPlain(saved), measurements });
+});
+
+/**
+ * Analytics computed from the member's real logs. The basic block is free; the advanced block (muscle
+ * distribution, trained-exercise list, monthly report) is only computed for active Pro members.
+ */
+export const getInsights = route(async (req: AuthedRequest, res) => {
+  const user = req.authUser!;
+  const isPro = user.planTier === 'pro';
+  const [measurements, sessions] = await Promise.all([listUserMeasurements(user.id), listUserSessions(user.id)]);
+  res.json({
+    plan: isPro ? 'pro' : 'free',
+    ...basicInsights(sessions, measurements, user.profile),
+    advanced: isPro ? advancedInsights(sessions, user.profile) : null,
+  });
+});
+
+/** Per-exercise strength progression over time (Pro). */
+export const getExerciseProgress = route(async (req: AuthedRequest, res) => {
+  const sessions = await listUserSessions(req.authUser!.id);
+  const exerciseId = text(req.params.exerciseId, 120);
+  res.json({ exerciseId, points: exerciseProgression(sessions, exerciseId) });
 });

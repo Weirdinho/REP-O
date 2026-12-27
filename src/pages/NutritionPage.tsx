@@ -9,6 +9,7 @@ import { MEAL_LABELS, MEAL_TYPES } from '../types/nutrition';
 import type { FoodEntry, MealType, NutritionDayLog } from '../types/nutrition';
 import { CalorieRing, MacroBar } from '../components/nutrition/NutritionCharts';
 import { AddFoodSheet, EditEntrySheet, SaveMealSheet, type LogResult } from '../components/nutrition/FoodSheets';
+import { WaterCard } from '../components/nutrition/WaterCard';
 import { TrendsTab } from '../components/nutrition/TrendsTab';
 import { GoalsTab } from '../components/nutrition/GoalsTab';
 import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, MUTED, MacroLine, Spinner, errMsg, fmt } from '../components/nutrition/ui';
@@ -165,6 +166,8 @@ const TodayTab: React.FC<{ onGoals: () => void }> = ({ onGoals }) => {
               </button>
             </div>
           )}
+
+          <WaterCard date={date} />
 
           {/* Meals */}
           <div className="grid gap-4 lg:grid-cols-2">
