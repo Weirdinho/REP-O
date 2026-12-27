@@ -1,0 +1,87 @@
+name: CI
+
+# Runs on every pull request and every push to main. Uses no production credentials:
+# the database is a throwaway MongoDB service container and secrets are test-only values.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web-and-api:
+    name: Web, API and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mongo:
+        image: mongo:7
+        ports: ['27017:27017']
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1})'"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      TEST_MONGODB_URI: mongodb://127.0.0.1:27017/repwise_test_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npm run lint
+      - name: Tests (unit + MongoDB integration)
+        run: npm test
+      - name: Production web build
+        run: npm run build
+      - name: Boot the server with plain Node and run API checks
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/repwise_ci_e2e
+          MONGODB_DB: repwise_ci_e2e
+          JWT_SECRET: ci-only-secret-not-used-anywhere-else-1234567890
+          APP_URL: http://127.0.0.1:3055
+          PORT: '3055'
+          NODE_ENV: production
+        run: |
+          node server.ts > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3055/api/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:3055/api/health
+          curl -sf -o /dev/null http://127.0.0.1:3055/privacy
+          BASE=http://127.0.0.1:3055 node scripts/e2e-account.mjs || (cat server.log; exit 1)
+      - name: Report bundle sizes
+        run: |
+          echo "### Web bundle" >> "$GITHUB_STEP_SUMMARY"
+          for f in dist/assets/*.js; do printf "%8d bytes (%d gzip) %s\n" "$(wc -c < "$f")" "$(gzip -c "$f" | wc -c)" "$(basename "$f")"; done | sort -n | tail -8 >> "$GITHUB_STEP_SUMMARY"
+
+  mobile:
+    name: Mobile type check and bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: mobile
+      - name: Type check (shared code is compiled through the @shared alias)
+        run: npx tsc --noEmit
+        working-directory: mobile
+      - name: Export iOS and Android bundles
+        run: npx expo export --platform ios --platform android --output-dir .export-check
+        working-directory: mobile
+        env:
+          CI: '1'
+          EXPO_NO_TELEMETRY: '1'
