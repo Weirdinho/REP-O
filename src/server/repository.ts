@@ -114,9 +114,66 @@ export async function listTemplatePlans(): Promise<WorkoutPlan[]> {
   return docs.map((d) => toPlain<WorkoutPlan>(d));
 }
 
-export async function listUserSessions(userId: string): Promise<WorkoutSession[]> {
-  const docs = await WorkoutSessionModel.find({ userId }).sort({ completedAt: -1 }).lean();
+/** Hard ceiling for any session list. No code path loads a person's whole history in one query. */
+export const MAX_SESSIONS = 1000;
+/** Default page size for the workout history endpoint. */
+export const DEFAULT_SESSION_PAGE = 500;
+
+export interface SessionQuery {
+  /** Only sessions completed at or after this time. */
+  since?: Date;
+  /** Only sessions completed before this time (cursor for older pages). */
+  before?: Date;
+  /** Newest-first page size, clamped to MAX_SESSIONS. */
+  limit?: number;
+}
+
+/**
+ * Newest-first sessions. Always bounded: by `since`/`before` when given and by `limit`
+ * (default DEFAULT_SESSION_PAGE, never more than MAX_SESSIONS). Served by the
+ * { userId, completedAt } index.
+ */
+export async function listUserSessions(userId: string, q: SessionQuery = {}): Promise<WorkoutSession[]> {
+  const limit = Math.min(MAX_SESSIONS, Math.max(1, Math.floor(q.limit ?? DEFAULT_SESSION_PAGE)));
+  const range: Record<string, Date> = {};
+  if (q.since) range.$gte = q.since;
+  if (q.before) range.$lt = q.before;
+  const docs = await WorkoutSessionModel.find({ userId, ...(Object.keys(range).length ? { completedAt: range } : {}) })
+    .sort({ completedAt: -1 })
+    .limit(limit)
+    .lean();
   // Round-trip through JSON so dates are ISO strings, matching the frontend types.
+  return docs.map((d) => JSON.parse(JSON.stringify(toPlain<WorkoutSession>(d))));
+}
+
+/** Sessions from the last `days` days. */
+export const listRecentSessions = (userId: string, days: number, limit = MAX_SESSIONS) =>
+  listUserSessions(userId, { since: new Date(Date.now() - days * 86_400_000), limit });
+
+/**
+ * All-time personal records. Reads only the sessions that set a PR, and only the PR fields,
+ * so it stays cheap however long the history is.
+ */
+export async function listUserPersonalRecords(userId: string): Promise<PersonalRecord[]> {
+  const docs = await WorkoutSessionModel.find({ userId, 'newPRs.0': { $exists: true } })
+    .sort({ completedAt: -1 })
+    .select('newPRs completedAt')
+    .lean();
+  return personalRecordsFrom(docs.map((d: any) => ({ newPRs: JSON.parse(JSON.stringify(d.newPRs ?? [])) }) as unknown as WorkoutSession));
+}
+
+/** Completion time of the newest session, if any (used for "days since last workout"). */
+export async function lastSessionAt(userId: string): Promise<string | null> {
+  const doc = await WorkoutSessionModel.findOne({ userId }).sort({ completedAt: -1 }).select('completedAt').lean();
+  return doc ? new Date((doc as any).completedAt).toISOString() : null;
+}
+
+/** Sessions that contain one exercise, newest first. Uses the { userId, exercises.exerciseId, completedAt } index. */
+export async function listSessionsForExercise(userId: string, exerciseId: string, limit = 400): Promise<WorkoutSession[]> {
+  const docs = await WorkoutSessionModel.find({ userId, 'exercises.exerciseId': exerciseId })
+    .sort({ completedAt: -1 })
+    .limit(Math.min(MAX_SESSIONS, limit))
+    .lean();
   return docs.map((d) => JSON.parse(JSON.stringify(toPlain<WorkoutSession>(d))));
 }
 

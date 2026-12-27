@@ -415,7 +415,8 @@ export async function buildNutritionSummary(user: { id: string }, days: number, 
   const [entryDocs, measurements, sessions, goals] = await Promise.all([
     FoodEntryModel.find({ userId: user.id, date: { $gte: start, $lte: end } }),
     listUserMeasurements(user.id),
-    listUserSessions(user.id),
+    // Only the requested range (one day of slack for time zones), never the whole history.
+    listUserSessions(user.id, { since: new Date(Date.parse(`${start}T00:00:00Z`) - 86_400_000), limit: 1000 }),
     getGoals(user.id),
   ]);
 

@@ -3,7 +3,7 @@ import type { AuthedRequest } from '../auth.ts';
 import { generateAICoachReply, generateAIWorkoutPlan, isGeminiConfigured } from '../gemini.ts';
 import { ConversationModel, UserModel, toPlain } from '../models/index.ts';
 import { advancedInsights, basicInsights } from '../../utils/insights.ts';
-import { listExercises, listUserConversations, listUserMeasurements, listUserSessions, personalRecordsFrom } from '../repository.ts';
+import { lastSessionAt, listExercises, listRecentSessions, listUserConversations, listUserMeasurements, listUserPersonalRecords } from '../repository.ts';
 import { HttpError, route, text } from '../utils/http.ts';
 import { buildCoachNutritionContext } from './nutritionController.ts';
 
@@ -30,8 +30,8 @@ function libraryDigest(exercises: Array<{ name: string; muscleGroup: string }>):
 }
 
 /** Plain-text digest of the member's real training history for the coach (advanced parts only for Pro). */
-async function trainingDigest(user: any, sessions: any[], isPro: boolean): Promise<string> {
-  const b = basicInsights(sessions, await listUserMeasurements(user.id), user.profile);
+async function trainingDigest(user: any, sessions: any[], isPro: boolean, lastAt: string | null = null): Promise<string> {
+  const b = basicInsights(sessions, await listUserMeasurements(user.id), user.profile, new Date(), lastAt);
   const w = b.summary.week;
   const pw = b.summary.previousWeek;
   const lines = [
@@ -115,9 +115,11 @@ export const askCoach = route(async (req: AuthedRequest, res) => {
   if (!message) throw new HttpError(400, 'Message cannot be empty.');
 
   // Load the conversation and training history together instead of one after the other.
-  const [existing, sessions] = await Promise.all([
+  const [existing, sessions, personalRecords, lastAt] = await Promise.all([
     ConversationModel.findOne({ _id: text(req.body?.conversationId, 80), userId: user.id }),
-    listUserSessions(user.id),
+    listRecentSessions(user.id, 100),
+    listUserPersonalRecords(user.id),
+    lastSessionAt(user.id),
   ]);
   const conv =
     existing ??
@@ -139,13 +141,13 @@ export const askCoach = route(async (req: AuthedRequest, res) => {
     reply = await generateAICoachReply({
       user,
       sessions,
-      prs: personalRecordsFrom(sessions),
+      prs: personalRecords,
       history: priorMessages.map((m: any) => ({ role: m.role, content: m.content })),
       message,
       nutrition,
       isPro,
       library: libraryDigest(await listExercises()),
-      training: await trainingDigest(user, sessions, isPro),
+      training: await trainingDigest(user, sessions, isPro, lastAt),
     });
   } catch (err) {
     console.error(err);

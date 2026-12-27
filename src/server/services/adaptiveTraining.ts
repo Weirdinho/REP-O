@@ -14,7 +14,7 @@ import { numbersComeFrom } from '../../utils/explanationGuard.ts';
 import { localParts } from '../../utils/tz.ts';
 import { generateTrainingExplanation, isGeminiConfigured } from '../gemini.ts';
 import { RecoveryLogModel, TrainingRecommendationModel, newId } from '../models/index.ts';
-import { listExercises, listUserPlans, listUserSessions } from '../repository.ts';
+import { listExercises, listRecentSessions, listUserPlans } from '../repository.ts';
 import { sampleExpiry } from '../controllers/helpers.ts';
 import { userTimezone } from './notifications.ts';
 
@@ -40,8 +40,11 @@ export interface TrainingContext {
   activePlan: WorkoutPlan | null;
 }
 
+/** Progression decisions look at the last year of training; older sessions no longer describe current ability. */
+export const TRAINING_HISTORY_DAYS = 365;
+
 export async function loadTrainingContext(userId: string): Promise<TrainingContext> {
-  const [sessions, exercises, plans] = await Promise.all([listUserSessions(userId), listExercises(), listUserPlans(userId)]);
+  const [sessions, exercises, plans] = await Promise.all([listRecentSessions(userId, TRAINING_HISTORY_DAYS, 600), listExercises(), listUserPlans(userId)]);
   return { sessions, exercises, plans, activePlan: pickActivePlan(plans, sessions) };
 }
 

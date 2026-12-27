@@ -1,15 +1,19 @@
 import type { BodyMeasurement } from '../../types/repwise.ts';
 import type { AuthedRequest } from '../auth.ts';
 import { BodyMeasurementModel, CardioSessionModel, UserModel, toPlain } from '../models/index.ts';
-import { listUserMeasurements, listUserSessions, personalRecordsFrom } from '../repository.ts';
+import { lastSessionAt, listRecentSessions, listSessionsForExercise, listUserMeasurements, listUserPersonalRecords, listUserSessions } from '../repository.ts';
 import { HttpError, numberInRange, route, text } from '../utils/http.ts';
 import { advancedInsights, basicInsights, exerciseProgression } from '../../utils/insights.ts';
 import { sampleExpiry, today } from './helpers.ts';
 
+/** Days of sessions the dashboard analytics read (see getInsights). */
+export const INSIGHT_WINDOW_DAYS = 100;
+
 export const getProgress = route(async (req: AuthedRequest, res) => {
   const userId = req.authUser!.id;
-  const [measurements, sessions] = await Promise.all([listUserMeasurements(userId), listUserSessions(userId)]);
-  res.json({ measurements, sessions, personalRecords: personalRecordsFrom(sessions) });
+  // Sessions are the most recent 100 here; the full, paged history is GET /api/workouts.
+  const [measurements, sessions, personalRecords] = await Promise.all([listUserMeasurements(userId), listUserSessions(userId, { limit: 100 }), listUserPersonalRecords(userId)]);
+  res.json({ measurements, sessions, personalRecords });
 });
 
 export const saveMeasurement = route(async (req: AuthedRequest, res) => {
@@ -56,7 +60,8 @@ export const saveMeasurement = route(async (req: AuthedRequest, res) => {
 export const getInsights = route(async (req: AuthedRequest, res) => {
   const user = req.authUser!;
   const isPro = user.planTier === 'pro';
-  const [measurements, sessions] = await Promise.all([listUserMeasurements(user.id), listUserSessions(user.id)]);
+  // 12 weekly buckets plus the previous calendar month fit in 100 days; "days since last workout" is fetched separately.
+  const [measurements, sessions, lastAt] = await Promise.all([listUserMeasurements(user.id), listRecentSessions(user.id, INSIGHT_WINDOW_DAYS), lastSessionAt(user.id)]);
   const since = Date.now() - 30 * 86_400_000;
   const recent = sessions.filter((s) => Date.parse(s.completedAt) >= since);
   const cardioCount = await CardioSessionModel.countDocuments({ userId: user.id, startedAt: { $gte: new Date(since) } });
@@ -66,14 +71,14 @@ export const getInsights = route(async (req: AuthedRequest, res) => {
     plan: isPro ? 'pro' : 'free',
     /** Last 30 days by workout type (a superset session is a strength session that used supersets). */
     workoutMix: { strength: recent.length - circuit, circuit, superset, cardio: cardioCount },
-    ...basicInsights(sessions, measurements, user.profile),
+    ...basicInsights(sessions, measurements, user.profile, new Date(), lastAt),
     advanced: isPro ? advancedInsights(sessions, user.profile) : null,
   });
 });
 
 /** Per-exercise strength progression over time (Pro). */
 export const getExerciseProgress = route(async (req: AuthedRequest, res) => {
-  const sessions = await listUserSessions(req.authUser!.id);
   const exerciseId = text(req.params.exerciseId, 120);
+  const sessions = await listSessionsForExercise(req.authUser!.id, exerciseId);
   res.json({ exerciseId, points: exerciseProgression(sessions, exerciseId) });
 });

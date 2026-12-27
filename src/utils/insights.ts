@@ -75,6 +75,8 @@ export function basicInsights(
   measurements: BodyMeasurement[],
   profile: Pick<UserProfile, 'daysPerWeek' | 'goal' | 'targetWeightKg' | 'weightKg'>,
   now = new Date(),
+  /** Completion time of the newest session ever, when `sessions` is only a recent window. */
+  lastCompletedAt?: string | null,
 ): BasicInsights {
   const ws = weekStart(now).getTime();
   const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
@@ -101,7 +103,9 @@ export function basicInsights(
     if (weeks[i].workouts >= target) weekStreak += 1;
     else break;
   }
-  const last = sessions.length ? Math.max(...sessions.map((s) => Date.parse(s.completedAt))) : null;
+  const inWindow = sessions.length ? Math.max(...sessions.map((s) => Date.parse(s.completedAt))) : null;
+  const outside = lastCompletedAt ? Date.parse(lastCompletedAt) : null;
+  const last = inWindow !== null && outside !== null ? Math.max(inWindow, outside) : inWindow ?? outside;
 
   let bodyweight: BasicInsights['bodyweight'] = null;
   const ordered = [...measurements].sort((a, b) => (a.date < b.date ? -1 : 1));

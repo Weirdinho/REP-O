@@ -59,6 +59,8 @@ const workoutSessionSchema = new mongoose.Schema(
 );
 
 workoutSessionSchema.index({ userId: 1, completedAt: -1 });
+// Per-exercise history (progression charts, previous performance): userId prefix, then the exercise.
+workoutSessionSchema.index({ userId: 1, 'exercises.exerciseId': 1, completedAt: -1 });
 workoutSessionSchema.index({ userId: 1, clientId: 1 }, { unique: true, partialFilterExpression: { clientId: { $type: 'string' } } });
 
 export const WorkoutSessionModel = mongoose.model('WorkoutSession', workoutSessionSchema);

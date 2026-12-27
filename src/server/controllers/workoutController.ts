@@ -3,7 +3,7 @@ import { calculateSessionMetrics, detectNewPersonalRecords } from '../../utils/f
 import type { AuthedRequest } from '../auth.ts';
 import { WorkoutSessionModel, toPlain } from '../models/index.ts';
 import { MUSCLE_GROUPS } from '../models/shared.ts';
-import { listUserSessions, personalRecordsFrom } from '../repository.ts';
+import { DEFAULT_SESSION_PAGE, MAX_SESSIONS, listUserPersonalRecords, listUserSessions } from '../repository.ts';
 import { HttpError, numberInRange, route, text } from '../utils/http.ts';
 import { afterActivity } from '../services/engagement.ts';
 import { seedTimezone } from '../services/notifications.ts';
@@ -21,9 +21,24 @@ function parseTempo(value: unknown): string {
   return t;
 }
 
+/**
+ * Workout history, newest first, one page at a time: ?limit=1..1000 (default 500) and ?before=<ISO time of the
+ * oldest session already loaded> for the next page. personalRecords always covers the whole history.
+ */
 export const getWorkouts = route(async (req: AuthedRequest, res) => {
-  const sessions = await listUserSessions(req.authUser!.id);
-  res.json({ sessions, personalRecords: personalRecordsFrom(sessions) });
+  const limit = Math.min(MAX_SESSIONS, Math.max(1, Math.floor(Number(req.query.limit)) || DEFAULT_SESSION_PAGE));
+  const beforeRaw = typeof req.query.before === 'string' ? new Date(req.query.before) : null;
+  if (beforeRaw && Number.isNaN(beforeRaw.getTime())) throw new HttpError(400, 'before must be an ISO date.');
+  // One extra row tells us whether an older page exists without a second query.
+  const rows = await listUserSessions(req.authUser!.id, { limit: limit + 1, before: beforeRaw ?? undefined });
+  const hasMore = rows.length > limit;
+  const sessions = hasMore ? rows.slice(0, limit) : rows;
+  res.json({
+    sessions,
+    hasMore,
+    nextBefore: hasMore ? sessions[sessions.length - 1].completedAt : null,
+    personalRecords: await listUserPersonalRecords(req.authUser!.id),
+  });
 });
 
 export const logWorkout = route(async (req: AuthedRequest, res) => {
@@ -39,7 +54,7 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
     if (existing) {
       res.status(200).json({
         session: toPlain(existing),
-        personalRecords: personalRecordsFrom(await listUserSessions(user.id)),
+        personalRecords: await listUserPersonalRecords(user.id),
         newBadges: [],
         duplicate: true,
       });
@@ -95,7 +110,7 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
     claimed && !Number.isNaN(claimed.getTime()) && claimed.getTime() <= nowMs + 60_000 && claimed.getTime() >= nowMs - 30 * 86_400_000
       ? claimed
       : new Date();
-  const previous = personalRecordsFrom(await listUserSessions(user.id));
+  const previous = await listUserPersonalRecords(user.id);
   let session;
   try {
   session = await WorkoutSessionModel.create({
@@ -118,7 +133,7 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
     if ((err as { code?: number }).code === 11000 && clientId) {
       const winner = await WorkoutSessionModel.findOne({ userId: user.id, clientId });
       if (winner) {
-        res.status(200).json({ session: toPlain(winner), personalRecords: personalRecordsFrom(await listUserSessions(user.id)), newBadges: [], duplicate: true });
+        res.status(200).json({ session: toPlain(winner), personalRecords: await listUserPersonalRecords(user.id), newBadges: [], duplicate: true });
         return;
       }
     }
@@ -138,7 +153,7 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
   });
   res.status(201).json({
     session: toPlain(session),
-    personalRecords: personalRecordsFrom(await listUserSessions(user.id)),
+    personalRecords: await listUserPersonalRecords(user.id),
     newBadges,
   });
 });

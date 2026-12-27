@@ -48,3 +48,11 @@ test('advanced insights and exercise progression use real sets only', () => {
   assert.equal(p[0].topWeightKg, 100);
   assert.equal(exerciseProgression(sessions, 'nope').length, 0);
 });
+
+test('daysSinceLastWorkout uses the newest session even when it is outside the loaded window', () => {
+  const now = new Date('2026-12-27T12:00:00Z');
+  const b = basicInsights([], [], { daysPerWeek: 3, goal: 'Strength', weightKg: 70 } as any, now, '2026-12-01T12:00:00Z');
+  assert.equal(b.consistency.daysSinceLastWorkout, 26);
+  const none = basicInsights([], [], { daysPerWeek: 3, goal: 'Strength', weightKg: 70 } as any, now, null);
+  assert.equal(none.consistency.daysSinceLastWorkout, null);
+});
