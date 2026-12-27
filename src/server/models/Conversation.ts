@@ -14,6 +14,8 @@ const conversationSchema = new mongoose.Schema(
         createdAt: String,
         // True when a Pro-only nutrition digest was used to produce this message.
         nutrition: Boolean,
+        // True when the reply was cut short (stopped, timed out or the connection dropped).
+        partial: Boolean,
       }),
     ],
     expiresAt: expiresAtField,

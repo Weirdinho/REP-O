@@ -7,7 +7,8 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { useTheme } from '@/theme';
 import { Card, ConfirmSheet, ErrorBanner, Field, Header, Icon, IconButton, ListRow, Row, Sheet, Text } from '@/components/ui';
 import type { AIConversation, ChatMessage } from '@shared/types/repwise';
-import { RichResponse } from '@/components/RichResponse';
+import { RichResponse, type ViewHandle } from '@/components/RichResponse';
+import { streamCoachReply } from '@/lib/coachStream';
 
 const SUGGESTED = [
   'How do I perform a Barbell Back Squat with clean depth?',
@@ -36,6 +37,10 @@ export default function CoachScreen() {
   const [threads, setThreads] = useState(false);
   const [toDelete, setToDelete] = useState<AIConversation | null>(null);
   const [pending, setPending] = useState<string | null>(null); // optimistic user message
+  const [live, setLive] = useState<string | null>(null); // the reply as it arrives ('' = connected, nothing yet)
+  const abortRef = useRef<AbortController | null>(null);
+  const follow = useRef(true); // keep the newest text in view while a reply is being written
+  useEffect(() => () => abortRef.current?.abort(), []);
   const list = useRef<FlatList<ChatMessage>>(null);
 
   const load = useCallback(async () => {
@@ -58,29 +63,112 @@ export default function CoachScreen() {
   const active = conversations.find((c) => c.id === activeId) ?? null;
   const messages: ChatMessage[] = active?.messages ?? [];
 
+  const stop = () => abortRef.current?.abort();
+
+  const syncThreads = async () => {
+    try {
+      const res = await api<{ conversations: AIConversation[] }>('/api/ai/conversations');
+      setConversations(res.conversations);
+    } catch {
+      // keep what is on screen
+    }
+  };
+
   const send = async (text: string) => {
     const msg = text.trim();
     if (!msg || sending) return;
     setError(null);
     setSending(true);
     setPending(msg);
+    setLive('');
     setInput('');
-    try {
-      const res = await api<{ conversation: AIConversation; reply: string; capabilities?: { nutrition?: boolean } }>('/api/ai/coach', {
-        method: 'POST',
-        body: { conversationId: activeId, message: msg },
-      });
-      setConversations((prev) => [res.conversation, ...prev.filter((c) => c.id !== res.conversation.id)]);
-      setActiveId(res.conversation.id);
-      if (typeof res.capabilities?.nutrition === 'boolean') setNutritionCap(res.capabilities.nutrition);
-    } catch (err) {
-      setError(errorMessage(err, 'REPWISE AI failed to respond.'));
-      setInput(msg);
-      if (err instanceof ApiError && err.data?.configured === false) setConfigured(false);
-    } finally {
-      setPending(null);
-      setSending(false);
+    follow.current = true;
+    const ac = new AbortController();
+    abortRef.current = ac;
+
+    let convId = activeId;
+    let title = msg.slice(0, 46);
+    let acc = '';
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let finished = false;
+    let finalIndex = -1;
+
+    const result = await streamCoachReply({
+      body: { conversationId: activeId, message: msg },
+      signal: ac.signal,
+      onMeta: (m) => { convId = m.conversationId; title = m.title; },
+      onDelta: (d) => {
+        acc += d;
+        if (!timer) timer = setTimeout(() => { timer = null; setLive(acc); }, 60); // batch renders while chunks are arriving
+      },
+      onDone: (d) => {
+        finished = true;
+        const conv = d.conversation as AIConversation;
+        finalIndex = conv.messages.length - 1;
+        setConversations((prev) => [conv, ...prev.filter((c) => c.id !== conv.id)]);
+        setActiveId(conv.id);
+        if (typeof d.capabilities?.nutrition === 'boolean') setNutritionCap(d.capabilities.nutrition);
+      },
+    });
+    if (timer) clearTimeout(timer);
+
+    if (!result.ok && !finished) {
+      const f = result.failure;
+      if (f.kind === 'unsupported' && !f.partial) {
+        // Live streaming is not possible on this connection: use the single-response endpoint.
+        try {
+          const res = await api<{ conversation: AIConversation; capabilities?: { nutrition?: boolean } }>('/api/ai/coach', {
+            method: 'POST',
+            body: { conversationId: activeId, message: msg },
+          });
+          setConversations((prev) => [res.conversation, ...prev.filter((c) => c.id !== res.conversation.id)]);
+          setActiveId(res.conversation.id);
+          if (typeof res.capabilities?.nutrition === 'boolean') setNutritionCap(res.capabilities.nutrition);
+        } catch (err) {
+          setError(errorMessage(err, 'REPWISE AI failed to respond.'));
+          setInput(msg);
+          if (err instanceof ApiError && err.data?.configured === false) setConfigured(false);
+        }
+      } else if (f.partial && convId) {
+        // Keep what arrived on screen; the server has saved it as a partial reply as well.
+        const now = new Date().toISOString();
+        const base = conversations.find((c) => c.id === convId);
+        const local = {
+          ...(base ?? { id: convId, title, createdAt: now, updatedAt: now, messages: [] }),
+          messages: [
+            ...(base?.messages ?? []),
+            { id: `local-u-${now}`, role: 'user', content: msg, createdAt: now },
+            { id: `local-a-${now}`, role: 'assistant', content: acc, createdAt: now, partial: true },
+          ],
+        } as AIConversation;
+        setConversations((prev) => [local, ...prev.filter((c) => c.id !== convId)]);
+        setActiveId(convId);
+        if (f.kind !== 'cancelled') setError(`${f.message} The part that arrived is shown above.`);
+        setTimeout(syncThreads, 900);
+      } else {
+        if (f.kind !== 'cancelled') setError(f.message);
+        setInput(msg);
+        if (f.data?.configured === false) setConfigured(false);
+      }
     }
+    follow.current = false;
+    abortRef.current = null;
+    setPending(null);
+    setLive(null);
+    setSending(false);
+    // A finished reply is read from its first line, not its last.
+    if (finalIndex >= 0) setTimeout(() => list.current?.scrollToIndex({ index: finalIndex, viewPosition: 0, animated: true }), 120);
+  };
+
+  // Jump to a section of a long reply: measure the heading against the list's scroll content.
+  const jumpTo = (view: ViewHandle) => {
+    const scroller = list.current?.getNativeScrollRef?.();
+    if (!scroller) return;
+    view.measureLayout(
+      scroller as never,
+      (_x: number, y: number) => list.current?.scrollToOffset({ offset: Math.max(0, y - 8), animated: true }),
+      () => {},
+    );
   };
 
   const remove = async () => {
@@ -101,7 +189,11 @@ export default function CoachScreen() {
   const nutritionAware = nutritionCap ?? user?.planTier === 'pro';
   const loc = user?.profile.location === 'Both' ? 'gym & home' : (user?.profile.location ?? 'gym').toLowerCase();
   const data: ChatMessage[] = pending
-    ? [...messages, { id: 'pending', role: 'user', content: pending, createdAt: '' } as ChatMessage]
+    ? [
+        ...messages.filter((m) => !m.id.startsWith('local-')),
+        { id: 'pending', role: 'user', content: pending, createdAt: '' } as ChatMessage,
+        ...(live ? [{ id: 'live', role: 'assistant', content: live, createdAt: '' } as ChatMessage] : []),
+      ]
     : messages;
 
   const empty = (
@@ -163,7 +255,11 @@ export default function CoachScreen() {
             contentContainerStyle={{ paddingVertical: 12, gap: 10, flexGrow: 1 }}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
-            onContentSizeChange={() => data.length > 0 && list.current?.scrollToEnd({ animated: true })}
+            onContentSizeChange={() => {
+              if (data.length === 0) return;
+              if (follow.current) list.current?.scrollToEnd({ animated: false });
+            }}
+            onScrollToIndexFailed={() => list.current?.scrollToEnd({ animated: true })}
             ListEmptyComponent={empty}
             renderItem={({ item: m }) => {
               const mine = m.role === 'user';
@@ -175,7 +271,7 @@ export default function CoachScreen() {
                     </View>
                   ) : (
                     <View style={{ width: '100%', borderRadius: 18, borderTopLeftRadius: 6, paddingHorizontal: 14, paddingVertical: 14, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }}>
-                      <RichResponse content={m.content} />
+                      <RichResponse content={m.content} streaming={m.id === 'live'} copyable partial={m.partial} onJump={jumpTo} />
                     </View>
                   )}
                 </View>
@@ -183,7 +279,7 @@ export default function CoachScreen() {
             }}
             ListFooterComponent={
               <View style={{ gap: 10 }}>
-                {sending && (
+                {sending && !live && (
                   <View style={{ alignItems: 'flex-start' }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 18, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, paddingHorizontal: 14, paddingVertical: 10 }}>
                       <ActivityIndicator size="small" color={t.accentText} />
@@ -214,13 +310,23 @@ export default function CoachScreen() {
               style={{ maxHeight: 120, minHeight: 46 }}
             />
           </View>
-          <IconButton
-            name="send"
-            label="Send message"
-            onPress={() => void send(input)}
-            color={t.onAccent}
-            style={{ backgroundColor: t.accent, width: 46, height: 46, borderRadius: 14, opacity: sending || !input.trim() ? 0.5 : 1 }}
-          />
+          {sending ? (
+            <IconButton
+              name="stop"
+              label="Stop generating"
+              onPress={stop}
+              size={20}
+              style={{ borderWidth: 1, borderColor: t.border, width: 46, height: 46, borderRadius: 14 }}
+            />
+          ) : (
+            <IconButton
+              name="send"
+              label="Send message"
+              onPress={() => void send(input)}
+              color={t.onAccent}
+              style={{ backgroundColor: t.accent, width: 46, height: 46, borderRadius: 14, opacity: !input.trim() ? 0.5 : 1 }}
+            />
+          )}
         </View>
       </View>
 

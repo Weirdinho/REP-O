@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import type { AuthedRequest } from '../auth.ts';
-import { generateAICoachReply, generateAIWorkoutPlan, isGeminiConfigured } from '../gemini.ts';
+import { generateAICoachReply, generateAIWorkoutPlan, isGeminiConfigured, streamAICoachReply } from '../gemini.ts';
+import { blockToFence, validateBlock } from '../../utils/coachBlocks.ts';
+
 import { ConversationModel, UserModel, toPlain } from '../models/index.ts';
 import { advancedInsights, basicInsights } from '../../utils/insights.ts';
 import { lastSessionAt, listExercises, listRecentSessions, listUserConversations, listUserMeasurements, listUserPersonalRecords } from '../repository.ts';
@@ -118,9 +120,9 @@ export const getConversations = route(async (req: AuthedRequest, res) => {
   });
 });
 
-export const askCoach = route(async (req: AuthedRequest, res) => {
+/** Everything both coach endpoints need: the conversation, the athlete's context and the model parameters. */
+async function prepareCoachTurn(req: AuthedRequest) {
   if (!isGeminiConfigured()) throw notAvailable('REPWISE AI Coach');
-
   const user = req.authUser!;
   const message = text(req.body?.message, 4000);
   if (!message) throw new HttpError(400, 'Message cannot be empty.');
@@ -146,39 +148,152 @@ export const askCoach = route(async (req: AuthedRequest, res) => {
   const nutrition = isPro ? await buildCoachNutritionContext(user) : null;
   // For free members, drop any earlier turns that were generated from nutrition data.
   const priorMessages = conv.messages.filter((m: any) => isPro || !m.nutrition);
+  const params = {
+    user,
+    sessions,
+    prs: personalRecords,
+    history: priorMessages.map((m: any) => ({ role: m.role, content: m.content })),
+    message,
+    nutrition,
+    isPro,
+    library: libraryDigest(await listExercises()),
+    training: [await trainingDigest(user, sessions, isPro, lastAt), await coachContext(user, isPro)].filter(Boolean).join('\n\n'),
+  };
+  return { user, message, conv, isPro, nutrition, params };
+}
 
-  let reply: string;
-  try {
-    reply = await generateAICoachReply({
-      user,
-      sessions,
-      prs: personalRecords,
-      history: priorMessages.map((m: any) => ({ role: m.role, content: m.content })),
-      message,
-      nutrition,
-      isPro,
-      library: libraryDigest(await listExercises()),
-      training: [await trainingDigest(user, sessions, isPro, lastAt), await coachContext(user, isPro)].filter(Boolean).join('\n\n'),
-    });
-  } catch (err) {
-    console.error(err);
-    throw new HttpError(502, 'REPWISE AI could not respond just now. Please try again.');
-  }
-
+async function saveTurn(conv: any, message: string, reply: string, nutrition: unknown, partial: boolean) {
   const createdAt = new Date().toISOString();
   conv.messages.push(
     { id: `msg-${crypto.randomUUID()}`, role: 'user', content: message, createdAt },
-    { id: `msg-${crypto.randomUUID()}`, role: 'assistant', content: reply, createdAt, nutrition: Boolean(nutrition) },
+    { id: `msg-${crypto.randomUUID()}`, role: 'assistant', content: reply, createdAt, nutrition: Boolean(nutrition), ...(partial ? { partial: true } : {}) },
   );
   // Keep long threads well within MongoDB's document size limit.
   if (conv.messages.length > 200) conv.messages.splice(0, conv.messages.length - 200);
   await conv.save();
+}
+
+export const askCoach = route(async (req: AuthedRequest, res) => {
+  const { conv, isPro, nutrition, params, message } = await prepareCoachTurn(req);
+  let reply: string;
+  try {
+    reply = await generateAICoachReply(params);
+  } catch (err) {
+    console.error(err);
+    throw new HttpError(502, 'REPWISE AI could not respond just now. Please try again.');
+  }
+  await saveTurn(conv, message, reply, nutrition, false);
   res.json({
     conversation: sanitizeConversation(toPlain<any>(conv), isPro),
     reply,
     capabilities: { nutrition: isPro },
     usedNutritionData: Boolean(nutrition),
   });
+});
+
+const STREAM_IDLE_MS = Number(process.env.COACH_STREAM_IDLE_MS) || 30_000;
+const STREAM_MAX_MS = Number(process.env.COACH_STREAM_MAX_MS) || 90_000;
+const MAX_REPLY_CHARS = 20_000;
+
+/**
+ * Server-Sent Events version of the coach. Events: meta (conversation id), delta (text as Gemini produces it),
+ * done (saved conversation) and error. The athlete's message and whatever part of the reply arrived are saved
+ * even when the reply is stopped, times out or the connection drops (marked partial).
+ */
+export const streamCoach = route(async (req: AuthedRequest, res) => {
+  const { conv, isPro, nutrition, params, message } = await prepareCoachTurn(req);
+
+  res.status(200).set({
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache, no-transform',
+    Connection: 'keep-alive',
+    'X-Accel-Buffering': 'no',
+  });
+  res.flushHeaders();
+  const send = (event: string, data: unknown) => {
+    if (!res.writableEnded && !res.destroyed) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+  send('meta', { conversationId: String(conv.id), title: conv.title });
+
+  const abort = new AbortController();
+  let clientGone = false;
+  res.on('close', () => {
+    if (!res.writableFinished) {
+      clientGone = true;
+      abort.abort();
+    }
+  });
+  const beat = setInterval(() => !res.writableEnded && res.write(': ping\n\n'), 15_000);
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  let why: 'idle' | 'max' | null = null;
+  const armIdle = () => {
+    if (idle) clearTimeout(idle);
+    idle = setTimeout(() => {
+      why = 'idle';
+      abort.abort();
+    }, STREAM_IDLE_MS);
+  };
+  const maxTimer = setTimeout(() => {
+    why = 'max';
+    abort.abort();
+  }, STREAM_MAX_MS);
+
+  let reply = '';
+  let failed: unknown = null;
+  armIdle();
+  try {
+    for await (const ev of streamAICoachReply(params, abort.signal)) {
+      armIdle();
+      let piece = '';
+      if (ev.type === 'text') piece = ev.text;
+      else {
+        // Structured output is validated before it is stored or sent; invalid blocks are dropped.
+        // The macros card is only ever offered (and accepted) when real logged nutrition data was provided.
+        const block = ev.kind === 'macros' && !nutrition ? null : validateBlock(ev.kind, ev.args);
+        if (block) piece = blockToFence(ev.kind, block);
+      }
+      if (!piece) continue;
+      piece = piece.slice(0, Math.max(0, MAX_REPLY_CHARS - reply.length));
+      if (!piece) break;
+      reply += piece;
+      send('delta', { t: piece });
+    }
+  } catch (err) {
+    failed = err;
+  } finally {
+    clearInterval(beat);
+    clearTimeout(maxTimer);
+    if (idle) clearTimeout(idle);
+  }
+
+  const interrupted = Boolean(failed) || clientGone || why !== null;
+  const hasText = reply.trim().length > 0;
+  try {
+    if (hasText) await saveTurn(conv, message, reply.trim(), nutrition, interrupted);
+  } catch (err) {
+    console.error('Could not save the coach reply', err);
+  }
+  if (failed && !clientGone) console.error(failed);
+  if (clientGone) return void res.end();
+
+  if (!interrupted) {
+    if (!hasText) {
+      send('error', { code: 'empty', message: 'REPWISE AI did not return an answer. Please try again.' });
+    } else {
+      send('done', {
+        conversation: sanitizeConversation(toPlain<any>(conv), isPro),
+        capabilities: { nutrition: isPro },
+        usedNutritionData: Boolean(nutrition),
+      });
+    }
+  } else {
+    send('error', {
+      code: why ?? 'failed',
+      message: why ? 'REPWISE AI took too long to respond.' : 'REPWISE AI could not finish this answer just now.',
+      saved: hasText,
+    });
+  }
+  res.end();
 });
 
 export const deleteConversation = route(async (req: AuthedRequest, res) => {

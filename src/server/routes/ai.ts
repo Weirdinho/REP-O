@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { AuthedRequest } from '../auth.ts';
 import {
   askCoach,
+  streamCoach,
   deleteConversation,
   generateWorkoutPlan,
   getConversations,
@@ -20,4 +21,5 @@ export const aiNetworkLimit = rateLimit(90, 60 * 60_000);
 aiRouter.post('/workout-plan', requireUser, aiNetworkLimit, aiLimit, generateWorkoutPlan);
 aiRouter.get('/conversations', requireUser, getConversations);
 aiRouter.post('/coach', requireUser, aiNetworkLimit, aiLimit, askCoach);
+aiRouter.post('/coach/stream', requireUser, aiNetworkLimit, aiLimit, streamCoach);
 aiRouter.delete('/conversations/:id', requireUser, deleteConversation);

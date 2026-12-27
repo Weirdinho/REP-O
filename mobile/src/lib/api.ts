@@ -36,6 +36,18 @@ export class ApiError extends Error {
   }
 }
 
+/** Headers for the live coach stream, which reads the raw response body instead of going through api(). */
+export function streamAuthHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { 'X-Requested-With': 'REPWISE-App' };
+  try {
+    headers['X-Timezone'] = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    // Optional; the server falls back to UTC.
+  }
+  if (userToken) headers.Authorization = `Bearer ${userToken}`;
+  return headers;
+}
+
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;

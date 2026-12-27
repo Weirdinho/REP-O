@@ -1,8 +1,11 @@
-import React, { useMemo } from 'react';
-import { AlertTriangle, Info, Lightbulb, Target, Dumbbell } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Check, ChevronDown, Copy, Info, Lightbulb, ListTree, Target, Dumbbell } from 'lucide-react';
+import { copyText } from '../utils/clipboard';
 import {
   inlineText,
+  outlineWorthy,
   parseRichText,
+  richTextToClipboard,
   type Block,
   type CalloutKind,
   type ExerciseCard,
@@ -36,6 +39,30 @@ const MetricChip: React.FC<{ kind: MetricKind; v: string; big?: boolean }> = ({ 
     {v}
   </span>
 );
+
+const CopyButton: React.FC<{ getText: () => string; label: string; className?: string; compact?: boolean }> = ({ getText, label, className = '', compact }) => {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const onClick = async () => {
+    const ok = await copyText(getText());
+    setState(ok ? 'copied' : 'failed');
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setState('idle'), 2000);
+  };
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={state === 'copied' ? 'Copied' : label}
+      className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-2 text-[11px] font-semibold transition ${state === 'copied' ? ACCENT_TEXT : MUTED} hover:bg-black/5 dark:hover:bg-white/8 ${className}`}
+    >
+      {state === 'copied' ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+      {!compact || state !== 'idle' ? (state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy failed' : 'Copy') : null}
+      <span role="status" aria-live="polite" className="sr-only">{state === 'copied' ? 'Copied to clipboard' : state === 'failed' ? 'Could not copy' : ''}</span>
+    </button>
+  );
+};
 
 export const Inlines: React.FC<{ nodes: Inline[] }> = ({ nodes }) => (
   <>
@@ -97,6 +124,13 @@ const Card: React.FC<{ card: ExerciseCard; index: number; ordered: boolean; chil
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {card.metrics.map((m, i) => (
               <MetricChip key={i} kind={m.kind} v={m.v} big />
+            ))}
+          </div>
+        )}
+        {card.muscles && card.muscles.length > 0 && (
+          <div className="mt-1.5 flex flex-wrap gap-1" aria-label="Muscles">
+            {card.muscles.map((m) => (
+              <span key={m} className="rounded-full border border-black/12 px-2 py-0.5 text-[11px] font-medium dark:border-white/12">{m}</span>
             ))}
           </div>
         )}
@@ -237,9 +271,15 @@ const BlockView: React.FC<{ b: Block; idPrefix: string; nested?: boolean }> = ({
       return <hr className="border-black/10 dark:border-white/10" />;
     case 'code':
       return (
-        <pre className="overflow-x-auto rounded-xl bg-[#0B0D0C] p-3 font-mono text-xs leading-relaxed text-[#E6EAE5]" tabIndex={0}>
-          <code>{b.v}</code>
-        </pre>
+        <div className="overflow-hidden rounded-xl bg-[#0B0D0C]">
+          <div className="flex items-center justify-between border-b border-white/10 px-3 py-0.5">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-[#929B94]">{b.lang || 'code'}</span>
+            {!b.open && <CopyButton getText={() => b.v} label="Copy code" className="!text-[#C8CFC9] hover:!bg-white/10" />}
+          </div>
+          <pre className="overflow-x-auto p-3 font-mono text-xs leading-relaxed text-[#E6EAE5]" tabIndex={0}>
+            <code>{b.v}</code>
+          </pre>
+        </div>
       );
     case 'chips':
       return (
@@ -335,34 +375,62 @@ export const RichResponse: React.FC<{
   content: string;
   /** Unique per message so heading ids never collide when several replies are on screen. */
   idPrefix?: string;
-  /** True while the reply is still arriving: shows a caret. Parsing is identical either way. */
+  /** True while the reply is still arriving: shows a caret, hides the outline and copy row. */
   streaming?: boolean;
-  /** Show a jump-to-section row when the reply is long and has several sections. */
+  /** Offer a jump-to-section outline when the reply is long and has several sections. */
   outline?: boolean;
-}> = ({ content, idPrefix = 'r', streaming = false, outline = true }) => {
+  /** Show a Copy button under the reply. */
+  copyable?: boolean;
+  /** The reply was cut short (stopped, timed out or the connection dropped). */
+  partial?: boolean;
+}> = ({ content, idPrefix = 'r', streaming = false, outline = true, copyable = false, partial = false }) => {
   const doc = useMemo(() => parseRichText(content), [content]);
-  const showOutline = outline && doc.headings.length >= 4;
+  const showOutline = outline && !streaming && outlineWorthy(doc);
+  const [open, setOpen] = useState(false);
   return (
     <div className="space-y-3 break-words" data-rich-response>
       {showOutline && (
-        <nav aria-label="Sections in this reply" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-          {doc.headings.map((h) => (
-            <a
-              key={h.id}
-              href={`#${idPrefix}${h.id}`}
-              onClick={(e) => {
-                e.preventDefault();
-                document.getElementById(`${idPrefix}${h.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              }}
-              className="shrink-0 rounded-full border border-black/12 px-2.5 py-1 text-[11px] font-semibold hover:border-[#B7F36B] dark:border-white/12"
-            >
-              {h.text}
-            </a>
-          ))}
-        </nav>
+        <div>
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-2 text-[11px] font-semibold hover:bg-black/5 dark:hover:bg-white/8 ${MUTED}`}
+          >
+            <ListTree className="h-3.5 w-3.5" aria-hidden="true" /> {doc.headings.length} sections
+            <ChevronDown className={`h-3.5 w-3.5 transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+          </button>
+          {open && (
+            <nav aria-label="Sections in this reply" className="mt-1 flex flex-wrap gap-1.5">
+              {doc.headings.map((h) => (
+                <a
+                  key={h.id}
+                  href={`#${idPrefix}${h.id}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    document.getElementById(`${idPrefix}${h.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className="rounded-full border border-black/12 px-2.5 py-1 text-[11px] font-semibold hover:border-[#B7F36B] dark:border-white/12"
+                >
+                  {h.text}
+                </a>
+              ))}
+            </nav>
+          )}
+        </div>
       )}
       <Blocks blocks={doc.blocks} idPrefix={idPrefix} />
       {streaming && <span aria-hidden="true" className="inline-block h-4 w-1.5 animate-pulse rounded-sm bg-[#B7F36B] align-middle" />}
+      {partial && !streaming && (
+        <p className={`flex items-center gap-1.5 text-xs ${MUTED}`}>
+          <AlertTriangle className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" /> This answer was cut short and is shown as received.
+        </p>
+      )}
+      {copyable && !streaming && content.trim() && (
+        <div className="-mb-1 flex justify-end">
+          <CopyButton getText={() => richTextToClipboard(doc)} label="Copy response" />
+        </div>
+      )}
     </div>
   );
 };

@@ -184,3 +184,78 @@ test('non-string input is tolerated', () => {
   assert.deepEqual(parseRichText(undefined as unknown as string).blocks, []);
   assert.deepEqual(parseRichText('').blocks, []);
 });
+
+import { blockToFence } from './coachBlocks.ts';
+import { richTextToClipboard, outlineWorthy } from './richText.ts';
+
+const WORKOUT = { title: 'Upper body push', exercises: [{ name: 'Incline Dumbbell Press', sets: 4, reps: '8–10', restSec: 90, rpe: 8, muscles: ['Chest', 'Shoulders'], note: 'Slow lowering.' }, { name: 'Lateral Raise', sets: 3, reps: '15', weightKg: 8, muscles: [] }], notes: 'Stop 1–2 reps short of failure.' };
+
+test('structured workout blocks become exercise cards with muscles, rest and notes', () => {
+  const doc = parseRichText(`Lead-in.${blockToFence('workout', WORKOUT)}After.`);
+  const list = doc.blocks.find((b) => b.t === 'list');
+  assert.ok(list && list.t === 'list' && list.variant === 'exercises');
+  assert.deepEqual(list.items[0].card!.metrics.map((m) => m.v), ['4 × 8–10', '1.5 min rest', 'RPE 8']);
+  assert.deepEqual(list.items[0].card!.muscles, ['Chest', 'Shoulders']);
+  assert.deepEqual(list.items[1].card!.metrics.map((m) => m.v), ['3 × 15', '8 kg']);
+  assert.ok(doc.blocks.some((b) => b.t === 'callout' && b.title === 'Coach note'));
+  assert.ok(doc.blocks.some((b) => b.t === 'heading' && inlineText(b.c) === 'Upper body push'));
+  assert.ok(!richTextToPlain(doc).includes('{'), 'no raw JSON');
+});
+
+test('invalid, truncated or hostile structured blocks are dropped, never shown as raw JSON', () => {
+  for (const bad of ['```repwise-workout\n{"exercises":"x"}\n```', '```repwise-workout\n{"exercises":[{"name":"<script>x","sets":999}]', '```repwise-workout\nnot json\n```', '```repwise-macros\n{"items":[{"label":"Protein","value":-5,"unit":"g"}]}\n```']) {
+    const doc = parseRichText(`Before\n\n${bad}\n\nAfter`);
+    const t = richTextToPlain(doc);
+    assert.ok(!t.includes('{') && !t.includes('repwise'), t);
+    // An unterminated fence (a reply cut off mid-block) runs to the end of the text, so only the closed ones keep "After".
+    assert.ok(t.includes('Before') && (!bad.endsWith('```') || t.includes('After')));
+  }
+});
+
+test('every prefix of a reply containing a structured block is safe (the block appears whole or not at all)', () => {
+  const full = `Intro **text**.${blockToFence('workout', WORKOUT)}Outro with *emphasis*.`;
+  for (let n = 0; n <= full.length; n++) {
+    const t = plain(full.slice(0, n));
+    assert.ok(!t.includes('{') && !t.includes('```') && !t.includes('**'), `prefix ${n}: ${t.slice(-40)}`);
+  }
+});
+
+test('card detection copes with several ways of writing an exercise', () => {
+  const variants = [
+    '- **Barbell Squat**: 3 sets of 8-10 reps',
+    '- Barbell Squat — 3 sets, 8–10 reps, rest 2 min',
+    '- Barbell Squat (3x8-10 @ 80kg)',
+    '- Barbell Squat 3x8',
+    '- **Barbell Squat** - 3 x 8 reps at RPE 8',
+  ];
+  for (const v of variants) {
+    const l = first(`${v}\n- **Romanian Deadlift**: 3 sets of 10 reps`);
+    assert.ok(l.t === 'list' && l.variant === 'exercises', v);
+    assert.equal(l.items[0].card!.name, 'Barbell Squat', v);
+  }
+  const prose = first('- Aim to sleep 8 hours\n- Drink water throughout the day');
+  assert.ok(prose.t === 'list' && prose.variant === 'bullets');
+});
+
+test('clipboard text is clean and keeps useful structure', () => {
+  const t = richTextToClipboard(SAMPLE);
+  assert.ok(!/\*\*|^#|\|\s*---|\[!TIP\]|```/m.test(t), t);
+  assert.ok(t.includes("TODAY'S SESSION"));
+  assert.ok(/^• 5 min easy cardio/m.test(t));
+  assert.ok(/^1\. Incline Dumbbell Press — 4 × 8–10 · 90 sec rest · RPE 8/m.test(t), t);
+  assert.ok(/Day\s+Focus\s+Volume/.test(t) && /Mon\s+Push\s+45%/.test(t), 'table kept as aligned columns');
+  assert.ok(/Tip: Stop a set/.test(t));
+  assert.ok(/Protein: 120 g of 150 g \(80%\)/.test(t));
+  assert.ok(t.includes('rest-pause'));
+  assert.equal(richTextToClipboard('see [guide](https://a.dev/x)'), 'see guide (https://a.dev/x)');
+  assert.equal(richTextToClipboard(''), '');
+  const wk = richTextToClipboard(`x${blockToFence('workout', WORKOUT)}`);
+  assert.ok(/1\. Incline Dumbbell Press — 4 × 8–10/.test(wk) && wk.includes('Muscles: Chest, Shoulders') && !wk.includes('{'), wk);
+});
+
+test('outline only for long, multi-section replies', () => {
+  assert.equal(outlineWorthy(parseRichText('## A\nshort\n## B\nshort\n## C\nshort')), false);
+  const long = ['## A', 'x '.repeat(200), '## B', 'x '.repeat(200), '## C', 'x '.repeat(200)].join('\n\n');
+  assert.equal(outlineWorthy(parseRichText(long)), true);
+  assert.equal(outlineWorthy(parseRichText('Just a conversational answer. '.repeat(60))), false);
+});

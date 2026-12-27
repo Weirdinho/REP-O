@@ -19,6 +19,18 @@ export interface ApiError extends Error {
   data?: Record<string, unknown>;
 }
 
+/** Headers for requests that bypass apiRequest (the live coach stream needs the raw response body). */
+export function streamHeaders(): Record<string, string> {
+  const h: Record<string, string> = { 'X-Requested-With': 'REPWISE-App' };
+  try {
+    h['X-Timezone'] = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    // optional
+  }
+  if (userBearerToken) h.Authorization = `Bearer ${userBearerToken}`;
+  return h;
+}
+
 export async function apiRequest<T>(
   url: string,
   options: RequestInit & { adminAuth?: boolean } = {}

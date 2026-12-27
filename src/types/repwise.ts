@@ -294,6 +294,8 @@ export interface ChatMessage {
   createdAt: string;
   /** Set by the server when the reply used Pro-only nutrition data. */
   nutrition?: boolean;
+  /** The reply was cut short and is saved as received. */
+  partial?: boolean;
 }
 
 export interface AIConversation {

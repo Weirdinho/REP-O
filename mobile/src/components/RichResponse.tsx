@@ -1,10 +1,14 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, ScrollView, Text as RNText, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { Pressable } from 'react-native';
 import { useTheme, fonts } from '@/theme';
-import { Icon, Text } from '@/components/ui';
+import { Icon, Text, success, tap } from '@/components/ui';
 import {
   inlineText,
+  outlineWorthy,
   parseRichText,
+  richTextToClipboard,
   type Block,
   type CalloutKind,
   type ExerciseCard,
@@ -19,6 +23,7 @@ import {
  */
 
 type Palette = ReturnType<typeof useTheme>;
+export type ViewHandle = React.ElementRef<typeof View>;
 
 const metricColors = (t: Palette, kind: MetricKind): { bg: string; fg: string } => {
   const dark = t.isDark;
@@ -86,6 +91,38 @@ const Inlines: React.FC<{ nodes: Inline[]; size?: number; color?: string }> = ({
   );
 };
 
+const CopyButton: React.FC<{ getText: () => string; label: string; light?: boolean }> = ({ getText, label, light }) => {
+  const t = useTheme();
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const press = async () => {
+    try {
+      await Clipboard.setStringAsync(getText());
+      success();
+      setState('copied');
+    } catch {
+      setState('failed');
+    }
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setState('idle'), 2000);
+  };
+  const color = state === 'copied' ? (light ? '#B7F36B' : t.accentText) : light ? '#C8CFC9' : t.muted;
+  return (
+    <Pressable
+      onPress={press}
+      accessibilityRole="button"
+      accessibilityLabel={state === 'copied' ? 'Copied' : label}
+      accessibilityLiveRegion="polite"
+      hitSlop={8}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, minHeight: 36, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+    >
+      <Icon name={state === 'copied' ? 'checkmark' : 'copy-outline'} size={15} color={color} />
+      <RNText style={{ fontFamily: fonts.bodySemi, fontSize: 12, color }}>{state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy failed' : 'Copy'}</RNText>
+    </Pressable>
+  );
+};
+
 const Para: React.FC<{ nodes: Inline[]; v?: 'body' | 'small'; muted?: boolean }> = ({ nodes, v = 'body', muted }) => (
   <Text selectable v={v} tone={muted ? 'muted' : 'text'} style={{ lineHeight: v === 'body' ? 23 : 19 }}>
     <Inlines nodes={nodes} size={v === 'body' ? 15 : 13} />
@@ -120,6 +157,15 @@ const ExerciseCardView: React.FC<{ card: ExerciseCard; n: number; ordered: boole
             })}
           </View>
         )}
+        {card.muscles && card.muscles.length > 0 ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+            {card.muscles.map((m) => (
+              <View key={m} style={{ borderRadius: 999, borderWidth: 1, borderColor: t.border, paddingHorizontal: 8, paddingVertical: 2 }}>
+                <RNText style={{ fontFamily: fonts.bodySemi, fontSize: 11, color: t.soft }}>{m}</RNText>
+              </View>
+            ))}
+          </View>
+        ) : null}
         {card.note.length > 0 && inlineText(card.note).trim() ? <Para nodes={card.note} v="small" muted /> : null}
         {children}
       </View>
@@ -234,9 +280,15 @@ const BlockView: React.FC<{ b: Block }> = ({ b }) => {
       return <View style={{ height: 1, backgroundColor: t.border }} />;
     case 'code':
       return (
-        <ScrollView horizontal style={{ borderRadius: 12, backgroundColor: '#0B0D0C' }} contentContainerStyle={{ padding: 12 }}>
-          <RNText selectable style={{ fontFamily: fonts.mono, fontSize: 12, lineHeight: 18, color: '#E6EAE5' }}>{b.v}</RNText>
-        </ScrollView>
+        <View style={{ borderRadius: 12, backgroundColor: '#0B0D0C', overflow: 'hidden' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.10)' }}>
+            <RNText style={{ fontFamily: fonts.mono, fontSize: 10, color: '#929B94', textTransform: 'uppercase' }}>{b.lang || 'code'}</RNText>
+            {!b.open ? <CopyButton getText={() => b.v} label="Copy code" light /> : <View style={{ height: 36 }} />}
+          </View>
+          <ScrollView horizontal contentContainerStyle={{ padding: 12 }}>
+            <RNText selectable style={{ fontFamily: fonts.mono, fontSize: 12, lineHeight: 18, color: '#E6EAE5' }}>{b.v}</RNText>
+          </ScrollView>
+        </View>
       );
     case 'chips':
       return (
@@ -308,13 +360,78 @@ const BlockView: React.FC<{ b: Block }> = ({ b }) => {
   }
 };
 
-export const RichResponse: React.FC<{ content: string; streaming?: boolean }> = ({ content, streaming }) => {
+export const RichResponse: React.FC<{
+  content: string;
+  streaming?: boolean;
+  /** Show a Copy button under the reply. */
+  copyable?: boolean;
+  /** The reply was cut short (stopped, timed out or the connection dropped). */
+  partial?: boolean;
+  /** Enables the section outline: called with the heading's view so the parent list can scroll to it. */
+  onJump?: (view: ViewHandle) => void;
+}> = ({ content, streaming, copyable, partial, onJump }) => {
   const t = useTheme();
   const doc = useMemo(() => parseRichText(content), [content]);
+  const [open, setOpen] = useState(false);
+  const headingRefs = useRef<Record<string, ViewHandle | null>>({});
+  const showOutline = !!onJump && !streaming && outlineWorthy(doc);
   return (
     <View style={{ gap: 12 }}>
-      <Blocks blocks={doc.blocks} />
+      {showOutline && (
+        <View style={{ gap: 6 }}>
+          <Pressable
+            onPress={() => { tap(); setOpen((v) => !v); }}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+            accessibilityLabel={`${doc.headings.length} sections. ${open ? 'Collapse' : 'Expand'} outline`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, alignSelf: 'flex-start' }}
+          >
+            <Icon name="list-outline" size={15} color={t.muted} />
+            <RNText style={{ fontFamily: fonts.bodySemi, fontSize: 12, color: t.muted }}>{`${doc.headings.length} sections`}</RNText>
+            <Icon name={open ? 'chevron-up' : 'chevron-down'} size={14} color={t.muted} />
+          </Pressable>
+          {open && (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {doc.headings.map((h) => (
+                <Pressable
+                  key={h.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Jump to ${h.text}`}
+                  onPress={() => {
+                    tap();
+                    const v = headingRefs.current[h.id];
+                    if (v) onJump(v);
+                  }}
+                  style={{ borderRadius: 999, borderWidth: 1, borderColor: t.border, paddingHorizontal: 10, paddingVertical: 6 }}
+                >
+                  <RNText style={{ fontFamily: fonts.bodySemi, fontSize: 12, color: t.text }}>{h.text}</RNText>
+                </Pressable>
+              ))}
+            </View>
+          )}
+        </View>
+      )}
+      {doc.blocks.map((b, i) =>
+        b.t === 'heading' ? (
+          <View key={i} ref={(r) => { headingRefs.current[b.id] = r; }} collapsable={false}>
+            <BlockView b={b} />
+          </View>
+        ) : (
+          <BlockView key={i} b={b} />
+        ),
+      )}
       {streaming ? <View style={{ width: 6, height: 16, borderRadius: 3, backgroundColor: t.accent }} /> : null}
+      {partial && !streaming ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Icon name="alert-circle-outline" size={15} color="#F59E0B" />
+          <Text v="caption" tone="muted" style={{ flex: 1 }}>This answer was cut short and is shown as received.</Text>
+        </View>
+      ) : null}
+      {copyable && !streaming && content.trim() ? (
+        <View style={{ alignItems: 'flex-end', marginBottom: -6 }}>
+          <CopyButton getText={() => richTextToClipboard(doc)} label="Copy response" />
+        </View>
+      ) : null}
     </View>
   );
 };

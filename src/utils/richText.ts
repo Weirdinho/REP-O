@@ -12,6 +12,8 @@
  *   show cards instead of bullets. Nothing is invented: every value comes from the reply text.
  */
 
+import { parseFenceBody, restLabel, type MacrosBlock, type WorkoutBlock } from './coachBlocks.ts';
+
 export type MetricKind = 'sets' | 'rest' | 'load' | 'rpe' | 'percent' | 'macro' | 'energy';
 
 export type Inline =
@@ -28,6 +30,8 @@ export interface ExerciseCard {
   /** sets x reps, rest, load, RPE chips pulled out of the item. */
   metrics: Array<{ kind: MetricKind; v: string }>;
   note: Inline[];
+  /** Muscle groups, only from structured coach output. */
+  muscles?: string[];
 }
 
 export interface MacroLine {
@@ -99,6 +103,8 @@ export const inlineText = (nodes: Inline[]): string =>
 const RANGE = String.raw`\d{1,3}(?:\s?[-–]\s?\d{1,3})?`;
 const METRIC_SOURCES: Array<[MetricKind, string]> = [
   ['sets', String.raw`\b\d{1,2}\s?(?:[x×]|sets?\s+(?:of|x|×))\s?${RANGE}(?:\s?reps?)?(?![\w/])`],
+  ['sets', String.raw`\b\d{1,2}\s?sets?(?![\w])`],
+  ['sets', String.raw`\b${RANGE}\s?reps?(?![\w])`],
   ['rest', String.raw`\b${RANGE}\s?(?:sec(?:onds?)?|secs|min(?:ute)?s?)\s+rest\b|\brest:?\s+(?:of\s+)?${RANGE}\s?(?:sec(?:onds?)?|secs|min(?:ute)?s?)\b`],
   ['rpe', String.raw`\bRPE\s?\d(?:\.\d)?(?:\s?[-–]\s?\d(?:\.\d)?)?\b`],
   ['macro', String.raw`\b\d{1,4}(?:\.\d+)?\s?g(?:rams?)?\s+(?:of\s+)?(?:protein|carbs?|carbohydrates?|fat|fibre|fiber)\b`],
@@ -382,6 +388,13 @@ const parseBlocks = (lines: string[], depth: number, ctx: { headings: RichDoc['h
         }
         body.push(lines[i++]);
       }
+      const structured = parseFenceBody(m[2], body.join('\n'));
+      if (structured) {
+        blocks.push(...structuredBlocks(structured.kind, structured.block, ctx));
+        continue;
+      }
+      // Unfinished or invalid structured blocks are never shown as raw JSON.
+      if (m[2] === 'repwise-workout' || m[2] === 'repwise-macros') continue;
       // A closing fence that is still arriving ("``") is not code.
       if (!closed && /^\s*[`~]{1,2}$/.test(body[body.length - 1] ?? '')) body.pop();
       blocks.push({ t: 'code', lang: m[2] || '', v: body.join('\n'), open: !closed });
@@ -603,6 +616,11 @@ const exerciseCard = (item: ListItem): ExerciseCard | undefined => {
       rest = [{ t: 'text', v: nodes[0].v.slice(cut) }, ...nodes.slice(1)];
     }
   }
+  if (!name && nodes[0]?.t === 'text' && nodes[1]?.t === 'metric' && nodes[1].kind === 'sets' && /^[A-Za-z][A-Za-z' -]{2,40}\s*$/.test(nodes[0].v)) {
+    // "Barbell Squat 3x8": the name is the plain text right before the first sets metric.
+    name = nodes[0].v.trim();
+    rest = nodes.slice(1);
+  }
   if (!name || name.length > 60 || !/[A-Za-z]/.test(name) || name.split(/\s+/).length > 7) return undefined;
   const metrics: ExerciseCard['metrics'] = [];
   const seen = new Set<string>();
@@ -684,7 +702,7 @@ export const richTextToPlain = (doc: RichDoc | Block[]): string => {
           break;
         case 'list':
           b.items.forEach((it) => {
-            out.push(inlineText(it.inline));
+            out.push(it.card ? `${it.card.name} ${it.card.metrics.map((m) => m.v).join(' ')}` : it.macro ? `${it.macro.label}: ${it.macro.value} ${it.macro.unit}` : inlineText(it.inline));
             walk(it.children);
           });
           break;
@@ -709,4 +727,128 @@ export const richTextToPlain = (doc: RichDoc | Block[]): string => {
   };
   walk(blocks);
   return out.join('\n');
+};
+
+/* ───────────────────── structured coach blocks → regular blocks ───────────────────── */
+
+function structuredBlocks(kind: 'workout' | 'macros', block: WorkoutBlock | MacrosBlock, ctx: { headings: RichDoc['headings'] }): Block[] {
+  if (kind === 'macros') {
+    const items: ListItem[] = (block as MacrosBlock).items.map((i) => ({
+      inline: [{ t: 'text', v: `${i.label}: ${i.value} ${i.unit}` }],
+      children: [],
+      macro: { label: i.label, value: i.value, unit: i.unit, target: i.target },
+    }));
+    return [{ t: 'list', ordered: false, start: 1, variant: 'macros', items }];
+  }
+  const w = block as WorkoutBlock;
+  const out: Block[] = [];
+  if (w.title) {
+    const id = `h-${headingSeq++ % 1_000_000}`;
+    out.push({ t: 'heading', level: 3, c: [{ t: 'text', v: w.title }], id });
+    ctx.headings.push({ id, level: 3, text: w.title });
+  }
+  const items: ListItem[] = w.exercises.map((e) => {
+    const metrics: ExerciseCard['metrics'] = [];
+    if (e.sets && e.reps) metrics.push({ kind: 'sets', v: `${e.sets} × ${e.reps}` });
+    else if (e.sets) metrics.push({ kind: 'sets', v: `${e.sets} sets` });
+    else if (e.reps) metrics.push({ kind: 'sets', v: `${e.reps} reps` });
+    if (e.weightKg !== undefined) metrics.push({ kind: 'load', v: `${e.weightKg} kg` });
+    if (e.restSec !== undefined) metrics.push({ kind: 'rest', v: restLabel(e.restSec) });
+    if (e.rpe !== undefined) metrics.push({ kind: 'rpe', v: `RPE ${e.rpe}` });
+    return { inline: [], children: [], card: { name: e.name, metrics, note: e.note ? [{ t: 'text', v: e.note }] : [], muscles: e.muscles } };
+  });
+  out.push({ t: 'list', ordered: true, start: 1, variant: 'exercises', items });
+  if (w.notes) out.push({ t: 'callout', kind: 'note', title: 'Coach note', c: [{ t: 'p', c: [{ t: 'text', v: w.notes }] }] });
+  return out;
+}
+
+/* ───────────────────────────── outline / copy ───────────────────────────── */
+
+/** A compact section outline is only useful for long, multi-section replies. */
+export const outlineWorthy = (doc: RichDoc): boolean => doc.headings.length >= 3 && richTextToPlain(doc).length >= 900;
+
+const itemText = (it: ListItem): string => {
+  if (it.card) {
+    const head = [it.card.name, it.card.metrics.map((m) => m.v).join(' · ')].filter(Boolean).join(' — ');
+    const extra = [it.card.muscles?.length ? `Muscles: ${it.card.muscles.join(', ')}` : '', inlineToText(it.card.note)].filter(Boolean).join('. ');
+    return extra ? `${head}\n${extra}` : head;
+  }
+  if (it.macro) {
+    const m = it.macro;
+    return `${m.label}: ${m.value} ${m.unit}${m.target ? ` of ${m.target} ${m.unit} (${Math.min(100, Math.round((m.value / m.target) * 100))}%)` : ''}`;
+  }
+  return inlineToText(it.inline);
+};
+
+/** Readable text for an inline run; links keep their address so nothing useful is lost on paste. */
+export const inlineToText = (nodes: Inline[]): string =>
+  nodes
+    .map((n) => {
+      switch (n.t) {
+        case 'text': case 'code': case 'metric': return n.v;
+        case 'br': return '\n';
+        case 'link': {
+          const label = inlineToText(n.c);
+          return label && !n.href.includes(label) ? `${label} (${n.href})` : n.href;
+        }
+        default: return inlineToText(n.c);
+      }
+    })
+    .join('');
+
+/**
+ * Clean, readable text for the clipboard: headings on their own line, real bullets and numbers, tables as
+ * aligned columns, callouts labelled. No Markdown syntax, no UI-only content.
+ */
+export const richTextToClipboard = (input: string | RichDoc): string => {
+  const doc = typeof input === 'string' ? parseRichText(input) : input;
+  const render = (blocks: Block[], indent: string): string[] => {
+    const out: string[] = [];
+    for (const b of blocks) {
+      switch (b.t) {
+        case 'heading':
+          out.push(`${indent}${b.level <= 2 ? inlineToText(b.c).toUpperCase() : inlineToText(b.c)}`);
+          break;
+        case 'p':
+          out.push(inlineToText(b.c).split('\n').map((l) => indent + l).join('\n'));
+          break;
+        case 'hr':
+          break;
+        case 'code':
+          out.push(b.v.split('\n').map((l) => indent + l).join('\n'));
+          break;
+        case 'chips':
+          out.push(`${indent}${b.label}: ${b.items.join(', ')}`);
+          break;
+        case 'callout': {
+          const inner = render(b.c, '').join('\n');
+          out.push(`${indent}${b.title ? `${b.title}: ` : ''}${inner}`);
+          break;
+        }
+        case 'table': {
+          const rows = [b.head, ...b.rows].map((r) => r.map((c) => inlineToText(c).replace(/\s+/g, ' ').trim()));
+          const hasHead = b.head.some((h) => inlineText(h).trim());
+          const body = hasHead ? rows : rows.slice(1);
+          const widths = body[0]?.map((_, ci) => Math.max(...body.map((r) => (r[ci] ?? '').length))) ?? [];
+          const line = (r: string[]) => indent + r.map((c, ci) => (ci === r.length - 1 ? c : c.padEnd(widths[ci]))).join('   ').trimEnd();
+          out.push(body.map((r, i) => line(r) + (hasHead && i === 0 ? `\n${indent}${widths.map((w) => '─'.repeat(Math.min(w, 24))).join('   ')}` : '')).join('\n'));
+          break;
+        }
+        case 'list': {
+          const lines: string[] = [];
+          b.items.forEach((it, i) => {
+            const marker = b.ordered ? `${b.start + i}.` : '•';
+            const text = itemText(it).split('\n');
+            lines.push(`${indent}${marker} ${text[0]}`);
+            for (const extra of text.slice(1)) lines.push(`${indent}${' '.repeat(marker.length + 1)}${extra}`);
+            if (it.children.length) lines.push(render(it.children, indent + '   ').join('\n'));
+          });
+          out.push(lines.join('\n'));
+          break;
+        }
+      }
+    }
+    return out.filter((x) => x !== '');
+  };
+  return render(doc.blocks, '').join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
 };

@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertCircle, Bot, Plus, Send, Trash2, Utensils } from 'lucide-react';
+import { AlertCircle, Bot, Plus, Send, Square, Trash2, Utensils } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { apiRequest } from '../utils/api';
-import type { AIConversation } from '../types/repwise';
+import { apiRequest, streamHeaders } from '../utils/api';
+import { streamCoach } from '../utils/coachStream';
+import type { AIConversation, ChatMessage } from '../types/repwise';
 import { RichResponse } from '../components/RichResponse';
 
 const SUGGESTED_PROMPTS = [
@@ -27,6 +28,15 @@ export const AICoachPage: React.FC = () => {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // Live reply state: what the athlete just sent and the reply as it arrives.
+  const [pendingUser, setPendingUser] = useState<string | null>(null);
+  const [live, setLive] = useState<{ text: string; phase: 'connecting' | 'generating' } | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const liveRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(() => {
+    if (sending) liveRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [sending]);
 
   useEffect(() => {
     let mounted = true;
@@ -55,32 +65,105 @@ export const AICoachPage: React.FC = () => {
     if (lastId) lastReply.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }, [lastId]);
 
+  const refreshConversations = async () => {
+    try {
+      const res = await apiRequest<{ conversations: AIConversation[] }>('/api/ai/conversations');
+      setConversations(res.conversations);
+    } catch {
+      // keep what is on screen
+    }
+  };
+
+  const stop = () => abortRef.current?.abort();
+
   const sendMessage = async (text: string) => {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed || sending) return;
     setError(null);
     setSending(true);
-    try {
-      const res = await apiRequest<{ conversation: AIConversation; reply: string; capabilities?: { nutrition: boolean } }>('/api/ai/coach', {
-        method: 'POST',
-        body: JSON.stringify({ conversationId: activeConvId, message: trimmed }),
-      });
-      setConversations((prev) => {
-        const filtered = prev.filter((c) => c.id !== res.conversation.id);
-        return [res.conversation, ...filtered];
-      });
-      setActiveConvId(res.conversation.id);
-      if (res.capabilities) setNutritionAware(res.capabilities.nutrition);
-      setInput('');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'REPWISE AI failed to respond.';
-      setError(msg);
-      if ((err as { data?: { configured?: boolean } }).data?.configured === false) {
-        setConfigured(false);
+    setPendingUser(trimmed);
+    setLive({ text: '', phase: 'connecting' });
+    setInput('');
+    const ac = new AbortController();
+    abortRef.current = ac;
+
+    let convId = activeConvId;
+    let title = trimmed.slice(0, 46);
+    let acc = '';
+    let raf = 0;
+    let finished = false;
+    const flush = () => {
+      raf = 0;
+      setLive({ text: acc, phase: 'generating' });
+    };
+
+    const result = await streamCoach({
+      fetchImpl: (url, init) => fetch(url, { ...init, credentials: 'same-origin' }),
+      url: '/api/ai/coach/stream',
+      headers: streamHeaders(),
+      body: { conversationId: activeConvId, message: trimmed },
+      signal: ac.signal,
+      onMeta: (m) => {
+        convId = m.conversationId;
+        title = m.title;
+      },
+      onDelta: (t) => {
+        acc += t;
+        if (!raf) raf = requestAnimationFrame(flush); // one render per frame, however fast chunks arrive
+      },
+      onDone: (d) => {
+        finished = true;
+        const conv = d.conversation as AIConversation;
+        setConversations((prev) => [conv, ...prev.filter((c) => c.id !== conv.id)]);
+        setActiveConvId(conv.id);
+        if (d.capabilities?.nutrition !== undefined) setNutritionAware(Boolean(d.capabilities.nutrition));
+      },
+    });
+    if (raf) cancelAnimationFrame(raf);
+
+    if (!result.ok && !finished) {
+      const f = result.failure;
+      if (f.kind === 'unsupported' && !f.partial) {
+        // The connection does not allow live streaming (for example a buffering proxy): use the single-response endpoint.
+        try {
+          const res = await apiRequest<{ conversation: AIConversation; capabilities?: { nutrition: boolean } }>('/api/ai/coach', {
+            method: 'POST',
+            body: JSON.stringify({ conversationId: activeConvId, message: trimmed }),
+          });
+          setConversations((prev) => [res.conversation, ...prev.filter((c) => c.id !== res.conversation.id)]);
+          setActiveConvId(res.conversation.id);
+          if (res.capabilities) setNutritionAware(res.capabilities.nutrition);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'REPWISE AI failed to respond.');
+          setInput(trimmed);
+          if ((err as { data?: { configured?: boolean } }).data?.configured === false) setConfigured(false);
+        }
+      } else if (f.partial && convId) {
+        // Keep what arrived on screen; the server has saved it as a partial reply too.
+        const now = new Date().toISOString();
+        const base = conversations.find((c) => c.id === convId);
+        const local: AIConversation = {
+          ...(base ?? { id: convId, title, createdAt: now, updatedAt: now, messages: [] }),
+          messages: [
+            ...(base?.messages ?? []),
+            { id: `local-u-${now}`, role: 'user', content: trimmed, createdAt: now } as ChatMessage,
+            { id: `local-a-${now}`, role: 'assistant', content: acc, createdAt: now, partial: true } as ChatMessage,
+          ],
+        } as AIConversation;
+        setConversations((prev) => [local, ...prev.filter((c) => c.id !== convId)]);
+        setActiveConvId(convId);
+        if (f.kind !== 'cancelled') setError(`${f.message} The part that arrived is shown above.`);
+        window.setTimeout(refreshConversations, 900);
+      } else {
+        if (f.kind !== 'cancelled') setError(f.message);
+        setInput(trimmed);
+        if (f.data?.configured === false) setConfigured(false);
       }
-    } finally {
-      setSending(false);
     }
+    abortRef.current = null;
+    setPendingUser(null);
+    setLive(null);
+    setSending(false);
   };
 
   const handleDeleteConv = async (id: string) => {
@@ -229,20 +312,44 @@ export const AICoachPage: React.FC = () => {
                       <Bot className="h-4 w-4" />
                     </div>
                     <div className="min-w-0 max-w-full flex-1 rounded-2xl rounded-tl-md border border-black/10 bg-[#F6F7F4] px-4 py-3.5 dark:border-white/10 dark:bg-[#1D221F] sm:max-w-[94%]">
-                      <RichResponse content={m.content} idPrefix={`${m.id}-`} />
+                      <RichResponse content={m.content} idPrefix={`${m.id}-`} copyable partial={m.partial} />
                     </div>
                   </div>
                 );
               })
             )}
 
-            {sending && (
-              <div className="flex justify-start">
-                <div className="rounded-2xl border border-black/10 dark:border-white/10 px-4 py-3 text-xs text-[#5A635C] dark:text-[#929B94]">
-                  Reviewing your profile and workout history...
+            {pendingUser && !activeConv?.messages.some((m) => m.id.startsWith('local-')) && (
+              <div className="flex justify-end">
+                <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-[#B7F36B] px-4 py-2.5 text-sm font-medium leading-relaxed text-[#0B0D0C]">
+                  {pendingUser}
                 </div>
               </div>
             )}
+            {sending && live && (
+              <div ref={liveRef} className="flex items-start gap-2.5">
+                <div aria-hidden="true" className="mt-1 hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#B7F36B] text-[#0B0D0C] sm:flex">
+                  <Bot className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 max-w-full flex-1 rounded-2xl rounded-tl-md border border-black/10 bg-[#F6F7F4] px-4 py-3.5 dark:border-white/10 dark:bg-[#1D221F] sm:max-w-[94%]">
+                  {live.text ? (
+                    <RichResponse content={live.text} idPrefix="live-" streaming />
+                  ) : (
+                    <p className="flex items-center gap-2 text-xs text-[#5A635C] dark:text-[#929B94]">
+                      <span aria-hidden="true" className="inline-flex gap-1">
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#B7F36B]" />
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#B7F36B] [animation-delay:150ms]" />
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#B7F36B] [animation-delay:300ms]" />
+                      </span>
+                      Reviewing your profile and workout history...
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+            <div role="status" aria-live="polite" className="sr-only">
+              {sending ? (live?.text ? 'REPWISE AI is writing a reply' : 'REPWISE AI is thinking') : ''}
+            </div>
 
             {error && (
               <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400">
@@ -266,14 +373,25 @@ export const AICoachPage: React.FC = () => {
               aria-label="Message REPWISE AI Coach"
               className="flex-1 min-h-[44px] rounded-xl border border-black/12 dark:border-white/12 bg-transparent px-4 text-sm focus:border-[#B7F36B] focus:outline-none"
             />
-            <button
-              type="submit"
-              disabled={sending || !input.trim()}
-              aria-label="Send message"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-[#B7F36B] px-4 text-xs font-semibold text-[#0B0D0C] disabled:opacity-50"
-            >
-              <Send className="h-4 w-4" />
-            </button>
+            {sending ? (
+              <button
+                type="button"
+                onClick={stop}
+                aria-label="Stop generating"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-black/15 px-4 text-xs font-semibold dark:border-white/20"
+              >
+                <Square className="h-4 w-4 fill-current" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={!input.trim()}
+                aria-label="Send message"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-[#B7F36B] px-4 text-xs font-semibold text-[#0B0D0C] disabled:opacity-50"
+              >
+                <Send className="h-4 w-4" />
+              </button>
+            )}
           </form>
           {!nutritionAware && !loading && (
             <p className="px-4 pb-3 text-[11px] text-[#5A635C] dark:text-[#929B94]">
