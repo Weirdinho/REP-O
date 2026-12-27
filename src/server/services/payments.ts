@@ -21,6 +21,8 @@ async function providerRequest(url: string, secret: string, init: RequestInit = 
   return json;
 }
 
+import { notify } from './notifications.ts';
+
 export async function createCheckout(params: {
   provider: 'stripe' | 'paystack';
   interval: 'monthly' | 'yearly';
@@ -110,7 +112,7 @@ export async function confirmPayment(reference: string): Promise<boolean> {
     if (payment.interval === 'yearly') from.setUTCFullYear(from.getUTCFullYear() + 1);
     else from.setUTCMonth(from.getUTCMonth() + 1);
     // The filter makes this idempotent when the webhook and the browser redirect race.
-    await UserModel.updateOne(
+    const applied = await UserModel.updateOne(
       { _id: user._id, appliedPaymentIds: { $ne: payment._id } },
       {
         $set: {
@@ -122,6 +124,15 @@ export async function confirmPayment(reference: string): Promise<boolean> {
         $push: { appliedPaymentIds: payment._id },
       }
     );
+    if (applied.modifiedCount > 0) {
+      await notify(String(user._id), {
+        category: 'billing',
+        title: 'Payment received: REPWISE Pro is active',
+        body: `Your Pro access runs until ${from.toISOString().slice(0, 10)}.`,
+        link: { tab: 'pricing' },
+        dedupeKey: `payment:${payment._id}`,
+      });
+    }
   }
   payment.status = 'succeeded';
   await payment.save();

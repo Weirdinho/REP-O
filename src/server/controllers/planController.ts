@@ -1,4 +1,4 @@
-import type { User, WorkoutPlan } from '../../types/repwise.ts';
+import type { CircuitConfig, User, WorkoutKind, WorkoutPlan } from '../../types/repwise.ts';
 import type { AuthedRequest } from '../auth.ts';
 import { ExerciseModel, WorkoutPlanModel, toPlain } from '../models/index.ts';
 import { EXPERIENCE_LEVELS, FITNESS_GOALS, LOCATIONS, SPLITS } from '../models/shared.ts';
@@ -16,6 +16,18 @@ async function planFields(body: any, user: User): Promise<Partial<WorkoutPlan>> 
   if (!title || items.length === 0 || items.length > 30) {
     throw new HttpError(400, 'Plan title and at least one exercise are required.');
   }
+  const kind: WorkoutKind = body?.kind === 'circuit' ? 'circuit' : 'strength';
+  let circuit: CircuitConfig | undefined;
+  if (kind === 'circuit') {
+    if (items.length < 2 || items.length > 12) throw new HttpError(400, 'A circuit needs between 2 and 12 exercises.');
+    const c = body?.circuit ?? {};
+    circuit = {
+      rounds: Math.round(numberInRange(c.rounds, 1, 20, 'Rounds')),
+      restBetweenExercisesSec: Math.round(numberInRange(c.restBetweenExercisesSec ?? 15, 0, 300, 'Rest between exercises (seconds)')),
+      restBetweenRoundsSec: Math.round(numberInRange(c.restBetweenRoundsSec ?? 60, 0, 600, 'Rest between rounds (seconds)')),
+      intensity: (['easy', 'moderate', 'hard', 'max'] as const).includes(c.intensity) ? c.intensity : 'moderate',
+    };
+  }
   const catalog = await ExerciseModel.find({ _id: { $in: items.map((e: any) => text(e?.exerciseId, 120)) } })
     .select('name muscleGroup secondaryMuscles')
     .lean();
@@ -31,18 +43,24 @@ async function planFields(body: any, user: User): Promise<Partial<WorkoutPlan>> 
     scheduledDays: Array.isArray(body.scheduledDays)
       ? body.scheduledDays.slice(0, 7).map((d: unknown) => text(d, 12))
       : ['Mon', 'Wed', 'Fri'],
+    kind,
+    ...(circuit ? { circuit } : {}),
     exercises: items.map((item: any) => {
       const found = byId.get(text(item?.exerciseId, 120));
       if (!found) throw new HttpError(400, 'One of the exercises is no longer in the library.');
+      const timed = kind === 'circuit' && Number(item.durationSec) > 0 ? Math.round(numberInRange(item.durationSec, 1, 3600, 'Station time (seconds)')) : undefined;
+      const distance = kind === 'circuit' && !timed && Number(item.distanceM) > 0 ? Math.round(numberInRange(item.distanceM, 1, 50_000, 'Station distance (m)')) : undefined;
       return {
+        ...(timed ? { durationSec: timed } : {}),
+        ...(distance ? { distanceM: distance } : {}),
         ...(Number.isInteger(item?.supersetGroup) && item.supersetGroup >= 1 && item.supersetGroup <= 20
           ? { supersetGroup: item.supersetGroup }
           : {}),
         exerciseId: String(found._id),
         exerciseName: found.name,
         targetMuscles: [found.muscleGroup, ...found.secondaryMuscles.slice(0, 1)],
-        sets: numberInRange(item.sets, 1, 20, 'Sets'),
-        reps: text(item.reps, 30) || '10',
+        sets: circuit ? circuit.rounds : numberInRange(item.sets, 1, 20, 'Sets'),
+        reps: timed ? `${timed}s` : distance ? `${distance}m` : text(item.reps, 30) || '10',
         restSec: numberInRange(item.restSec, 0, 900, 'Rest (seconds)'),
         suggestedWeightKg:
           Number(item.suggestedWeightKg) > 0 ? Math.min(1000, Number(item.suggestedWeightKg)) : undefined,

@@ -20,6 +20,7 @@ import {
   updateNutritionEntry,
   updateWater,
 } from '../controllers/nutritionController.ts';
+import { deleteScan, listScans, saveScan } from '../controllers/barcodeController.ts';
 import { requirePro, requireUser } from '../middleware/auth.ts';
 
 export const nutritionRouter = Router();
@@ -50,3 +51,7 @@ nutritionRouter.get('/summary', getNutritionSummary);
 
 nutritionRouter.get('/water', getWater);
 nutritionRouter.put('/water', updateWater);
+
+nutritionRouter.get('/scans', listScans);
+nutritionRouter.post('/scans', saveScan);
+nutritionRouter.delete('/scans/:barcode', deleteScan);

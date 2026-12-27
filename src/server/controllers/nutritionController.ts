@@ -39,13 +39,13 @@ export function validDate(value: unknown, allowFuture = false): string {
 
 const mealOf = (v: unknown): MealType => oneOf(v, MEAL_TYPES, 'meal');
 
-function entryOut(doc: unknown): FoodEntry {
+export function entryOut(doc: unknown): FoodEntry {
   const e = toPlain<FoodEntry & { createdAt?: unknown }>(doc);
   const { createdAt, ...rest } = e;
   return rest as FoodEntry;
 }
 
-function customFoodOut(doc: any): Food {
+export function customFoodOut(doc: any): Food {
   const p = toPlain<any>(doc);
   return {
     id: p.id,
@@ -63,7 +63,7 @@ function customFoodOut(doc: any): Food {
   };
 }
 
-async function findFood(userId: string, foodId: unknown): Promise<Food> {
+export async function findFood(userId: string, foodId: unknown): Promise<Food> {
   const id = text(foodId, 80);
   const seed = SEED_BY_ID.get(id);
   if (seed) return seed;
@@ -72,7 +72,7 @@ async function findFood(userId: string, foodId: unknown): Promise<Food> {
   return customFoodOut(custom);
 }
 
-async function dayLog(userId: string, date: string) {
+export async function dayLog(userId: string, date: string) {
   const docs = await FoodEntryModel.find({ userId, date }).sort({ createdAt: 1 });
   const entries = docs.map(entryOut);
   return { date, entries, totals: sumMacros(entries) };

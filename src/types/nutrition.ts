@@ -132,3 +132,51 @@ export interface NutritionSummary {
   workoutsInRange: number;
   insights: NutritionInsight[];
 }
+
+// ---------- BARCODE SCANNING ----------
+export type MacroKey = 'kcal' | 'proteinG' | 'carbsG' | 'fatG';
+
+export interface ProductExtras {
+  fiberG?: number;
+  sugarG?: number;
+  saturatedFatG?: number;
+  saltG?: number;
+  sodiumMg?: number;
+}
+
+/** A packaged product as returned by a barcode lookup. Values are per 100 g (or 100 ml). */
+export interface BarcodeProduct {
+  barcode: string;
+  name: string;
+  brand?: string;
+  imageUrl?: string;
+  servingLabel: string;
+  servingGrams: number;
+  /** True when the product record had no serving size and 100 g was assumed. */
+  servingAssumed: boolean;
+  per100g: Macros;
+  /** Macros the source record did not contain. They default to 0 in per100g: the UI must ask the person to fill them in. */
+  missing: MacroKey[];
+  extras: ProductExtras;
+  /** complete = all four macros present and consistent; partial = something missing or inconsistent; insufficient = unusable. */
+  quality: 'complete' | 'partial' | 'insufficient';
+  warnings: string[];
+  source: 'openfoodfacts' | 'manual' | 'cache';
+}
+
+export interface BarcodeLookupResponse {
+  barcode: string;
+  found: boolean;
+  product?: BarcodeProduct;
+  /** Set when found is false. */
+  reason?: 'not_found' | 'insufficient';
+}
+
+/** A product the person scanned and saved. Its `food` can be logged with POST /nutrition/log (foodId = food.id). */
+export interface ScannedProductRecord {
+  barcode: string;
+  product: BarcodeProduct;
+  food: Food;
+  scanCount: number;
+  lastScannedAt: string;
+}

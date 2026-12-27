@@ -15,6 +15,7 @@ import { isDevelopment } from '../config.ts';
 import { ActionTokenModel, ContentVideoModel, UserModel } from '../models/index.ts';
 import { getPricingConfig, serializeUser } from '../repository.ts';
 import { emailFailureMessage, isEmailConfigured, sendEmail } from '../services/email.ts';
+import { notify } from '../services/notifications.ts';
 import { exchangeGoogleCode, googleAuthUrl, isGoogleConfigured } from '../services/google.ts';
 import { passwordProblem } from '../../utils/password.ts';
 import { HttpError, isEmail, originOf, route, text } from '../utils/http.ts';
@@ -158,6 +159,13 @@ export const resetPassword = route(async (req, res) => {
     { $set: { passwordHash: hashPassword(newPassword) }, $inc: { tokenVersion: 1 } },
   );
   await ActionTokenModel.deleteOne({ _id: entry._id });
+  await notify(String(user._id), {
+    category: 'security',
+    title: 'Your password was changed',
+    body: 'If this was not you, reset your password again and contact support.',
+    link: { tab: 'profile' },
+    dedupeKey: `pwd:${entry._id}`,
+  });
   res.json({ ok: true, message: 'Password updated. You can now sign in.' });
 });
 

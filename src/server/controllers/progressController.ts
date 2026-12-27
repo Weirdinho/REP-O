@@ -1,6 +1,6 @@
 import type { BodyMeasurement } from '../../types/repwise.ts';
 import type { AuthedRequest } from '../auth.ts';
-import { BodyMeasurementModel, UserModel, toPlain } from '../models/index.ts';
+import { BodyMeasurementModel, CardioSessionModel, UserModel, toPlain } from '../models/index.ts';
 import { listUserMeasurements, listUserSessions, personalRecordsFrom } from '../repository.ts';
 import { HttpError, numberInRange, route, text } from '../utils/http.ts';
 import { advancedInsights, basicInsights, exerciseProgression } from '../../utils/insights.ts';
@@ -57,8 +57,15 @@ export const getInsights = route(async (req: AuthedRequest, res) => {
   const user = req.authUser!;
   const isPro = user.planTier === 'pro';
   const [measurements, sessions] = await Promise.all([listUserMeasurements(user.id), listUserSessions(user.id)]);
+  const since = Date.now() - 30 * 86_400_000;
+  const recent = sessions.filter((s) => Date.parse(s.completedAt) >= since);
+  const cardioCount = await CardioSessionModel.countDocuments({ userId: user.id, startedAt: { $gte: new Date(since) } });
+  const circuit = recent.filter((s) => s.kind === 'circuit').length;
+  const superset = recent.filter((s) => s.kind !== 'circuit' && s.exercises.some((e) => e.supersetGroup)).length;
   res.json({
     plan: isPro ? 'pro' : 'free',
+    /** Last 30 days by workout type (a superset session is a strength session that used supersets). */
+    workoutMix: { strength: recent.length - circuit, circuit, superset, cardio: cardioCount },
     ...basicInsights(sessions, measurements, user.profile),
     advanced: isPro ? advancedInsights(sessions, user.profile) : null,
   });

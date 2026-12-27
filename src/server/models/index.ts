@@ -10,6 +10,10 @@ import { FavoriteModel } from './Favorite.ts';
 import { ContentProjectModel } from './ContentProject.ts';
 import { PaymentModel } from './Payment.ts';
 import { SettingModel } from './Setting.ts';
+import { CardioGoalModel, CardioSessionModel } from './Cardio.ts';
+import { MealFavoriteModel, MealPreferenceModel, MealShownModel } from './Meals.ts';
+import { ProductCacheModel, ScannedProductModel } from './Barcode.ts';
+import { ChallengeModel, ChallengeParticipantModel, FriendModel, LeaderboardProfileModel, NotificationModel, NotificationPrefModel, UserBadgeModel } from './Engagement.ts';
 import { CustomFoodModel, FoodEntryModel, NutritionGoalModel, SavedMealModel, WaterLogModel } from './Nutrition.ts';
 
 export * from './User.ts';
@@ -25,6 +29,10 @@ export * from './ContentProject.ts';
 export * from './Payment.ts';
 export * from './Setting.ts';
 export * from './Nutrition.ts';
+export * from './Cardio.ts';
+export * from './Meals.ts';
+export * from './Barcode.ts';
+export * from './Engagement.ts';
 export * from './shared.ts';
 
 export const ALL_MODELS: Array<{ init: () => Promise<unknown> }> = [
@@ -45,4 +53,18 @@ export const ALL_MODELS: Array<{ init: () => Promise<unknown> }> = [
   SavedMealModel,
   NutritionGoalModel,
   WaterLogModel,
+  CardioSessionModel,
+  CardioGoalModel,
+  MealPreferenceModel,
+  MealFavoriteModel,
+  MealShownModel,
+  ProductCacheModel,
+  ScannedProductModel,
+  NotificationModel,
+  NotificationPrefModel,
+  ChallengeModel,
+  ChallengeParticipantModel,
+  UserBadgeModel,
+  LeaderboardProfileModel,
+  FriendModel,
 ];

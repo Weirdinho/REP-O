@@ -19,6 +19,8 @@ const plannedExerciseSchema = subSchema({
   restSec: { type: Number, required: true, min: 0, max: 900 },
   suggestedWeightKg: { type: Number, min: 0, max: 1000 },
   notes: { type: String, maxlength: 500 },
+  durationSec: { type: Number, min: 1, max: 3600 },
+  distanceM: { type: Number, min: 1, max: 50_000 },
 });
 
 const workoutPlanSchema = new mongoose.Schema(
@@ -38,6 +40,9 @@ const workoutPlanSchema = new mongoose.Schema(
       type: [plannedExerciseSchema],
       validate: [(v: unknown[]) => v.length > 0 && v.length <= 30, 'A plan needs between 1 and 30 exercises.'],
     },
+    kind: { type: String, enum: ['strength', 'circuit'], default: 'strength' },
+    /** Validated in planController (rounds, rests, intensity). */
+    circuit: { type: mongoose.Schema.Types.Mixed },
     source: { type: String, enum: ['ai', 'custom', 'template'], default: 'custom' },
     createdAt: { type: Date, default: Date.now },
     expiresAt: expiresAtField,

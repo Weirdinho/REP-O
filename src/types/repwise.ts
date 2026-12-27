@@ -165,6 +165,21 @@ export interface PlannedExercise {
   restSec: number;
   suggestedWeightKg?: number;
   notes?: string;
+  /** Circuit stations only: a timed station (seconds) replaces `reps`. */
+  durationSec?: number;
+  /** Circuit stations only: distance target in metres (e.g. a 200 m run or a 250 m row). */
+  distanceM?: number;
+}
+
+export type WorkoutKind = 'strength' | 'circuit';
+export type CircuitIntensity = 'easy' | 'moderate' | 'hard' | 'max';
+
+/** Settings that make a plan a circuit: the exercises are done in order, round after round. */
+export interface CircuitConfig {
+  rounds: number;
+  restBetweenExercisesSec: number;
+  restBetweenRoundsSec: number;
+  intensity: CircuitIntensity;
 }
 
 export interface WorkoutPlan {
@@ -178,6 +193,9 @@ export interface WorkoutPlan {
   durationMin: number;
   scheduledDays: string[];
   exercises: PlannedExercise[];
+  /** Defaults to 'strength'. A circuit plan carries `circuit` settings. */
+  kind?: WorkoutKind;
+  circuit?: CircuitConfig;
   source: 'ai' | 'custom' | 'template';
   createdAt: string;
 }
@@ -193,6 +211,11 @@ export interface LoggedSet {
   reps: number;
   weightKg: number;
   completed: boolean;
+  /** Circuit workouts: which round this set belongs to (setNumber equals the round). */
+  round?: number;
+  /** Timed stations: seconds actually held or worked. */
+  durationSec?: number;
+  distanceM?: number;
 }
 
 export interface LoggedExercise {
@@ -218,6 +241,9 @@ export interface WorkoutSession {
   userId: string;
   planId?: string;
   title: string;
+  /** 'strength' (default) or 'circuit'. Supersets are strength sessions with supersetGroup set. */
+  kind?: WorkoutKind;
+  circuit?: { plannedRounds: number; completedRounds: number; intensity?: CircuitIntensity };
   durationSec: number;
   totalVolumeKg: number;
   totalSets: number;

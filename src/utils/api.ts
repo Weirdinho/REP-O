@@ -26,6 +26,11 @@ export async function apiRequest<T>(
   const { adminAuth, headers, ...rest } = options;
   const reqHeaders = new Headers(headers);
   reqHeaders.set('X-Requested-With', 'REPWISE-App');
+  try {
+    reqHeaders.set('X-Timezone', Intl.DateTimeFormat().resolvedOptions().timeZone);
+  } catch {
+    // Timezone is optional; the server falls back to UTC.
+  }
   if (rest.body && !reqHeaders.has('Content-Type')) {
     reqHeaders.set('Content-Type', 'application/json');
   }

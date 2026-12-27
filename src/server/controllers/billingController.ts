@@ -13,6 +13,8 @@ import { HttpError, originOf, route, text } from '../utils/http.ts';
 
 type RawRequest = Request & { rawBody?: Buffer };
 
+import { notify } from '../services/notifications.ts';
+
 export const getSubscription = route(async (req: AuthedRequest, res) => {
   const user = req.authUser!;
   res.json({
@@ -87,6 +89,13 @@ export const cancelSubscription = route(async (req: AuthedRequest, res) => {
       : { $set: { planTier: 'free', subscriptionStatus: 'cancelled' }, $unset: { proUntil: 1 } },
     { returnDocument: 'after' },
   );
+  await notify(user.id, {
+    category: 'billing',
+    title: 'Subscription cancelled',
+    body: keepsPaidTime ? `You keep Pro until ${user.proUntil?.slice(0, 10)}. Nothing renews automatically.` : 'Your Pro access has ended.',
+    link: { tab: 'pricing' },
+    dedupeKey: `cancel:${user.id}:${new Date().toISOString().slice(0, 10)}`,
+  });
   res.json({ user: serializeUser(updated) });
 });
 

@@ -1,0 +1,40 @@
+import mongoose from 'mongoose';
+import { idField } from './shared.ts';
+
+const DIETS = ['vegetarian', 'vegan', 'pescatarian', 'halal', 'high_protein', 'budget', 'quick'];
+const ALLERGENS = ['gluten', 'dairy', 'egg', 'fish', 'shellfish', 'peanut', 'tree_nut', 'soy', 'sesame'];
+
+const mealPreferenceSchema = new mongoose.Schema(
+  {
+    _id: { type: String }, // userId
+    diets: { type: [{ type: String, enum: DIETS }], default: [] },
+    allergens: { type: [{ type: String, enum: ALLERGENS }], default: [] },
+    dislikes: { type: [{ type: String, maxlength: 40 }], default: [], validate: [(v: unknown[]) => v.length <= 30, 'Too many items'] },
+    pantry: { type: [{ type: String, maxlength: 40 }], default: [], validate: [(v: unknown[]) => v.length <= 40, 'Too many items'] },
+    maxCostTier: { type: Number, enum: [1, 2, 3], default: 3 },
+    updatedAt: { type: Date, default: Date.now },
+  },
+  { versionKey: false },
+);
+export const MealPreferenceModel = mongoose.model('MealPreference', mealPreferenceSchema);
+
+const mealFavoriteSchema = new mongoose.Schema(
+  { _id: idField('mfav'), userId: { type: String, required: true }, mealId: { type: String, required: true }, createdAt: { type: Date, default: Date.now } },
+  { versionKey: false },
+);
+mealFavoriteSchema.index({ userId: 1, mealId: 1 }, { unique: true });
+export const MealFavoriteModel = mongoose.model('MealFavorite', mealFavoriteSchema);
+
+/** Which meals were shown on which day, so suggestions rotate. Expires after 45 days. */
+const mealShownSchema = new mongoose.Schema(
+  {
+    _id: idField('mshow'),
+    userId: { type: String, required: true },
+    mealId: { type: String, required: true },
+    date: { type: String, required: true },
+    createdAt: { type: Date, default: Date.now, expires: 45 * 86_400 },
+  },
+  { versionKey: false },
+);
+mealShownSchema.index({ userId: 1, mealId: 1, date: 1 }, { unique: true });
+export const MealShownModel = mongoose.model('MealShown', mealShownSchema);

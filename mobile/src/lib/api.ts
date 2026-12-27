@@ -52,6 +52,11 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     'X-Requested-With': 'REPWISE-App',
   };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
+  try {
+    headers['X-Timezone'] = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    // Optional; the server falls back to UTC.
+  }
   const token = admin ? adminToken : userToken;
   if (token) headers.Authorization = `Bearer ${token}`;
 

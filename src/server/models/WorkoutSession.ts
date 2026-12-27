@@ -8,6 +8,9 @@ const loggedSetSchema = subSchema({
   completed: { type: Boolean, default: false },
   type: { type: String, enum: ['normal', 'warmup', 'drop', 'failure'], default: 'normal' },
   rpe: { type: Number, min: 1, max: 10 },
+  round: { type: Number, min: 1, max: 20 },
+  durationSec: { type: Number, min: 0, max: 3600 },
+  distanceM: { type: Number, min: 0, max: 50_000 },
 });
 
 const loggedExerciseSchema = subSchema({
@@ -34,6 +37,9 @@ const workoutSessionSchema = new mongoose.Schema(
     /** Saved plan id, or "quick-<exerciseId>" for single-exercise drills. */
     planId: String,
     title: { type: String, required: true, trim: true, maxlength: 140 },
+    kind: { type: String, enum: ['strength', 'circuit'], default: 'strength' },
+    /** { plannedRounds, completedRounds, intensity }, validated in workoutController. */
+    circuit: { type: mongoose.Schema.Types.Mixed },
     durationSec: { type: Number, min: 0, max: 86_400, required: true },
     totalVolumeKg: { type: Number, default: 0 },
     totalSets: { type: Number, default: 0 },
