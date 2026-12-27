@@ -26,6 +26,7 @@ import { NumField } from '../components/workout/NumField';
 import { PlateCalculatorModal } from '../components/workout/PlateCalculatorModal';
 import { SuggestedTarget } from '../components/workout/SuggestedTarget';
 import { apiRequest } from '../utils/api';
+import { FeedbackCard } from '../components/workout/FeedbackCard';
 import type { ApiError } from '../utils/api';
 import type { PreviousPerformance as ApiPreviousPerformance } from '../utils/progressionEngine';
 import { newClientId, syncRunner } from '../utils/syncQueue';
@@ -740,6 +741,8 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
           ) : (
             <p className="text-xs text-[#5A635C] dark:text-[#929B94]">No new personal records this session.</p>
           )}
+
+          {!completedSummary.id.startsWith('local-') && <FeedbackCard sessionId={completedSummary.id} />}
 
           {completedSummary.notes && (
             <div className="text-sm text-[#5A635C] dark:text-[#929B94]">

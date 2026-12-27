@@ -1,6 +1,6 @@
 import { NOTIFICATION_CATEGORIES } from '../../types/engagement.ts';
 import type { NotificationList } from '../../types/engagement.ts';
-import { localParts, weekdayAbbr } from '../../utils/tz.ts';
+import { addDays, localParts, weekStartYmd, weekdayAbbr } from '../../utils/tz.ts';
 import type { AuthedRequest } from '../auth.ts';
 import { CardioSessionModel, ChallengeModel, ChallengeParticipantModel, NotificationModel, WorkoutPlanModel, WorkoutSessionModel } from '../models/index.ts';
 import { registerDevice, unregisterDevice, activeDevices } from '../services/push.ts';
@@ -35,6 +35,15 @@ export async function ensureTimeBased(user: NonNullable<AuthedRequest['authUser'
         const trainedToday = cs > 0 || ws.some((s) => localParts(s.completedAt, prefs.timezone).date === now.date);
         if (!trainedToday) await notify(user.id, { category: 'workout_reminder', title: 'You have not trained yet today', body: `${names[0]} is on your schedule. Even a short session counts.`, link, dedupeKey: `remind:${now.date}` });
       }
+    }
+
+    // Weekly review: from the start of a new week, once, if last week had any logged training.
+    const thisMonday = weekStartYmd(now.date);
+    const lastMonday = addDays(thisMonday, -7);
+    if (now.date >= thisMonday && now.date <= addDays(thisMonday, 2)) {
+      const rows = await WorkoutSessionModel.find({ userId: user.id, completedAt: { $gte: new Date(Date.parse(`${lastMonday}T00:00:00Z`) - 86_400_000), $lt: new Date(Date.parse(`${thisMonday}T00:00:00Z`) + 86_400_000) } }).select('completedAt').lean();
+      const trained = rows.filter((r) => { const d = localParts(r.completedAt, prefs.timezone).date; return d >= lastMonday && d < thisMonday; }).length;
+      if (trained > 0) await notify(user.id, { category: 'weekly_review', title: 'Your weekly training review is ready', body: `Last week: ${trained} ${trained === 1 ? 'workout' : 'workouts'}. See what went well and what to focus on.`, link: { tab: 'progress', section: 'weekly-review' }, dedupeKey: `review:${lastMonday}` });
     }
 
     if (user.proUntil && (user.subscriptionStatus === 'trial' || user.subscriptionStatus === 'cancelled') && user.planTier === 'pro') {

@@ -16,6 +16,7 @@ import {
 import { RecommendationsSection } from '../components/training/RecommendationsSection';
 import { TrainingMixCard } from '../components/insights/TrainingMixCard';
 import { BTN_GHOST, BTN_PRIMARY, CARD, MUTED } from '../components/nutrition/ui';
+import { WeeklyReviewSection } from '../components/training/WeeklyReviewSection';
 import { MuscleMapSection } from '../components/musclemap/MuscleMapSection';
 
 type TimeRange = '1W' | '1M' | '3M' | '1Y';
@@ -35,10 +36,10 @@ export const ProgressDashboard: React.FC = () => {
   } = useApp();
 
   // Sections of the Progress area. 'bodymap' = training volume body map (no extra top-level nav item).
-  const [section, setSection] = useState<'overview' | 'bodymap'>(tabIntent?.section === 'bodymap' ? 'bodymap' : 'overview');
+  const [section, setSection] = useState<'overview' | 'bodymap' | 'review'>(tabIntent?.section === 'bodymap' ? 'bodymap' : tabIntent?.section === 'weekly-review' ? 'review' : 'overview');
   React.useEffect(() => {
-    if (tabIntent?.section === 'bodymap') {
-      setSection('bodymap');
+    if (tabIntent?.section === 'bodymap' || tabIntent?.section === 'weekly-review') {
+      setSection(tabIntent.section === 'bodymap' ? 'bodymap' : 'review');
       clearTabIntent();
     }
   }, [tabIntent, clearTabIntent]);
@@ -144,7 +145,7 @@ export const ProgressDashboard: React.FC = () => {
 
 
       <div role="group" aria-label="Progress sections" className="inline-flex rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-1">
-        {([['overview', 'Overview'], ['bodymap', 'Body map']] as const).map(([id, label]) => (
+        {([['overview', 'Overview'], ['review', 'Weekly review'], ['bodymap', 'Body map']] as const).map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -161,6 +162,8 @@ export const ProgressDashboard: React.FC = () => {
 
       {section === 'bodymap' ? (
         <MuscleMapSection />
+      ) : section === 'review' ? (
+        <WeeklyReviewSection refreshKey={sessions.length} />
       ) : (
         <>
       {/* Real insights from /api/progress/insights */}

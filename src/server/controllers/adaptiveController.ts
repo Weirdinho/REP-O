@@ -18,6 +18,7 @@ import {
   toRow,
 } from '../services/adaptiveTraining.ts';
 import { HttpError, numberInRange, route, text } from '../utils/http.ts';
+import { computeWeeklyReview, resolveWeekStart } from '../services/weeklyReview.ts';
 import { sampleExpiry } from './helpers.ts';
 
 const isGiven = (v: unknown) => v !== undefined && v !== null && v !== '';
@@ -193,5 +194,28 @@ export const getRecoveryHistory = route(async (req: AuthedRequest, res) => {
     days,
     averages: { fatigue: avg(days.map((d) => d.fatigue)), sleepHours: avg(days.flatMap((d) => (typeof d.sleepHours === 'number' ? [d.sleepHours] : []))) },
     note: 'Self-reported check-ins only. These are your own ratings, not a measurement of recovery.',
+  });
+});
+
+/**
+ * GET /training/weekly-review?week=current|last|YYYY-MM-DD[&explain=true]
+ * The review itself is deterministic and free. Pro can ask for the same review reworded by the AI; the wording
+ * may not contain a number that is not in the review (same guard as recommendations).
+ */
+export const getWeeklyReview = route(async (req: AuthedRequest, res) => {
+  const user = req.authUser!;
+  const isPro = user.planTier === 'pro';
+  const today = await localToday(user.id);
+  const weekStart = resolveWeekStart(typeof req.query.week === 'string' ? req.query.week : undefined, today);
+  if (!weekStart) throw new HttpError(400, 'week must be current, last, or a date within the last year (YYYY-MM-DD).');
+  const result = await computeWeeklyReview(user, weekStart);
+  const wantsExplanation = truthy(req.query.explain) && isPro && result.review.hasData;
+  const explained = wantsExplanation ? await explainRecommendations(user.id, today, result.text, 'weekly_review') : { explanation: null, explanationSource: 'deterministic' as const };
+  res.json({
+    plan: isPro ? 'pro' : 'free',
+    ...result,
+    text: undefined,
+    ...explained,
+    proLocked: isPro ? [] : ['ai_explanation'],
   });
 });

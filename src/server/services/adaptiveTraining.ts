@@ -240,14 +240,14 @@ export function explanationContext(items: RecommendationItem[], weekly?: WeeklyH
   return lines.join('\n');
 }
 
-export async function explainRecommendations(userId: string, today: string, context: string): Promise<{ explanation: string | null; explanationSource: 'ai' | 'deterministic' }> {
+export async function explainRecommendations(userId: string, today: string, context: string, kind: 'recommendations' | 'weekly_review' = 'recommendations'): Promise<{ explanation: string | null; explanationSource: 'ai' | 'deterministic' }> {
   const none = { explanation: null, explanationSource: 'deterministic' as const };
   if (!context || !isGeminiConfigured()) return none;
-  const key = `${userId}|${today}|${crypto.createHash('sha1').update(context).digest('hex')}`;
+  const key = `${userId}|${today}|${kind}|${crypto.createHash('sha1').update(context).digest('hex')}`;
   const hit = explanationCache.get(key);
   if (hit) return { explanation: hit.explanation, explanationSource: 'ai' };
   try {
-    const text = await generateTrainingExplanation(context);
+    const text = await generateTrainingExplanation(context, kind);
     if (!text || text.length > 1500 || !numbersComeFrom(text, context)) return none;
     if (explanationCache.size > 500) {
       for (const [k, v] of explanationCache) if (Date.now() - v.at > 36 * 3_600_000 || explanationCache.size > 400) explanationCache.delete(k);

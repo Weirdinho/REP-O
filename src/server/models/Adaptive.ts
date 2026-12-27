@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { PAIN_AREAS } from '../../utils/feedback.ts';
 import { expiresAtField, idField, subSchema } from './shared.ts';
 
 /**
@@ -53,3 +54,22 @@ const recoveryLogSchema = new mongoose.Schema(
 recoveryLogSchema.index({ userId: 1, date: 1 }, { unique: true });
 
 export const RecoveryLogModel = mongoose.model('RecoveryLog', recoveryLogSchema);
+
+/** How a finished workout felt. One per session, editable. The note is private and never leaves the account (not even to the AI Coach). */
+const workoutFeedbackSchema = new mongoose.Schema(
+  {
+    _id: idField('fb'),
+    userId: { type: String, required: true },
+    sessionId: { type: String, required: true },
+    effort: { type: Number, required: true, min: 1, max: 5 },
+    painAreas: { type: [{ type: String, enum: PAIN_AREAS }], default: [] },
+    note: { type: String, default: '', maxlength: 200 },
+    /** Session completion time, so recent feedback can be read without joining sessions. */
+    sessionAt: { type: Date, required: true },
+    expiresAt: expiresAtField,
+  },
+  { timestamps: true, versionKey: false },
+);
+workoutFeedbackSchema.index({ userId: 1, sessionId: 1 }, { unique: true });
+workoutFeedbackSchema.index({ userId: 1, sessionAt: -1 });
+export const WorkoutFeedbackModel = mongoose.model('WorkoutFeedback', workoutFeedbackSchema);

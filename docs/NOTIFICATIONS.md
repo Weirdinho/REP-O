@@ -34,3 +34,13 @@ In-app only (the person is looking at the app when these happen): workout saved,
 - The scheduler runs inside the web process. Free hosting that sleeps the service stops reminders while it sleeps; a paid always-on instance, or a cron hitting a wake-up, is needed for reliable timing.
 - Reminders are checked every 5 minutes for people with a registered phone, up to 500 people per pass. Beyond that, move the jobs to a separate worker.
 - Web has no background push (browser notifications only while the tab is open).
+
+## Weekly training review (Phase 4)
+
+`weekly_review` category: from Monday to Wednesday of a new week, if the person logged at least one workout the week before, they get one in-app notification linking to the weekly review (`{tab:'progress', section:'weekly-review'}`; mobile opens `/training/weekly-review`). It is pushed under the normal caps and quiet hours and can be switched off like any other category.
+
+## How the review and AI Coach context are built
+
+* `GET /api/training/weekly-review?week=current|last|YYYY-MM-DD[&explain=true]` – rule-built from the person's own logs in their own time zone (`src/utils/weeklyReview.ts`). Free for everyone. Pro can add `explain=true` for AI wording; the wording may not contain a number that is not in the review.
+* `PUT/GET /api/workouts/:id/feedback` – effort 1–5, up to 3 pain areas from a fixed list, optional 200-character private note. One per workout, owner only, exported and deleted with the account, expires with the workout.
+* AI Coach context (`src/utils/coachContext.ts`): programme, per-exercise recent history, progression recommendations, readiness, cardio, feedback summary. Pro adds per-muscle hard sets, per-muscle load and the latest weekly review. Names are sanitised, the total is capped at 4,200 characters, and **notes and free-text profile limitations are never included**.

@@ -92,6 +92,7 @@ function Gate() {
           <Stack.Screen name="progress/muscle-map" />
           <Stack.Screen name="training/recommendations" />
           <Stack.Screen name="training/readiness" />
+          <Stack.Screen name="training/weekly-review" />
           <Stack.Screen name="coach" />
           <Stack.Screen name="subscription" />
           <Stack.Screen name="account" />

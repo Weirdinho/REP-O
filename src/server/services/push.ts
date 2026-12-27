@@ -20,7 +20,7 @@ export const EXPO_TOKEN_RE = /^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,}\]$/;
 
 /** Categories that are pushed. Confirmations of something the person just did (workout saved, PR, badge) stay in-app only. */
 export const PUSHED_CATEGORIES: ReadonlySet<NotificationCategory> = new Set<NotificationCategory>([
-  'workout_reminder', 'scheduled_workout', 'milestone', 'challenge_invite', 'challenge_update', 'challenge_complete', 'leaderboard', 'winback', 'billing', 'security',
+  'workout_reminder', 'scheduled_workout', 'milestone', 'challenge_invite', 'challenge_update', 'challenge_complete', 'leaderboard', 'winback', 'weekly_review', 'billing', 'security',
 ]);
 
 type Fetch = typeof fetch;

@@ -197,7 +197,7 @@ export function notificationHref(link: NotificationLink | null | undefined): Hre
     case 'home': return '/';
     case 'workouts': return '/plans';
     case 'cardio': return '/cardio';
-    case 'progress': return '/progress';
+    case 'progress': return section === 'weekly-review' ? '/training/weekly-review' : '/progress';
     case 'nutrition': return '/nutrition';
     case 'profile': return '/profile';
     case 'pricing': return '/subscription';

@@ -264,7 +264,7 @@ export async function generateAICoachReply(params: {
       maxOutputTokens: 700,
       temperature: 0.6,
       systemInstruction:
-        'You are REPWISE AI, an intelligent, practical, visual fitness coach. Give clear, concise, biomechanically accurate coaching grounded in the athlete profile and training history. Never promise guaranteed medical or clinical outcomes, and recommend consulting a healthcare professional for pain or injury. Keep answers under about 150 words unless asked for more. Write clean, readable paragraphs and short bullet points without excessive markdown clutter. Ground progress, consistency and adjustment advice in the training insights provided (quote real numbers; if there is little data, say so rather than guessing). When asked for an exercise substitution, pick from the library with the same primary muscles that fits the athlete\'s equipment and limitations. When you recommend specific exercises, prefer ones from the REPWISE exercise library listed in the context and use their exact names so the athlete can find them in the app.' +
+        'You are REPWISE AI, an intelligent, practical, visual fitness coach. Give clear, concise, biomechanically accurate coaching grounded in the athlete profile and training history. Never promise guaranteed medical or clinical outcomes, and recommend consulting a healthcare professional for pain or injury. Keep answers under about 150 words unless asked for more. Write clean, readable paragraphs and short bullet points without excessive markdown clutter. Ground progress, consistency and adjustment advice in the training insights provided. They include rule-based progression suggestions, recent per-exercise history, readiness, cardio and post-workout feedback when available: explain and apply those facts, never contradict or recompute them, and if the athlete asks about something the context does not contain, say you do not have that data instead of guessing. Ground progress, consistency and adjustment advice in the training insights provided (quote real numbers; if there is little data, say so rather than guessing). When asked for an exercise substitution, pick from the library with the same primary muscles that fits the athlete\'s equipment and limitations. When you recommend specific exercises, prefer ones from the REPWISE exercise library listed in the context and use their exact names so the athlete can find them in the app.' +
         (params.nutrition
           ? ' You have access to this athlete\'s logged nutrition data (shown above). Use it to give personalised, practical advice that combines training and nutrition; quote real numbers from it and never invent intake data that is not shown.'
           : params.isPro
@@ -444,11 +444,13 @@ Director note: ${params.instruction || 'Make the narration punchier and visual o
  * Rephrases deterministic training recommendations in plain language. The model only receives the engine's own output
  * and must not change, add or recompute numbers (the caller also rejects any reply that contains a number it was not given).
  */
-export async function generateTrainingExplanation(context: string): Promise<string> {
+export async function generateTrainingExplanation(context: string, kind: 'recommendations' | 'weekly_review' = 'recommendations'): Promise<string> {
   const ai = getClient();
   const response = await generateFast(ai, {
     model: geminiModel(),
-    contents: `Deterministic training recommendations for the athlete's next sessions (do not change them):\n${context}\n\nWrite a short, friendly explanation of what to do next and why, in plain language.`,
+    contents: kind === 'weekly_review'
+      ? `Deterministic weekly training review (do not change it):\n${context}\n\nWrite a short, friendly summary of how the week went and what to focus on next week, in plain language.`
+      : `Deterministic training recommendations for the athlete's next sessions (do not change them):\n${context}\n\nWrite a short, friendly explanation of what to do next and why, in plain language.`,
     config: {
       maxOutputTokens: 400,
       temperature: 0.3,

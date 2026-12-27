@@ -43,6 +43,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Nutrition: food and water logs, calorie and macro goals, saved meals, food preferences, allergies and diets you select, and products you scan by barcode.',
         'Cardio: activity type, time, distance, calories and notes. If you use GPS tracking, your phone uses location during the session to measure distance; REPWISE stores the resulting distance and time, not a map of your route.',
         'AI Coach conversations: the messages you send and the replies.',
+        'Workout feedback you choose to give after a session: effort rating, areas of discomfort you select, and an optional private note. The note is never sent to the AI.',
         'Community, if you opt in: the display name and handle you choose, friends you add, challenges you join and your progress in them.',
         'Notifications, your preferences for them (including quiet hours and whether you want the weekly summary email), and, if you allow push notifications, a push token that identifies your phone to Apple or Google plus a short history of which pushes were sent or held back.',
         'Payments: that a payment was made, its amount, currency, plan and the provider reference. We do not receive or store your card number.',
@@ -73,7 +74,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       id: 'ai',
       title: 'How AI features use your information',
       body: [
-        'When you use the AI Coach or ask REPWISE to explain a recommendation, we send your message together with a summary of relevant training and nutrition data (for example weekly volume, recent lifts, goal and equipment) to Google’s Gemini service so it can answer. We do not send your name or email address. Recommendations, volumes and progression numbers are calculated by REPWISE from your records; the AI is used to explain and discuss them.',
+        'When you use the AI Coach or ask REPWISE to explain a recommendation, we send your message together with a summary of relevant training and nutrition data (for example weekly volume, recent lifts, your effort ratings and the areas of discomfort you selected, goal and equipment) to Google’s Gemini service so it can answer. We do not send your name or email address. Recommendations, volumes and progression numbers are calculated by REPWISE from your records; the AI is used to explain and discuss them.',
         'AI answers can be wrong. Treat them as suggestions, and speak to a qualified professional about injuries, medical conditions, pregnancy or eating disorders. Google’s own terms govern how it handles data it receives.',
       ],
     },

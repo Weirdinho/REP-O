@@ -147,8 +147,8 @@ export async function listUserSessions(userId: string, q: SessionQuery = {}): Pr
 }
 
 /** Sessions from the last `days` days. */
-export const listRecentSessions = (userId: string, days: number, limit = MAX_SESSIONS) =>
-  listUserSessions(userId, { since: new Date(Date.now() - days * 86_400_000), limit });
+export const listRecentSessions = (userId: string, days: number, limit = MAX_SESSIONS, now = new Date()) =>
+  listUserSessions(userId, { since: new Date(now.getTime() - days * 86_400_000), limit });
 
 /**
  * All-time personal records. Reads only the sessions that set a PR, and only the PR fields,

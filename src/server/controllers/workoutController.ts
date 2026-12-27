@@ -1,7 +1,8 @@
 import type { LoggedExercise } from '../../types/repwise.ts';
 import { calculateSessionMetrics, detectNewPersonalRecords } from '../../utils/fitnessMath.ts';
 import type { AuthedRequest } from '../auth.ts';
-import { WorkoutSessionModel, toPlain } from '../models/index.ts';
+import { WorkoutFeedbackModel, WorkoutSessionModel, toPlain } from '../models/index.ts';
+import { parseFeedback } from '../../utils/feedback.ts';
 import { MUSCLE_GROUPS } from '../models/shared.ts';
 import { DEFAULT_SESSION_PAGE, MAX_SESSIONS, listUserPersonalRecords, listUserSessions } from '../repository.ts';
 import { HttpError, numberInRange, route, text } from '../utils/http.ts';
@@ -172,4 +173,27 @@ export const getPreviousPerformance = route(async (req: AuthedRequest, res) => {
     .lean();
   const sessions = docs.map((d) => JSON.parse(JSON.stringify(toPlain<WorkoutSession>(d))) as WorkoutSession);
   res.json({ previous: previousPerformance(sessions, ids) });
+});
+
+// ---------- POST-WORKOUT FEEDBACK ----------
+const toFeedback = (d: any) => ({ sessionId: d.sessionId, effort: d.effort, painAreas: d.painAreas ?? [], note: d.note ?? '', createdAt: new Date(d.createdAt).toISOString(), updatedAt: new Date(d.updatedAt ?? d.createdAt).toISOString() });
+
+/** PUT /workouts/:id/feedback  { effort 1-5, painAreas?, note? }. One answer per session; sending again replaces it. */
+export const saveWorkoutFeedback = route(async (req: AuthedRequest, res) => {
+  const parsed = parseFeedback(req.body);
+  if (!parsed.ok) throw new HttpError(400, parsed.error);
+  const userId = req.authUser!.id;
+  const session = await WorkoutSessionModel.findOne({ _id: String(req.params.id), userId }).select('completedAt expiresAt').lean();
+  if (!session) throw new HttpError(404, 'Workout not found.');
+  const doc = await WorkoutFeedbackModel.findOneAndUpdate(
+    { userId, sessionId: String(req.params.id) },
+    { $set: { ...parsed.value, sessionAt: (session as any).completedAt, ...((session as any).expiresAt ? { expiresAt: (session as any).expiresAt } : {}) } },
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
+  ).lean();
+  res.json({ feedback: toFeedback(doc) });
+});
+
+export const getWorkoutFeedback = route(async (req: AuthedRequest, res) => {
+  const doc = await WorkoutFeedbackModel.findOne({ userId: req.authUser!.id, sessionId: String(req.params.id) }).lean();
+  res.json({ feedback: doc ? toFeedback(doc) : null });
 });

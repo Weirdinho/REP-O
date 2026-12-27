@@ -5,7 +5,18 @@ import { ConversationModel, UserModel, toPlain } from '../models/index.ts';
 import { advancedInsights, basicInsights } from '../../utils/insights.ts';
 import { lastSessionAt, listExercises, listRecentSessions, listUserConversations, listUserMeasurements, listUserPersonalRecords } from '../repository.ts';
 import { HttpError, route, text } from '../utils/http.ts';
+import { buildCoachTrainingContext } from '../services/coachContext.ts';
 import { buildCoachNutritionContext } from './nutritionController.ts';
+
+/** The richer, rule-built context. A failure here must never stop the coach from answering. */
+async function coachContext(user: any, isPro: boolean): Promise<string> {
+  try {
+    return await buildCoachTrainingContext(user, isPro);
+  } catch (err) {
+    console.error('coach context failed:', String((err as Error)?.message ?? err).slice(0, 200));
+    return '';
+  }
+}
 
 const LOCKED_NUTRITION_REPLY =
   'This answer used your logged nutrition data, which is available with REPWISE Pro.';
@@ -147,7 +158,7 @@ export const askCoach = route(async (req: AuthedRequest, res) => {
       nutrition,
       isPro,
       library: libraryDigest(await listExercises()),
-      training: await trainingDigest(user, sessions, isPro, lastAt),
+      training: [await trainingDigest(user, sessions, isPro, lastAt), await coachContext(user, isPro)].filter(Boolean).join('\n\n'),
     });
   } catch (err) {
     console.error(err);

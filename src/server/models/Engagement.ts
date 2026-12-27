@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { idField } from './shared.ts';
 
-const CATEGORIES = ['workout_reminder', 'scheduled_workout', 'workout_complete', 'personal_record', 'milestone', 'challenge_invite', 'challenge_update', 'challenge_complete', 'badge', 'leaderboard', 'winback', 'billing', 'security'];
+const CATEGORIES = ['workout_reminder', 'scheduled_workout', 'workout_complete', 'personal_record', 'milestone', 'challenge_invite', 'challenge_update', 'challenge_complete', 'badge', 'leaderboard', 'winback', 'weekly_review', 'billing', 'security'];
 
 const notificationSchema = new mongoose.Schema(
   {
