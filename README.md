@@ -141,6 +141,3 @@ Food data: a curated catalogue (212 foods, 91 Nigerian), custom foods, and Open 
 ## Security notes
 
 JWT sessions (httpOnly cookie or Bearer token), CSRF header requirement for mutations, per-route rate limits, server-side entitlement checks, user-scoped queries on every collection, admin routes behind role + passcode, no secrets in the client bundle. If a secret was ever pasted into chat or committed, rotate it.
-
-## Analytics and monitoring
-Optional and off by default. See [docs/ANALYTICS.md](docs/ANALYTICS.md) (PostHog events, consent, metric definitions) and [docs/MONITORING.md](docs/MONITORING.md) (Sentry, scrubbing, environment variables).

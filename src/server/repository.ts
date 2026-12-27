@@ -57,7 +57,6 @@ export function serializeUser(doc: unknown): User {
     billingInterval: u.billingInterval ?? undefined,
     proUntil: u.proUntil ? new Date(u.proUntil).toISOString() : undefined,
     isSample: u.isSample || undefined,
-    analyticsConsent: typeof u.analyticsConsent === 'boolean' ? u.analyticsConsent : undefined,
     // Only shows the Admin Studio entry point; the admin passcode is still required to open it.
     canAccessAdmin:
       u.role === 'admin' || u.role === 'content_manager' || config.adminEmails.includes(String(u.email).toLowerCase())

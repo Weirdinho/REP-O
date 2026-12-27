@@ -1,5 +1,4 @@
-import { track } from '@/lib/telemetry';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useApp } from '@/state/AppContext';
@@ -16,7 +15,6 @@ const num = (s: string) => (s.trim() ? Number(s) : undefined);
 export default function ProgressScreen() {
   const t = useTheme();
   const { user, sessions, personalRecords, measurements, setMeasurements, refreshUserData, notify } = useApp();
-  useEffect(() => { track('progress_viewed', { section: 'dashboard' }); }, []);
   const [range, setRange] = useState<TimeRange>('1M');
   const [open, setOpen] = useState(false);
   const [weightKg, setWeightKg] = useState(String(user?.profile.weightKg ?? 75));

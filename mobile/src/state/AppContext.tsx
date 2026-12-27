@@ -2,8 +2,6 @@
  * App-wide state for the REPWISE mobile app. Mirrors the website's AppContext, backed by the
  * same REST API: nothing is stored locally except the sign-in token and display preferences.
  */
-import { configureTelemetry, identifyUser, loadTelemetryState, onConsentChanged, trackSessionStart } from '@/lib/telemetry';
-import type { TelemetryConfig } from '@/lib/telemetry';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   api,
@@ -121,13 +119,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const refreshPublic = useCallback(async () => {
     const [cfg, ex, content] = await Promise.all([
-      api<{ pricing: PricingConfig; integrations: PlatformSettings['integrations']; featuredPlan: WorkoutPlan | null; telemetry?: TelemetryConfig }>(
+      api<{ pricing: PricingConfig; integrations: PlatformSettings['integrations']; featuredPlan: WorkoutPlan | null }>(
         '/api/public/config',
       ),
       api<{ exercises: Exercise[] }>('/api/exercises'),
       api<{ videos: ContentVideo[]; favoriteIds: string[] }>('/api/content'),
     ]);
-    configureTelemetry(cfg.telemetry);
     setPricing(cfg.pricing);
     setIntegrations(cfg.integrations);
     setFeaturedPlan(cfg.featuredPlan);
@@ -135,17 +132,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setVideos(content.videos);
     setFavoriteVideoIds(content.favoriteIds);
   }, []);
-
-  useEffect(() => {
-    void loadTelemetryState();
-    onConsentChanged((granted) => {
-      api('/api/account/consent', { method: 'POST', body: { analytics: granted } }).catch(() => undefined);
-    });
-  }, []);
-  useEffect(() => {
-    identifyUser(user?.id ?? null, user?.analyticsConsent);
-    if (user) void trackSessionStart(user.planTier);
-  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refreshUserData = useCallback(async () => {
     try {

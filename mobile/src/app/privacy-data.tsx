@@ -1,5 +1,4 @@
-import { getConsent, isTelemetryConfigured, setConsent, subscribeTelemetry } from '@/lib/telemetry';
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Share, View } from 'react-native';
 import { router } from 'expo-router';
 import { api, apiText, errorMessage } from '@/lib/api';
@@ -24,8 +23,6 @@ const DATASETS = [
 
 export default function PrivacyDataScreen() {
   const { user, signOut, notify } = useApp();
-  const consent = useSyncExternalStore(subscribeTelemetry, getConsent);
-  const telemetryOn = useSyncExternalStore(subscribeTelemetry, isTelemetryConfigured);
   const [busy, setBusy] = useState<string | null>(null);
   const [method, setMethod] = useState<'password' | 'email_code' | null>(null);
   const [password, setPassword] = useState('');
@@ -115,20 +112,6 @@ export default function PrivacyDataScreen() {
         <ListRow icon="document-text-outline" title="Privacy Policy" onPress={() => router.push({ pathname: '/legal/[slug]', params: { slug: 'privacy' } })} />
         <ListRow icon="reader-outline" title="Terms of Service" onPress={() => router.push({ pathname: '/legal/[slug]', params: { slug: 'terms' } })} />
       </Card>
-
-      {telemetryOn && (
-        <Card>
-          <Text v="bodyStrong">Usage analytics and crash reports</Text>
-          <Text v="small" tone="muted">
-            Which features are used and when something breaks. Never workout notes, food entries, measurements, messages or payment details.
-          </Text>
-          <Button
-            title={consent === 'granted' ? 'On: tap to turn off' : 'Off: tap to turn on'}
-            variant="secondary"
-            onPress={() => setConsent(consent !== 'granted')}
-          />
-        </Card>
-      )}
 
       <Card>
         <Text v="bodyStrong">Download my data</Text>

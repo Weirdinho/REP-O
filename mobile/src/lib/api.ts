@@ -2,8 +2,6 @@
  * HTTP client for the REPWISE server (the same one the website uses).
  * Sends the sign-in token as a Bearer header, which the server accepts in place of the website's cookie.
  */
-import { trackApiSuccess } from '@shared/utils/telemetry/apiEvents';
-import { track } from './telemetry';
 import { API_URL } from './config';
 
 let userToken: string | null = null;
@@ -103,13 +101,6 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       onUnauthorized?.();
     }
     throw new ApiError(String(json.error || `Request failed (${res.status}).`), res.status, json);
-  }
-  if (!admin) {
-    try {
-      trackApiSuccess(track, method, path, body !== undefined ? JSON.stringify(body) : undefined, json);
-    } catch {
-      // analytics must never affect a request
-    }
   }
   return json as T;
 }

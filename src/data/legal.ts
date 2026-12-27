@@ -97,9 +97,8 @@ export const PRIVACY_POLICY: LegalDocument = {
       id: 'analytics',
       title: 'Analytics and error monitoring',
       body: [
-        'If the operator has switched them on, REPWISE uses PostHog for product analytics (counting meaningful events such as a workout being completed or onboarding being finished) and Sentry for error monitoring. Analytics and crash or browser error reports from the website and the app are sent only if you agree when asked, and you can change your choice any time in Profile (Preferences on the website, Privacy and data in the app). Analytics events are tied to an anonymous device id before you sign in and to an internal account id after, never to your name or email, and record no IP-based location.',
-        'If you agreed, the server also records when a payment is confirmed or a subscription is cancelled or ends. Separately, the server reports its own failures (for example a failed payment-provider call or an email that could not be sent) to Sentry whether or not you agreed. Those reports are scrubbed of personal data first and carry at most an internal account id.',
-        'Passwords, payment details, AI messages, and the contents of your workouts, nutrition, measurements and health notes are not sent to analytics. Error reports are scrubbed of passwords, tokens, email addresses, cookies, request bodies and payment information before they leave your device or our server.',
+        'REPWISE uses product analytics to count meaningful events (for example that a workout was completed or onboarding was finished) and error monitoring to find crashes and failed saves. Where the law or your device settings require consent, these run only if you agree, and you can change your choice in the privacy settings in the app.',
+        'Passwords, payment details, AI messages, and the contents of your workouts, nutrition, measurements and health notes are not sent to analytics. Error reports are scrubbed of passwords, tokens and payment information before they are stored.',
       ],
     },
     {

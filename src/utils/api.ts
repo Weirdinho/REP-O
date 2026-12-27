@@ -1,5 +1,3 @@
-import { trackApiSuccess } from './telemetry/apiEvents';
-import { track } from './telemetry/web';
 // In-memory auth tokens (never persisted to localStorage/sessionStorage per security policy;
 // persistent browser reload relies on HttpOnly session cookies issued by the server).
 let userBearerToken: string | null = null;
@@ -67,13 +65,6 @@ export async function apiRequest<T>(
     throw err;
   }
 
-  if (!adminAuth) {
-    try {
-      trackApiSuccess(track, String(rest.method ?? 'GET'), url, rest.body, json);
-    } catch {
-      // analytics must never affect a request
-    }
-  }
   return json as T;
 }
 

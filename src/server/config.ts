@@ -22,35 +22,6 @@ export function getMongoUri(): string {
   return '';
 }
 
-/** Telemetry settings. Keys are public-by-design client identifiers; they are only served to apps through /api/public/config. */
-export const telemetryConfig = {
-  get posthogKey() {
-    return env('POSTHOG_KEY');
-  },
-  get posthogHost() {
-    return env('POSTHOG_HOST') || 'https://us.i.posthog.com';
-  },
-  /** Backend errors. */
-  get sentryDsn() {
-    return env('SENTRY_DSN');
-  },
-  /** Browser errors (a separate Sentry project is recommended). Empty = web error reporting is off. */
-  get sentryWebDsn() {
-    return env('SENTRY_WEB_DSN');
-  },
-  get sentryMobileDsn() {
-    return env('SENTRY_MOBILE_DSN');
-  },
-  /** development / staging / production: keeps test traffic out of production dashboards. */
-  get environment() {
-    return env('APP_ENV') || (isProduction ? 'production' : 'development');
-  },
-  /** Release identifier so errors map to a deploy. Render sets RENDER_GIT_COMMIT automatically. */
-  get release() {
-    return (env('RELEASE') || env('RENDER_GIT_COMMIT') || env('SOURCE_VERSION') || '').slice(0, 40);
-  },
-};
-
 export const config = {
   get port() {
     return Number(process.env.PORT) || 3000;

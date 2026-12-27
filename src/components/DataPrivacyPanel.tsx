@@ -1,9 +1,8 @@
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Download, ShieldCheck, Trash2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ModalSheet } from './ModalSheet';
 import { apiRequest, downloadApiFile } from '../utils/api';
-import { getConsent, isTelemetryConfigured, setConsent, subscribeTelemetry } from '../utils/telemetry/web';
 
 interface DeletionReport {
   status: 'completed';
@@ -25,8 +24,6 @@ export const DataPrivacyPanel: React.FC = () => {
   const { user, notify, logout } = useApp();
   const [busy, setBusy] = useState<string | null>(null);
   const [showDelete, setShowDelete] = useState(false);
-  const consent = useSyncExternalStore(subscribeTelemetry, getConsent, () => null);
-  const telemetryOn = useSyncExternalStore(subscribeTelemetry, isTelemetryConfigured, () => false);
 
   const download = async (url: string, name: string, key: string) => {
     setBusy(key);
@@ -53,26 +50,6 @@ export const DataPrivacyPanel: React.FC = () => {
           </p>
         </div>
       </div>
-
-      {telemetryOn && (
-        <label className="flex cursor-pointer items-start gap-3 text-xs">
-          <input
-            type="checkbox"
-            className="mt-0.5 h-4 w-4 accent-[#B7F36B]"
-            checked={consent === 'granted'}
-            onChange={(e) => {
-              setConsent(e.target.checked);
-              notify(e.target.checked ? 'Thanks. Usage analytics and error reports are on.' : 'Usage analytics and error reports are off.', 'info');
-            }}
-          />
-          <span>
-            <span className="font-semibold">Share usage analytics and error reports</span>
-            <span className="block text-[#5A635C] dark:text-[#929B94]">
-              Which features are used and when something breaks. Never workout notes, food entries, measurements, messages or payment details.
-            </span>
-          </span>
-        </label>
-      )}
 
       <div className="flex flex-wrap gap-2" role="group" aria-label="Export your data">
         <button type="button" className={btn} disabled={busy !== null} onClick={() => download('/api/account/export?format=json', 'repwise-export.json', 'json')}>

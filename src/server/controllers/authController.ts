@@ -19,7 +19,6 @@ import { notify } from '../services/notifications.ts';
 import { exchangeGoogleCode, googleAuthUrl, isGoogleConfigured } from '../services/google.ts';
 import { passwordProblem } from '../../utils/password.ts';
 import { HttpError, isEmail, originOf, route, text } from '../utils/http.ts';
-import { reportIssue } from '../monitoring.ts';
 
 const MINUTE = 60_000;
 
@@ -124,12 +123,12 @@ export const forgotPassword = route(async (req, res) => {
   await issueToken(String(user._id), 'reset', code, 15 * MINUTE);
 
   if (isEmailConfigured()) {
-    // Failures never change the response, so it cannot reveal which emails have accounts.
+    // Failures are logged, not reported, so responses never reveal which emails have accounts.
     await sendEmail(
       email,
       'Your REPWISE password reset code',
       `Your verification code is ${code}. It expires in 15 minutes. If you did not request it, ignore this email.`,
-    ).catch((err) => reportIssue('email', err));
+    ).catch((err) => console.error(err));
     return void res.json(generic);
   }
   // Local development only: there is no mail service, so the code is shown on screen.
@@ -183,7 +182,7 @@ export const requestEmailVerification = route(async (req: AuthedRequest, res) =>
         `Confirm your email address by opening this link (valid for 24 hours):\n${originOf(req)}/api/auth/verify-email?uid=${user.id}&token=${code}`,
       );
     } catch (err) {
-      reportIssue('email', err);
+      console.error('[email] verification email failed:', err);
       throw new HttpError(502, emailFailureMessage(err));
     }
     return void res.json({ user, sent: true });

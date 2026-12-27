@@ -159,8 +159,6 @@ export interface User {
   /** Temporary sandbox profile filled with example data. */
   isSample?: boolean;
   canAccessAdmin?: boolean;
-  /** Their choice about product analytics; undefined until they answer. */
-  analyticsConsent?: boolean;
   profile: UserProfile;
   createdAt: string;
 }
