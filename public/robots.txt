@@ -4,4 +4,4 @@ Allow: /
 Disallow: /api/
 
 # Replace with your production domain before deploying:
-Sitemap: https://YOUR-DOMAIN.example/sitemap.xml
+Sitemap: https://rep-o.onrender.com/
