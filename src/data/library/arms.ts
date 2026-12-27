@@ -392,7 +392,7 @@ const SUPINE: Base = { hip: [0, 44, 0], pitch: -90, ...SUP_LEGS };
 const supBench = (): SceneSeg[] => bench([0, 24, -100], [0, 24, 16], 28);
 const skullFrames = (prop: 'barbell' | 'dumbbell', ab: number, abLow = ab, low = 300): Frame[] => {
   const ex: Partial<Frame> = { prop, scene: supBench() };
-  return [F('Arms Locked Out', 'Setup', SUPINE, [190, 190, ab], [190, 190, ab], ex), F('Bar To Forehead', 'Eccentric', SUPINE, [190, low, ab, abLow], [190, low, ab, abLow], ex)];
+  return [F('Arms Locked Out', 'Setup', SUPINE, [190, 190, ab], [190, 190, ab], ex), F(prop === 'dumbbell' ? 'Dumbbells Beside Head' : 'Bar To Forehead', 'Eccentric', SUPINE, [190, low, ab, abLow], [190, low, ab, abLow], ex)];
 };
 
 const PD_BASE: Base = { ...STAND, pitch: 8 };
@@ -630,12 +630,12 @@ LIB.push(
     views: (() => {
       const mk = (label: string, ph: StickPose['phase'], neckY: number) => {
         const p = (Math.acos((neckY - 3) / 150) * 180) / Math.PI;
-        const hip: V3 = [0, 3 + 84 * Math.cos(rad(p)), -92 + 84 * Math.sin(rad(p))];
+        const hip: V3 = [0, 3 + 84 * Math.cos(rad(p)), -122 + 84 * Math.sin(rad(p))];
         return F(label, ph, { hip, pitch: p, legL: { flex: -p, abd: 2, knee: 0 }, legR: { flex: -p, abd: 2, knee: 0 }, neck: 0 }, [0, 0], [0, 0], {
-          armL: reach([-3, 3, 44], [-0.6, 0.3, -1]), armR: reach([3, 3, 44], [0.6, 0.3, -1]),
+          armL: reach([-3, 3, 14], [-0.6, 0.3, -1]), armR: reach([3, 3, 14], [0.6, 0.3, -1]),
         });
       };
-      return renderViews([mk('Arms Locked Out', 'Setup', 64), mk('Chest To Hands', 'Eccentric', 26)], { frontTilt: 0.5, sideShift: 12 });
+      return renderViews([mk('Arms Locked Out', 'Setup', 64), mk('Chest To Hands', 'Eccentric', 26)], { frontTilt: 0.45, sideShift: 41 });
     })(),
   },
   {
@@ -657,5 +657,56 @@ LIB.push(
       }));
       return renderViews([mk('Elbow Bent 90 Degrees', 'Setup', false), mk('Arm Fully Extended', 'Concentric', true)], { frontTilt: 0.3 });
     })(),
+  },
+);
+
+// ---------------------------------------------------------------- forearms
+const WC_BASE: Base = { hip: [0, 44, 0], pitch: 68, legL: { flex: 90, abd: 3, knee: 90 }, legR: { flex: 90, abd: 3, knee: 90 } };
+const wcScene = (): SceneSeg[] => [seg([0, 36, -8], [0, 36, 14], 28), seg([0, 0, -2], [0, 30, -2], 5)];
+const wcFrame = (label: string, ph: StickPose['phase'], y: number): Frame =>
+  F(label, ph, WC_BASE, [0, 0], [0, 0], { prop: 'barbell', scene: wcScene(), armL: reach([-12, y, 56], [-0.7, 0, -0.7]), armR: reach([12, y, 56], [0.7, 0, -0.7]) });
+
+LIB.push(
+  {
+    id: 'barbell-wrist-curl', name: 'Barbell Wrist Curl', group: 'Forearms', secondaryGroups: [], equipment: 'Barbell & Flat Bench',
+    difficulty: 'Beginner', type: 'Isolation', location: 'Gym', category: 'Curl', aliases: ['Seated Wrist Curl', 'Palms-Up Wrist Curl'],
+    muscles: { primary: ['forearms'], secondary: ['biceps'] },
+    start: 'Sit on a bench with your feet flat and lean forward. Rest your forearms along your thighs, palms facing up, with your wrists hanging off the knees holding a light barbell.',
+    steps: ['Let the bar roll down toward your fingertips, opening your hands slightly.', 'Close your fingers and curl the bar up by flexing only your wrists.', 'Squeeze the forearms at the top, then lower the bar slowly back to the start.'],
+    technique: ['Your forearms stay fixed against the thighs; only the wrists move.', 'Use a light load and complete the full range from fingertip roll to full curl.', 'Keep the movement slow, around two seconds up and three down.'],
+    breathing: 'Exhale as you curl the bar up; inhale on the way down.',
+    mistakes: ['Lifting the forearms off the thighs to heave the bar.', 'Using too heavy a bar with a tiny range.', 'Bouncing the bar at the bottom.'],
+    safety: ['Start with a light weight to protect wrists and tendons.', 'Stop if you feel sharp pain in the wrist or elbow.'],
+    sets: 3, reps: '12-20', rest: 45, related: ['reverse-wrist-curl', 'behind-the-back-wrist-curl', 'hammer-wrist-curl'],
+    views: renderViews([wcFrame('Wrists Lowered', 'Setup', 38), wcFrame('Wrists Curled Up', 'Concentric', 58)], { frontTilt: 0.2 }),
+  },
+  {
+    id: 'reverse-wrist-curl', name: 'Reverse Wrist Curl', group: 'Forearms', secondaryGroups: [], equipment: 'Barbell & Flat Bench',
+    difficulty: 'Beginner', type: 'Isolation', location: 'Gym', category: 'Curl', aliases: ['Wrist Extension', 'Palms-Down Wrist Curl'],
+    muscles: { primary: ['forearms'], secondary: [] },
+    start: 'Sit on a bench and rest your forearms on your thighs, palms facing down, wrists just past the knees. Hold a very light barbell in an overhand grip.',
+    steps: ['Let your hands drop slightly so the bar lowers below the line of your forearms.', 'Extend your wrists upward, raising the back of your hands toward the ceiling.', 'Pause at the top, then slowly lower the bar back down.'],
+    technique: ['Use a lighter weight than the palms-up curl, because the wrist extensors are smaller.', 'Keep your forearms pinned to your thighs throughout.', 'Move through a smooth, controlled arc without jerking.'],
+    breathing: 'Breathe out as you raise the bar; breathe in as you lower it.',
+    mistakes: ['Choosing a load that forces a lift from the elbows.', 'Rushing the descent.', 'Letting the forearms slide forward off the thighs.'],
+    safety: ['Go light to protect the wrists and elbows.', 'Avoid forcing a deep stretch at the bottom if the wrist feels tight.'],
+    sets: 3, reps: '15-20', rest: 45, related: ['barbell-wrist-curl', 'reverse-curl', 'hammer-wrist-curl'],
+    views: renderViews([wcFrame('Hands Lowered', 'Setup', 42), wcFrame('Wrists Extended', 'Concentric', 60)], { frontTilt: 0.2 }),
+  },
+  {
+    id: 'behind-the-back-wrist-curl', name: 'Behind-The-Back Barbell Wrist Curl', group: 'Forearms', secondaryGroups: [], equipment: 'Barbell',
+    difficulty: 'Intermediate', type: 'Isolation', location: 'Gym', category: 'Curl', aliases: ['Standing Behind-The-Back Wrist Curl'],
+    muscles: { primary: ['forearms'], secondary: ['biceps', 'shoulders'] },
+    start: 'Stand tall holding a barbell behind your thighs with an underhand grip, hands shoulder-width apart and arms straight.',
+    steps: ['Let the bar roll to your fingertips, then close your hands.', 'Curl your wrists to lift the bar up and slightly back, keeping your arms straight.', 'Lower slowly back to the starting position.'],
+    technique: ['Hold your arms close to the body and keep the elbows locked at your sides.', 'Keep your chest tall and avoid bending your knees to cheat.', 'Use a lighter load and a full range.'],
+    breathing: 'Exhale on the wrist curl and inhale as the bar descends.',
+    mistakes: ['Swinging the bar using the legs or hips.', 'Bending the elbows to lift the bar.', 'Allowing the shoulders to round forward.'],
+    safety: ['Keep the load light so the grip does not slip.', 'Place the bar on a rack to unload rather than dropping it.'],
+    sets: 3, reps: '12-15', rest: 45, related: ['barbell-wrist-curl', 'reverse-wrist-curl', 'standing-barbell-curl'],
+    views: renderViews([
+      F('Bar At Fingertips', 'Setup', STAND, [-6, -6, 4], [-6, -6, 4], { prop: 'barbell' }),
+      F('Wrists Curled', 'Concentric', STAND, [-6, -24, 4], [-6, -24, 4], { prop: 'barbell' }),
+    ]),
   },
 );
