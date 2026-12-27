@@ -10,6 +10,7 @@ import { useTheme, fonts } from '@/theme';
 import { ActivityBarChart, CompletionRing } from '@/components/Charts';
 import { Avatar, Button, Card, EmptyState, Icon, Screen, SectionHeader, Text } from '@/components/ui';
 import { calculateWorkoutStreak } from '@shared/utils/fitnessMath';
+import { BellButton } from '@/components/notifications/BellButton';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -69,6 +70,7 @@ export default function HomeScreen() {
           <Text v="title" numberOfLines={1}>{user?.name ?? 'Athlete'}</Text>
         </View>
         <Button title="Ask AI" icon="sparkles" variant="secondary" small onPress={() => router.push('/coach')} />
+        <BellButton />
       </View>
 
       {/* Today's workout */}
@@ -196,6 +198,17 @@ export default function HomeScreen() {
           <Text v="bodyStrong">Library</Text>
         </Card>
       </View>
+
+      <Card onPress={() => router.push('/community')}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Icon name="trophy-outline" size={22} color={t.accentText} />
+          <View style={{ flex: 1 }}>
+            <Text v="bodyStrong">Community</Text>
+            <Text v="small" tone="muted">Challenges, badges and leaderboard</Text>
+          </View>
+          <Icon name="chevron-forward" size={18} color={t.muted} />
+        </View>
+      </Card>
 
       <Card>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

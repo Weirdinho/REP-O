@@ -132,23 +132,32 @@ export const Field: React.FC<{ label: string; htmlFor: string; hint?: string; er
 );
 
 /** − / number / + stepper with half-step support. */
-export const QuantityStepper: React.FC<{ value: number; onChange: (n: number) => void; id?: string }> = ({ value, onChange, id }) => {
+export const QuantityStepper: React.FC<{
+  value: number;
+  onChange: (n: number) => void;
+  id?: string;
+  step?: number;
+  min?: number;
+  max?: number;
+  label?: string;
+}> = ({ value, onChange, id, step = 0.5, min = 0.25, max = 100, label = 'Quantity in servings' }) => {
+  const noun = label === 'Quantity in servings' ? 'quantity' : label.toLowerCase();
   const [text, setText] = React.useState(String(value));
   useEffect(() => {
     setText((t) => (Number(t) === value ? t : String(value)));
   }, [value]);
-  const clamp = (n: number) => Math.min(100, Math.max(0.25, Math.round(n * 100) / 100));
+  const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n * 100) / 100));
   const stepBtn =
     'inline-flex h-11 w-11 items-center justify-center rounded-xl border border-black/12 dark:border-white/12 text-lg font-semibold hover:border-[#B7F36B] focus-visible:outline-2 focus-visible:outline-[#B7F36B]';
   return (
     <div className="flex items-center gap-2">
-      <button type="button" aria-label="Decrease quantity" className={stepBtn} onClick={() => onChange(clamp(value - 0.5))}>
+      <button type="button" aria-label={`Decrease ${noun}`} className={stepBtn} onClick={() => onChange(clamp(value - step))}>
         −
       </button>
       <input
         id={id}
         inputMode="decimal"
-        aria-label="Quantity in servings"
+        aria-label={label}
         value={text}
         onChange={(e) => {
           setText(e.target.value);
@@ -158,7 +167,7 @@ export const QuantityStepper: React.FC<{ value: number; onChange: (n: number) =>
         onBlur={() => setText(String(value))}
         className={`${INPUT} w-20 text-center font-mono-tabular`}
       />
-      <button type="button" aria-label="Increase quantity" className={stepBtn} onClick={() => onChange(clamp(value + 0.5))}>
+      <button type="button" aria-label={`Increase ${noun}`} className={stepBtn} onClick={() => onChange(clamp(value + step))}>
         +
       </button>
     </div>

@@ -4,8 +4,10 @@ import { router } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import { fonts } from '@/theme';
-import { Button, Card, ConfirmSheet, EmptyState, IconButton, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, ConfirmSheet, EmptyState, IconButton, Screen, Text } from '@/components/ui';
 import type { WorkoutPlan } from '@shared/types/repwise';
+import { estimatePlanSeconds, formatEstimate, stationFromPlanned, targetLabel } from '@shared/utils/circuitLogic';
+import { buildDuplicateBody } from '@shared/utils/planDuplicate';
 
 export default function PlansScreen() {
   const { plans, setPlans, user, notify, refreshUserData } = useApp();
@@ -31,13 +33,33 @@ export default function PlansScreen() {
 
   // Free accounts are capped at 3 saved plans (the server enforces it; this just sends them to upgrade sooner).
   const atFreeLimit = user?.planTier === 'free' && plans.length >= 3;
+  const guardLimit = () => {
+    if (!atFreeLimit) return false;
+    notify('Free plan is limited to 3 saved workout plans. Upgrade to REPWISE Pro for unlimited plans.', 'error');
+    router.push('/subscription');
+    return true;
+  };
   const create = (path: '/plan/edit' | '/plan/ai') => {
-    if (atFreeLimit) {
-      notify('Free plan is limited to 3 saved workout plans. Upgrade to REPWISE Pro for unlimited plans.', 'error');
-      router.push('/subscription');
-      return;
-    }
+    if (guardLimit()) return;
     router.push(path);
+  };
+  const newCircuit = () => {
+    if (guardLimit()) return;
+    router.push({ pathname: '/plan/edit', params: { kind: 'circuit' } });
+  };
+  const [duplicating, setDuplicating] = useState<string | null>(null);
+  const duplicate = async (plan: WorkoutPlan) => {
+    if (guardLimit() || duplicating) return;
+    setDuplicating(plan.id);
+    try {
+      const res = await api<{ plan: WorkoutPlan }>('/api/plans', { method: 'POST', body: buildDuplicateBody(plan) });
+      setPlans((prev) => [res.plan, ...prev]);
+      notify('Circuit duplicated.', 'success');
+    } catch (err) {
+      notify(errorMessage(err, 'Could not duplicate the circuit.'), 'error');
+    } finally {
+      setDuplicating(null);
+    }
   };
 
   return (
@@ -50,26 +72,44 @@ export default function PlansScreen() {
         <Button title="Build / AI plan" icon="sparkles" onPress={() => create('/plan/ai')} style={{ flex: 1 }} />
         <Button title="Custom plan" icon="add" variant="secondary" onPress={() => create('/plan/edit')} style={{ flex: 1 }} />
       </View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button title="New circuit" icon="repeat" variant="secondary" onPress={newCircuit} style={{ flex: 1 }} />
+        <Button title="Cardio" icon="heart-outline" variant="secondary" onPress={() => router.push('/cardio')} style={{ flex: 1 }} />
+      </View>
 
       {plans.length === 0 ? (
         <EmptyState icon="calendar-outline" title="No saved routines yet" body="Build or generate one above." />
       ) : (
         plans.map((plan) => {
           const isOpen = expanded === plan.id;
+          const circuit = plan.kind === 'circuit' && !!plan.circuit;
           return (
             <Card key={plan.id} style={isOpen ? { borderColor: '#B7F36B' } : undefined}>
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 4 }}>
                 <View style={{ flex: 1 }}>
-                  <Text v="small" tone="muted">{plan.split} · {plan.durationMin} min · {plan.scheduledDays.join(', ')}</Text>
+                  {circuit ? <Badge label="Circuit" /> : null}
+                  <Text v="small" tone="muted">
+                    {circuit ? `${formatEstimate(estimatePlanSeconds(plan))} est.` : `${plan.split} · ${plan.durationMin} min`}
+                    {plan.scheduledDays.length ? ` · ${plan.scheduledDays.join(', ')}` : ''}
+                  </Text>
                   <Text v="heading" onPress={() => setOpenId(isOpen ? '' : plan.id)}>{plan.title}</Text>
-                  <Text v="small" tone="muted" style={{ fontFamily: fonts.mono }}>{plan.exercises.length} exercises</Text>
+                  <Text v="small" tone="muted" style={{ fontFamily: fonts.mono }}>
+                    {circuit ? `${plan.circuit!.rounds} ${plan.circuit!.rounds === 1 ? 'round' : 'rounds'} · ${plan.exercises.length} stations` : `${plan.exercises.length} exercises`}
+                  </Text>
                 </View>
+                {circuit ? <IconButton name="copy-outline" label={`Duplicate ${plan.title}`} onPress={() => void duplicate(plan)} /> : null}
                 <IconButton name="create-outline" label={`Edit ${plan.title}`} onPress={() => router.push({ pathname: '/plan/edit', params: { id: plan.id } })} />
                 <IconButton name="trash-outline" label={`Delete ${plan.title}`} onPress={() => setToDelete(plan)} />
               </View>
               {isOpen ? (
                 <View style={{ gap: 10 }}>
-                  <Text v="small" tone="muted">{plan.goal} · {plan.experience} · {plan.location}</Text>
+                  {circuit ? (
+                    <Text v="small" tone="muted">
+                      {plan.circuit!.intensity} intensity · {plan.circuit!.restBetweenExercisesSec}s rest between exercises · {plan.circuit!.restBetweenRoundsSec}s between rounds
+                    </Text>
+                  ) : (
+                    <Text v="small" tone="muted">{plan.goal} · {plan.experience} · {plan.location}</Text>
+                  )}
                   {plan.exercises.map((ex, i) => (
                     <View key={`${ex.exerciseId}-${i}`} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
                       <View style={{ flex: 1 }}>
@@ -77,14 +117,20 @@ export default function PlansScreen() {
                         <Text v="small" tone="muted">{ex.targetMuscles.join(' · ')}{ex.notes ? ` — ${ex.notes}` : ''}</Text>
                       </View>
                       <View style={{ alignItems: 'flex-end' }}>
-                        <Text v="small" style={{ fontFamily: fonts.mono }}>{ex.sets} × {ex.reps}</Text>
-                        <Text v="small" tone="muted" style={{ fontFamily: fonts.mono }}>{ex.restSec}s rest</Text>
+                        {circuit ? (
+                          <Text v="small" style={{ fontFamily: fonts.mono }}>{targetLabel(stationFromPlanned(ex))}{ex.suggestedWeightKg ? ` · ${ex.suggestedWeightKg} kg` : ''}</Text>
+                        ) : (
+                          <>
+                            <Text v="small" style={{ fontFamily: fonts.mono }}>{ex.sets} × {ex.reps}</Text>
+                            <Text v="small" tone="muted" style={{ fontFamily: fonts.mono }}>{ex.restSec}s rest</Text>
+                          </>
+                        )}
                       </View>
                     </View>
                   ))}
                 </View>
               ) : null}
-              <Button title="Start Session" icon="play" onPress={() => router.push(`/workout/${plan.id}`)} />
+              <Button title={circuit ? 'Start Circuit' : 'Start Session'} icon="play" onPress={() => router.push(circuit ? `/workout/circuit/${plan.id}` : `/workout/${plan.id}`)} />
             </Card>
           );
         })

@@ -4,16 +4,19 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import type { PlannedExercise, WorkoutPlan } from '@shared/types/repwise';
-import { Button, Card, Chip, ChipRow, EmptyState, ErrorBanner, Field, Header, ListRow, Screen, Sheet, Text } from '@/components/ui';
+import { Button, Card, Chip, ChipRow, EmptyState, ErrorBanner, Field, Header, ListRow, Screen, Segmented, Sheet, Text } from '@/components/ui';
 import { PlanExerciseRows } from '@/components/planEditor';
+import { CircuitForm } from '@/components/circuit/CircuitForm';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export default function EditPlanScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, kind } = useLocalSearchParams<{ id?: string; kind?: string }>();
   const { plans, setPlans, exercises, notify } = useApp();
   const existing = id ? plans.find((p) => p.id === id) : undefined;
 
+  // New plans can be started as a circuit (?kind=circuit) or switched with the toggle; saved plans keep their kind.
+  const [mode, setMode] = useState<'strength' | 'circuit'>(existing ? (existing.kind === 'circuit' ? 'circuit' : 'strength') : kind === 'circuit' ? 'circuit' : 'strength');
   const [title, setTitle] = useState(existing?.title ?? '');
   const [duration, setDuration] = useState(String(existing?.durationMin ?? 45));
   const [days, setDays] = useState<string[]>(existing?.scheduledDays ?? ['Mon', 'Wed', 'Fri']);
@@ -33,6 +36,30 @@ export default function EditPlanScreen() {
       <Screen>
         <Header title="Edit plan" onBack={() => router.back()} />
         <EmptyState icon="alert-circle-outline" title="Plan not found" body="It may have been deleted." action={{ label: 'Go back', onPress: () => router.back() }} />
+      </Screen>
+    );
+  }
+
+  const typeSwitch = !existing ? (
+    <Segmented
+      options={[{ value: 'strength', label: 'Strength' }, { value: 'circuit', label: 'Circuit' }]}
+      value={mode}
+      onChange={(v) => setMode(v as 'strength' | 'circuit')}
+    />
+  ) : null;
+
+  if (mode === 'circuit') {
+    return (
+      <Screen keyboard contentStyle={{ gap: 16, paddingBottom: 48 }}>
+        <CircuitForm
+          existing={existing}
+          header={
+            <View style={{ gap: 12 }}>
+              <Header title={existing ? 'Edit circuit' : 'New circuit'} onBack={() => router.back()} />
+              {typeSwitch}
+            </View>
+          }
+        />
       </Screen>
     );
   }
@@ -93,6 +120,7 @@ export default function EditPlanScreen() {
   return (
     <Screen keyboard contentStyle={{ gap: 16, paddingBottom: 48 }}>
       <Header title={existing ? 'Edit plan' : 'Custom plan'} onBack={() => router.back()} />
+      {typeSwitch}
       <Field label="Plan title" value={title} onChangeText={setTitle} placeholder="e.g. Push day" maxLength={120} />
       <Field label="Duration (minutes)" value={duration} onChangeText={(v) => setDuration(v.replace(/\D/g, ''))} keyboardType="number-pad" />
       <View style={{ gap: 6 }}>

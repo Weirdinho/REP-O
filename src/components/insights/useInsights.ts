@@ -2,7 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../../utils/api';
 import type { AdvancedInsights, BasicInsights } from '../../utils/insights';
 
-export type InsightsResponse = BasicInsights & { plan: 'free' | 'pro'; advanced: AdvancedInsights | null };
+export interface WorkoutMix {
+  strength: number;
+  circuit: number;
+  superset: number;
+  cardio: number;
+}
+
+export type InsightsResponse = BasicInsights & { plan: 'free' | 'pro'; advanced: AdvancedInsights | null; workoutMix?: WorkoutMix };
 
 /** Fetches GET /api/progress/insights. `refreshKey` re-fetches when the user's data changes (new workout/measurement). */
 export function useInsights(refreshKey: string | number) {

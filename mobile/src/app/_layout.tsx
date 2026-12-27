@@ -81,6 +81,12 @@ function Gate() {
           <Stack.Screen name="coach" />
           <Stack.Screen name="subscription" />
           <Stack.Screen name="account" />
+          <Stack.Screen name="notifications" />
+          <Stack.Screen name="notification-settings" />
+          <Stack.Screen name="community/index" />
+          <Stack.Screen name="community/challenge/[id]" />
+          <Stack.Screen name="community/create" />
+          <Stack.Screen name="community/leaderboard-settings" />
           <Stack.Screen name="nutrition/add" />
           <Stack.Screen name="nutrition/goals" />
           <Stack.Screen name="nutrition/trends" />

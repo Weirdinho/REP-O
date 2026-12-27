@@ -1,8 +1,12 @@
 import Constants from 'expo-constants';
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useApp } from '@/state/AppContext';
+import { useFocusEffect } from 'expo-router';
+import { api } from '@/lib/api';
+import { useNotifications } from '@/lib/notifications';
+import type { BadgeStatus } from '@shared/types/engagement';
 import { Avatar, Badge, Card, ConfirmSheet, ListRow, Screen, Stat, Text } from '@/components/ui';
 
 export default function ProfileScreen() {
@@ -10,6 +14,16 @@ export default function ProfileScreen() {
   const [confirmOut, setConfirmOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const isPro = user?.planTier === 'pro';
+  const { unreadCount } = useNotifications();
+  const [badgeCounts, setBadgeCounts] = useState<{ earned: number; total: number } | null>(null);
+  useFocusEffect(useCallback(() => {
+    let live = true;
+    api<{ badges: BadgeStatus[]; unlockedCount: number }>('/api/badges')
+      .then((r) => { if (live) setBadgeCounts({ earned: r.unlockedCount, total: r.badges.length }); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []));
+  const badgeSub = badgeCounts ? `${badgeCounts.earned} of ${badgeCounts.total} earned` : 'Milestones you have unlocked';
 
   const doSignOut = async () => {
     setSigningOut(true);
@@ -44,6 +58,9 @@ export default function ProfileScreen() {
         <ListRow icon="person-outline" title="Account" subtitle="Profile, body & training preferences" onPress={() => router.push('/account')} />
         <ListRow icon="card-outline" title="Subscription" subtitle={isPro ? 'REPWISE Pro active' : 'Free plan · upgrade to Pro'} onPress={() => router.push('/subscription')} />
         <ListRow icon="stats-chart-outline" title="Progress" subtitle="Charts, records and body measurements" onPress={() => router.push('/progress')} />
+        <ListRow icon="ribbon-outline" title="Badges" subtitle={badgeSub} onPress={() => router.push({ pathname: '/community', params: { section: 'badges' } })} />
+        <ListRow icon="notifications-outline" title="Notifications" subtitle={unreadCount > 0 ? `${unreadCount} unread · settings and reminders` : 'Inbox, settings and reminders'} onPress={() => router.push('/notifications')} />
+        <ListRow icon="podium-outline" title="Leaderboard profile" subtitle="Choose what you share and who you follow" onPress={() => router.push('/community/leaderboard-settings')} />
         <ListRow icon="sparkles-outline" title="AI Coach" subtitle="Ask REPWISE anything about training" onPress={() => router.push('/coach')} />
         <ListRow icon="flask-outline" title="Supplements & performance drugs (education)" subtitle="Evidence-based facts and risks" onPress={() => router.push('/learn')} />
         {user?.canAccessAdmin ? (

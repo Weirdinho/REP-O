@@ -120,6 +120,19 @@ export const NutritionLocked: React.FC<{ onBack?: () => void; title?: string }> 
       <Skeleton />
 
       {!onBack ? (
+        <Card onPress={() => router.push('/nutrition/meals')}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Icon name="restaurant-outline" size={22} color={t.accentText} />
+            <View style={{ flex: 1 }}>
+              <Text v="bodyStrong">Meal ideas</Text>
+              <Text v="small" tone="muted">Free goal-based ideas. Pro adds your remaining calories, pantry and one-tap logging</Text>
+            </View>
+            <Icon name="chevron-forward" size={18} color={t.muted} />
+          </View>
+        </Card>
+      ) : null}
+
+      {!onBack ? (
         <Card onPress={() => router.push('/learn')}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Icon name="flask-outline" size={22} color={t.accentText} />

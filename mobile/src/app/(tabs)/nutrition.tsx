@@ -81,6 +81,11 @@ function NutritionScreen() {
 
       <DateNav date={date} onChange={changeDate} />
 
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button title="Scan barcode" icon="barcode-outline" variant="secondary" small style={{ flex: 1 }} onPress={() => router.push({ pathname: '/nutrition/scan', params: { date } })} />
+        <Button title="Meal ideas" icon="restaurant-outline" variant="secondary" small style={{ flex: 1 }} onPress={() => router.push({ pathname: '/nutrition/meals', params: { date } })} />
+      </View>
+
       {error ? <ErrorBanner message={error} onRetry={() => load(date)} /> : null}
 
       {loading && !log ? (

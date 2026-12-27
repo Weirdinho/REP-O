@@ -12,11 +12,13 @@ import { AddFoodSheet, EditEntrySheet, SaveMealSheet, type LogResult } from '../
 import { WaterCard } from '../components/nutrition/WaterCard';
 import { TrendsTab } from '../components/nutrition/TrendsTab';
 import { GoalsTab } from '../components/nutrition/GoalsTab';
+import { MealIdeas } from '../components/nutrition/MealIdeas';
 import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, MUTED, MacroLine, Spinner, errMsg, fmt } from '../components/nutrition/ui';
 
-type Tab = 'today' | 'trends' | 'goals';
+type Tab = 'today' | 'ideas' | 'trends' | 'goals';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'today', label: 'Today' },
+  { id: 'ideas', label: 'Meal ideas' },
   { id: 'trends', label: 'Trends' },
   { id: 'goals', label: 'Goals' },
 ];
@@ -241,11 +243,14 @@ export const NutritionPage: React.FC = () => {
   const { setConsumerTab, user, setUser } = useApp();
   const [tab, setTab] = useState<Tab>('today');
   const [forceLocked, setForceLocked] = useState(false);
+  const [freeIdeas, setFreeIdeas] = useState(false);
+  const isPro = user?.planTier === 'pro';
 
   // Defensive: the plan may have expired mid-session. Any nutrition call answering 403 PRO_REQUIRED locks the page
   // and refreshes the user so the rest of the app (nav badge, dashboard card) agrees.
   useEffect(() => {
     const onProRequired = () => {
+      if (!isPro) return; // Free accounts already see the locked page; a gated meal action must not reset their view.
       setForceLocked(true);
       apiRequest<{ user: User | null }>('/api/auth/me')
         .then((me) => me.user && setUser(me.user))
@@ -253,9 +258,27 @@ export const NutritionPage: React.FC = () => {
     };
     window.addEventListener(PRO_REQUIRED_EVENT, onProRequired);
     return () => window.removeEventListener(PRO_REQUIRED_EVENT, onProRequired);
-  }, [setUser]);
+  }, [setUser, isPro]);
 
-  if (user?.planTier !== 'pro' || forceLocked) return <NutritionLocked />;
+  if (!isPro || forceLocked) {
+    if (freeIdeas) {
+      return (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className={`text-xs font-medium ${MUTED}`}>Food log & calories</p>
+              <h1 className="font-display text-2xl font-bold tracking-tight">Meal ideas</h1>
+            </div>
+            <button type="button" onClick={() => setFreeIdeas(false)} className={BTN_GHOST}>
+              Back to Nutrition
+            </button>
+          </div>
+          <MealIdeas isPro={false} />
+        </div>
+      );
+    }
+    return <NutritionLocked onBrowseIdeas={() => setFreeIdeas(true)} />;
+  }
 
   return (
     <div className="space-y-5">
@@ -290,6 +313,7 @@ export const NutritionPage: React.FC = () => {
 
       <div id="nut-panel" role="tabpanel" aria-labelledby={`nut-tab-${tab}`}>
         {tab === 'today' && <TodayTab onGoals={() => setTab('goals')} />}
+        {tab === 'ideas' && <MealIdeas isPro onGoals={() => setTab('goals')} />}
         {tab === 'trends' && <TrendsTab onGoals={() => setTab('goals')} />}
         {tab === 'goals' && <GoalsTab onSaved={() => setTab('today')} />}
       </div>

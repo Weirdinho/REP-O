@@ -3,6 +3,7 @@ import { Check, CreditCard, Info, LogOut, MailCheck, Moon, Shield, Sun } from 'l
 import { useApp } from '../context/AppContext';
 import { apiRequest } from '../utils/api';
 import { PWAInstallButton } from '../components/PWAInstallButton';
+import { ProfileEngagementRows } from '../components/community/ProfileEngagementRows';
 import { calculateSubscriptionDisplay } from '../utils/fitnessMath';
 import type { FitnessExperience, FitnessGoal, PaymentRecord, User, WorkoutLocation } from '../types/repwise';
 
@@ -510,6 +511,8 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
             </div>
             <PWAInstallButton />
           </div>
+
+          <ProfileEngagementRows />
 
           {user?.canAccessAdmin && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/8 dark:border-white/8 pb-4">

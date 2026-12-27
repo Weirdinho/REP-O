@@ -20,6 +20,8 @@ import { useApp } from '../context/AppContext';
 import { StickFigurePlayer } from '../components/StickFigurePlayer';
 import { ModalSheet } from '../components/ModalSheet';
 import { apiRequest } from '../utils/api';
+import { announceBadges } from '../utils/badgeToast';
+import type { BadgeUnlock } from '../types/engagement.ts';
 import { calculateSessionMetrics } from '../utils/fitnessMath';
 import { findAlternatives } from '../utils/alternatives';
 import { DEFAULT_FILTERS, filterExercises, userEquipmentTags } from '../utils/exerciseFilters';
@@ -409,7 +411,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
             ...(s.rpe !== undefined ? { rpe: s.rpe } : {}),
           })),
         }));
-      const res = await apiRequest<{ session: WorkoutSession; personalRecords: PersonalRecord[] }>('/api/workouts', {
+      const res = await apiRequest<{ session: WorkoutSession; personalRecords: PersonalRecord[]; newBadges?: BadgeUnlock[] }>('/api/workouts', {
         method: 'POST',
         body: JSON.stringify({
           planId: plan.id,
@@ -419,6 +421,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
           notes: sessionNotes,
         }),
       });
+      announceBadges(notify, res.newBadges);
       setSessions((prev) => [res.session, ...prev]);
       setPersonalRecords(res.personalRecords);
       setCompletedSummary(res.session);

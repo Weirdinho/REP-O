@@ -12,7 +12,44 @@ import { isProRequired } from '@/components/nutritionLocked';
 import type { AdvancedInsights, BasicInsights, PeriodTotals } from '@shared/utils/insights';
 import type { WorkoutSession } from '@shared/types/repwise';
 
-type Insights = BasicInsights & { plan: 'free' | 'pro'; advanced: AdvancedInsights | null };
+/** Sessions in the last 30 days by type (a superset session is a strength session that used supersets). */
+type WorkoutMix = { strength: number; circuit: number; superset: number; cardio: number };
+type Insights = BasicInsights & { plan: 'free' | 'pro'; advanced: AdvancedInsights | null; workoutMix?: WorkoutMix };
+
+const MIX_ROWS: Array<{ key: keyof WorkoutMix; label: string }> = [
+  { key: 'strength', label: 'Strength' },
+  { key: 'circuit', label: 'Circuits' },
+  { key: 'superset', label: 'Supersets' },
+  { key: 'cardio', label: 'Cardio' },
+];
+
+const TrainingMix: React.FC<{ mix: WorkoutMix }> = ({ mix }) => {
+  const t = useTheme();
+  const total = mix.strength + mix.circuit + mix.cardio;
+  return (
+    <Card>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Text v="heading">Training mix (30 days)</Text>
+          <Text v="small" tone="muted">Sessions by type. Supersets are strength sessions that used supersets.</Text>
+        </View>
+        <Button title="Open Cardio" variant="secondary" small onPress={() => router.push('/cardio')} />
+      </View>
+      {total === 0 ? (
+        <Text v="small" tone="muted">No sessions in the last 30 days yet.</Text>
+      ) : (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {MIX_ROWS.map((r) => (
+            <View key={r.key} style={{ width: '48%', backgroundColor: t.surfaceAlt, borderRadius: 12, padding: 12 }} accessible accessibilityLabel={`${r.label}: ${mix[r.key]} sessions`}>
+              <Text v="small" tone="muted">{r.label}</Text>
+              <Text v="heading" style={{ fontFamily: fonts.mono }}>{mix[r.key]}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+    </Card>
+  );
+};
 
 function change(cur: number, prev: number): { label: string; dir: -1 | 0 | 1 } {
   if (cur === 0 && prev === 0) return { label: 'No activity', dir: 0 };
@@ -305,6 +342,7 @@ export const ProgressInsights: React.FC<{ sessions: WorkoutSession[] }> = ({ ses
       <Text v="title">Insights</Text>
       <PeriodCard title="This week" cur={summary.week} prev={summary.previousWeek} prevLabel="last week" />
       <PeriodCard title="This month" cur={summary.month} prev={summary.previousMonth} prevLabel="last month" />
+      {data.workoutMix ? <TrainingMix mix={data.workoutMix} /> : null}
 
       <Card>
         <Text v="heading">Consistency</Text>

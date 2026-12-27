@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Pressable, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Haptics from 'expo-haptics';
 import { api, errorMessage } from '@/lib/api';
@@ -64,6 +64,8 @@ export default function WorkoutScreen() {
       </Screen>
     );
   }
+  // Circuits run on their own screen (other entry points such as Home still link here).
+  if (plan.kind === 'circuit') return <Redirect href={`/workout/circuit/${plan.id}`} />;
   return <ActiveWorkout plan={plan} />;
 }
 

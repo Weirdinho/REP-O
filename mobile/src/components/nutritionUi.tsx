@@ -112,3 +112,37 @@ export const PortionPreview: React.FC<{ macros: Macros }> = ({ macros }) => {
     </View>
   );
 };
+
+/** Plain +/- stepper with fixed steps and bounds (no typed input), for servings. */
+export const StepStepper: React.FC<{
+  value: number; onChange: (n: number) => void; step?: number; min?: number; max?: number; label: string; unit?: string;
+}> = ({ value, onChange, step = 0.5, min = 0.5, max = 4, label, unit }) => {
+  const t = useTheme();
+  const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n * 100) / 100));
+  const btn = (name: 'remove' | 'add', delta: number, text: string, off: boolean) => (
+    <Pressable
+      onPress={() => { if (off) return; tap(); onChange(clamp(value + delta)); }}
+      accessibilityRole="button"
+      accessibilityLabel={text}
+      accessibilityState={{ disabled: off }}
+      hitSlop={4}
+      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceAlt, borderWidth: 1, borderColor: t.border, opacity: off ? 0.4 : pressed ? 0.6 : 1 })}
+    >
+      <Ionicons name={name} size={20} color={t.text} />
+    </Pressable>
+  );
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessible={false}>
+      {btn('remove', -step, `Decrease ${label}`, value <= min)}
+      <Text
+        accessibilityRole="adjustable"
+        accessibilityLabel={label}
+        accessibilityValue={{ text: `${value}${unit ? ` ${unit}` : ''}` }}
+        style={{ minWidth: 44, textAlign: 'center', fontFamily: fonts.mono, fontSize: 18, color: t.text }}
+      >
+        {value}
+      </Text>
+      {btn('add', step, `Increase ${label}`, value >= max)}
+    </View>
+  );
+};

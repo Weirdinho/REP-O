@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, BookmarkPlus, Check, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, BookmarkPlus, Check, Plus, ScanLine, Search, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
 import { macrosForPortion } from '../../utils/nutritionMath';
 import { MEAL_LABELS, MEAL_TYPES } from '../../types/nutrition';
-import type { Food, FoodEntry, Macros, MealType, SavedMeal } from '../../types/nutrition';
+import type { Food, FoodEntry, Macros, MealType, SavedMeal, ScannedProductRecord } from '../../types/nutrition';
+import { BarcodeFlow, ProductPanel } from './ScannedProductSheet';
+import { ScanHistory } from './ScanHistory';
 import { BTN_GHOST, BTN_PRIMARY, Field, INPUT, MUTED, MacroLine, QuantityStepper, Sheet, Spinner, errMsg, fmt } from './ui';
 
 export interface LogResult {
@@ -215,7 +217,7 @@ const CustomFoodForm: React.FC<{ onCreated: (f: Food) => void; onCancel: () => v
 };
 
 /* ───────────── Add food sheet ───────────── */
-type AddTab = 'search' | 'saved';
+type AddTab = 'search' | 'saved' | 'scanned';
 
 export const AddFoodSheet: React.FC<{
   date: string;
@@ -238,6 +240,8 @@ export const AddFoodSheet: React.FC<{
   const [savedError, setSavedError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
+  const [scanning, setScanning] = useState(false);
+  const [historyItem, setHistoryItem] = useState<ScannedProductRecord | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -321,6 +325,15 @@ export const AddFoodSheet: React.FC<{
     notify(`${f.name} added to ${MEAL_LABELS[meal]}`, 'success');
   };
 
+  const handleScanLogged = (r: LogResult, name: string) => {
+    onLogged(r);
+    setAddedCount((c) => c + 1);
+    setScanning(false);
+    setHistoryItem(null);
+    setTab('search');
+    notify(`${name} added to ${MEAL_LABELS[meal]}`, 'success');
+  };
+
   const showRecent = dq === '' && recent.length > 0;
   const recentIds = useMemo(() => new Set(recent.map((r) => r.id)), [recent]);
   const popular = showRecent ? foods.filter((f) => !recentIds.has(f.id)) : foods;
@@ -356,13 +369,13 @@ export const AddFoodSheet: React.FC<{
     </li>
   );
 
-  const title = `Add to ${MEAL_LABELS[meal]}`;
+  const title = scanning ? 'Scan barcode' : historyItem ? 'Scanned product' : `Add to ${MEAL_LABELS[meal]}`;
   return (
     <Sheet
       title={title}
       onClose={onClose}
       footer={
-        addedCount > 0 && !selected && !creating ? (
+        addedCount > 0 && !selected && !creating && !scanning && !historyItem ? (
           <button type="button" onClick={onClose} className={`${BTN_PRIMARY} w-full`}>
             <Check className="h-4 w-4" /> Done ({addedCount} added)
           </button>
@@ -371,6 +384,10 @@ export const AddFoodSheet: React.FC<{
     >
       {selected ? (
         <PortionStep food={selected} meal={meal} date={date} onBack={() => setSelected(null)} onLogged={handleLogged} />
+      ) : scanning ? (
+        <BarcodeFlow date={date} meal={meal} onExit={() => setScanning(false)} onLogged={handleScanLogged} />
+      ) : historyItem ? (
+        <ProductPanel product={historyItem.product} fromHistory date={date} meal={meal} onBack={() => setHistoryItem(null)} onLogged={handleScanLogged} />
       ) : creating ? (
         <CustomFoodForm
           onCancel={() => setCreating(false)}
@@ -382,8 +399,8 @@ export const AddFoodSheet: React.FC<{
         />
       ) : (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-black/5 dark:bg-white/5 p-1" role="tablist" aria-label="Food source">
-            {(['search', 'saved'] as AddTab[]).map((t) => (
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/5 dark:bg-white/5 p-1" role="tablist" aria-label="Food source">
+            {(['search', 'saved', 'scanned'] as AddTab[]).map((t) => (
               <button
                 key={t}
                 type="button"
@@ -394,24 +411,29 @@ export const AddFoodSheet: React.FC<{
                   tab === t ? 'bg-[#B7F36B] text-[#0B0D0C]' : 'text-[#5A635C] dark:text-[#929B94]'
                 }`}
               >
-                {t === 'search' ? 'Search foods' : 'Saved meals'}
+                {t === 'search' ? 'Search' : t === 'saved' ? 'Saved meals' : 'Scanned'}
               </button>
             ))}
           </div>
 
           {tab === 'search' ? (
             <>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#929B94]" />
-                <input
-                  data-autofocus
-                  type="search"
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  aria-label="Search foods"
-                  placeholder="Search jollof, egusi, oats, chicken…"
-                  className={`${INPUT} pl-9`}
-                />
+              <div className="flex gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#929B94]" />
+                  <input
+                    data-autofocus
+                    type="search"
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    aria-label="Search foods"
+                    placeholder="Search jollof, egusi, oats, chicken…"
+                    className={`${INPUT} pl-9`}
+                  />
+                </div>
+                <button type="button" onClick={() => setScanning(true)} aria-label="Scan barcode" className={`${BTN_GHOST} shrink-0 !px-3.5`}>
+                  <ScanLine className="h-4 w-4 text-[#B7F36B]" /> <span className="hidden min-[400px]:inline">Scan</span>
+                </button>
               </div>
 
               {error ? (
@@ -449,6 +471,8 @@ export const AddFoodSheet: React.FC<{
                 <Plus className="h-4 w-4" /> Create custom food
               </button>
             </>
+          ) : tab === 'scanned' ? (
+            <ScanHistory onOpen={setHistoryItem} onScan={() => setScanning(true)} />
           ) : savedError ? (
             <div className="space-y-2 py-4 text-center" role="alert">
               <p className="text-sm">{savedError}</p>

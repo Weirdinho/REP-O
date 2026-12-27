@@ -1,7 +1,7 @@
 import React from 'react';
-import { Check, Lock } from 'lucide-react';
+import { Check, Lock, UtensilsCrossed } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { BTN_PRIMARY, CARD, MUTED } from './ui';
+import { BTN_GHOST, BTN_PRIMARY, CARD, MUTED } from './ui';
 
 const BENEFITS = [
   'Calorie and macro goals built from your own stats',
@@ -16,7 +16,7 @@ const Bar: React.FC<{ className?: string }> = ({ className = '' }) => (
 );
 
 /** Shown instead of the Nutrition page for free users. Makes no API calls. */
-export const NutritionLocked: React.FC = () => {
+export const NutritionLocked: React.FC<{ onBrowseIdeas?: () => void }> = ({ onBrowseIdeas }) => {
   const { setConsumerTab } = useApp();
   return (
     <div className="space-y-5">
@@ -44,6 +44,14 @@ export const NutritionLocked: React.FC = () => {
             <button type="button" onClick={() => setConsumerTab('pricing')} className={BTN_PRIMARY}>
               Upgrade to Pro
             </button>
+            {onBrowseIdeas && (
+              <div className="border-t border-black/8 dark:border-white/8 pt-4">
+                <p className={`mb-2 text-xs ${MUTED}`}>Not ready to upgrade? Meal ideas are free to browse.</p>
+                <button type="button" onClick={onBrowseIdeas} className={BTN_GHOST}>
+                  <UtensilsCrossed className="h-4 w-4 text-[#B7F36B]" /> Browse meal ideas
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Muted skeleton preview of the dashboard */}

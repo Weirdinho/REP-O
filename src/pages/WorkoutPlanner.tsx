@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { Info, Link2, Link2Off, Play, Plus, RefreshCw, Save, Sparkles, Trash2 } from 'lucide-react';
+import { Copy, Info, Link2, Link2Off, Pencil, Play, Plus, RefreshCw, Repeat, Save, Sparkles, Trash2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiRequest } from '../utils/api';
 import { buildStructuredPlan } from '../utils/fitnessMath';
 import { normalizeGroups, toggleSupersetWithNext } from '../utils/workoutLogic';
+import { CircuitBuilder } from '../components/circuit/CircuitBuilder';
+import { buildPlanBody, estimatePlanSeconds, formatEstimate, stationsFromPlan, targetLabel } from '../utils/circuitLogic';
 import type { ApiError } from '../utils/api';
 import type {
   FitnessExperience,
@@ -46,6 +48,7 @@ export const WorkoutPlanner: React.FC = () => {
     openExerciseDetail,
     integrations,
     setConsumerTab,
+    openTab,
     notify,
   } = useApp();
 
@@ -65,6 +68,10 @@ export const WorkoutPlanner: React.FC = () => {
   const [aiError, setAiError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [upgradePrompt, setUpgradePrompt] = useState<string | null>(null);
+  const [planType, setPlanType] = useState<'strength' | 'circuit'>('strength');
+  const [editingCircuit, setEditingCircuit] = useState<WorkoutPlan | null>(null);
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+  const [listUpgrade, setListUpgrade] = useState<string | null>(null);
 
   const toggleMuscle = (m: MuscleGroup) => {
     setTargetMuscles((prev) => (prev.includes(m) ? prev.filter((x) => x !== m) : [...prev, m]));
@@ -162,6 +169,32 @@ export const WorkoutPlanner: React.FC = () => {
     }
   };
 
+  const handleDuplicateCircuit = async (plan: WorkoutPlan) => {
+    if (!plan.circuit) return;
+    setListUpgrade(null);
+    setDuplicatingId(plan.id);
+    try {
+      const body = buildPlanBody({
+        title: `${plan.title} (copy)`.slice(0, 120),
+        stations: stationsFromPlan(plan),
+        circuit: plan.circuit,
+        scheduledDays: plan.scheduledDays,
+        base: { goal: plan.goal, experience: plan.experience, location: plan.location },
+      });
+      const res = await apiRequest<{ plan: WorkoutPlan }>('/api/plans', { method: 'POST', body: JSON.stringify(body) });
+      setPlans((prev) => [res.plan, ...prev]);
+      setSelectedPlan(res.plan);
+      notify('Circuit duplicated.', 'success');
+    } catch (err) {
+      const apiErr = err as ApiError;
+      const msg = err instanceof Error ? err.message : 'Could not duplicate circuit.';
+      if (apiErr.status === 403 && apiErr.data?.upgradeRequired) setListUpgrade(msg);
+      else notify(msg, 'error');
+    } finally {
+      setDuplicatingId(null);
+    }
+  };
+
   const updateDraftExercise = (idx: number, field: 'sets' | 'reps' | 'restSec', val: number | string) => {
     if (!draftPlan) return;
     const next = [...draftPlan.exercises];
@@ -192,9 +225,59 @@ export const WorkoutPlanner: React.FC = () => {
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-bold">Workout Planner</h1>
         </div>
+        <div role="group" aria-label="Workout area" className="inline-flex rounded-xl bg-black/5 dark:bg-white/5 p-1">
+          <button
+            type="button"
+            aria-pressed="true"
+            className="min-h-[44px] rounded-lg bg-[#B7F36B] px-3.5 text-xs font-semibold text-[#0B0D0C]"
+          >
+            Strength &amp; circuits
+          </button>
+          <button
+            type="button"
+            aria-pressed="false"
+            onClick={() => openTab('cardio')}
+            className="min-h-[44px] rounded-lg px-3.5 text-xs font-semibold text-[#5A635C] dark:text-[#929B94]"
+          >
+            Cardio
+          </button>
+        </div>
       </div>
 
+      <div role="radiogroup" aria-label="New plan type" className="inline-flex rounded-xl bg-black/5 dark:bg-white/5 p-1">
+        {(['strength', 'circuit'] as const).map((k) => (
+          <button
+            key={k}
+            type="button"
+            role="radio"
+            aria-checked={planType === k}
+            onClick={() => {
+              setPlanType(k);
+              if (k === 'strength') setEditingCircuit(null);
+            }}
+            className={`min-h-[44px] rounded-lg px-4 text-xs font-semibold ${
+              planType === k ? 'bg-[#B7F36B] text-[#0B0D0C]' : 'text-[#5A635C] dark:text-[#929B94]'
+            }`}
+          >
+            {k === 'strength' ? 'Strength' : 'Circuit'}
+          </button>
+        ))}
+      </div>
+
+      {planType === 'circuit' && (
+        <CircuitBuilder
+          key={editingCircuit?.id ?? 'new'}
+          initial={editingCircuit}
+          onDone={(plan) => {
+            setEditingCircuit(null);
+            setPlanType('strength');
+            if (plan) setSelectedPlan(plan);
+          }}
+        />
+      )}
+
       {/* Configurator */}
+      {planType === 'strength' && (
       <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-6 space-y-5">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1.5">
@@ -351,9 +434,10 @@ export const WorkoutPlanner: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* Generated Draft Preview & Editor */}
-      {draftPlan && (
+      {planType === 'strength' && draftPlan && (
         <div className="rounded-2xl border border-[#B7F36B]/50 bg-white dark:bg-[#151917] p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -494,6 +578,18 @@ export const WorkoutPlanner: React.FC = () => {
       <div className="grid gap-5 lg:grid-cols-12">
         <div className="lg:col-span-5 space-y-3">
           <h2 className="font-display text-lg font-bold">Saved Routines</h2>
+          {listUpgrade && (
+            <div role="alert" className="rounded-xl border border-[#B7F36B]/50 bg-[#B7F36B]/10 p-4 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm">{listUpgrade}</p>
+              <button
+                type="button"
+                onClick={() => setConsumerTab('pricing')}
+                className="min-h-[44px] rounded-xl bg-[#B7F36B] px-4 text-sm font-semibold text-[#0B0D0C]"
+              >
+                See REPWISE Pro
+              </button>
+            </div>
+          )}
           {plans.length === 0 ? (
             <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-6 text-sm text-[#5A635C] dark:text-[#929B94]">
               No saved routines yet. Build or generate one above.
@@ -516,11 +612,43 @@ export const WorkoutPlanner: React.FC = () => {
                       onClick={() => setSelectedPlan(plan)}
                       className="text-left flex-1 min-w-0"
                     >
+                      {plan.kind === 'circuit' && plan.circuit && (
+                        <span className="mb-1 inline-flex items-center gap-1 rounded-md bg-[#B7F36B]/20 px-2 py-0.5 text-[11px] font-bold text-[#3d6b0f] dark:text-[#B7F36B]">
+                          <Repeat className="h-3 w-3" aria-hidden="true" /> Circuit
+                        </span>
+                      )}
                       <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
-                        {plan.split} · {plan.durationMin} min · {plan.scheduledDays.join(', ')}
+                        {plan.kind === 'circuit' && plan.circuit
+                          ? `${plan.circuit.rounds} ${plan.circuit.rounds === 1 ? 'round' : 'rounds'} · ${formatEstimate(estimatePlanSeconds(plan))}`
+                          : `${plan.split} · ${plan.durationMin} min`}
+                        {plan.scheduledDays.length ? ` · ${plan.scheduledDays.join(', ')}` : ''}
                       </p>
                       <h3 className="font-display text-base font-bold mt-0.5 truncate">{plan.title}</h3>
                     </button>
+                    {plan.kind === 'circuit' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCircuit(plan);
+                            setPlanType('circuit');
+                          }}
+                          aria-label={`Edit ${plan.title}`}
+                          className="inline-flex h-11 w-11 items-center justify-center text-[#929B94] hover:text-[#B7F36B]"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDuplicateCircuit(plan)}
+                          disabled={duplicatingId === plan.id}
+                          aria-label={`Duplicate ${plan.title}`}
+                          className="inline-flex h-11 w-11 items-center justify-center text-[#929B94] hover:text-[#B7F36B] disabled:opacity-50"
+                        >
+                          <Copy className="h-4 w-4" />
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleDeletePlan(plan.id)}
@@ -532,8 +660,8 @@ export const WorkoutPlanner: React.FC = () => {
                   </div>
                   <div className="mt-3 flex items-center justify-between">
                     <span className="font-mono-tabular text-xs text-[#5A635C] dark:text-[#929B94]">
-                      {plan.exercises.length} exercises
-                      {new Set(plan.exercises.map((e) => e.supersetGroup).filter(Boolean)).size > 0 &&
+                      {plan.kind === 'circuit' ? `${plan.exercises.length} stations` : `${plan.exercises.length} exercises`}
+                      {plan.kind !== 'circuit' && new Set(plan.exercises.map((e) => e.supersetGroup).filter(Boolean)).size > 0 &&
                         ` · ${new Set(plan.exercises.map((e) => e.supersetGroup).filter(Boolean)).size} superset${
                           new Set(plan.exercises.map((e) => e.supersetGroup).filter(Boolean)).size === 1 ? '' : 's'
                         }`}
@@ -564,7 +692,9 @@ export const WorkoutPlanner: React.FC = () => {
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div>
                         <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
-                          {active.goal} · {active.experience} · {active.location}
+                          {active.kind === 'circuit' && active.circuit
+                            ? `Circuit · ${active.circuit.rounds} rounds · ${active.circuit.intensity} · ${formatEstimate(estimatePlanSeconds(active))}`
+                            : `${active.goal} · ${active.experience} · ${active.location}`}
                         </p>
                         <h2 className="font-display text-2xl font-bold mt-0.5">{active.title}</h2>
                       </div>
@@ -577,6 +707,13 @@ export const WorkoutPlanner: React.FC = () => {
                         <span>Start Session</span>
                       </button>
                     </div>
+
+                    {active.kind === 'circuit' && active.circuit && (
+                      <p className="font-mono-tabular text-xs text-[#5A635C] dark:text-[#929B94]">
+                        Rest {active.circuit.restBetweenExercisesSec}s between exercises ·{' '}
+                        {active.circuit.restBetweenRoundsSec}s between rounds
+                      </p>
+                    )}
 
                     <div className="divide-y divide-black/8 dark:divide-white/8">
                       {active.exercises.map((ex, i) => (
@@ -607,9 +744,17 @@ export const WorkoutPlanner: React.FC = () => {
                           </div>
                           <div className="text-right font-mono-tabular text-xs shrink-0">
                             <div className="font-semibold">
-                              {ex.sets} × {ex.reps}
+                              {active.kind === 'circuit'
+                                ? targetLabel(stationsFromPlan(active)[i])
+                                : `${ex.sets} × ${ex.reps}`}
                             </div>
-                            <div className="text-[#5A635C] dark:text-[#929B94]">{ex.restSec}s rest</div>
+                            {active.kind === 'circuit' ? (
+                              ex.suggestedWeightKg ? (
+                                <div className="text-[#5A635C] dark:text-[#929B94]">{ex.suggestedWeightKg} kg</div>
+                              ) : null
+                            ) : (
+                              <div className="text-[#5A635C] dark:text-[#929B94]">{ex.restSec}s rest</div>
+                            )}
                           </div>
                         </div>
                       ))}

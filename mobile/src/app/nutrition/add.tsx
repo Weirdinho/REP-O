@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/state/AppContext';
 import { api, errorMessage } from '@/lib/api';
-import { useTheme, fonts } from '@/theme';
+import { useTheme, fonts, radius } from '@/theme';
 import {
   Badge, Button, Card, Chip, ChipRow, ConfirmSheet, Divider, EmptyState, ErrorBanner, Field, Header, Screen, Segmented, Sheet, Text, success, tap,
 } from '@/components/ui';
@@ -13,6 +13,7 @@ import { macrosForPortion, todayLocal } from '@shared/utils/nutritionMath';
 import { MEAL_LABELS, MEAL_TYPES } from '@shared/types/nutrition';
 import type { Food, FoodEntry, Macros, MealType, SavedMeal } from '@shared/types/nutrition';
 import { NutritionGate, useProLock } from '@/components/nutritionLocked';
+import { mealStore } from '@/components/nutrition/mealStore';
 
 const isMeal = (m: unknown): m is MealType => typeof m === 'string' && (MEAL_TYPES as string[]).includes(m);
 function guessMeal(): MealType {
@@ -53,6 +54,14 @@ function AddFoodScreenInner() {
   const [busyDelete, setBusyDelete] = useState(false);
 
   const [added, setAdded] = useState({ count: 0, kcal: 0 });
+  const logCursor = useRef(mealStore.logCount());
+
+  // Products added on the barcode screens count towards this session's "items added".
+  useFocusEffect(useCallback(() => {
+    const fresh = mealStore.logsSince(logCursor.current);
+    logCursor.current = mealStore.logCount();
+    if (fresh.length) setAdded((a) => ({ count: a.count + fresh.reduce((n, e) => n + e.items, 0), kcal: a.kcal + fresh.reduce((n, e) => n + e.macros.kcal, 0) }));
+  }, []));
 
   useEffect(() => {
     const h = setTimeout(() => setDebounced(query.trim()), 250);
@@ -227,17 +236,29 @@ function AddFoodScreenInner() {
 
       {tab === 'foods' ? (
         <>
-          <Field
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search foods, e.g. jollof, egg, rice…"
-            autoFocus
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-            clearButtonMode="while-editing"
-            accessibilityLabel="Search foods"
-          />
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+            <View style={{ flex: 1 }}>
+              <Field
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Search foods, e.g. jollof, egg, rice…"
+                autoFocus
+                autoCorrect={false}
+                autoCapitalize="none"
+                returnKeyType="search"
+                clearButtonMode="while-editing"
+                accessibilityLabel="Search foods"
+              />
+            </View>
+            <Pressable
+              onPress={() => { tap(); router.push({ pathname: '/nutrition/scan', params: { date, meal } }); }}
+              accessibilityRole="button"
+              accessibilityLabel="Scan barcode"
+              style={({ pressed }) => ({ width: 50, height: 50, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surface, borderWidth: 1, borderColor: t.border, opacity: pressed ? 0.6 : 1 })}
+            >
+              <Ionicons name="barcode-outline" size={24} color={t.accentText} />
+            </Pressable>
+          </View>
           <ErrorBanner message={error} onRetry={() => loadFoods(debounced)} />
 
           {loading && foods.length === 0 ? (

@@ -13,6 +13,7 @@ import {
   SummaryCards,
   WorkoutCalendar,
 } from '../components/insights/InsightSections';
+import { TrainingMixCard } from '../components/insights/TrainingMixCard';
 import { BTN_GHOST, BTN_PRIMARY, CARD, MUTED } from '../components/nutrition/ui';
 
 type TimeRange = '1W' | '1M' | '3M' | '1Y';
@@ -161,6 +162,7 @@ export const ProgressDashboard: React.FC = () => {
               </div>
             </>
           )}
+          {insights.data.workoutMix && <TrainingMixCard mix={insights.data.workoutMix} />}
           <BodyWeightGoalCard
             bw={insights.data.bodyweight}
             targetKg={user?.profile.targetWeightKg}

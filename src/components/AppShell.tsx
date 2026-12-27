@@ -146,14 +146,14 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             type="button"
             onClick={() => setConsumerTab('exercises')}
             aria-label="Exercise Library"
-            className={`inline-flex min-h-[40px] min-w-[36px] items-center justify-center gap-1.5 rounded-xl px-0 min-[400px]:px-3 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
+            className={`inline-flex min-h-[40px] min-w-[36px] items-center justify-center gap-1.5 rounded-xl px-0 min-[440px]:px-3 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
               consumerTab === 'exercises'
                 ? 'bg-[#B7F36B] text-[#0B0D0C]'
                 : 'border border-black/12 dark:border-white/12 text-[#111412] dark:text-[#F4F6F2]'
             }`}
           >
             <Library className={`h-3.5 w-3.5 ${consumerTab === 'exercises' ? 'text-[#0B0D0C]' : 'text-[#5A635C] dark:text-[#B7F36B]'}`} />
-            <span className="hidden min-[400px]:inline">Library</span>
+            <span className="hidden min-[440px]:inline">Library</span>
           </button>
           <button
             type="button"
