@@ -6,7 +6,7 @@ import type {
   WorkoutSession,
 } from '../types/repwise';
 
-export { DEFAULT_PRICING } from './pricing';
+export { DEFAULT_PRICING } from './pricing.ts';
 
 export const SEED_PLANS: WorkoutPlan[] = [
   {
