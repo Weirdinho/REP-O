@@ -186,7 +186,7 @@ export const BodyWeightGoalCard: React.FC<{ bw: BasicInsights['bodyweight']; tar
           ['Target', tgt !== undefined ? `${tgt} kg` : '–'],
         ].map(([l, v], i) => (
           <div key={l} className={`rounded-xl p-3 ${i === 1 ? 'bg-[#B7F36B]/15 border border-[#B7F36B]/40' : 'bg-black/4 dark:bg-white/5'}`}>
-            <p className={`text-[11px] ${MUTED}`}>{l}</p>
+            <p className={`text-[11px] ${i === 1 ? 'text-[#111412] dark:text-[#F4F6F2]' : MUTED}`}>{l}</p>
             <p className="font-mono-tabular text-lg font-bold">{v}</p>
           </div>
         ))}

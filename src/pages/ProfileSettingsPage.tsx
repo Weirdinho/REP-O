@@ -142,13 +142,13 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
           {([
             { id: 'profile', label: 'Profile' },
             { id: 'subscription', label: 'Subscription' },
-            { id: 'settings', label: 'Preferences' },
+            { id: 'settings', label: 'Settings & privacy' },
           ] as const).map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`min-h-[36px] rounded-lg px-3.5 text-xs font-semibold transition ${
+              className={`min-h-[44px] rounded-lg px-3.5 text-xs font-semibold transition ${
                 tab === t.id
                   ? 'bg-[#B7F36B] text-[#0B0D0C]'
                   : 'text-[#5A635C] dark:text-[#929B94]'
@@ -486,7 +486,7 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
 
       {tab === 'settings' && (
         <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-6 space-y-5">
-          <h2 className="font-display text-lg font-bold">App Preferences & Account</h2>
+          <h2 className="font-display text-lg font-bold">Settings, notifications & privacy</h2>
 
           <div className="flex items-center justify-between border-b border-black/8 dark:border-white/8 pb-4">
             <div>

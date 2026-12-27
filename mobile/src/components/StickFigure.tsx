@@ -248,7 +248,7 @@ export const StickFigure: React.FC<{
             </View>
             <View style={{ flexDirection: 'row' }}>
               {[0.5, 1, 1.5, 2].map((s) => (
-                <Pressable key={s} onPress={() => { tap(); setSpeed(s); }} hitSlop={4} style={{ paddingHorizontal: 8, paddingVertical: 8, borderRadius: 8, backgroundColor: speed === s ? 'rgba(255,255,255,0.14)' : 'transparent' }}>
+                <Pressable key={s} onPress={() => { tap(); setSpeed(s); }} hitSlop={4} style={{ paddingHorizontal: 8, paddingVertical: 12, minWidth: 40, alignItems: 'center', borderRadius: 8, backgroundColor: speed === s ? 'rgba(255,255,255,0.14)' : 'transparent' }}>
                   <RNText style={{ color: speed === s ? LIME : '#929B94', fontFamily: fonts.mono, fontSize: 11.5 }}>{s}x</RNText>
                 </Pressable>
               ))}

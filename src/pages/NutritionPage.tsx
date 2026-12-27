@@ -172,8 +172,6 @@ const TodayTab: React.FC<{ onGoals: () => void; isPro: boolean }> = ({ onGoals, 
             </div>
           )}
 
-          <WaterCard date={date} />
-
           {/* Meals */}
           <div className="grid gap-4 lg:grid-cols-2">
             {MEAL_TYPES.map((meal) => {
@@ -232,6 +230,9 @@ const TodayTab: React.FC<{ onGoals: () => void; isPro: boolean }> = ({ onGoals, 
               );
             })}
           </div>
+
+          {/* Water sits below the meals: logging food is the main task on this screen. */}
+          <WaterCard date={date} />
         </div>
       )}
 

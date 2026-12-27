@@ -216,15 +216,26 @@ export const WorkoutPlanner: React.FC = () => {
     });
   };
 
+  // On phones the saved routines (the thing people open this page for) come first and the builder sits below them.
+  const builderOrder = plans.length > 0 ? 'max-lg:order-3' : '';
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 max-lg:order-1">
         <div>
           <p className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
             Personalized Routine Builder · {plans.length} Saved Plans
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-bold">Workout Planner</h1>
         </div>
+        {plans.length > 0 && (
+          <button
+            type="button"
+            onClick={() => document.getElementById('routine-builder')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="min-h-[44px] rounded-xl border border-black/15 px-3.5 text-xs font-semibold dark:border-white/15 lg:hidden"
+          >
+            + New routine
+          </button>
+        )}
         <div role="group" aria-label="Workout area" className="inline-flex rounded-xl bg-black/5 dark:bg-white/5 p-1">
           <button
             type="button"
@@ -244,7 +255,7 @@ export const WorkoutPlanner: React.FC = () => {
         </div>
       </div>
 
-      <div role="radiogroup" aria-label="New plan type" className="inline-flex rounded-xl bg-black/5 dark:bg-white/5 p-1">
+      <div id="routine-builder" role="radiogroup" aria-label="New plan type" className={`inline-flex self-start rounded-xl bg-black/5 dark:bg-white/5 p-1 ${builderOrder}`}>
         {(['strength', 'circuit'] as const).map((k) => (
           <button
             key={k}
@@ -265,6 +276,7 @@ export const WorkoutPlanner: React.FC = () => {
       </div>
 
       {planType === 'circuit' && (
+        <div className={builderOrder}>
         <CircuitBuilder
           key={editingCircuit?.id ?? 'new'}
           initial={editingCircuit}
@@ -274,11 +286,12 @@ export const WorkoutPlanner: React.FC = () => {
             if (plan) setSelectedPlan(plan);
           }}
         />
+        </div>
       )}
 
       {/* Configurator */}
       {planType === 'strength' && (
-      <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-6 space-y-5">
+      <div className={`rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-4 sm:p-6 space-y-5 ${builderOrder}`}>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1.5">
             <label htmlFor="wp-split" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
@@ -438,6 +451,7 @@ export const WorkoutPlanner: React.FC = () => {
 
       {/* Generated Draft Preview & Editor */}
       {planType === 'strength' && draftPlan && (
+        <div className="max-lg:order-1">
         <div className="rounded-2xl border border-[#B7F36B]/50 bg-white dark:bg-[#151917] p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -572,10 +586,11 @@ export const WorkoutPlanner: React.FC = () => {
             })}
           </div>
         </div>
+        </div>
       )}
 
       {/* Saved Workout Plans */}
-      <div className="grid gap-5 lg:grid-cols-12">
+      <div className="grid gap-5 lg:grid-cols-12 max-lg:order-2">
         <div className="lg:col-span-5 space-y-3">
           <h2 className="font-display text-lg font-bold">Saved Routines</h2>
           {listUpgrade && (

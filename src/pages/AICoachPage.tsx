@@ -246,7 +246,7 @@ export const AICoachPage: React.FC = () => {
               e.preventDefault();
               sendMessage(input);
             }}
-            className="border-t border-black/8 dark:border-white/8 p-3.5 flex items-center gap-2.5"
+            className="border-t border-black/8 dark:border-white/8 p-3.5 flex items-center gap-2.5 max-lg:sticky max-lg:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] max-lg:z-10 max-lg:bg-white max-lg:dark:bg-[#151917]"
           >
             <input
               type="text"

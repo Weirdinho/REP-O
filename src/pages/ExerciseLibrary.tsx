@@ -2,7 +2,7 @@ import { EQUIPMENT_FILTERS, equipmentTags, categoryOptions, primaryMuscleOptions
 import { findAlternatives } from '../utils/alternatives';
 import { MUSCLES } from '../utils/anatomy';
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Lock, Plus, Search, ShieldAlert, UserRound, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Lock, Plus, Search, ShieldAlert, SlidersHorizontal, UserRound, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { StickFigurePlayer } from '../components/StickFigurePlayer';
 import { ExerciseAnatomyPanel } from '../components/anatomy/ExerciseAnatomyPanel';
@@ -26,6 +26,8 @@ const MUSCLE_GROUPS: Array<'All' | MuscleGroup> = [
   'Calves',
   'Full Body',
 ];
+
+const PAGE_SIZE = 24;
 
 export const ExerciseLibrary: React.FC = () => {
   const {
@@ -59,6 +61,8 @@ export const ExerciseLibrary: React.FC = () => {
   const [fineMuscle, setFineMuscle] = useState<FineMuscleId | null>(null);
   const [includeSecondary, setIncludeSecondary] = useState(false);
   const [finderOpen, setFinderOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [visible, setVisible] = useState(PAGE_SIZE);
 
   const equipmentOptions = useMemo(() => {
     const present = new Set<string>();
@@ -86,6 +90,9 @@ export const ExerciseLibrary: React.FC = () => {
       ),
     [exercises, muscleFilter, difficultyFilter, locationFilter, typeFilter, equipmentFilter, categoryFilter, primaryFilter, search, fineMuscle, includeSecondary]
   );
+
+  React.useEffect(() => { setVisible(PAGE_SIZE); }, [filtered]);
+  const activeFilters = [difficultyFilter, locationFilter, typeFilter, equipmentFilter, categoryFilter, primaryFilter].filter((v) => v !== 'All').length;
 
   const activeExercise: Exercise | undefined = exercises.find((e) => e.id === detailId);
 
@@ -333,23 +340,36 @@ export const ExerciseLibrary: React.FC = () => {
 
       {/* Search & Filter Bar */}
       <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-4 space-y-4">
-        <div className="grid gap-3 md:grid-cols-5">
-          <div className="md:col-span-2 relative">
-            <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#929B94]" />
+        <div className="flex gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#929B94]" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search exercises, equipment, or muscles..."
+              placeholder="Search exercises, equipment, muscles"
               aria-label="Search exercises"
-              className="w-full min-h-[42px] rounded-xl border border-black/12 dark:border-white/12 bg-transparent pl-10 pr-3.5 text-sm focus:border-[#B7F36B] focus:outline-none"
+              className="w-full min-h-[46px] rounded-xl border border-black/12 dark:border-white/12 bg-transparent pl-10 pr-3.5 text-sm focus:border-[#B7F36B] focus:outline-none"
             />
           </div>
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((o) => !o)}
+            aria-expanded={filtersOpen}
+            aria-controls="library-filters"
+            className={`inline-flex min-h-[46px] shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-sm font-semibold ${activeFilters ? 'border-[#B7F36B]' : 'border-black/12 dark:border-white/12'}`}
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            <span>Filters{activeFilters ? ` (${activeFilters})` : ''}</span>
+          </button>
+        </div>
+        {filtersOpen && (
+          <div id="library-filters" className="grid gap-3 sm:grid-cols-3">
           <select
             aria-label="Filter by difficulty"
             value={difficultyFilter}
             onChange={(e) => setDifficultyFilter(e.target.value)}
-            className="min-h-[42px] rounded-xl border border-black/12 dark:border-white/12 bg-white dark:bg-[#151917] px-3 text-xs font-medium"
+            className="min-h-[46px] w-full rounded-xl border border-black/12 dark:border-white/12 bg-white dark:bg-[#151917] px-3 text-xs font-medium"
           >
             <option value="All">All Difficulties</option>
             <option value="Beginner">Beginner</option>
@@ -360,7 +380,7 @@ export const ExerciseLibrary: React.FC = () => {
             aria-label="Filter by location"
             value={locationFilter}
             onChange={(e) => setLocationFilter(e.target.value)}
-            className="min-h-[42px] rounded-xl border border-black/12 dark:border-white/12 bg-white dark:bg-[#151917] px-3 text-xs font-medium"
+            className="min-h-[46px] w-full rounded-xl border border-black/12 dark:border-white/12 bg-white dark:bg-[#151917] px-3 text-xs font-medium"
           >
             <option value="All">Gym & Home</option>
             <option value="Gym">Gym Only</option>
@@ -370,22 +390,23 @@ export const ExerciseLibrary: React.FC = () => {
             aria-label="Filter by exercise type"
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
-            className="min-h-[42px] rounded-xl border border-black/12 dark:border-white/12 bg-white dark:bg-[#151917] px-3 text-xs font-medium"
+            className="min-h-[46px] w-full rounded-xl border border-black/12 dark:border-white/12 bg-white dark:bg-[#151917] px-3 text-xs font-medium"
           >
             <option value="All">Compound & Isolation</option>
             <option value="Compound">Compound</option>
             <option value="Isolation">Isolation</option>
           </select>
-        </div>
+          </div>
+        )}
 
         {/* Muscle Group Selector */}
-        <div className="flex flex-wrap gap-1.5">
+        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>button]:shrink-0" role="group" aria-label="Muscle group">
           {MUSCLE_GROUPS.map((m) => (
             <button
               key={m}
               type="button"
               onClick={() => setMuscleFilter(m)}
-              className={`min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              className={`min-h-[44px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                 muscleFilter === m
                   ? 'bg-[#B7F36B] text-[#0B0D0C]'
                   : 'bg-black/5 dark:bg-white/5 text-[#5A635C] dark:text-[#929B94] hover:text-[#111412] dark:hover:text-[#F4F6F2]'
@@ -427,15 +448,15 @@ export const ExerciseLibrary: React.FC = () => {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-[#5A635C] dark:text-[#929B94]">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {filtersOpen && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 text-xs text-[#5A635C] dark:text-[#929B94]">
            <label className="flex items-center gap-2">
             <span>Equipment:</span>
             <select
               aria-label="Filter by equipment"
               value={equipmentFilter}
               onChange={(e) => setEquipmentFilter(e.target.value)}
-              className="rounded-lg border border-black/12 dark:border-white/12 bg-white dark:bg-[#151917] px-2.5 py-1 text-xs"
+              className="min-h-[44px] rounded-lg border border-black/12 dark:border-white/12 bg-white dark:bg-[#151917] px-2.5 text-xs"
             >
               {equipmentOptions.map((eq) => (
                 <option key={eq} value={eq}>
@@ -450,7 +471,7 @@ export const ExerciseLibrary: React.FC = () => {
               aria-label="Filter by movement category"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="rounded-lg border border-black/12 dark:border-white/12 bg-white dark:bg-[#151917] px-2.5 py-1 text-xs"
+              className="min-h-[44px] rounded-lg border border-black/12 dark:border-white/12 bg-white dark:bg-[#151917] px-2.5 text-xs"
             >
               <option value="All">All</option>
               {categories.map((c) => (
@@ -466,7 +487,7 @@ export const ExerciseLibrary: React.FC = () => {
               aria-label="Filter by primary muscle"
               value={primaryFilter}
               onChange={(e) => setPrimaryFilter(e.target.value)}
-              className="rounded-lg border border-black/12 dark:border-white/12 bg-white dark:bg-[#151917] px-2.5 py-1 text-xs"
+              className="min-h-[44px] rounded-lg border border-black/12 dark:border-white/12 bg-white dark:bg-[#151917] px-2.5 text-xs"
             >
               <option value="All">All</option>
               {primaryMuscles.map((m) => (
@@ -477,6 +498,8 @@ export const ExerciseLibrary: React.FC = () => {
             </select>
            </label>
           </div>
+        )}
+        <div className="flex items-center justify-end text-xs text-[#5A635C] dark:text-[#929B94]">
           <span className="font-mono-tabular">{filtered.length} results</span>
         </div>
       </div>
@@ -508,7 +531,7 @@ export const ExerciseLibrary: React.FC = () => {
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((ex) => (
+          {filtered.slice(0, visible).map((ex) => (
             <button
               key={ex.id}
               type="button"
@@ -542,6 +565,12 @@ export const ExerciseLibrary: React.FC = () => {
               </div>
             </button>
           ))}
+        </div>
+      )}
+      {filtered.length > visible && (
+        <div className="flex flex-col items-center gap-2 pt-2">
+          <p className="text-xs text-[#5A635C] dark:text-[#929B94]" role="status">Showing {visible} of {filtered.length}</p>
+          <button type="button" onClick={() => setVisible((v) => v + PAGE_SIZE)} className="min-h-[48px] rounded-xl border border-black/15 px-6 text-sm font-semibold dark:border-white/15">Show more</button>
         </div>
       )}
 

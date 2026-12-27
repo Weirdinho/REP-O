@@ -258,27 +258,27 @@ export const HomeDashboard: React.FC = () => {
       </div>
 
       {/* 3 Primary Metrics Row */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-5 flex items-center justify-between">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+        <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-3 sm:p-5 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Current Streak</p>
-            <p className="font-mono-tabular text-2xl font-bold mt-1">{streak} days</p>
+            <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Streak</p>
+            <p className="font-mono-tabular text-lg sm:text-2xl font-bold sm:mt-1">{streak} days</p>
           </div>
-          <Flame className="h-5 w-5 text-[#B7F36B]" />
+          <Flame className="hidden sm:block h-5 w-5 text-[#B7F36B]" />
         </div>
-        <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-5 flex items-center justify-between">
+        <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-3 sm:p-5 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Workouts Completed</p>
-            <p className="font-mono-tabular text-2xl font-bold mt-1">{sessions.length}</p>
+            <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Workouts</p>
+            <p className="font-mono-tabular text-lg sm:text-2xl font-bold sm:mt-1">{sessions.length}</p>
           </div>
-          <Trophy className="h-5 w-5 text-[#B7F36B]" />
+          <Trophy className="hidden sm:block h-5 w-5 text-[#B7F36B]" />
         </div>
-        <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-5 flex items-center justify-between">
+        <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-3 sm:p-5 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Training Time</p>
-            <p className="font-mono-tabular text-2xl font-bold mt-1">{totalMinutes} min</p>
+            <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Training time</p>
+            <p className="font-mono-tabular text-lg sm:text-2xl font-bold sm:mt-1">{totalMinutes} min</p>
           </div>
-          <Clock className="h-5 w-5 text-[#B7F36B]" />
+          <Clock className="hidden sm:block h-5 w-5 text-[#B7F36B]" />
         </div>
       </div>
 
