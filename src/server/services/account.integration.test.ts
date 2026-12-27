@@ -22,7 +22,7 @@ before(async () => {
     await UserModel.create({ _id: id, name, email: `${id}@example.test`, profile: { name } });
     for (const c of USER_DATA) {
       if (c.ownerField === '_id') await c.model.collection.insertOne({ _id: id } as any);
-      else await c.model.collection.insertOne({ _id: `${c.key}-${id}`, userId: id } as any);
+      else await c.model.collection.insertOne({ _id: `${c.key}-${id}`, userId: id, ...(c.key === 'pushDevices' ? { token: `ExponentPushToken[fixture-${id}]` } : {}), ...(c.key === 'pushDeliveries' ? { notificationId: `ntf-fixture-${id}` } : {}) } as any); // unique-indexed fields need distinct values
     }
     await PaymentModel.create({ userId: id, userName: name, provider: 'paystack', reference: `ref-${id}`, amount: 9500, currency: 'NGN', interval: 'monthly', status: 'succeeded', planLabel: 'Pro monthly' });
   }

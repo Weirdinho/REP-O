@@ -12,6 +12,7 @@ export type NotificationCategory =
   | 'challenge_complete'
   | 'badge'
   | 'leaderboard'
+  | 'winback'
   | 'billing'
   | 'security';
 
@@ -26,6 +27,7 @@ export const NOTIFICATION_CATEGORIES: Array<{ id: NotificationCategory; label: s
   { id: 'challenge_complete', label: 'Challenge completion', description: 'When you complete a challenge.' },
   { id: 'badge', label: 'Badge unlocks', description: 'When you earn a badge.' },
   { id: 'leaderboard', label: 'Leaderboard changes', description: 'Only big moves: entering the top 3 or top 10.' },
+  { id: 'winback', label: 'Gentle check-ins', description: 'At most two low-key messages if you have been away for a while. Never guilt, never urgency.' },
   { id: 'billing', label: 'Subscription and billing', description: 'Trial ending, renewals and payment notices.', locked: true },
   { id: 'security', label: 'Account and security', description: 'Password changes and other account notices.', locked: true },
 ];
@@ -51,6 +53,12 @@ export interface AppNotification {
 export interface NotificationPreferences {
   /** Categories the person switched off (locked categories can never appear here). */
   disabled: NotificationCategory[];
+  /** Master switch for push on this person's devices (in-app notifications are unaffected). */
+  pushEnabled: boolean;
+  /** Pushes (except billing and security) are held during these local hours. */
+  quietHours: { enabled: boolean; start: string; end: string };
+  /** Weekly summary email. Off until the person turns it on. */
+  weeklyDigest: boolean;
   /** Local time of the "you have not trained yet" reminder, HH:MM 24h. */
   reminderTime: string;
   /** IANA timezone used for reminders, streaks and leaderboard days, e.g. Africa/Lagos. */

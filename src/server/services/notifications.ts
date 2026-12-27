@@ -3,6 +3,7 @@ import { NOTIFICATION_CATEGORIES } from '../../types/engagement.ts';
 import type { AppNotification, NotificationCategory, NotificationLink, NotificationPreferences } from '../../types/engagement.ts';
 import { isValidTimezone } from '../../utils/tz.ts';
 import { NotificationModel, NotificationPrefModel } from '../models/index.ts';
+import { deliverPush } from './push.ts';
 
 const LOCKED = new Set<NotificationCategory>(NOTIFICATION_CATEGORIES.filter((c) => c.locked).map((c) => c.id));
 const VALID = new Set<NotificationCategory>(NOTIFICATION_CATEGORIES.map((c) => c.id));
@@ -34,6 +35,9 @@ export async function getPreferences(userId: string): Promise<NotificationPrefer
     disabled: ((doc?.disabled ?? []) as NotificationCategory[]).filter((c) => !LOCKED.has(c)),
     reminderTime: doc?.reminderTime ?? '17:00',
     timezone: doc?.timezone && isValidTimezone(doc.timezone) ? doc.timezone : 'UTC',
+    pushEnabled: doc?.pushEnabled ?? true,
+    quietHours: { enabled: doc?.quietEnabled ?? true, start: doc?.quietStart ?? '22:00', end: doc?.quietEnd ?? '07:00' },
+    weeklyDigest: doc?.weeklyDigest ?? false,
   };
 }
 
@@ -46,6 +50,15 @@ export async function savePreferences(userId: string, input: Partial<Notificatio
   if (Array.isArray(input.disabled)) set.disabled = [...new Set(input.disabled.filter((c) => VALID.has(c) && !LOCKED.has(c)))];
   if (typeof input.reminderTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(input.reminderTime)) set.reminderTime = input.reminderTime;
   if (isValidTimezone(input.timezone)) set.timezone = input.timezone;
+  const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if (typeof input.pushEnabled === 'boolean') set.pushEnabled = input.pushEnabled;
+  if (typeof input.weeklyDigest === 'boolean') set.weeklyDigest = input.weeklyDigest;
+  const q = input.quietHours;
+  if (q && typeof q === 'object') {
+    if (typeof q.enabled === 'boolean') set.quietEnabled = q.enabled;
+    if (typeof q.start === 'string' && HHMM.test(q.start)) set.quietStart = q.start;
+    if (typeof q.end === 'string' && HHMM.test(q.end)) set.quietEnd = q.end;
+  }
   if (Object.keys(set).length) await NotificationPrefModel.updateOne({ _id: userId }, { $set: set }, { upsert: true });
   return getPreferences(userId);
 }
@@ -96,6 +109,7 @@ export async function notify(userId: string, input: NotifyInput): Promise<AppNot
     });
     const out = toAppNotification(doc);
     publish(userId, 'notification', out);
+    void deliverPush(userId, out);
     publish(userId, 'unread', { unreadCount: await unreadCount(userId) });
     return out;
   } catch (err: any) {

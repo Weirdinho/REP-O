@@ -2,6 +2,7 @@
  * App-wide state for the REPWISE mobile app. Mirrors the website's AppContext, backed by the
  * same REST API: nothing is stored locally except the sign-in token and display preferences.
  */
+import { syncPushRegistration, unregisterPush } from '@/lib/push';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   api,
@@ -133,6 +134,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setFavoriteVideoIds(content.favoriteIds);
   }, []);
 
+  // Keep this phone registered to whoever is signed in (only if permission was already granted; never prompts).
+  useEffect(() => {
+    if (user) void syncPushRegistration();
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const refreshUserData = useCallback(async () => {
     try {
       const [p, w, prog, content] = await Promise.all([
@@ -175,6 +181,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const signOut = useCallback(async () => {
+    await unregisterPush(); // while the token still identifies the account
     try {
       await api('/api/auth/logout', { method: 'POST' });
     } catch {

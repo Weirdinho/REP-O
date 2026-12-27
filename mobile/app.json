@@ -40,6 +40,12 @@
       "expo-web-browser",
       "expo-font",
       [
+        "expo-notifications",
+        {
+          "color": "#B7F36B"
+        }
+      ],
+      [
         "expo-camera",
         {
           "cameraPermission": "REPWISE uses the camera only to scan food barcodes so it can look up nutrition information.",

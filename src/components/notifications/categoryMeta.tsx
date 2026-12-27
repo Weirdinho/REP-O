@@ -13,6 +13,7 @@ const ICONS: Record<NotificationCategory, React.ComponentType<{ className?: stri
   challenge_complete: Trophy,
   badge: Award,
   leaderboard: Crown,
+  winback: BellRing,
   billing: CreditCard,
   security: Shield,
 };

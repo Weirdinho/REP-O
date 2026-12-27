@@ -13,6 +13,7 @@ import { AppProvider, useApp } from '@/state/AppContext';
 import { BrandMark, Button, Text, ToastHost } from '@/components/ui';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { SyncRunnerHost } from '@/components/SyncStatus';
+import { configurePushHandling, listenForPushTaps } from '@/lib/push';
 import { FloatingCoachButton } from '@/components/FloatingCoachButton';
 import { darkPalette, lightPalette } from '@/theme';
 import * as Sentry from '@sentry/react-native';
@@ -69,6 +70,13 @@ function Gate() {
     if (fontsLoaded || fontError) hideNative();
   }, [fontsLoaded, fontError]);
 
+  const readyForPushTaps = !!user && !!user.profile.onboardingCompleted;
+  useEffect(() => {
+    configurePushHandling();
+    if (!readyForPushTaps) return;
+    return listenForPushTaps();
+  }, [readyForPushTaps]);
+
   const wrap = (content: React.ReactNode) => (
     <View style={{ flex: 1, backgroundColor: ready ? palette.bg : '#0B0D0C' }}>
       {content}
@@ -92,6 +100,7 @@ function Gate() {
   }
 
   const onboarded = !!user?.profile.onboardingCompleted;
+
   return wrap(
     <>
       <StatusBar style={palette.isDark ? 'light' : 'dark'} />

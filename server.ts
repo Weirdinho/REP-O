@@ -4,6 +4,9 @@ import path from 'node:path';
 import compression from 'compression';
 import express, { type Request, type Response } from 'express';
 import mongoose from 'mongoose';
+import { unsubscribePage, unsubscribeDo } from './src/server/controllers/notificationController.ts';
+import { rateLimit } from './src/server/middleware/rateLimit.ts';
+import { startScheduler } from './src/server/services/scheduler.ts';
 import { resumePendingDeletions } from './src/server/services/account.ts';
 import { initAuthSecret, verifyMutationOrigin } from './src/server/auth.ts';
 import { config, isProduction } from './src/server/config.ts';
@@ -93,6 +96,9 @@ app.use('/api/nutrition', nutritionRouter);
 app.use('/api/food', foodRouter);
 app.use('/api/meals', mealsRouter);
 app.use('/api/cardio', cardioRouter);
+// Public: opened from the weekly email. The token in the link identifies the person, so no sign-in is needed.
+app.get('/api/notifications/unsubscribe', unsubscribePage);
+app.post('/api/notifications/unsubscribe', express.urlencoded({ extended: false, limit: '2kb' }), rateLimit(20, 60 * 60_000), route(unsubscribeDo));
 app.use('/api/notifications', notificationsRouter);
 app.use('/api/challenges', challengesRouter);
 app.use('/api/badges', badgesRouter);
@@ -111,6 +117,7 @@ async function startServer() {
   await seedDatabase();
   const resumed = await resumePendingDeletions();
   if (resumed) console.log(`Finished ${resumed} interrupted account deletion(s).`);
+  startScheduler();
 
   if (!isProduction) {
     const { createServer } = await import('vite');

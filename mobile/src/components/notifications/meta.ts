@@ -12,6 +12,7 @@ export const CATEGORY_ICON: Record<NotificationCategory, IconName> = {
   challenge_complete: 'trophy-outline',
   badge: 'ribbon-outline',
   leaderboard: 'podium-outline',
+  winback: 'leaf-outline',
   billing: 'card-outline',
   security: 'shield-checkmark-outline',
 };

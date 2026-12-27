@@ -15,7 +15,7 @@ import { CardioGoalModel, CardioSessionModel } from './Cardio.ts';
 import { MealFavoriteModel, MealPreferenceModel, MealShownModel } from './Meals.ts';
 import { ProductCacheModel, ScannedProductModel } from './Barcode.ts';
 import { RecoveryLogModel, TrainingRecommendationModel } from './Adaptive.ts';
-import { ChallengeModel, ChallengeParticipantModel, FriendModel, LeaderboardProfileModel, NotificationModel, NotificationPrefModel, UserBadgeModel } from './Engagement.ts';
+import { ChallengeModel, ChallengeParticipantModel, FriendModel, LeaderboardProfileModel, NotificationModel, NotificationPrefModel, PushDeliveryModel, PushDeviceModel, UserBadgeModel } from './Engagement.ts';
 import { CustomFoodModel, FoodEntryModel, NutritionGoalModel, SavedMealModel, WaterLogModel } from './Nutrition.ts';
 
 export * from './User.ts';
@@ -67,6 +67,8 @@ export const ALL_MODELS: Array<{ init: () => Promise<unknown> }> = [
   ScannedProductModel,
   NotificationModel,
   NotificationPrefModel,
+  PushDeviceModel,
+  PushDeliveryModel,
   ChallengeModel,
   ChallengeParticipantModel,
   UserBadgeModel,

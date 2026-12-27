@@ -1,3 +1,4 @@
+import { PushPrompt } from '@/components/PushPrompt';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler, Pressable, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
@@ -622,6 +623,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
             </View>
           ) : null}
           {summary.notes ? <Text v="small" tone="muted"><Text v="small" style={{ fontFamily: fonts.bodyBold }}>Notes: </Text>{summary.notes}</Text> : null}
+          <PushPrompt />
           <Button title="View Progress Analytics" onPress={() => { setActivePlan(null); router.replace('/progress'); }} />
           <Button title="Done" variant="secondary" onPress={exit} />
         </Card>

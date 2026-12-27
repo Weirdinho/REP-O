@@ -3,6 +3,9 @@ import type { NotificationList } from '../../types/engagement.ts';
 import { localParts, weekdayAbbr } from '../../utils/tz.ts';
 import type { AuthedRequest } from '../auth.ts';
 import { CardioSessionModel, ChallengeModel, ChallengeParticipantModel, NotificationModel, WorkoutPlanModel, WorkoutSessionModel } from '../models/index.ts';
+import { registerDevice, unregisterDevice, activeDevices } from '../services/push.ts';
+import { unsubscribeByToken } from '../services/digest.ts';
+import { PushDeliveryModel } from '../models/index.ts';
 import { addStream, getPreferences, seedTimezone, notify, savePreferences, toAppNotification, unreadCount } from '../services/notifications.ts';
 import { HttpError, route } from '../utils/http.ts';
 
@@ -122,3 +125,46 @@ export const streamNotifications = route(async (req: AuthedRequest, res) => {
     remove();
   });
 });
+
+// ---------- Push devices and history ----------
+export const registerPushDevice = route(async (req: AuthedRequest, res) => {
+  try {
+    await registerDevice(req.authUser!.id, req.body?.token, req.body?.platform);
+  } catch (err) {
+    throw new HttpError(400, (err as Error).message === 'invalid_platform' ? 'platform must be ios or android.' : 'That is not a valid push token.');
+  }
+  res.status(204).end();
+});
+
+export const removePushDevice = route(async (req: AuthedRequest, res) => {
+  await unregisterDevice(req.authUser!.id, req.body?.token);
+  res.status(204).end();
+});
+
+/** Recent push decisions for this person, plus how many phones are registered. Read-only transparency. */
+export const getPushStatus = route(async (req: AuthedRequest, res) => {
+  const [rows, devices] = await Promise.all([
+    PushDeliveryModel.find({ userId: req.authUser!.id }).sort({ createdAt: -1 }).limit(30).select('category title status reason createdAt sentAt sendAfter').lean(),
+    activeDevices(req.authUser!.id),
+  ]);
+  res.json({
+    devices: devices.length,
+    history: rows.map((r) => ({ id: String(r._id), category: r.category, title: r.title, status: r.status, reason: r.reason ?? null, at: new Date((r.sentAt ?? r.createdAt) as Date).toISOString() })),
+  });
+});
+
+const page = (title: string, body: string) =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title><style>body{margin:0;background:#0B0D0C;color:#F3F5F2;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px}main{max-width:420px}h1{font-size:22px}button{background:#B7F36B;color:#0B0D0C;border:0;border-radius:12px;padding:12px 18px;font-weight:700;font-size:15px;cursor:pointer}p{color:#B9C0BA;line-height:1.5}</style></head><body><main>${body}</main></body></html>`;
+
+/** GET shows a confirmation button (so mail scanners that open links cannot unsubscribe anyone); POST does it. */
+export const unsubscribePage = (req: any, res: any) => {
+  const token = typeof req.query.token === 'string' ? req.query.token : '';
+  res.set('Cache-Control', 'no-store').type('html').send(page('Stop weekly emails', `<h1>Stop the weekly summary email?</h1><p>You can turn it back on any time in REPWISE under notification settings.</p><form method="post" action="/api/notifications/unsubscribe"><input type="hidden" name="token" value="${encodeURIComponent(token)}"><button type="submit">Stop weekly emails</button></form>`));
+};
+export const unsubscribeDo = async (req: any, res: any) => {
+  const raw = (typeof req.body?.token === 'string' ? req.body.token : typeof req.query.token === 'string' ? req.query.token : '');
+  let token = raw;
+  try { token = decodeURIComponent(raw); } catch { /* keep raw */ }
+  const ok = await unsubscribeByToken(token).catch(() => false);
+  res.status(ok ? 200 : 404).set('Cache-Control', 'no-store').type('html').send(page(ok ? 'Unsubscribed' : 'Link not valid', ok ? '<h1>You are unsubscribed.</h1><p>No more weekly summary emails.</p>' : '<h1>This link is not valid.</h1><p>You can turn the weekly email off in REPWISE under notification settings.</p>'));
+};

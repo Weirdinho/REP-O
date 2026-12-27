@@ -5,9 +5,10 @@ import {
 } from '../controllers/communityController.ts';
 import {
   deleteNotification, getNotificationPrefs, getUnreadCount, listNotifications, markAllRead, markRead,
-  saveNotificationPrefs, streamNotifications,
+  getPushStatus, registerPushDevice, removePushDevice, saveNotificationPrefs, streamNotifications,
 } from '../controllers/notificationController.ts';
 import { requirePro, requireUser } from '../middleware/auth.ts';
+import { rateLimit } from '../middleware/rateLimit.ts';
 
 export const notificationsRouter = Router();
 notificationsRouter.use(requireUser);
@@ -16,6 +17,9 @@ notificationsRouter.get('/unread-count', getUnreadCount);
 notificationsRouter.get('/preferences', getNotificationPrefs);
 notificationsRouter.put('/preferences', saveNotificationPrefs);
 notificationsRouter.get('/stream', streamNotifications);
+notificationsRouter.get('/push-status', getPushStatus);
+notificationsRouter.post('/devices', rateLimit(30, 60 * 60_000), registerPushDevice);
+notificationsRouter.delete('/devices', removePushDevice);
 notificationsRouter.post('/read-all', markAllRead);
 notificationsRouter.post('/:id/read', markRead);
 notificationsRouter.delete('/:id', deleteNotification);

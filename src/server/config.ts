@@ -23,6 +23,10 @@ export function getMongoUri(): string {
 }
 
 export const config = {
+  /** Optional: only if the Expo project enabled enhanced push security. */
+  get expoAccessToken() {
+    return env('EXPO_ACCESS_TOKEN');
+  },
   get port() {
     return Number(process.env.PORT) || 3000;
   },

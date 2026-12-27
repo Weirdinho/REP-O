@@ -79,7 +79,7 @@ export const NotificationPreferences: React.FC = () => {
     try {
       const res = await apiRequest<{ preferences: Prefs }>('/api/notifications/preferences', {
         method: 'PUT',
-        body: JSON.stringify({ disabled: prefs.disabled, reminderTime: prefs.reminderTime, timezone: prefs.timezone }),
+        body: JSON.stringify({ disabled: prefs.disabled, reminderTime: prefs.reminderTime, timezone: prefs.timezone, pushEnabled: prefs.pushEnabled, quietHours: prefs.quietHours, weeklyDigest: prefs.weeklyDigest }),
       });
       setPrefs(res.preferences);
       setSaved(res.preferences);
@@ -150,6 +150,42 @@ export const NotificationPreferences: React.FC = () => {
               This device is on {(() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return 'an unknown timezone'; } })()}. Reminders, streaks and leaderboard days follow the timezone you save here.
             </p>
           </div>
+        </div>
+      </section>
+
+      <section className={`${CARD} p-5 space-y-4`} aria-labelledby="np-push">
+        <h2 id="np-push" className="font-display text-lg font-bold">Phone notifications and quiet hours</h2>
+        <p className={`text-xs ${MUTED}`}>
+          Push notifications go to the REPWISE app on your phone. Outside billing and account notices, you get at most one push a day and three a week, and none during quiet hours. Everything still appears here in your notification list.
+        </p>
+        <div className="flex items-center gap-3">
+          <p id="np-push-l" className="min-w-0 flex-1 text-sm font-semibold">Send push notifications to my phone</p>
+          <Toggle checked={prefs.pushEnabled} onChange={(v) => setPrefs({ ...prefs, pushEnabled: v })} labelledBy="np-push-l" />
+        </div>
+        <div className="flex items-center gap-3">
+          <p id="np-quiet-l" className="min-w-0 flex-1 text-sm font-semibold">Quiet hours</p>
+          <Toggle checked={prefs.quietHours.enabled} onChange={(v) => setPrefs({ ...prefs, quietHours: { ...prefs.quietHours, enabled: v } })} labelledBy="np-quiet-l" />
+        </div>
+        {prefs.quietHours.enabled && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label htmlFor="np-qs" className={`text-xs font-medium ${MUTED}`}>From</label>
+              <input id="np-qs" type="time" value={prefs.quietHours.start} onChange={(e) => setPrefs({ ...prefs, quietHours: { ...prefs.quietHours, start: e.target.value } })} className={`${INPUT} font-mono-tabular`} />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="np-qe" className={`text-xs font-medium ${MUTED}`}>Until</label>
+              <input id="np-qe" type="time" value={prefs.quietHours.end} onChange={(e) => setPrefs({ ...prefs, quietHours: { ...prefs.quietHours, end: e.target.value } })} className={`${INPUT} font-mono-tabular`} />
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className={`${CARD} p-5 space-y-3`} aria-labelledby="np-digest">
+        <h2 id="np-digest" className="font-display text-lg font-bold">Weekly summary email</h2>
+        <p className={`text-xs ${MUTED}`}>A short email on Monday morning with last week's workouts, cardio and records. It is only sent if you trained, and every email has a one-click unsubscribe. Off until you turn it on.</p>
+        <div className="flex items-center gap-3">
+          <p id="np-digest-l" className="min-w-0 flex-1 text-sm font-semibold">Email me a weekly summary</p>
+          <Toggle checked={prefs.weeklyDigest} onChange={(v) => setPrefs({ ...prefs, weeklyDigest: v })} labelledBy="np-digest-l" />
         </div>
         <button type="button" onClick={save} disabled={saving || !dirty} className={BTN_PRIMARY}>
           {saving ? 'Saving…' : 'Save settings'}

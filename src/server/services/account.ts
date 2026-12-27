@@ -28,6 +28,8 @@ import {
   NotificationModel,
   NotificationPrefModel,
   NutritionGoalModel,
+  PushDeliveryModel,
+  PushDeviceModel,
   PaymentModel,
   RecoveryLogModel,
   SavedMealModel,
@@ -73,6 +75,8 @@ export const USER_DATA: readonly OwnedCollection[] = [
   { key: 'favoriteVideos', model: FavoriteModel, ownerField: 'userId', exported: true },
   { key: 'notifications', model: NotificationModel, ownerField: 'userId', exported: true },
   { key: 'notificationPreferences', model: NotificationPrefModel, ownerField: '_id', exported: true },
+  { key: 'pushDevices', model: PushDeviceModel, ownerField: 'userId', exported: false }, // tokens are credentials for sending to a phone
+  { key: 'pushDeliveries', model: PushDeliveryModel, ownerField: 'userId', exported: true },
   { key: 'badges', model: UserBadgeModel, ownerField: 'userId', exported: true },
   { key: 'leaderboardProfile', model: LeaderboardProfileModel, ownerField: '_id', exported: true },
   { key: 'challengeParticipation', model: ChallengeParticipantModel, ownerField: 'userId', exported: true },

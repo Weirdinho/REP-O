@@ -28,7 +28,7 @@ export function emailFailureMessage(err: unknown): string {
   return 'The email could not be sent right now. Please try again later.';
 }
 
-export async function sendEmail(to: string, subject: string, body: string): Promise<void> {
+export async function sendEmail(to: string, subject: string, body: string, headers?: Record<string, string>): Promise<void> {
   if (smtpConfigured()) {
     // Resolve the host with the operating system's resolver (the one browsers use). Nodemailer's own DNS
     // queries can time out on networks where the OS resolver works fine.
@@ -47,13 +47,13 @@ export async function sendEmail(to: string, subject: string, body: string): Prom
       connectionTimeout: 10_000,
       socketTimeout: 15_000,
     });
-    await transport.sendMail({ from: config.emailFrom, to, subject, text: body });
+    await transport.sendMail({ from: config.emailFrom, to, subject, text: body, ...(headers ? { headers } : {}) });
     return;
   }
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${config.resendApiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: config.emailFrom, to: [to], subject, text: body }),
+    body: JSON.stringify({ from: config.emailFrom, to: [to], subject, text: body, ...(headers ? { headers } : {}) }),
   });
   if (!res.ok) throw new Error(`Email delivery failed (${res.status}): ${await res.text()}`);
 }

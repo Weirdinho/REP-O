@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { idField } from './shared.ts';
 
-const CATEGORIES = ['workout_reminder', 'scheduled_workout', 'workout_complete', 'personal_record', 'milestone', 'challenge_invite', 'challenge_update', 'challenge_complete', 'badge', 'leaderboard', 'billing', 'security'];
+const CATEGORIES = ['workout_reminder', 'scheduled_workout', 'workout_complete', 'personal_record', 'milestone', 'challenge_invite', 'challenge_update', 'challenge_complete', 'badge', 'leaderboard', 'winback', 'billing', 'security'];
 
 const notificationSchema = new mongoose.Schema(
   {
@@ -30,6 +30,16 @@ const notificationPrefSchema = new mongoose.Schema(
     disabled: { type: [{ type: String, enum: CATEGORIES }], default: [] },
     reminderTime: { type: String, default: '17:00', match: /^([01]\d|2[0-3]):[0-5]\d$/ },
     timezone: { type: String, default: 'UTC', maxlength: 64 },
+    pushEnabled: { type: Boolean, default: true },
+    quietEnabled: { type: Boolean, default: true },
+    quietStart: { type: String, default: '22:00', match: /^([01]\d|2[0-3]):[0-5]\d$/ },
+    quietEnd: { type: String, default: '07:00', match: /^([01]\d|2[0-3]):[0-5]\d$/ },
+    /** Weekly email digest: opt-in. */
+    weeklyDigest: { type: Boolean, default: false },
+    /** Monday (YYYY-MM-DD, local) of the last week a digest was claimed, so a week is never sent twice. */
+    lastDigestWeek: { type: String },
+    /** Secret in unsubscribe links. Created on first use. */
+    unsubscribeToken: { type: String },
   },
   { versionKey: false },
 );
@@ -115,3 +125,49 @@ const friendSchema = new mongoose.Schema(
 );
 friendSchema.index({ userId: 1, friendId: 1 }, { unique: true });
 export const FriendModel = mongoose.model('Friend', friendSchema);
+
+/** A phone that can receive push notifications for one person. The token belongs to whoever is signed in on the device. */
+const pushDeviceSchema = new mongoose.Schema(
+  {
+    _id: idField('dev'),
+    userId: { type: String, required: true },
+    token: { type: String, required: true, maxlength: 200 },
+    platform: { type: String, enum: ['ios', 'android'], required: true },
+    createdAt: { type: Date, default: Date.now },
+    lastSeenAt: { type: Date, default: Date.now },
+    /** Set when the push service says the token is no longer valid; such devices are never sent to. */
+    disabledAt: { type: Date },
+    disabledReason: { type: String, maxlength: 60 },
+  },
+  { versionKey: false },
+);
+pushDeviceSchema.index({ token: 1 }, { unique: true });
+pushDeviceSchema.index({ userId: 1, disabledAt: 1 });
+export const PushDeviceModel = mongoose.model('PushDevice', pushDeviceSchema);
+
+/** One row per push decision: what happened to a notification on the push channel. Kept 90 days. */
+const pushDeliverySchema = new mongoose.Schema(
+  {
+    _id: idField('pdl'),
+    userId: { type: String, required: true },
+    notificationId: { type: String, required: true },
+    category: { type: String, required: true, enum: CATEGORIES },
+    title: { type: String, default: '', maxlength: 120 },
+    /** deferred: waiting for quiet hours to end. sending: claimed by a worker. */
+    status: { type: String, required: true, enum: ['sent', 'deferred', 'sending', 'skipped', 'failed'] },
+    reason: { type: String, maxlength: 60 },
+    sendAfter: { type: Date },
+    /** Push-service ticket ids, used to look up delivery receipts. */
+    tickets: { type: [{ deviceId: String, ticketId: String }], default: [] },
+    receiptCheckedAt: { type: Date },
+    createdAt: { type: Date, default: Date.now },
+    sentAt: { type: Date },
+    expiresAt: { type: Date, default: () => new Date(Date.now() + 90 * 86_400_000), expires: 0 },
+  },
+  { versionKey: false },
+);
+pushDeliverySchema.index({ userId: 1, createdAt: -1 });
+pushDeliverySchema.index({ userId: 1, status: 1, sentAt: -1 });
+pushDeliverySchema.index({ status: 1, sendAfter: 1 });
+pushDeliverySchema.index({ notificationId: 1 }, { unique: true });
+export const PushDeliveryModel = mongoose.model('PushDelivery', pushDeliverySchema);

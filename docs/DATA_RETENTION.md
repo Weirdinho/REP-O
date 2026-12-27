@@ -4,6 +4,8 @@ Status: initial implementation. The retention periods and legal wording below ar
 
 ## Export
 
+Push notifications: device tokens (`pushDevices`) are credentials and are never exported; they are deleted on sign-out of that phone, when the push service reports them invalid, and with the account. The push history (`pushDeliveries`) expires after 90 days.
+
 `GET /api/account/export?format=json` returns everything the signed-in person owns (account, profile, workouts, plans, measurements, nutrition, cardio, AI conversations, notifications, badges, community profile, payments summary). `format=csv&dataset=workouts|nutrition|measurements|cardio` returns spreadsheet-friendly files. Rules:
 
 - Every query is scoped by the authenticated user id. Friends are exported as a count only, never as other people's identities.
