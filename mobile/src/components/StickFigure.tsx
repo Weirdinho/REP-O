@@ -150,7 +150,9 @@ export const StickFigure: React.FC<{
   overlayText?: string;
   captionText?: string;
   maxHeight?: number;
-}> = ({ exercise, aspect = 'square', controls = true, autoPlay = true, externalProgress, overlayText, captionText, maxHeight }) => {
+  /** Hide the coarse muscle overlay and legend (used where the anatomical muscle panel is shown instead). */
+  hideMuscles?: boolean;
+}> = ({ exercise, aspect = 'square', controls = true, autoPlay = true, externalProgress, overlayText, captionText, maxHeight, hideMuscles = false }) => {
   const [playing, setPlaying] = useState(autoPlay);
   const [speed, setSpeed] = useState(1);
   const [view, setView] = useState<'front' | 'side'>('front');
@@ -189,7 +191,7 @@ export const StickFigure: React.FC<{
   }, [playing, speed, externalProgress, anim, runId]);
 
   const effView: ViewAngle = view === 'side' && hasSideView ? 'side' : 'front';
-  const roles = useMemo(() => muscleRoleMap(resolveMuscles(exercise)), [exercise]);
+  const roles = useMemo(() => (hideMuscles ? new Map<MuscleId, MuscleRole>() : muscleRoleMap(resolveMuscles(exercise))), [exercise, hideMuscles]);
   const [selected, setSelected] = useState<MuscleId | null>(null);
   useEffect(() => setSelected(null), [exercise.id]);
   const toggleMuscle = useCallback((id: MuscleId) => setSelected((cur) => (cur === id ? null : id)), []);

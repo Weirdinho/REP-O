@@ -86,6 +86,17 @@ export default function ProgressScreen() {
         </Row>
       </Card>
 
+      <Card onPress={() => router.push('/progress/muscle-map')}>
+        <Row>
+          <Icon name="body-outline" size={22} color={t.accentText} />
+          <View style={{ flex: 1 }}>
+            <Text v="bodyStrong">Muscle map</Text>
+            <Text v="small" tone="muted">See which muscles your logged sets have trained</Text>
+          </View>
+          <Icon name="chevron-forward" size={18} color={t.muted} />
+        </Row>
+      </Card>
+
       <ProgressInsights sessions={sessions} />
 
       <Row style={{ gap: 12, alignItems: 'stretch' }}>

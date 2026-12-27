@@ -115,6 +115,14 @@ export interface Exercise {
   aliases?: string[];
   /** Muscles doing most of the work vs supporting muscles (drives the anatomy highlighting). */
   muscles?: { primary: MuscleId[]; secondary: MuscleId[] };
+  /** Fine-muscle targeting added by the server (GET /exercises). `derived` = coarser, generated from older data. */
+  anatomy?: {
+    primary: import('../data/anatomy/muscles.ts').FineMuscleId[];
+    secondary: import('../data/anatomy/muscles.ts').FineMuscleId[];
+    stabilisers: import('../data/anatomy/muscles.ts').FineMuscleId[];
+    basis: 'curated' | 'derived';
+    note?: string;
+  };
   highlightZones: Array<'chest' | 'back' | 'shoulders' | 'arms' | 'core' | 'quads' | 'hamstrings' | 'glutes' | 'calves'>;
 }
 

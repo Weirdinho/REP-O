@@ -21,6 +21,11 @@ interface StickFigurePlayerProps {
   autoPlay?: boolean;
   externalProgress?: number; // 0..1 controlled scrub
   className?: string;
+  /**
+   * Draw the coarse muscle overlay and its legend (default). Pass false where the anatomical ExerciseAnatomyPanel is shown,
+   * so the screen has one muscle visual and the figure only demonstrates technique.
+   */
+  showMuscles?: boolean;
 }
 
 export function buildLottieCompatibleManifest(exercise: Exercise) {
@@ -69,6 +74,7 @@ export const StickFigurePlayer: React.FC<StickFigurePlayerProps> = ({
   autoPlay = true,
   externalProgress,
   className = '',
+  showMuscles = true,
 }) => {
   const [playing, setPlaying] = useState(autoPlay);
   const [speed, setSpeed] = useState<number>(1);
@@ -126,7 +132,7 @@ export const StickFigurePlayer: React.FC<StickFigurePlayerProps> = ({
   const anatomyView: 'front' | 'side' = view === 'side' && hasSideView ? 'side' : 'front';
   // Recomputed every frame from the current interpolated pose and current view so shapes track the figure.
   const bodyMass = buildBodyMass(pose, anatomyView);
-  const activeShapes = buildMuscleShapes(pose, anatomyView).filter((m) => roleMap.has(m.id));
+  const activeShapes = showMuscles ? buildMuscleShapes(pose, anatomyView).filter((m) => roleMap.has(m.id)) : [];
   const secondaryShapes = activeShapes.filter((m) => roleMap.get(m.id) === 'secondary');
   const primaryShapes = activeShapes.filter((m) => roleMap.get(m.id) === 'primary');
   const selectedRole = selectedMuscle ? roleMap.get(selectedMuscle) : undefined;

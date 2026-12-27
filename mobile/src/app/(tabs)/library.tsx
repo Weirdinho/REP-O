@@ -3,7 +3,10 @@ import { FlatList, View } from 'react-native';
 import { router } from 'expo-router';
 import { useApp } from '@/state/AppContext';
 import { useTheme } from '@/theme';
-import { Card, Chip, ChipRow, Field, Icon, Screen, Text, Button, Row } from '@/components/ui';
+import { Card, Chip, ChipRow, Field, Icon, Screen, Sheet, Text, Button, Row } from '@/components/ui';
+import { AnatomyMap } from '@/components/anatomy/AnatomyMap';
+import { SHORT_LABELS, type BodyView, type FineMuscleId } from '@shared/data/anatomy/body';
+import { filterByFineMuscle } from '@shared/utils/muscleMapClient';
 import type { MuscleGroup } from '@shared/types/repwise';
 import { EQUIPMENT_FILTERS, equipmentTags, categoryOptions, primaryMuscleOptions, filterExercises } from '@shared/utils/exerciseFilters';
 import { MUSCLES } from '@shared/utils/anatomy';
@@ -40,6 +43,10 @@ export default function LibraryScreen() {
 
   const [category, setCategory] = useState('All');
   const [primary, setPrimary] = useState('All');
+  const [fineMuscle, setFineMuscle] = useState<FineMuscleId | null>(null);
+  const [includeSecondary, setIncludeSecondary] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [mapView, setMapView] = useState<BodyView>('front');
 
   const equipmentOptions = useMemo(() => {
     const present = new Set<string>();
@@ -52,13 +59,15 @@ export default function LibraryScreen() {
     [exercises],
   );
 
-  const filtered = useMemo(
+  const base = useMemo(
     () => filterExercises(exercises, { query: search, muscleGroup: muscle, difficulty, location, type, equipment, category, primaryMuscle: primary }),
     [exercises, muscle, difficulty, location, type, equipment, category, primary, search],
   );
+  const filtered = useMemo(() => filterByFineMuscle(base, fineMuscle, includeSecondary), [base, fineMuscle, includeSecondary]);
+  const mapRoles = useMemo(() => (fineMuscle ? { [fineMuscle]: 'primary' as const } : undefined), [fineMuscle]);
 
   const reset = () => {
-    setSearch(''); setMuscle('All'); setDifficulty('All'); setLocation('All'); setType('All'); setEquipment('All'); setCategory('All'); setPrimary('All');
+    setSearch(''); setMuscle('All'); setDifficulty('All'); setLocation('All'); setType('All'); setEquipment('All'); setCategory('All'); setPrimary('All'); setFineMuscle(null);
   };
   const activeFilters = [difficulty, location, type, equipment, category, primary].filter((v) => v !== 'All').length;
 
@@ -81,6 +90,15 @@ export default function LibraryScreen() {
         {MUSCLE_GROUPS.map((m) => (
           <Chip key={m} label={m} selected={muscle === m} onPress={() => setMuscle(m)} />
         ))}
+      </ChipRow>
+      <ChipRow>
+        <Chip label="Find by muscle" icon="body-outline" selected={!!fineMuscle} onPress={() => setMapOpen(true)} />
+        {fineMuscle ? (
+          <>
+            <Chip label={`${SHORT_LABELS[fineMuscle]} · ${includeSecondary ? 'primary + secondary' : 'primary'} · tap to clear`} selected onPress={() => setFineMuscle(null)} />
+            <Chip label={includeSecondary ? 'Secondary included' : 'Include secondary'} icon={includeSecondary ? 'checkmark' : 'add'} onPress={() => setIncludeSecondary((v) => !v)} />
+          </>
+        ) : null}
       </ChipRow>
       <Row style={{ justifyContent: 'space-between' }}>
         <Chip
@@ -145,6 +163,27 @@ export default function LibraryScreen() {
           </Card>
         )}
       />
+      <Sheet visible={mapOpen} onClose={() => setMapOpen(false)} title="Find by muscle">
+        <Text v="small" tone="muted">Tap a muscle to list exercises that work it as a primary muscle. Tap it again to clear.</Text>
+        <AnatomyMap
+          view={mapView}
+          onViewChange={setMapView}
+          mode="targeting"
+          roles={mapRoles}
+          selected={fineMuscle}
+          onSelect={setFineMuscle}
+          compact
+          hoverLabel={(id) => SHORT_LABELS[id]}
+        />
+        <Row style={{ justifyContent: 'center' }}>
+          <Chip label={includeSecondary ? 'Including secondary muscles' : 'Include secondary muscles'} icon={includeSecondary ? 'checkmark' : 'add'} selected={includeSecondary} onPress={() => setIncludeSecondary((v) => !v)} />
+        </Row>
+        <Text v="small" tone="muted" style={{ textAlign: 'center' }} accessibilityLiveRegion="polite">
+          {fineMuscle ? `${SHORT_LABELS[fineMuscle]}: ${filtered.length} ${filtered.length === 1 ? 'exercise' : 'exercises'} match` : 'No muscle selected'}
+        </Text>
+        <Button title={fineMuscle ? `Show ${filtered.length} ${filtered.length === 1 ? 'exercise' : 'exercises'}` : 'Close'} onPress={() => setMapOpen(false)} />
+        {fineMuscle ? <Button title="Clear muscle filter" variant="ghost" onPress={() => setFineMuscle(null)} /> : null}
+      </Sheet>
     </Screen>
   );
 }

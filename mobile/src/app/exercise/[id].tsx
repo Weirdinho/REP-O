@@ -5,6 +5,7 @@ import { useApp } from '@/state/AppContext';
 import { useTheme } from '@/theme';
 import { Button, Card, EmptyState, Header, Icon, Row, Screen, Text } from '@/components/ui';
 import { StickFigure } from '@/components/StickFigure';
+import { ExerciseAnatomyPanel } from '@/components/anatomy/ExerciseAnatomyPanel';
 import { findAlternatives } from '@shared/utils/alternatives';
 import { userEquipmentTags } from '@shared/utils/exerciseFilters';
 import type { Exercise } from '@shared/types/repwise';
@@ -89,7 +90,9 @@ export default function ExerciseDetail() {
         <Button title="Train This Exercise" icon="add" onPress={() => train(ex)} />
       )}
 
-      <StickFigure exercise={ex} />
+      <StickFigure exercise={ex} hideMuscles />
+
+      <ExerciseAnatomyPanel exercise={ex} exercises={exercises} onOpenExercise={(oid) => router.push(`/exercise/${oid}`)} />
 
       <Card>
         <Text v="heading">Prescription Baseline</Text>

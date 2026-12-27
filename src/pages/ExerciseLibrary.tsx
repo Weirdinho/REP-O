@@ -2,9 +2,13 @@ import { EQUIPMENT_FILTERS, equipmentTags, categoryOptions, primaryMuscleOptions
 import { findAlternatives } from '../utils/alternatives';
 import { MUSCLES } from '../utils/anatomy';
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Lock, Plus, Search, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Lock, Plus, Search, ShieldAlert, UserRound, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { StickFigurePlayer } from '../components/StickFigurePlayer';
+import { ExerciseAnatomyPanel } from '../components/anatomy/ExerciseAnatomyPanel';
+import { MuscleFilterSheet } from '../components/anatomy/MuscleFilterSheet';
+import { filterByFineMuscle, muscleFilterLabel } from '../utils/muscleMapClient';
+import { FINE_MUSCLE_BY_ID, type FineMuscleId } from '../data/anatomy/muscles';
 import type { Exercise, MuscleGroup } from '../types/repwise';
 
 const MUSCLE_GROUPS: Array<'All' | MuscleGroup> = [
@@ -51,6 +55,10 @@ export const ExerciseLibrary: React.FC = () => {
 
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [primaryFilter, setPrimaryFilter] = useState<string>('All');
+  // 'Find by muscle': fine-muscle filter chosen on the body map
+  const [fineMuscle, setFineMuscle] = useState<FineMuscleId | null>(null);
+  const [includeSecondary, setIncludeSecondary] = useState(false);
+  const [finderOpen, setFinderOpen] = useState(false);
 
   const equipmentOptions = useMemo(() => {
     const present = new Set<string>();
@@ -62,7 +70,8 @@ export const ExerciseLibrary: React.FC = () => {
 
   const filtered = useMemo(
     () =>
-      filterExercises(exercises, {
+      filterByFineMuscle(
+        filterExercises(exercises, {
         query: search,
         muscleGroup: muscleFilter,
         difficulty: difficultyFilter,
@@ -72,7 +81,10 @@ export const ExerciseLibrary: React.FC = () => {
         category: categoryFilter,
         primaryMuscle: primaryFilter,
       }),
-    [exercises, muscleFilter, difficultyFilter, locationFilter, typeFilter, equipmentFilter, categoryFilter, primaryFilter, search]
+        fineMuscle,
+        includeSecondary
+      ),
+    [exercises, muscleFilter, difficultyFilter, locationFilter, typeFilter, equipmentFilter, categoryFilter, primaryFilter, search, fineMuscle, includeSecondary]
   );
 
   const activeExercise: Exercise | undefined = exercises.find((e) => e.id === detailId);
@@ -149,7 +161,18 @@ export const ExerciseLibrary: React.FC = () => {
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Left: Stick-figure demonstration */}
           <div className="lg:col-span-5 space-y-4">
-            <StickFigurePlayer exercise={activeExercise} />
+            <StickFigurePlayer exercise={activeExercise} showMuscles={false} />
+
+            <ExerciseAnatomyPanel
+              key={activeExercise.id}
+              exercise={activeExercise}
+              exercises={exercises}
+              onOpenExercise={(id) => {
+                openExerciseDetail(id);
+                setDetailId(id);
+                window.scrollTo({ top: 0 });
+              }}
+            />
 
             <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-5 space-y-3">
               <h3 className="font-display text-sm font-bold">Prescription Baseline</h3>
@@ -373,7 +396,38 @@ export const ExerciseLibrary: React.FC = () => {
           ))}
         </div>
 
-        <div className="flex items-center justify-between text-xs text-[#5A635C] dark:text-[#929B94]">
+        {/* Find by muscle (body map) */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setFinderOpen(true)}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-black/12 dark:border-white/12 px-3 text-xs font-semibold hover:border-[#B7F36B] focus-visible:outline-2 focus-visible:outline-[#B7F36B]"
+          >
+            <UserRound className="h-4 w-4" aria-hidden="true" />
+            <span>Find by muscle</span>
+          </button>
+          {fineMuscle && (
+            <>
+              <span className="inline-flex min-h-[40px] items-center gap-1 rounded-lg bg-[#B7F36B] pl-3 pr-1 text-xs font-semibold text-[#0B0D0C]">
+                {muscleFilterLabel(fineMuscle, includeSecondary)}
+                <button
+                  type="button"
+                  onClick={() => setFineMuscle(null)}
+                  aria-label={`Clear muscle filter: ${FINE_MUSCLE_BY_ID[fineMuscle].label}`}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-black/10"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </span>
+              <label className="inline-flex min-h-[40px] items-center gap-2 text-xs font-medium">
+                <input type="checkbox" checked={includeSecondary} onChange={(e) => setIncludeSecondary(e.target.checked)} className="h-4 w-4 accent-[#B7F36B]" />
+                <span>Include secondary</span>
+              </label>
+            </>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-[#5A635C] dark:text-[#929B94]">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
            <label className="flex items-center gap-2">
             <span>Equipment:</span>
@@ -445,6 +499,7 @@ export const ExerciseLibrary: React.FC = () => {
               setEquipmentFilter('All');
               setCategoryFilter('All');
               setPrimaryFilter('All');
+              setFineMuscle(null);
             }}
             className="mt-2 rounded-xl bg-[#B7F36B] px-4 py-2 text-xs font-semibold text-[#0B0D0C]"
           >
@@ -488,6 +543,19 @@ export const ExerciseLibrary: React.FC = () => {
             </button>
           ))}
         </div>
+      )}
+
+      {finderOpen && (
+        <MuscleFilterSheet
+          exercises={exercises}
+          muscle={fineMuscle}
+          includeSecondary={includeSecondary}
+          onChange={(m, inc) => {
+            setFineMuscle(m);
+            setIncludeSecondary(inc);
+          }}
+          onClose={() => setFinderOpen(false)}
+        />
       )}
     </div>
   );

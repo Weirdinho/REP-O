@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { StickFigurePlayer } from '../components/StickFigurePlayer';
+import { ExerciseAnatomyPanel } from '../components/anatomy/ExerciseAnatomyPanel';
 import { ModalSheet } from '../components/ModalSheet';
 import { NumField } from '../components/workout/NumField';
 import { PlateCalculatorModal } from '../components/workout/PlateCalculatorModal';
@@ -1014,7 +1015,21 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       {/* Main Execution Split */}
       <div className="grid gap-5 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          {currentCatalog && <StickFigurePlayer exercise={currentCatalog} />}
+          {currentCatalog && (
+            <div className="space-y-3">
+              {/* The figure demonstrates technique; muscles are shown once, by the anatomical panel below. */}
+              <StickFigurePlayer exercise={currentCatalog} showMuscles={false} />
+              <details className="group rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917]">
+                <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-[#B7F36B] [&::-webkit-details-marker]:hidden">
+                  <span>Muscles worked</span>
+                  <span aria-hidden="true" className="text-xs text-[#5A635C] dark:text-[#929B94] group-open:hidden">Show</span>
+                </summary>
+                <div className="px-2 pb-2">
+                  <ExerciseAnatomyPanel key={currentCatalog.id} exercise={currentCatalog} compact className="!border-0 !p-2" />
+                </div>
+              </details>
+            </div>
+          )}
         </div>
 
         <div className="lg:col-span-7 space-y-4 sm:space-y-5">

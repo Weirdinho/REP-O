@@ -16,6 +16,7 @@ import {
 import { RecommendationsSection } from '../components/training/RecommendationsSection';
 import { TrainingMixCard } from '../components/insights/TrainingMixCard';
 import { BTN_GHOST, BTN_PRIMARY, CARD, MUTED } from '../components/nutrition/ui';
+import { MuscleMapSection } from '../components/musclemap/MuscleMapSection';
 
 type TimeRange = '1W' | '1M' | '3M' | '1Y';
 
@@ -29,7 +30,18 @@ export const ProgressDashboard: React.FC = () => {
     openExerciseDetail,
     notify,
     setConsumerTab,
+    tabIntent,
+    clearTabIntent,
   } = useApp();
+
+  // Sections of the Progress area. 'bodymap' = training volume body map (no extra top-level nav item).
+  const [section, setSection] = useState<'overview' | 'bodymap'>(tabIntent?.section === 'bodymap' ? 'bodymap' : 'overview');
+  React.useEffect(() => {
+    if (tabIntent?.section === 'bodymap') {
+      setSection('bodymap');
+      clearTabIntent();
+    }
+  }, [tabIntent, clearTabIntent]);
 
 
   const insights = useInsights(`${sessions.length}:${measurements.length}:${user?.profile.targetWeightKg ?? ''}:${user?.profile.daysPerWeek ?? ''}:${user?.planTier ?? ''}`);
@@ -131,6 +143,26 @@ export const ProgressDashboard: React.FC = () => {
       </div>
 
 
+      <div role="group" aria-label="Progress sections" className="inline-flex rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-1">
+        {([['overview', 'Overview'], ['bodymap', 'Body map']] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={section === id}
+            onClick={() => setSection(id)}
+            className={`min-h-[40px] rounded-lg px-4 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-[#B7F36B] ${
+              section === id ? 'bg-[#B7F36B] text-[#0B0D0C]' : 'text-[#5A635C] dark:text-[#929B94]'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {section === 'bodymap' ? (
+        <MuscleMapSection />
+      ) : (
+        <>
       {/* Real insights from /api/progress/insights */}
       {insights.loading && !insights.data ? (
         <InsightsSkeleton />
@@ -337,6 +369,8 @@ export const ProgressDashboard: React.FC = () => {
           )}
         </div>
       </div>
+        </>
+      )}
 
       {/* Body Measurement Logging Modal */}
       {showLogModal && (
