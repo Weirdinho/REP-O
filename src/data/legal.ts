@@ -58,7 +58,6 @@ export const PRIVACY_POLICY: LegalDocument = {
         'To process subscriptions and keep your plan status correct.',
         'To send emails and notifications you need (security, password reset, payment receipts) and, only where you allow it, reminders and summaries.',
         'To keep the service secure and fix errors.',
-        'To understand, in aggregate, how the product is used so it can be improved (see Analytics and error monitoring).',
       ],
       body: ['We do not sell your personal information and we do not use it for third-party advertising.'],
     },
@@ -88,17 +87,16 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Stripe (card payments in US dollars) and Paystack (payments in Nigerian naira), which process payments under their own terms and privacy policies.',
         'An email delivery service, to send the emails described above.',
         'Open Food Facts, which receives a product barcode number when you scan a food item.',
-        'Product analytics and error-monitoring services, if enabled (see below).',
         'Push-notification services run by Apple, Google or your browser vendor, if you turn notifications on.',
         'Authorities or advisers where the law requires it or to protect rights and safety.',
       ],
     },
     {
       id: 'analytics',
-      title: 'Analytics and error monitoring',
+      title: 'Analytics and tracking',
       body: [
-        'REPWISE uses product analytics to count meaningful events (for example that a workout was completed or onboarding was finished) and error monitoring to find crashes and failed saves. Where the law or your device settings require consent, these run only if you agree, and you can change your choice in the privacy settings in the app.',
-        'Passwords, payment details, AI messages, and the contents of your workouts, nutrition, measurements and health notes are not sent to analytics. Error reports are scrubbed of passwords, tokens and payment information before they are stored.',
+        'REPWISE does not currently use third-party product analytics, advertising trackers or third-party error-monitoring services. The server keeps ordinary operational logs (for example that a request failed) so problems can be found and fixed, and these are kept as briefly as practical.',
+        'If this changes, this policy will be updated first and, where the law or your device settings require it, you will be asked before anything is collected.',
       ],
     },
     {
