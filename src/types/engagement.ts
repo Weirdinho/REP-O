@@ -170,6 +170,8 @@ export interface ChallengeParticipantRow {
   /** Display name for people with a public leaderboard profile, otherwise "Member". */
   displayName: string;
   avatarUrl?: string;
+  /** Gallery avatar, only present when the person chose to show their avatar. */
+  avatarId?: string;
   progress: number;
   fraction: number;
   completed: boolean;
@@ -196,6 +198,8 @@ export interface LeaderboardRow {
   displayName: string;
   handle?: string;
   avatarUrl?: string;
+  /** Gallery avatar, only present when the person chose to show their avatar. */
+  avatarId?: string;
   points: number;
   activeDays: number;
   /** Today's progress toward the next points tier is not shown; this is activeDays / days elapsed. */
@@ -222,6 +226,8 @@ export interface FriendRow {
   handle: string;
   displayName: string;
   avatarUrl?: string;
+  /** Gallery avatar, only present when the person chose to show their avatar. */
+  avatarId?: string;
 }
 
 export interface BadgeUnlock {

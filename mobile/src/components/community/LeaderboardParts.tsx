@@ -40,7 +40,7 @@ export const LeaderboardRowView: React.FC<{ r: LeaderboardRow; last?: boolean }>
     >
       <Text v="bodyStrong" style={{ width: 26, textAlign: 'center', fontFamily: 'JetBrainsMono_500Medium' }}>{r.rank}</Text>
       <View style={{ width: 28, alignItems: 'center' }}><Movement n={r.movement} /></View>
-      <UserAvatar name={r.displayName} url={r.avatarUrl} size={36} />
+      <UserAvatar name={r.displayName} url={r.avatarUrl} avatarId={r.avatarId} size={36} />
       <View style={{ flex: 1 }}>
         <Text v="bodyStrong" numberOfLines={1}>{r.displayName}{r.isMe ? ' (you)' : ''}</Text>
         <Text v="small" tone="muted" numberOfLines={1}>{r.handle ? `@${r.handle} · ` : ''}{r.activeDays} active {r.activeDays === 1 ? 'day' : 'days'}</Text>
@@ -154,7 +154,7 @@ export const FriendsPanel: React.FC<{ friends: FriendRow[] | null; onChange: () 
       ) : (
         friends.map((f) => (
           <View key={f.handle} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 }}>
-            <UserAvatar name={f.displayName} url={f.avatarUrl} size={34} />
+            <UserAvatar name={f.displayName} url={f.avatarUrl} avatarId={f.avatarId} size={34} />
             <View style={{ flex: 1 }}>
               <Text v="bodyStrong" numberOfLines={1}>{f.displayName}</Text>
               <Text v="small" tone="muted" numberOfLines={1}>@{f.handle}</Text>

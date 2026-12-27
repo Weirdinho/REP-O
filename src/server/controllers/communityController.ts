@@ -1,3 +1,4 @@
+import { resolveAvatarId } from '../../data/avatars.ts';
 import crypto from 'node:crypto';
 import { BADGES } from '../../data/badges.ts';
 import type { BadgeStatus, Challenge, ChallengeMetric, ChallengeParticipantRow, FriendRow, LeaderboardPeriod, LeaderboardProfile, LeaderboardScope } from '../../types/engagement.ts';
@@ -104,7 +105,7 @@ export const getChallenge = route(async (req: AuthedRequest, res) => {
   const ids = top.map((p) => p.userId);
   const [profiles, users] = await Promise.all([
     LeaderboardProfileModel.find({ _id: { $in: ids }, optedIn: true }).lean(),
-    UserModel.find({ _id: { $in: ids } }).select('name profile.avatarUrl').lean(),
+    UserModel.find({ _id: { $in: ids } }).select('name profile.avatarUrl profile.avatarId').lean(),
   ]);
   const prof = new Map(profiles.map((p: any) => [String(p._id), p]));
   const usr = new Map(users.map((u: any) => [String(u._id), u]));
@@ -117,6 +118,7 @@ export const getChallenge = route(async (req: AuthedRequest, res) => {
       rank: p.rank,
       displayName: pr ? pr.displayName || firstName(u?.name ?? '') : isMe ? firstName(u?.name ?? 'You') : 'Member',
       ...(pr?.showAvatar && u?.profile?.avatarUrl ? { avatarUrl: u.profile.avatarUrl } : {}),
+      ...(pr?.showAvatar || isMe ? { avatarId: resolveAvatarId(u?.profile?.avatarId, p.userId) } : {}),
       progress: p.progress,
       fraction: challengeFraction(p.progress, c.target),
       completed: Boolean(p.completedAt),
@@ -309,11 +311,12 @@ export const saveLeaderboardProfile = route(async (req: AuthedRequest, res) => {
 export const listFriends = route(async (req: AuthedRequest, res) => {
   const rel = await FriendModel.find({ userId: req.authUser!.id }).sort({ createdAt: -1 }).lean();
   const profiles = await LeaderboardProfileModel.find({ _id: { $in: rel.map((r) => r.friendId) }, optedIn: true, handle: { $exists: true } }).lean();
-  const users = new Map((await UserModel.find({ _id: { $in: profiles.map((p) => p._id) } }).select('name profile.avatarUrl').lean()).map((u: any) => [String(u._id), u]));
+  const users = new Map((await UserModel.find({ _id: { $in: profiles.map((p) => p._id) } }).select('name profile.avatarUrl profile.avatarId').lean()).map((u: any) => [String(u._id), u]));
   const friends: FriendRow[] = profiles.map((p: any) => ({
     handle: p.handle,
     displayName: p.displayName || firstName(users.get(String(p._id))?.name ?? ''),
     ...(p.showAvatar && users.get(String(p._id))?.profile?.avatarUrl ? { avatarUrl: users.get(String(p._id)).profile.avatarUrl } : {}),
+    ...(p.showAvatar ? { avatarId: resolveAvatarId(users.get(String(p._id))?.profile?.avatarId, String(p._id)) } : {}),
   }));
   res.json({ friends });
 });

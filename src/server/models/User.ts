@@ -25,6 +25,8 @@ const profileSchema = subSchema({
   targetWeightKg: { type: Number, min: 25, max: 350 },
   onboardingCompleted: { type: Boolean, default: false },
   avatarUrl: String,
+  /** Id of a built-in gallery avatar (src/data/avatars.ts). Absent for accounts that never chose one: they get a derived default. */
+  avatarId: { type: String, maxlength: 40 },
 });
 
 const userSchema = new mongoose.Schema(

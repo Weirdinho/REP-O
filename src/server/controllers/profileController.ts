@@ -1,3 +1,4 @@
+import { isAvatarId } from '../../data/avatars.ts';
 import { buildStructuredPlan } from '../../utils/fitnessMath.ts';
 import type { AuthedRequest } from '../auth.ts';
 import { BodyMeasurementModel, UserModel, WorkoutPlanModel } from '../models/index.ts';
@@ -41,6 +42,11 @@ export const updateProfile = route(async (req: AuthedRequest, res) => {
     profile.targetMuscles = body.targetMuscles.map((m: unknown) => oneOf(m, MUSCLE_GROUPS, 'muscle group'));
   }
   if (typeof body.limitations === 'string') profile.limitations = text(body.limitations, 1000);
+  if (has('avatarId')) {
+    if (body.avatarId === null || body.avatarId === '') delete profile.avatarId;
+    else if (isAvatarId(body.avatarId)) profile.avatarId = body.avatarId;
+    else throw new HttpError(400, 'That avatar is not available. Please choose one from the gallery.');
+  }
   if (has('onboardingCompleted')) profile.onboardingCompleted = Boolean(body.onboardingCompleted);
 
   const updated = await UserModel.findByIdAndUpdate(

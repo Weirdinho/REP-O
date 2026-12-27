@@ -64,7 +64,7 @@ export default function HomeScreen() {
   return (
     <Screen onRefresh={refreshUserData}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Avatar name={user?.name ?? 'Athlete'} size={48} />
+        <Avatar name={user?.name ?? 'Athlete'} avatarId={user?.profile.avatarId} seed={user?.id ?? ''} size={48} />
         <View style={{ flex: 1 }}>
           <Text v="small" tone="muted">{greeting} · {user?.profile.goal ?? 'Training'}</Text>
           <Text v="title" numberOfLines={1}>{user?.name ?? 'Athlete'}</Text>

@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import { useTheme } from '@/theme';
+import { AvatarPicker } from '@/components/AvatarPicker';
 import { Badge, Button, Card, Chip, ChipRow, Field, Header, Screen, Segmented, Text } from '@/components/ui';
 import type { FitnessExperience, FitnessGoal, User, WorkoutLocation } from '@shared/types/repwise';
 
@@ -105,6 +106,8 @@ export default function AccountScreen() {
           </>
         )}
       </Card>
+
+      <AvatarPicker />
 
       <Card>
         <Text v="heading">Athlete & Training Preferences</Text>

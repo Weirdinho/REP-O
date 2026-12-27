@@ -189,7 +189,7 @@ export const ChallengeDetailSheet: React.FC<{ id: string; onClose: () => void; o
                 {data.participants.map((p, i) => (
                   <li key={`${p.rank}-${i}`} className={`flex items-center gap-3 px-3 py-2 ${p.isMe ? 'bg-[#B7F36B]/12' : ''}`}>
                     <span className="w-6 shrink-0 text-center font-mono-tabular text-xs font-bold">{p.rank}</span>
-                    <Avatar name={p.displayName} url={p.avatarUrl} size={28} />
+                    <Avatar name={p.displayName} url={p.avatarUrl} avatarId={p.avatarId} size={28} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{p.displayName}{p.isMe ? ' (you)' : ''}</span>
                       <ProgressBar fraction={p.fraction} label={`${p.displayName} progress`} />

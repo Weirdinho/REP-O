@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { AvatarPicker } from '../components/AvatarPicker';
 import { DataPrivacyPanel } from '../components/DataPrivacyPanel';
 import { Check, CreditCard, Info, LogOut, MailCheck, Moon, Shield, Sun } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -175,6 +176,8 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
           </button>
         </div>
       )}
+
+      {tab === 'profile' && <AvatarPicker />}
 
       {tab === 'profile' && (
         <form

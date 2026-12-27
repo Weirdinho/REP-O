@@ -38,8 +38,9 @@ export const SHARED_NOTE =
   'If you join, other people on the leaderboard can see your display name, your handle if you set one, your avatar if you choose to show it, and your points. Your workouts, weights, cardio and body data are never shared. You are invisible until you join and can leave at any time.';
 
 /** Avatar that shows the picture only when a URL exists (and loads), otherwise initials. */
-export const UserAvatar: React.FC<{ name: string; url?: string; size?: number }> = ({ name, url, size = 36 }) => {
+export const UserAvatar: React.FC<{ name: string; url?: string; avatarId?: string; size?: number }> = ({ name, url, avatarId, size = 36 }) => {
   const t = useTheme();
+  if (avatarId) return <Avatar name={name} avatarId={avatarId} seed={name} size={size} />;
   const [broken, setBroken] = useState(false);
   if (url && !broken)
     return <Image source={{ uri: url }} accessibilityIgnoresInvertColors onError={() => setBroken(true)} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: t.surfaceAlt }} />;

@@ -26,7 +26,7 @@ const Row: React.FC<{ r: LeaderboardRow }> = ({ r }) => (
   <li className={`flex items-center gap-2.5 px-3 py-2.5 sm:gap-3 sm:px-4 ${r.isMe ? 'bg-[#B7F36B]/12' : ''}`} aria-current={r.isMe ? 'true' : undefined}>
     <span className="w-6 shrink-0 text-center font-mono-tabular text-sm font-bold">{r.rank}</span>
     <span className="w-8 shrink-0 text-center"><Movement n={r.movement} /></span>
-    <Avatar name={r.displayName} url={r.avatarUrl} />
+    <Avatar name={r.displayName} url={r.avatarUrl} avatarId={r.avatarId} />
     <span className="min-w-0 flex-1">
       <span className="block truncate text-sm font-semibold">{r.displayName}{r.isMe ? ' (you)' : ''}</span>
       <span className={`block truncate text-[11px] ${MUTED}`}>
@@ -151,7 +151,7 @@ const FriendsPanel: React.FC<{ friends: FriendRow[]; onChange: () => void }> = (
         <ul className="divide-y divide-black/8 dark:divide-white/8">
           {friends.map((f) => (
             <li key={f.handle} className="flex items-center gap-3 py-2">
-              <Avatar name={f.displayName} url={f.avatarUrl} size={32} />
+              <Avatar name={f.displayName} url={f.avatarUrl} avatarId={f.avatarId} size={32} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{f.displayName}</span>
                 <span className={`block truncate text-[11px] ${MUTED}`}>@{f.handle}</span>

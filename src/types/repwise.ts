@@ -143,6 +143,8 @@ export interface UserProfile {
   targetWeightKg?: number;
   onboardingCompleted: boolean;
   avatarUrl?: string;
+  /** Chosen gallery avatar id; when missing, `resolveAvatarId` derives a default from the user id. */
+  avatarId?: string;
 }
 
 export interface User {

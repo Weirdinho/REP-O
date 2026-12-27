@@ -40,7 +40,7 @@ export default function ProfileScreen() {
       <Text v="display">More</Text>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <Avatar name={user?.profile.name ?? user?.name ?? 'R'} size={56} />
+          <Avatar name={user?.profile.name ?? user?.name ?? 'R'} avatarId={user?.profile.avatarId} seed={user?.id ?? ''} size={56} />
           <View style={{ flex: 1, gap: 4 }}>
             <Text v="heading" numberOfLines={1}>{user?.profile.name || user?.name}</Text>
             <Text v="small" tone="muted" numberOfLines={1}>{user?.email}</Text>

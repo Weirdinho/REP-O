@@ -19,6 +19,7 @@ import { useApp, type ConsumerTab } from '../context/AppContext';
 import { BrandLogo } from './BrandLogo';
 import { ModalSheet } from './ModalSheet';
 import { NotificationBell } from './NotificationBell';
+import { MyAvatar } from './AvatarBadge';
 import { FloatingCoachButton } from './FloatingCoachButton';
 import { PWAInstallButton } from './PWAInstallButton';
 import { ResumeWorkoutBanner, SyncStatusChip } from './SyncStatus';
@@ -104,7 +105,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     : 'text-[#5A635C] hover:bg-black/5 hover:text-[#111412] dark:text-[#929B94] dark:hover:bg-white/5 dark:hover:text-[#F4F6F2]'
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0" />
+                {item.id === 'profile' ? <MyAvatar size={20} /> : <Icon className="h-4 w-4 shrink-0" />}
                 <span>{item.label}</span>
               </button>
             );
@@ -237,7 +238,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                       active ? 'border-[#B7F36B] bg-[#B7F36B] text-[#0B0D0C]' : 'border-black/12 dark:border-white/12'
                     }`}
                   >
-                    <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                    {item.id === 'profile' ? <MyAvatar size={24} /> : <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />}
                     <span>{item.label}</span>
                   </button>
                 </li>

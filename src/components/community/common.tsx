@@ -1,3 +1,4 @@
+import { AvatarBadge } from '../AvatarBadge';
 import React from 'react';
 import type { ChallengeMetric } from '../../types/engagement.ts';
 
@@ -48,9 +49,10 @@ export const ProgressBar: React.FC<{ fraction: number; label: string }> = ({ fra
   );
 };
 
-export const Avatar: React.FC<{ name: string; url?: string; size?: number }> = ({ name, url, size = 36 }) => {
+export const Avatar: React.FC<{ name: string; url?: string; avatarId?: string; size?: number }> = ({ name, url, avatarId, size = 36 }) => {
   const [broken, setBroken] = React.useState(false);
   const style = { width: size, height: size };
+  if (avatarId) return <AvatarBadge avatarId={avatarId} seed={name} name={name} size={size} />;
   if (url && !broken) return <img src={url} alt="" style={style} onError={() => setBroken(true)} className="shrink-0 rounded-full object-cover" />;
   return (
     <span style={style} aria-hidden="true" className="inline-flex shrink-0 items-center justify-center rounded-full bg-black/8 text-xs font-bold uppercase text-[#5A635C] dark:bg-white/10 dark:text-[#B7F36B]">

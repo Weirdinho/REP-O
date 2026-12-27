@@ -1,3 +1,4 @@
+import { resolveAvatarId } from '../../data/avatars.ts';
 import { SCORING_RULES, assignRanks, periodBounds, scorePeriod } from '../../utils/engagement.ts';
 import type { LeaderboardPeriod, LeaderboardResponse, LeaderboardRow, LeaderboardScope } from '../../types/engagement.ts';
 import { isQualifyingWorkout } from '../../utils/engagement.ts';
@@ -21,6 +22,7 @@ interface Candidate {
   displayName: string;
   handle?: string;
   avatarUrl?: string;
+  avatarId?: string;
 }
 
 async function candidates(userId: string, scope: LeaderboardScope): Promise<Candidate[]> {
@@ -30,7 +32,7 @@ async function candidates(userId: string, scope: LeaderboardScope): Promise<Cand
   }
   const profiles = await LeaderboardProfileModel.find({ optedIn: true, ...(ids ? { _id: { $in: ids } } : {}) }).limit(MAX_CANDIDATES).lean();
   if (!profiles.length) return [];
-  const users = await UserModel.find({ _id: { $in: profiles.map((p) => p._id) } }).select('name profile.avatarUrl').lean();
+  const users = await UserModel.find({ _id: { $in: profiles.map((p) => p._id) } }).select('name profile.avatarUrl profile.avatarId').lean();
   const byId = new Map(users.map((u: any) => [String(u._id), u]));
   return profiles.map((p: any) => {
     const u = byId.get(String(p._id));
@@ -39,6 +41,7 @@ async function candidates(userId: string, scope: LeaderboardScope): Promise<Cand
       displayName: p.displayName || firstName(u?.name ?? ''),
       ...(p.handle ? { handle: p.handle } : {}),
       ...(p.showAvatar && u?.profile?.avatarUrl ? { avatarUrl: u.profile.avatarUrl as string } : {}),
+      ...(p.showAvatar ? { avatarId: resolveAvatarId(u?.profile?.avatarId, String(p._id)) } : {}),
     };
   });
 }
@@ -94,6 +97,7 @@ export async function buildLeaderboard(userId: string, tz: string, period: Leade
       displayName: s.displayName,
       ...(s.handle ? { handle: s.handle } : {}),
       ...(s.avatarUrl ? { avatarUrl: s.avatarUrl } : {}),
+      ...(s.avatarId ? { avatarId: s.avatarId } : {}),
       points: s.points,
       activeDays: s.activeDays,
       consistency: Math.round((s.activeDays / elapsed) * 100) / 100,

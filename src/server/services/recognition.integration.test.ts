@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import mongoose from 'mongoose';
 import { RecognitionCacheModel, RecognitionUsageModel } from '../models/index.ts';
-import { recogniseMeal, recognisePackage, refundAllowance, sniffImage, takeAllowance } from './recognition.ts';
+import { dailyLimit, recogniseMeal, recognisePackage, refundAllowance, sniffImage, takeAllowance } from './recognition.ts';
 
 const uri = process.env.TEST_MONGODB_URI;
 const skip = !uri;
@@ -60,11 +60,12 @@ test('meal photo: Nigerian dish is grounded in the local table and carries the a
 test('daily allowance counts, stops at the limit and refunds', { skip }, async () => {
   const uid = `usr-rec-${tag}`;
   const day = '2099-01-01';
+  const limit = dailyLimit(false);
   const results = [];
-  for (let i = 0; i < 6; i++) results.push((await takeAllowance(uid, false, day)).ok);
-  assert.deepEqual(results, [true, true, true, true, true, false]);
-  await refundAllowance(uid, day);
-  assert.equal((await takeAllowance(uid, false, day)).ok, false, 'refund of the failed 6th the 6th attempt was counted, refund returns it, so the next try is the 6th again');
-  assert.equal((await takeAllowance(uid, true, day)).limit, 40);
+  for (let i = 0; i < limit + 1; i++) results.push((await takeAllowance(uid, false, day)).ok);
+  assert.deepEqual(results, [...Array(limit).fill(true), false]);
+  await refundAllowance(uid, day); // the refused attempt was counted; refunding returns it
+  assert.equal((await takeAllowance(uid, false, day)).ok, false, 'still at the limit after the refund');
+  assert.equal((await takeAllowance(uid, true, day)).limit, dailyLimit(true));
   await RecognitionUsageModel.deleteMany({ userId: uid });
 });

@@ -139,7 +139,7 @@ export default function ChallengeDetailScreen() {
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: p.isMe ? (t.isDark ? 'rgba(183,243,107,0.10)' : 'rgba(183,243,107,0.25)') : 'transparent', borderBottomWidth: i === data.participants.length - 1 ? 0 : 1, borderBottomColor: t.border }}
                   >
                     <Text v="bodyStrong" style={{ width: 24, textAlign: 'center' }}>{p.rank}</Text>
-                    <UserAvatar name={p.displayName} url={p.avatarUrl} size={30} />
+                    <UserAvatar name={p.displayName} url={p.avatarUrl} avatarId={p.avatarId} size={30} />
                     <View style={{ flex: 1, gap: 4 }}>
                       <Text v="bodyStrong" numberOfLines={1}>{p.displayName}{p.isMe ? ' (you)' : ''}</Text>
                       <ProgressBar value={p.fraction} />

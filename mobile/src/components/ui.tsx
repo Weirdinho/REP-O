@@ -1,4 +1,6 @@
 /** Shared UI kit for the REPWISE mobile app. Styled with the same tokens as the website. */
+import { AvatarArt } from '@/components/AvatarArt';
+import { resolveAvatarId } from '@shared/data/avatars.ts';
 import React, { useEffect, useRef } from 'react';
 import {
   ActivityIndicator,
@@ -435,8 +437,10 @@ export const ProgressBar: React.FC<{ value: number }> = ({ value }) => {
   );
 };
 
-export const Avatar: React.FC<{ name: string; uri?: string; size?: number }> = ({ name, size = 44 }) => {
+/** With `seed` (the account id) this shows the gallery avatar; without it, an initials badge. */
+export const Avatar: React.FC<{ name: string; uri?: string; avatarId?: string | null; seed?: string; size?: number }> = ({ name, avatarId, seed, size = 44 }) => {
   const t = useTheme();
+  if (seed !== undefined) return <AvatarArt id={resolveAvatarId(avatarId, seed)} size={size} />;
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || 'R';
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center' }}>
