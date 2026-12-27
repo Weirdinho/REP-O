@@ -152,6 +152,24 @@ export function trackSessionStart(planTier: string) {
   track('session_started', { plan_tier: planTier });
 }
 
+/**
+ * The one global handler for errors nothing else caught: window errors and unhandled promise rejections go to
+ * PostHog Error tracking (consent-gated, class name only; see analytics.trackException). Capped per page load so
+ * a render loop cannot flood the queue.
+ */
+let exceptionsSent = 0;
+const MAX_EXCEPTIONS_PER_PAGE = 10;
+function reportUncaught(reason: unknown, source: 'window_error' | 'unhandled_rejection') {
+  if (exceptionsSent >= MAX_EXCEPTIONS_PER_PAGE) return;
+  exceptionsSent += 1;
+  const type = reason instanceof Error ? reason.name : 'Error';
+  analytics?.trackException(type, source);
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('error', (e) => reportUncaught(e.error, 'window_error'));
+  window.addEventListener('unhandledrejection', (e) => reportUncaught(e.reason, 'unhandled_rejection'));
+}
+
 /** Flush on page hide so the last events are not lost. */
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {

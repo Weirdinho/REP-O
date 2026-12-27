@@ -44,6 +44,7 @@ The authoritative list is `src/utils/telemetry/events.ts` (with descriptions). S
 | `subscription_cancelled` | **server** | `interval` |
 | `subscription_expired` | **server** | `interval` |
 | `notification_permission_responded` | defined for Phase 3 (not sent yet) | `result`, `surface` |
+| `$exception` | client, uncaught window errors and unhandled promise rejections (max 10 per page load; consent-gated; PostHog Error tracking) | `$exception_type` (error class only), `$exception_message` (fixed text), `exception_source`. No stack, message or URL. |
 
 Server events are sent only for people whose account has `analyticsConsent = true` (stored by `POST /api/account/consent` whenever the person changes the toggle).
 
