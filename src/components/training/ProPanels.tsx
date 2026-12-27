@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowDownRight, Lock, Sparkles } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { RichResponse } from '../RichResponse';
 import { BTN_GHOST, BTN_PRIMARY, CARD, MUTED } from '../nutrition/ui';
 import type { RecommendationsPayload } from '../../utils/trainingClient';
 
@@ -124,7 +125,7 @@ export const ExplanationPanel: React.FC<{ source?: 'ai' | 'deterministic'; text?
     {source === 'ai' && text ? (
       <>
         <p className="inline-block rounded-full bg-[#B7F36B]/30 px-2 py-0.5 text-[11px] font-semibold">AI explanation</p>
-        <p className="whitespace-pre-line text-sm">{text}</p>
+        <RichResponse content={text} idPrefix="exp-" outline={false} />
         <p className={`text-xs ${MUTED}`}>AI only rewords the calculated targets above; it cannot change any weight or rep number and is not medical advice.</p>
       </>
     ) : (

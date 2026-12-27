@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { RichResponse } from '@/components/RichResponse';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { Badge, Button, Card, Divider, ErrorBanner, Header, Loading, Row, Screen, Text } from '@/components/ui';
@@ -108,7 +109,7 @@ export default function WeeklyReviewScreen() {
           {data.plan === 'pro' && r.hasData ? (
             <Card>
               <Row><Text v="heading" style={{ flex: 1 }}>Plain-language summary</Text>{data.explanationSource === 'ai' && data.explanation ? <Badge label="AI-worded" /> : null}</Row>
-              {data.explanationSource === 'ai' && data.explanation ? <Text v="small">{data.explanation}</Text> : <Text v="small" tone="muted">The review above comes from fixed rules. You can ask for an AI-reworded summary of the same numbers.</Text>}
+              {data.explanationSource === 'ai' && data.explanation ? <RichResponse content={data.explanation} /> : <Text v="small" tone="muted">The review above comes from fixed rules. You can ask for an AI-reworded summary of the same numbers.</Text>}
               {note ? <Text v="small" tone="muted">{note}</Text> : null}
               <Button title={data.explanation ? 'Refresh explanation' : 'Explain with AI'} icon="sparkles" variant="secondary" small loading={explaining} onPress={explain} />
             </Card>

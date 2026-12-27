@@ -7,6 +7,7 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { useTheme } from '@/theme';
 import { Card, ConfirmSheet, ErrorBanner, Field, Header, Icon, IconButton, ListRow, Row, Sheet, Text } from '@/components/ui';
 import type { AIConversation, ChatMessage } from '@shared/types/repwise';
+import { RichResponse } from '@/components/RichResponse';
 
 const SUGGESTED = [
   'How do I perform a Barbell Back Squat with clean depth?',
@@ -168,15 +169,15 @@ export default function CoachScreen() {
               const mine = m.role === 'user';
               return (
                 <View style={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
-                  <View
-                    style={{
-                      maxWidth: '88%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10,
-                      backgroundColor: mine ? t.accent : t.surface,
-                      borderWidth: mine ? 0 : 1, borderColor: t.border,
-                    }}
-                  >
-                    <Text selectable v="body" tone={mine ? 'onAccent' : 'text'} style={mine ? { fontFamily: 'Manrope_600SemiBold' } : undefined}>{m.content}</Text>
-                  </View>
+                  {mine ? (
+                    <View style={{ maxWidth: '88%', borderRadius: 18, borderBottomRightRadius: 6, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: t.accent }}>
+                      <Text selectable v="body" tone="onAccent" style={{ fontFamily: 'Manrope_600SemiBold' }}>{m.content}</Text>
+                    </View>
+                  ) : (
+                    <View style={{ width: '100%', borderRadius: 18, borderTopLeftRadius: 6, paddingHorizontal: 14, paddingVertical: 14, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }}>
+                      <RichResponse content={m.content} />
+                    </View>
+                  )}
                 </View>
               );
             }}

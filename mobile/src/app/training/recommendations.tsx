@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { RichResponse } from '@/components/RichResponse';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
@@ -147,7 +148,7 @@ export default function RecommendationsScreen() {
                 </View>
                 {data.explanationSource === 'ai' && data.explanation ? (
                   <>
-                    <Text v="small" tone="soft">{data.explanation}</Text>
+                    <RichResponse content={data.explanation} />
                     <Text v="small" tone="muted">Written by AI from the numbers above. It cannot change any weight or rep target.</Text>
                   </>
                 ) : (

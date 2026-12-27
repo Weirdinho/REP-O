@@ -4,6 +4,7 @@ import { apiRequest } from '../../utils/api';
 import type { WeeklyReview } from '../../utils/weeklyReview';
 import { BTN_GHOST, CARD, MUTED } from '../nutrition/ui';
 import { LockedProPanel } from './ProPanels';
+import { RichResponse } from '../RichResponse';
 import { ProgrammeCard } from './ProgrammeCard';
 
 interface ReviewResponse {
@@ -118,7 +119,7 @@ export const WeeklyReviewSection: React.FC<{ refreshKey?: number }> = ({ refresh
                 {data.explanationSource !== 'ai' && <button type="button" disabled={loading} onClick={() => setExplain(true)} className={BTN_GHOST}>{loading && explain ? 'Asking…' : 'Explain with AI'}</button>}
               </div>
               {data.explanationSource === 'ai' && data.explanation ? (
-                <p className="whitespace-pre-line text-sm">{data.explanation}</p>
+                <RichResponse content={data.explanation} idPrefix="wk-" outline={false} />
               ) : (
                 <p className={`text-sm ${MUTED}`}>{explain ? 'AI wording is not available right now. The review above is unchanged.' : 'The review above comes from fixed rules. You can also ask for an AI-reworded summary of the same numbers.'}</p>
               )}

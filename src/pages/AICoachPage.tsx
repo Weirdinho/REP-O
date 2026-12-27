@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Bot, Plus, Send, Trash2, Utensils } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiRequest } from '../utils/api';
 import type { AIConversation } from '../types/repwise';
+import { RichResponse } from '../components/RichResponse';
 
 const SUGGESTED_PROMPTS = [
   'How do I perform a Barbell Back Squat with clean depth?',
@@ -47,6 +48,12 @@ export const AICoachPage: React.FC = () => {
   }, []);
 
   const activeConv = conversations.find((c) => c.id === activeConvId) ?? null;
+  const lastReply = useRef<HTMLDivElement | null>(null);
+  const lastId = activeConv?.messages[activeConv.messages.length - 1]?.id;
+  // Bring a new reply into view from its first line, so long answers are read top-down.
+  useEffect(() => {
+    if (lastId) lastReply.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [lastId]);
 
   const sendMessage = async (text: string) => {
     const trimmed = text.trim();
@@ -208,22 +215,25 @@ export const AICoachPage: React.FC = () => {
                 </div>
               </div>
             ) : (
-              activeConv.messages.map((m) => (
-                <div
-                  key={m.id}
-                  className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                >
-                  <div
-                    className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
-                      m.role === 'user'
-                        ? 'bg-[#B7F36B] text-[#0B0D0C] font-medium'
-                        : 'border border-black/10 dark:border-white/10 bg-[#F6F7F4] dark:bg-[#1D221F]'
-                    }`}
-                  >
-                    {m.content}
+              activeConv.messages.map((m, idx) => {
+                const isLast = idx === activeConv.messages.length - 1;
+                return m.role === 'user' ? (
+                  <div key={m.id} ref={isLast ? lastReply : undefined} className="flex justify-end">
+                    <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-[#B7F36B] px-4 py-2.5 text-sm font-medium leading-relaxed text-[#0B0D0C]">
+                      {m.content}
+                    </div>
                   </div>
-                </div>
-              ))
+                ) : (
+                  <div key={m.id} ref={isLast ? lastReply : undefined} className="flex items-start gap-2.5 scroll-mt-2">
+                    <div aria-hidden="true" className="mt-1 hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#B7F36B] text-[#0B0D0C] sm:flex">
+                      <Bot className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0 max-w-full flex-1 rounded-2xl rounded-tl-md border border-black/10 bg-[#F6F7F4] px-4 py-3.5 dark:border-white/10 dark:bg-[#1D221F] sm:max-w-[94%]">
+                      <RichResponse content={m.content} idPrefix={`${m.id}-`} />
+                    </div>
+                  </div>
+                );
+              })
             )}
 
             {sending && (
