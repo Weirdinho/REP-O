@@ -14,3 +14,5 @@ android/
 .env.*
 !.env.example
 expo-env.d.ts
+
+.env.local
