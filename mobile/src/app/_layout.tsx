@@ -16,37 +16,6 @@ import { SyncRunnerHost } from '@/components/SyncStatus';
 import { configurePushHandling, listenForPushTaps } from '@/lib/push';
 import { FloatingCoachButton } from '@/components/FloatingCoachButton';
 import { darkPalette, lightPalette } from '@/theme';
-import * as Sentry from '@sentry/react-native';
-
-Sentry.init({
-  dsn: 'https://7075617bc633755727df45b695a5daee@o4512674145042432.ingest.us.sentry.io/4512674154348544',
-
-  // Adds more context data to events (IP address, cookies, user, etc.)
-  // For more information, visit: https://docs.sentry.io/platforms/react-native/data-management/data-collected/
-  sendDefaultPii: true,
-
-  // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
-  tracesSampleRate: 1.0,
-
-  // Profiles a share of sampled traces. Adjust this value in production.
-  profilesSampleRate: 1.0,
-
-  // Enable Logs
-  enableLogs: true,
-
-  // Define how likely Replay events are sampled.
-  // This sets the sample rate to be 10%. You may want this to be 100% while
-  // in development and sample at a lower rate in production
-  replaysSessionSampleRate: 0.1,
-
-  // Define how likely Replay events are sampled when an error occurs.
-  replaysOnErrorSampleRate: 1,
-  integrations: [Sentry.mobileReplayIntegration(), Sentry.feedbackIntegration()],
-
-  // uncomment the line below to enable Spotlight (https://cli.sentry.dev/commands/local/)
-  // spotlight: __DEV__,
-});
-
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Gate() {
@@ -148,7 +117,7 @@ function Gate() {
   );
 }
 
-export default Sentry.wrap(function RootLayout() {
+export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
@@ -158,4 +127,4 @@ export default Sentry.wrap(function RootLayout() {
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
-});
+}
