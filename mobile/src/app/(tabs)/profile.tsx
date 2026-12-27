@@ -37,7 +37,7 @@ export default function ProfileScreen() {
 
   return (
     <Screen onRefresh={async () => { await refreshUser(); }}>
-      <Text v="display">Profile</Text>
+      <Text v="display">More</Text>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <Avatar name={user?.profile.name ?? user?.name ?? 'R'} size={56} />
@@ -55,13 +55,19 @@ export default function ProfileScreen() {
       </Card>
 
       <Card>
+        <ListRow icon="stats-chart-outline" title="Progress" subtitle="Charts, records, body measurements and weekly review" onPress={() => router.push('/progress')} />
+        <ListRow icon="sparkles-outline" title="AI Coach" subtitle="Ask REPWISE anything about training" onPress={() => router.push('/coach')} />
+        <ListRow icon="play-circle-outline" title="Explore" subtitle="Videos, guides and programmes" onPress={() => router.push('/explore')} />
+        <ListRow icon="heart-outline" title="Cardio" subtitle="Runs, rides and other cardio" onPress={() => router.push('/cardio')} />
+        <ListRow icon="trophy-outline" title="Community" subtitle="Challenges, leaderboards and friends" onPress={() => router.push('/community')} />
+      </Card>
+
+      <Card>
         <ListRow icon="person-outline" title="Account" subtitle="Profile, body & training preferences" onPress={() => router.push('/account')} />
         <ListRow icon="card-outline" title="Subscription" subtitle={isPro ? 'REPWISE Pro active' : 'Free plan · upgrade to Pro'} onPress={() => router.push('/subscription')} />
-        <ListRow icon="stats-chart-outline" title="Progress" subtitle="Charts, records and body measurements" onPress={() => router.push('/progress')} />
         <ListRow icon="ribbon-outline" title="Badges" subtitle={badgeSub} onPress={() => router.push({ pathname: '/community', params: { section: 'badges' } })} />
         <ListRow icon="notifications-outline" title="Notifications" subtitle={unreadCount > 0 ? `${unreadCount} unread · settings and reminders` : 'Inbox, settings and reminders'} onPress={() => router.push('/notifications')} />
         <ListRow icon="podium-outline" title="Leaderboard profile" subtitle="Choose what you share and who you follow" onPress={() => router.push('/community/leaderboard-settings')} />
-        <ListRow icon="sparkles-outline" title="AI Coach" subtitle="Ask REPWISE anything about training" onPress={() => router.push('/coach')} />
         <ListRow icon="lock-closed-outline" title="Privacy and data" subtitle="Export your data, delete your account, policies" onPress={() => router.push('/privacy-data')} />
         <ListRow icon="flask-outline" title="Supplements & performance drugs (education)" subtitle="Evidence-based facts and risks" onPress={() => router.push('/learn')} />
         {user?.canAccessAdmin ? (

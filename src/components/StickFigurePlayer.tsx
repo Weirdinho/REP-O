@@ -307,7 +307,7 @@ export const StickFigurePlayer: React.FC<StickFigurePlayerProps> = ({
               type="button"
               onClick={() => setView(v)}
               aria-pressed={view === v}
-              className={`min-h-[32px] rounded-md px-4 py-1 text-xs font-semibold capitalize transition ${
+              className={`min-h-[40px] rounded-md px-4 py-1 text-xs font-semibold capitalize transition ${
                 view === v ? 'bg-[#B7F36B] text-[#0B0D0C]' : 'text-[#929B94] hover:text-[#F4F6F2]'
               }`}
             >
@@ -320,7 +320,7 @@ export const StickFigurePlayer: React.FC<StickFigurePlayerProps> = ({
       {/* Stage */}
       <div
         className={`relative flex items-center justify-center ${
-          isVertical ? 'aspect-[9/16] w-full' : 'aspect-square w-full max-h-[360px]'
+          isVertical ? 'aspect-[9/16] w-full' : 'aspect-square w-full max-h-[210px] sm:max-h-[360px]'
         }`}
       >
         <svg
@@ -476,7 +476,7 @@ export const StickFigurePlayer: React.FC<StickFigurePlayerProps> = ({
               type="button"
               onClick={() => setPlaying((p) => !p)}
               aria-label={playing ? 'Pause animation' : 'Play animation'}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#B7F36B] px-3 py-1.5 text-xs font-semibold text-[#0B0D0C] transition hover:brightness-95"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#B7F36B] px-3 py-1.5 text-xs font-semibold text-[#0B0D0C] transition hover:brightness-95"
             >
               {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
               <span>{playing ? 'Pause' : 'Play'}</span>
@@ -488,20 +488,20 @@ export const StickFigurePlayer: React.FC<StickFigurePlayerProps> = ({
                 setPlaying(true);
               }}
               aria-label="Replay animation"
-              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs font-medium text-[#F4F6F2] transition hover:bg-white/5"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs font-medium text-[#F4F6F2] transition hover:bg-white/5"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Replay</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-1" role="group" aria-label="Playback speed">
+          <div className="flex flex-wrap items-center gap-0.5" role="group" aria-label="Playback speed">
             {[0.5, 1, 1.5, 2].map((s) => (
               <button
                 key={s}
                 type="button"
                 onClick={() => setSpeed(s)}
-                className={`min-h-[32px] rounded-md px-2 py-1 font-mono-tabular text-[11px] font-medium transition ${
+                className={`min-h-[44px] min-w-[36px] rounded-md px-1.5 py-1 font-mono-tabular text-[11px] font-medium transition ${
                   speed === s
                     ? 'bg-white/15 text-[#B7F36B]'
                     : 'text-[#929B94] hover:text-[#F4F6F2]'

@@ -102,7 +102,7 @@ export const NotificationBell: React.FC<{ className?: string }> = ({ className =
         aria-label={label}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={`relative inline-flex h-9 w-9 min-[390px]:h-10 min-[390px]:w-10 shrink-0 items-center justify-center rounded-xl border border-black/12 dark:border-white/12 text-[#5A635C] hover:text-[#111412] dark:text-[#929B94] dark:hover:text-[#F4F6F2] transition focus-visible:outline-2 focus-visible:outline-[#B7F36B] lg:h-9 lg:w-9 lg:rounded-lg ${className}`}
+        className={`relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-black/12 dark:border-white/12 text-[#5A635C] hover:text-[#111412] dark:text-[#929B94] dark:hover:text-[#F4F6F2] transition focus-visible:outline-2 focus-visible:outline-[#B7F36B] lg:h-9 lg:w-9 lg:rounded-lg ${className}`}
       >
         <Bell className="h-4 w-4" aria-hidden="true" />
         {count > 0 && (

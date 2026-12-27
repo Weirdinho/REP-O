@@ -1019,7 +1019,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
 
       {/* Main Execution Split */}
       <div className="grid gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-5">
+        <div className="min-w-0 lg:col-span-5">
           {currentCatalog && (
             <div className="space-y-3">
               {/* The figure demonstrates technique; muscles are shown once, by the anatomical panel below. */}
@@ -1037,7 +1037,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
           )}
         </div>
 
-        <div className="lg:col-span-7 space-y-4 sm:space-y-5">
+        <div className="min-w-0 lg:col-span-7 space-y-4 sm:space-y-5">
           <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-4 sm:p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -1074,8 +1074,8 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
               </div>
             </div>
 
-            {/* Exercise actions */}
-            <div className="flex flex-wrap gap-2">
+            {/* Exercise actions: one scrollable row on phones so the sets stay near the top of the screen. */}
+            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>button]:shrink-0">
               <button
                 type="button"
                 onClick={() => setSwapOpen(true)}
@@ -1089,6 +1089,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                   type="button"
                   onClick={toggleSuperset}
                   aria-pressed={linkedWithNext}
+                  aria-label={linkedWithNext ? 'Unlink superset' : `Superset with ${nextExercise.exerciseName}`}
                   className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold ${
                     linkedWithNext
                       ? 'border-[#B7F36B] bg-[#B7F36B]/15'
@@ -1096,7 +1097,8 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                   }`}
                 >
                   {linkedWithNext ? <Link2Off className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
-                  <span>{linkedWithNext ? 'Unlink superset' : `Superset with ${nextExercise.exerciseName}`}</span>
+                  <span className="sm:hidden">{linkedWithNext ? 'Unlink' : 'Superset'}</span>
+                  <span className="hidden sm:inline">{linkedWithNext ? 'Unlink superset' : `Superset with ${nextExercise.exerciseName}`}</span>
                 </button>
               )}
               <button
@@ -1173,7 +1175,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
 
             {/* Sets Logger */}
             <div className="space-y-2">
-              <div className="grid grid-cols-[3.5rem_1fr_1fr_2.75rem] gap-2 px-1 text-[11px] font-medium text-[#5A635C] dark:text-[#929B94]">
+              <div className="grid grid-cols-[3.5rem_1fr_1fr_3rem] gap-2 px-1 text-[11px] font-medium text-[#5A635C] dark:text-[#929B94]">
                 <span>Set</span>
                 <span>Weight (kg)</span>
                 <span>Reps</span>
@@ -1196,7 +1198,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                           : 'border-black/8 dark:border-white/8'
                     }`}
                   >
-                    <div className="grid grid-cols-[3.5rem_1fr_1fr_2.75rem] items-center gap-2">
+                    <div className="grid grid-cols-[3.5rem_1fr_1fr_3rem] items-center gap-2">
                       <button
                         type="button"
                         onClick={() => patchSet(si, { type: nextSetType(type) })}
@@ -1226,13 +1228,13 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                         onClick={() => toggleSetCompleted(si)}
                         aria-pressed={s.completed}
                         aria-label={`Mark set ${si + 1} ${s.completed ? 'incomplete' : 'complete'}`}
-                        className={`inline-flex h-11 w-11 items-center justify-center justify-self-end rounded-xl transition ${
+                        className={`inline-flex h-12 w-12 items-center justify-center justify-self-end rounded-xl transition active:scale-95 ${
                           s.completed
                             ? 'bg-[#B7F36B] text-[#0B0D0C]'
                             : 'border border-black/15 dark:border-white/15 text-[#929B94]'
                         }`}
                       >
-                        <Check className="h-4 w-4" />
+                        <Check className="h-5 w-5" />
                       </button>
                     </div>
 

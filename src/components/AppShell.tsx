@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Activity,
   Bot,
@@ -8,6 +8,7 @@ import {
   Dumbbell,
   Home,
   Library,
+  Menu,
   Pill,
   Utensils,
   Moon,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useApp, type ConsumerTab } from '../context/AppContext';
 import { BrandLogo } from './BrandLogo';
+import { ModalSheet } from './ModalSheet';
 import { NotificationBell } from './NotificationBell';
 import { FloatingCoachButton } from './FloatingCoachButton';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -41,18 +43,27 @@ const DESKTOP_NAV: NavItem[] = [
   { id: 'profile', label: 'Profile', icon: UserIcon },
 ];
 
+// Four everyday destinations plus "More". Everything else lives one tap away in the More sheet, so labels never truncate.
 const MOBILE_BOTTOM_NAV: NavItem[] = [
   { id: 'home', label: 'Home', icon: Home },
-  { id: 'explore', label: 'Explore', icon: Compass },
   { id: 'workouts', label: 'Workouts', icon: Dumbbell },
   { id: 'progress', label: 'Progress', icon: Activity },
   { id: 'nutrition', label: 'Nutrition', icon: Utensils },
+];
+const MORE_NAV: NavItem[] = [
+  { id: 'coach', label: 'AI Coach', icon: Bot },
+  { id: 'exercises', label: 'Exercise Library', icon: Library },
+  { id: 'explore', label: 'Explore', icon: Compass },
+  { id: 'cardio', label: 'Cardio', icon: HeartPulse },
+  { id: 'community', label: 'Community', icon: Trophy },
   { id: 'learn', label: 'Supplements', icon: Pill },
-  { id: 'profile', label: 'Profile', icon: UserIcon },
+  { id: 'profile', label: 'Profile & settings', icon: UserIcon },
 ];
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { consumerTab, setConsumerTab, theme, toggleTheme, user, setView, activeWorkoutPlan } = useApp();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreActive = MORE_NAV.some((i) => i.id === consumerTab);
 
   return (
     <div className="min-h-screen bg-[#F6F7F4] text-[#111412] dark:bg-[#0B0D0C] dark:text-[#F4F6F2] flex flex-col lg:flex-row">
@@ -135,7 +146,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             type="button"
             onClick={() => setConsumerTab('exercises')}
             aria-label="Exercise Library"
-            className={`inline-flex min-h-[40px] min-w-[36px] items-center justify-center gap-1.5 rounded-xl px-0 min-[440px]:px-3 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
+            className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl px-0 min-[440px]:px-3 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
               consumerTab === 'exercises'
                 ? 'bg-[#B7F36B] text-[#0B0D0C]'
                 : 'border border-black/12 dark:border-white/12 text-[#111412] dark:text-[#F4F6F2]'
@@ -149,7 +160,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             type="button"
             onClick={toggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-black/12 dark:border-white/12 text-[#5A635C] dark:text-[#929B94]"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-black/12 dark:border-white/12 text-[#5A635C] dark:text-[#929B94]"
           >
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
@@ -174,7 +185,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           aria-label="Mobile bottom navigation"
           className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-black/10 dark:border-white/10 bg-white/95 dark:bg-[#101311]/95 backdrop-blur-md pb-safe"
         >
-          <div className="grid grid-cols-7 h-[56px] items-center">
+          <div className="grid grid-cols-5 h-[56px] items-center">
             {MOBILE_BOTTOM_NAV.map((item) => {
               const Icon = item.icon;
               const active = consumerTab === item.id;
@@ -196,8 +207,44 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => setMoreOpen(true)}
+              aria-haspopup="dialog"
+              className={`flex flex-col items-center justify-center min-h-[44px] min-w-0 gap-0.5 px-0.5 text-[10px] tracking-tight font-medium transition ${
+                moreActive ? 'text-[#111412] dark:text-[#B7F36B] font-semibold' : 'text-[#5A635C] dark:text-[#929B94]'
+              }`}
+            >
+              <Menu className={`h-5 w-5 ${moreActive ? 'stroke-[2.3]' : ''}`} />
+              <span>More</span>
+            </button>
           </div>
         </nav>
+      )}
+      {moreOpen && (
+        <ModalSheet title="More" onClose={() => setMoreOpen(false)}>
+          <ul className="grid grid-cols-2 gap-2">
+            {MORE_NAV.map((item) => {
+              const Icon = item.icon;
+              const active = consumerTab === item.id;
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => { setConsumerTab(item.id); setMoreOpen(false); }}
+                    aria-current={active ? 'page' : undefined}
+                    className={`flex min-h-[56px] w-full items-center gap-3 rounded-xl border px-3 text-left text-sm font-semibold active:scale-[0.98] transition ${
+                      active ? 'border-[#B7F36B] bg-[#B7F36B] text-[#0B0D0C]' : 'border-black/12 dark:border-white/12'
+                    }`}
+                  >
+                    <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </ModalSheet>
       )}
       <FloatingCoachButton
         onOpen={() => setConsumerTab('coach')}

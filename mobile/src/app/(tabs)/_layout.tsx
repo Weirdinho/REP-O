@@ -11,7 +11,7 @@ const ICONS: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof Ionico
   nutrition: ['nutrition-outline', 'nutrition'],
   library: ['barbell-outline', 'barbell'],
   explore: ['play-circle-outline', 'play-circle'],
-  profile: ['person-outline', 'person'],
+  profile: ['menu-outline', 'menu'],
 };
 
 export default function TabsLayout() {
@@ -53,8 +53,9 @@ export default function TabsLayout() {
       <Tabs.Screen name="plans" options={{ title: 'Workouts' }} />
       <Tabs.Screen name="nutrition" options={{ title: 'Nutrition' }} />
       <Tabs.Screen name="library" options={{ title: 'Exercises' }} />
-      <Tabs.Screen name="explore" options={{ title: 'Explore' }} />
-      <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
+      {/* Explore stays reachable (More list, deep links) but no longer crowds the tab bar. */}
+      <Tabs.Screen name="explore" options={{ title: 'Explore', href: null }} />
+      <Tabs.Screen name="profile" options={{ title: 'More', tabBarAccessibilityLabel: 'More: profile, progress, settings and other features' }} />
     </Tabs>
   );
 }

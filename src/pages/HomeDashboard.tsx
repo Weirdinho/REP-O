@@ -293,7 +293,7 @@ export const HomeDashboard: React.FC = () => {
             <button
               type="button"
               onClick={() => setConsumerTab('progress')}
-              className="text-xs font-semibold text-[#111412] dark:text-[#B7F36B] hover:underline"
+              className="inline-flex min-h-[44px] items-center px-1 text-xs font-semibold text-[#111412] dark:text-[#B7F36B] hover:underline"
             >
               Full Progress
             </button>
@@ -351,7 +351,7 @@ export const HomeDashboard: React.FC = () => {
           <button
             type="button"
             onClick={() => setConsumerTab('exercises')}
-            className="text-xs font-semibold text-[#111412] dark:text-[#B7F36B] hover:underline"
+            className="inline-flex min-h-[44px] items-center px-1 text-xs font-semibold text-[#111412] dark:text-[#B7F36B] hover:underline"
           >
             Browse Library
           </button>
