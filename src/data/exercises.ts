@@ -1,4 +1,5 @@
 import type { Exercise, StickPose } from '../types/repwise';
+import { buildLibrary } from './library/index.ts';
 import { BENCH_PRESS_VIEWS, INCLINE_DB_PRESS_VIEWS, PUSHUP_VIEWS, PULLUP_VIEWS, BENT_OVER_ROW_VIEWS, DIP_VIEWS } from './poseViews/upper-body.ts';
 import { OVERHEAD_PRESS_VIEWS, TRICEP_OVERHEAD_VIEWS, LATERAL_RAISE_VIEWS, CURL_VIEWS, HAMMER_CURL_VIEWS, PLANK_TAP_VIEWS, PLANK_HOLD_VIEWS } from './poseViews/arms-shoulders-core.ts';
 import { BACK_SQUAT_VIEWS, AIR_SQUAT_VIEWS, GOBLET_SQUAT_VIEWS, COSSACK_SQUAT_VIEWS, LUNGE_VIEWS, CALF_RAISE_VIEWS } from './poseViews/squats-lunge-calf.ts';
@@ -96,7 +97,7 @@ const COSSACK_LEFT_DEPTH: StickPose = {
   motionArrow: { from: { x: 86, y: 172 }, to: { x: 104, y: 140 } },
 };
 
-export const SEED_EXERCISES: Exercise[] = [
+const BASE_EXERCISES: Exercise[] = [
   {
     id: 'barbell-bench-press',
     name: 'Barbell Bench Press',
@@ -799,3 +800,21 @@ export const SEED_EXERCISES: Exercise[] = [
     highlightZones: ['quads', 'glutes'],
   },
 ];
+
+/** Movement categories for the original hand-authored exercises (library entries carry their own). */
+const BASE_CATEGORY: Record<string, string> = {
+  'barbell-bench-press': 'Press', 'incline-dumbbell-press': 'Press', 'push-up': 'Push-up', 'pull-up': 'Pull-up',
+  'bent-over-barbell-row': 'Row', 'dumbbell-overhead-press': 'Press', 'dumbbell-lateral-raise': 'Raise',
+  'dumbbell-bicep-curl': 'Curl', 'tricep-bench-dip': 'Dip', 'overhead-tricep-extension': 'Extension',
+  'hammer-wrist-curl': 'Curl', 'plank-shoulder-tap': 'Plank', 'dead-bug-core': 'Plank', 'barbell-back-squat': 'Squat',
+  'dumbbell-split-lunge': 'Lunge', 'romanian-deadlift': 'Hinge', 'conventional-deadlift': 'Deadlift',
+  'barbell-hip-thrust': 'Bridge', 'standing-calf-raise': 'Calf Raise', 'kettlebell-swing': 'Hinge',
+  'goblet-squat': 'Squat', 'bodyweight-squat': 'Squat', 'cossack-squat': 'Squat',
+};
+for (const ex of BASE_EXERCISES) ex.category = BASE_CATEGORY[ex.id] ?? ex.category;
+
+const library = buildLibrary(BASE_EXERCISES);
+if (library.skipped.length) console.warn('[exercises] library entries skipped as duplicates:', library.skipped.join(', '));
+
+/** Base hand-authored exercises plus the expanded library (generated from the 3D pose rig). */
+export const SEED_EXERCISES: Exercise[] = [...BASE_EXERCISES, ...library.exercises];

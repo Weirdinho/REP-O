@@ -1,3 +1,4 @@
+import { equipmentTags, userEquipmentTags } from './exerciseFilters.ts';
 import type {
   Exercise,
   FitnessExperience,
@@ -71,7 +72,15 @@ export function interpolatePose(poses: StickPose[], normalizedTime: number): Sti
         ? lerpPoint(from.propAnchorB, to.propAnchorB, t)
         : from.propAnchorB ?? to.propAnchorB,
     motionArrow: from.motionArrow ?? to.motionArrow,
-    scenery: from.scenery ?? to.scenery,
+    scenery:
+      from.scenery && to.scenery && from.scenery.length === to.scenery.length
+        ? from.scenery.map((sc, i) => ({
+            from: lerpPoint(sc.from, to.scenery![i].from, t),
+            to: lerpPoint(sc.to, to.scenery![i].to, t),
+            width: sc.width + (to.scenery![i].width - sc.width) * t,
+            ...(sc.color ? { color: sc.color } : {}),
+          }))
+        : from.scenery ?? to.scenery,
   };
 }
 
@@ -205,25 +214,45 @@ export function buildStructuredPlan(
     return true;
   });
 
-  const equipmentSet = new Set(input.availableEquipment.map((e) => e.toLowerCase()));
+  const owned = userEquipmentTags(input.availableEquipment);
   const equipFiltered = locationFiltered.filter((ex) => {
-    if (ex.equipment.toLowerCase() === 'bodyweight') return true;
     if (input.location === 'Gym') return true;
-    if (equipmentSet.size === 0) return ex.location === 'Home' || ex.location === 'Both';
-    return Array.from(equipmentSet).some((eq) => ex.equipment.toLowerCase().includes(eq));
+    // At home the person needs every kind of equipment the exercise uses.
+    return equipmentTags(ex.equipment).every((t) => owned.has(t));
   });
 
   const pool = equipFiltered.length >= 4 ? equipFiltered : locationFiltered.length >= 4 ? locationFiltered : catalog;
 
-  const prioritized = [...pool].sort((a, b) => {
-    const aMatch = input.targetMuscles.includes(a.muscleGroup) ? 2 : 0;
-    const bMatch = input.targetMuscles.includes(b.muscleGroup) ? 2 : 0;
-    const aCompound = a.exerciseType === 'Compound' ? 1 : 0;
-    const bCompound = b.exerciseType === 'Compound' ? 1 : 0;
-    return bMatch + bCompound - (aMatch + aCompound);
-  });
+  const levels: FitnessExperience[] = ['Beginner', 'Intermediate', 'Advanced'];
+  const rank = (e: Exercise) => levels.indexOf(e.difficulty);
+  const maxLevel = levels.indexOf(input.experience);
+  const prioritized = [...pool]
+    .filter((e) => rank(e) <= maxLevel || pool.length < 12)
+    .sort((a, b) => {
+      const score = (e: Exercise) =>
+        (input.targetMuscles.includes(e.muscleGroup) ? 2 : 0) +
+        (e.exerciseType === 'Compound' ? 1 : 0) +
+        (rank(e) === maxLevel ? 0.5 : 0);
+      return score(b) - score(a);
+    });
 
-  const selected = prioritized.slice(0, targetCount);
+  // The library has many variations of each lift: pick a balanced session (at most 2 per muscle group,
+  // never two of the same movement category for the same muscle group).
+  const selected: Exercise[] = [];
+  const perGroup = new Map<string, number>();
+  const seenKinds = new Set<string>();
+  for (const ex of prioritized) {
+    if (selected.length >= targetCount) break;
+    const kind = `${ex.muscleGroup}/${ex.category ?? ex.name}`;
+    if ((perGroup.get(ex.muscleGroup) ?? 0) >= 2 || seenKinds.has(kind)) continue;
+    selected.push(ex);
+    perGroup.set(ex.muscleGroup, (perGroup.get(ex.muscleGroup) ?? 0) + 1);
+    seenKinds.add(kind);
+  }
+  for (const ex of prioritized) {
+    if (selected.length >= targetCount) break;
+    if (!selected.includes(ex)) selected.push(ex);
+  }
 
   const repScheme =
     input.goal === 'Strength'

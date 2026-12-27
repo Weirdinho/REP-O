@@ -346,7 +346,7 @@ export const StickFigurePlayer: React.FC<StickFigurePlayerProps> = ({
 
           {/* Scenery (benches, boxes) */}
           {pose.scenery?.map((sc, i) => (
-            <line key={`sc-${i}`} x1={sc.from.x} y1={sc.from.y} x2={sc.to.x} y2={sc.to.y} stroke="#2A312D" strokeWidth={sc.width} strokeLinecap="round" />
+            <line key={`sc-${i}`} x1={sc.from.x} y1={sc.from.y} x2={sc.to.x} y2={sc.to.y} stroke={sc.color ?? "#2A312D"} strokeWidth={sc.width} strokeLinecap="round" />
           ))}
 
           {/* Equipment */}

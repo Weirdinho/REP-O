@@ -82,7 +82,7 @@ export interface StickPose {
   propAnchorB?: Point2D;
   motionArrow?: { from: Point2D; to: Point2D };
   /** Static scenery drawn behind the figure (benches, boxes, supports): thick rounded line segments. */
-  scenery?: Array<{ from: Point2D; to: Point2D; width: number }>;
+  scenery?: Array<{ from: Point2D; to: Point2D; width: number; color?: string }>;
 }
 
 export interface Exercise {
@@ -109,6 +109,10 @@ export interface Exercise {
   poses: StickPose[];
   /** Side view. When absent the Front/Side toggle is hidden. */
   sidePoses?: StickPose[];
+  /** Movement category (Press, Fly, Row, Pulldown, Curl, Squat, ...). Used for library filtering. */
+  category?: string;
+  /** Alternative names, searchable. */
+  aliases?: string[];
   /** Muscles doing most of the work vs supporting muscles (drives the anatomy highlighting). */
   muscles?: { primary: MuscleId[]; secondary: MuscleId[] };
   highlightZones: Array<'chest' | 'back' | 'shoulders' | 'arms' | 'core' | 'quads' | 'hamstrings' | 'glutes' | 'calves'>;

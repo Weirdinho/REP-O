@@ -21,6 +21,13 @@ function sanitizeConversation<T extends { messages: Array<{ role: string; conten
   };
 }
 
+/** "Chest: Barbell Bench Press; ..." — lets the coach recommend real library exercises by their exact names. */
+function libraryDigest(exercises: Array<{ name: string; muscleGroup: string }>): string {
+  const groups = new Map<string, string[]>();
+  for (const e of exercises) groups.set(e.muscleGroup, [...(groups.get(e.muscleGroup) ?? []), e.name]);
+  return Array.from(groups, ([g, names]) => `${g}: ${names.join('; ')}`).join('\n');
+}
+
 const notAvailable = (feature: string) =>
   new HttpError(503, `${feature} is not available yet. Please check back later.`, { configured: false });
 
@@ -104,6 +111,7 @@ export const askCoach = route(async (req: AuthedRequest, res) => {
       message,
       nutrition,
       isPro,
+      library: libraryDigest(await listExercises()),
     });
   } catch (err) {
     console.error(err);

@@ -26,6 +26,8 @@ const exerciseSchema = new mongoose.Schema(
     poses: { type: [mongoose.Schema.Types.Mixed], default: [] },
     sidePoses: { type: [mongoose.Schema.Types.Mixed], default: [] },
     muscles: { type: mongoose.Schema.Types.Mixed },
+    category: { type: String },
+    aliases: { type: [String], default: undefined },
     highlightZones: [String],
     sortOrder: { type: Number, default: 0 },
   },

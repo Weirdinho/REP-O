@@ -113,7 +113,7 @@ const Stage = React.memo(function Stage({ pose, vertical, frame, view, roles, se
             <Line key={`bm-${i}`} x1={m.x1} y1={m.y1} x2={m.x2} y2={m.y2} stroke="rgba(244,246,242,0.07)" strokeWidth={m.w} strokeLinecap="round" />
           ))}
           {pose.scenery?.map((sc, i) => (
-            <Line key={`sc-${i}`} x1={sc.from.x} y1={sc.from.y} x2={sc.to.x} y2={sc.to.y} stroke="#2A312D" strokeWidth={sc.width} strokeLinecap="round" />
+            <Line key={`sc-${i}`} x1={sc.from.x} y1={sc.from.y} x2={sc.to.x} y2={sc.to.y} stroke={sc.color ?? "#2A312D"} strokeWidth={sc.width} strokeLinecap="round" />
           ))}
           {muscleLayer('secondary')}
           {muscleLayer('primary')}

@@ -9,7 +9,8 @@
       "@shared/*": [
         "../src/*"
       ]
-    }
+    },
+    "allowImportingTsExtensions": true
   },
   "include": [
     "**/*.ts",

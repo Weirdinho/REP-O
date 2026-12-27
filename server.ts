@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
+import compression from 'compression';
 import express, { type Request, type Response } from 'express';
 import mongoose from 'mongoose';
 import { initAuthSecret, verifyMutationOrigin } from './src/server/auth.ts';
@@ -22,6 +23,7 @@ import { getPlatformIntegrations } from './src/server/services/integrations.ts';
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
+app.use(compression());
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');

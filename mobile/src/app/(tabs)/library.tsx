@@ -5,6 +5,8 @@ import { useApp } from '@/state/AppContext';
 import { useTheme } from '@/theme';
 import { Card, Chip, ChipRow, Field, Icon, Screen, Text, Button, Row } from '@/components/ui';
 import type { MuscleGroup } from '@shared/types/repwise';
+import { EQUIPMENT_FILTERS, equipmentTags, categoryOptions, primaryMuscleOptions, filterExercises } from '@shared/utils/exerciseFilters';
+import { MUSCLES } from '@shared/utils/anatomy';
 
 const MUSCLE_GROUPS: Array<'All' | MuscleGroup> = [
   'All', 'Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Abs & Core',
@@ -36,29 +38,29 @@ export default function LibraryScreen() {
   const [equipment, setEquipment] = useState('All');
   const [showFilters, setShowFilters] = useState(false);
 
-  const equipmentOptions = useMemo(() => {
-    const set = new Set<string>(['All']);
-    for (const ex of exercises) set.add(ex.equipment.split('&')[0].trim());
-    return Array.from(set).map((e) => [e, e]);
-  }, [exercises]);
+  const [category, setCategory] = useState('All');
+  const [primary, setPrimary] = useState('All');
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return exercises.filter((ex) => {
-      if (muscle !== 'All' && ex.muscleGroup !== muscle) return false;
-      if (difficulty !== 'All' && ex.difficulty !== difficulty) return false;
-      if (location !== 'All' && ex.location !== location && ex.location !== 'Both') return false;
-      if (type !== 'All' && ex.exerciseType !== type) return false;
-      if (equipment !== 'All' && !ex.equipment.toLowerCase().includes(equipment.toLowerCase())) return false;
-      if (q) return ex.name.toLowerCase().includes(q) || ex.muscleGroup.toLowerCase().includes(q) || ex.equipment.toLowerCase().includes(q);
-      return true;
-    });
-  }, [exercises, muscle, difficulty, location, type, equipment, search]);
+  const equipmentOptions = useMemo(() => {
+    const present = new Set<string>();
+    for (const ex of exercises) for (const t of equipmentTags(ex.equipment)) present.add(t);
+    return [['All', 'All'], ...EQUIPMENT_FILTERS.filter((e) => present.has(e)).map((e) => [e, e])];
+  }, [exercises]);
+  const categoryChoices = useMemo(() => [['All', 'All'], ...categoryOptions(exercises).map((c) => [c, c])], [exercises]);
+  const primaryChoices = useMemo(
+    () => [['All', 'All'], ...primaryMuscleOptions(exercises).map((m) => [m, MUSCLES[m].name])],
+    [exercises],
+  );
+
+  const filtered = useMemo(
+    () => filterExercises(exercises, { query: search, muscleGroup: muscle, difficulty, location, type, equipment, category, primaryMuscle: primary }),
+    [exercises, muscle, difficulty, location, type, equipment, category, primary, search],
+  );
 
   const reset = () => {
-    setSearch(''); setMuscle('All'); setDifficulty('All'); setLocation('All'); setType('All'); setEquipment('All');
+    setSearch(''); setMuscle('All'); setDifficulty('All'); setLocation('All'); setType('All'); setEquipment('All'); setCategory('All'); setPrimary('All');
   };
-  const activeFilters = [difficulty, location, type, equipment].filter((v) => v !== 'All').length;
+  const activeFilters = [difficulty, location, type, equipment, category, primary].filter((v) => v !== 'All').length;
 
   const header = (
     <View style={{ gap: 14, paddingBottom: 12 }}>
@@ -95,6 +97,8 @@ export default function LibraryScreen() {
           <FilterRow label="Location" options={LOCATIONS} value={location} onChange={setLocation} />
           <FilterRow label="Type" options={TYPES} value={type} onChange={setType} />
           <FilterRow label="Equipment" options={equipmentOptions} value={equipment} onChange={setEquipment} />
+          <FilterRow label="Primary muscle" options={primaryChoices} value={primary} onChange={setPrimary} />
+          <FilterRow label="Movement category" options={categoryChoices} value={category} onChange={setCategory} />
         </Card>
       )}
     </View>

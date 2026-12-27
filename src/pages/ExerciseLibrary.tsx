@@ -1,3 +1,5 @@
+import { EQUIPMENT_FILTERS, equipmentTags, categoryOptions, primaryMuscleOptions, filterExercises } from '../utils/exerciseFilters';
+import { MUSCLES } from '../utils/anatomy';
 import React, { useMemo, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Lock, Plus, Search, ShieldAlert } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -46,34 +48,31 @@ export const ExerciseLibrary: React.FC = () => {
     }
   }, [selectedExerciseId]);
 
-  const equipmentOptions = useMemo(() => {
-    const set = new Set<string>(['All']);
-    for (const ex of exercises) {
-      set.add(ex.equipment.split('&')[0].trim());
-    }
-    return Array.from(set);
-  }, [exercises]);
+  const [categoryFilter, setCategoryFilter] = useState<string>('All');
+  const [primaryFilter, setPrimaryFilter] = useState<string>('All');
 
-  const filtered = useMemo(() => {
-    return exercises.filter((ex) => {
-      if (muscleFilter !== 'All' && ex.muscleGroup !== muscleFilter) return false;
-      if (difficultyFilter !== 'All' && ex.difficulty !== difficultyFilter) return false;
-      if (locationFilter !== 'All' && ex.location !== locationFilter && ex.location !== 'Both') return false;
-      if (typeFilter !== 'All' && ex.exerciseType !== typeFilter) return false;
-      if (equipmentFilter !== 'All' && !ex.equipment.toLowerCase().includes(equipmentFilter.toLowerCase())) {
-        return false;
-      }
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        return (
-          ex.name.toLowerCase().includes(q) ||
-          ex.muscleGroup.toLowerCase().includes(q) ||
-          ex.equipment.toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
-  }, [exercises, muscleFilter, difficultyFilter, locationFilter, typeFilter, equipmentFilter, search]);
+  const equipmentOptions = useMemo(() => {
+    const present = new Set<string>();
+    for (const ex of exercises) for (const t of equipmentTags(ex.equipment)) present.add(t);
+    return ['All', ...EQUIPMENT_FILTERS.filter((e) => present.has(e))];
+  }, [exercises]);
+  const categories = useMemo(() => categoryOptions(exercises), [exercises]);
+  const primaryMuscles = useMemo(() => primaryMuscleOptions(exercises), [exercises]);
+
+  const filtered = useMemo(
+    () =>
+      filterExercises(exercises, {
+        query: search,
+        muscleGroup: muscleFilter,
+        difficulty: difficultyFilter,
+        location: locationFilter,
+        type: typeFilter,
+        equipment: equipmentFilter,
+        category: categoryFilter,
+        primaryMuscle: primaryFilter,
+      }),
+    [exercises, muscleFilter, difficultyFilter, locationFilter, typeFilter, equipmentFilter, categoryFilter, primaryFilter, search]
+  );
 
   const activeExercise: Exercise | undefined = exercises.find((e) => e.id === detailId);
 
@@ -243,7 +242,7 @@ export const ExerciseLibrary: React.FC = () => {
 
             {related.length > 0 && (
               <div className="space-y-2.5">
-                <h2 className="font-display text-base font-bold">Related Exercises</h2>
+                <h2 className="font-display text-base font-bold">Variations & Related Exercises</h2>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {related.map((rel) => (
                     <button
@@ -344,7 +343,8 @@ export const ExerciseLibrary: React.FC = () => {
         </div>
 
         <div className="flex items-center justify-between text-xs text-[#5A635C] dark:text-[#929B94]">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+           <label className="flex items-center gap-2">
             <span>Equipment:</span>
             <select
               aria-label="Filter by equipment"
@@ -358,6 +358,39 @@ export const ExerciseLibrary: React.FC = () => {
                 </option>
               ))}
             </select>
+           </label>
+           <label className="flex items-center gap-2">
+            <span>Category:</span>
+            <select
+              aria-label="Filter by movement category"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="rounded-lg border border-black/12 dark:border-white/12 bg-white dark:bg-[#151917] px-2.5 py-1 text-xs"
+            >
+              <option value="All">All</option>
+              {categories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+           </label>
+           <label className="flex items-center gap-2">
+            <span>Primary muscle:</span>
+            <select
+              aria-label="Filter by primary muscle"
+              value={primaryFilter}
+              onChange={(e) => setPrimaryFilter(e.target.value)}
+              className="rounded-lg border border-black/12 dark:border-white/12 bg-white dark:bg-[#151917] px-2.5 py-1 text-xs"
+            >
+              <option value="All">All</option>
+              {primaryMuscles.map((m) => (
+                <option key={m} value={m}>
+                  {MUSCLES[m].name}
+                </option>
+              ))}
+            </select>
+           </label>
           </div>
           <span className="font-mono-tabular">{filtered.length} results</span>
         </div>
@@ -379,6 +412,8 @@ export const ExerciseLibrary: React.FC = () => {
               setLocationFilter('All');
               setTypeFilter('All');
               setEquipmentFilter('All');
+              setCategoryFilter('All');
+              setPrimaryFilter('All');
             }}
             className="mt-2 rounded-xl bg-[#B7F36B] px-4 py-2 text-xs font-semibold text-[#0B0D0C]"
           >

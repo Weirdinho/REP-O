@@ -1,3 +1,4 @@
+import { equipmentTags, userEquipmentTags } from '../utils/exerciseFilters.ts';
 import { GoogleGenAI, Type } from '@google/genai';
 import type {
   ContentCategory,
@@ -110,12 +111,17 @@ export async function generateAIWorkoutPlan(params: {
   exercises: PlannedExercise[];
 }> {
   const ai = getClient();
-  const catalogSummary = params.catalog.map((e) => ({
-    id: e.id,
-    name: e.name,
-    muscleGroup: e.muscleGroup,
-    equipment: e.equipment,
-  }));
+  // The library is large, so only offer exercises this person can actually do (equipment + level).
+  const owned = userEquipmentTags(params.availableEquipment);
+  const levels = ['Beginner', 'Intermediate', 'Advanced'];
+  const maxLevel = levels.indexOf(params.experience);
+  const usable = params.catalog.filter(
+    (e) =>
+      levels.indexOf(e.difficulty) <= maxLevel &&
+      (params.location === 'Gym' || equipmentTags(e.equipment).every((t) => owned.has(t))),
+  );
+  const offered = usable.length >= 12 ? usable : params.catalog;
+  const catalogSummary = offered.map((e) => `${e.id} | ${e.name} | ${e.muscleGroup} | ${e.equipment}`).join('\n');
 
   const prompt = `Design a tailored single-session workout routine from this exact REPWISE exercise catalog.
 User constraints:
@@ -128,8 +134,8 @@ User constraints:
 - Preferred Split: ${params.split}
 - Days per week: ${params.daysPerWeek}
 
-Exercise Catalog JSON:
-${JSON.stringify(catalogSummary)}
+Exercise Catalog (exerciseId | exerciseName | muscle group | equipment), one per line:
+${catalogSummary}
 
 Rules:
 - Select 4 to 7 exercises strictly using exact exerciseId and exerciseName from the catalog.
@@ -221,6 +227,8 @@ export async function generateAICoachReply(params: {
   /** Private nutrition digest. Provided ONLY for active Pro members; null for everyone else. */
   nutrition: string | null;
   isPro: boolean;
+  /** Compact list of REPWISE library exercise names grouped by muscle group. */
+  library?: string;
 }): Promise<string> {
   const ai = getClient();
   const recentSummary = params.sessions.slice(0, 4).map((s) => ({
@@ -240,7 +248,7 @@ export async function generateAICoachReply(params: {
 - Limitations: ${params.user.profile.limitations || 'None noted'}
 - Recent Workouts: ${JSON.stringify(recentSummary)}
 - Recent PRs: ${JSON.stringify(params.prs.slice(0, 4))}
-- Plan: ${params.isPro ? 'REPWISE Pro' : 'Free'}${params.nutrition ? `\n\nPrivate nutrition tracking data (REPWISE Pro, from the athlete's own food log):\n${params.nutrition}` : ''}`;
+- Plan: ${params.isPro ? 'REPWISE Pro' : 'Free'}${params.library ? `\n\nREPWISE exercise library (exact names, grouped by muscle group):\n${params.library}` : ''}${params.nutrition ? `\n\nPrivate nutrition tracking data (REPWISE Pro, from the athlete's own food log):\n${params.nutrition}` : ''}`;
 
   const transcript = params.history
     .slice(-8)
@@ -254,7 +262,7 @@ export async function generateAICoachReply(params: {
       maxOutputTokens: 700,
       temperature: 0.6,
       systemInstruction:
-        'You are REPWISE AI, an intelligent, practical, visual fitness coach. Give clear, concise, biomechanically accurate coaching grounded in the athlete profile and training history. Never promise guaranteed medical or clinical outcomes, and recommend consulting a healthcare professional for pain or injury. Keep answers under about 150 words unless asked for more. Write clean, readable paragraphs and short bullet points without excessive markdown clutter.' +
+        'You are REPWISE AI, an intelligent, practical, visual fitness coach. Give clear, concise, biomechanically accurate coaching grounded in the athlete profile and training history. Never promise guaranteed medical or clinical outcomes, and recommend consulting a healthcare professional for pain or injury. Keep answers under about 150 words unless asked for more. Write clean, readable paragraphs and short bullet points without excessive markdown clutter. When you recommend specific exercises, prefer ones from the REPWISE exercise library listed in the context and use their exact names so the athlete can find them in the app.' +
         (params.nutrition
           ? ' You have access to this athlete\'s logged nutrition data (shown above). Use it to give personalised, practical advice that combines training and nutrition; quote real numbers from it and never invent intake data that is not shown.'
           : params.isPro

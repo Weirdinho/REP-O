@@ -97,6 +97,27 @@ export async function seedDatabase(): Promise<void> {
     }
   });
 
+  // Exercise library expansion: add every new library exercise (matched by name so administrator-created
+  // exercises, user workouts and saved routines are never touched) and give the originals a movement category.
+  await once('exercise-library-v1', async () => {
+    const have = new Set((await ExerciseModel.find({}, { name: 1 }).lean()).map((e: any) => String(e.name).toLowerCase()));
+    const last = await ExerciseModel.findOne().sort({ sortOrder: -1 }).lean();
+    let order = (last?.sortOrder ?? 0) + 1;
+    const fresh = SEED_EXERCISES.filter((e) => !have.has(e.name.toLowerCase()));
+    if (fresh.length) {
+      await ExerciseModel.bulkWrite(
+        upsertNew(fresh.map(({ id, ...ex }) => ({ ...ex, _id: id, sortOrder: order++ }))) as any,
+      );
+    }
+    for (const ex of SEED_EXERCISES) {
+      if (!ex.category || have.has(ex.name.toLowerCase()) === false) continue;
+      await ExerciseModel.updateOne({ name: ex.name, category: { $exists: false } }, { $set: { category: ex.category } }).collation({
+        locale: 'en',
+        strength: 2,
+      });
+    }
+  });
+
   await once('templates', () =>
     WorkoutPlanModel.bulkWrite(
       upsertNew(

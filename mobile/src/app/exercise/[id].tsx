@@ -134,7 +134,7 @@ export default function ExerciseDetail() {
 
       {related.length > 0 && (
         <View style={{ gap: 10 }}>
-          <Text v="title">Related Exercises</Text>
+          <Text v="title">Variations & Related Exercises</Text>
           {related.map((rel) => (
             <Card key={rel.id} onPress={() => router.push(`/exercise/${rel.id}`)} style={{ gap: 2 }}>
               <Text v="small" tone="muted">{rel.muscleGroup} · {rel.equipment}</Text>
