@@ -76,6 +76,11 @@ interface AppContextValue {
   toggleTheme: () => void;
   view: AppView;
   setView: (v: AppView) => void;
+  /**
+   * Screens with unsaved edits register a guard. Navigating elsewhere calls guard(proceed); if it returns true the
+   * navigation is held until the guard calls proceed (after the user confirms). Pass null to remove it.
+   */
+  registerLeaveGuard: (guard: ((proceed: () => void) => boolean) | null) => void;
   consumerTab: ConsumerTab;
   setConsumerTab: (t: ConsumerTab) => void;
   /** Optional destination inside a screen (set by notification deep links and cross-links). Read it on mount, then call clearTabIntent. */
@@ -131,6 +136,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [authIntent, setAuthIntent] = useState<AuthIntent>({ mode: 'login', startTrial: false });
   const [featuredPlan, setFeaturedPlan] = useState<WorkoutPlan | null>(null);
   const workoutInProgress = useRef(false);
+  const leaveGuard = useRef<((proceed: () => void) => boolean) | null>(null);
+  const registerLeaveGuard = useCallback((g: ((proceed: () => void) => boolean) | null) => {
+    leaveGuard.current = g;
+  }, []);
+  /** True when a screen with unsaved edits is holding this navigation. */
+  const held = (go: () => void): boolean => {
+    const g = leaveGuard.current;
+    if (!g) return false;
+    return g(() => {
+      leaveGuard.current = null;
+      go();
+    });
+  };
   const [user, setUser] = useState<User | null>(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
 
@@ -349,6 +367,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const setConsumerTab = useCallback(
     (tab: ConsumerTab) => {
+      if (held(() => setConsumerTab(tab))) return;
       if (workoutInProgress.current) {
         notify('Finish or close your workout to switch screens.', 'info');
         return;
@@ -364,6 +383,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const openTab = useCallback(
     (tab: ConsumerTab, intent?: { section?: string; id?: string }) => {
+      if (held(() => openTab(tab, intent))) return;
       if (workoutInProgress.current) {
         notify('Finish or close your workout to switch screens.', 'info');
         return;
@@ -412,7 +432,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         theme,
         toggleTheme,
         view,
-        setView,
+        setView: (v: AppView) => {
+          if (!held(() => setView(v))) setView(v);
+        },
+        registerLeaveGuard,
         consumerTab,
         setConsumerTab,
         tabIntent,

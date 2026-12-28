@@ -1,76 +1,141 @@
-import React, { useState } from 'react';
-import { View } from 'react-native';
-import { router } from 'expo-router';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, LayoutAnimation, Platform, Pressable, Text as RNText, UIManager, View } from 'react-native';
+import { router, useNavigation } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
-import { useTheme } from '@/theme';
+import { fonts, useTheme } from '@/theme';
 import { AvatarPicker } from '@/components/AvatarPicker';
-import { Badge, Button, Card, Chip, ChipRow, Field, Header, Screen, Segmented, Text } from '@/components/ui';
+import { Avatar, Badge, Button, Card, ConfirmSheet, Chip, ChipRow, Field, Header, Icon, Screen, Segmented, Text, success, tap } from '@/components/ui';
+import {
+  EQUIPMENT_OPTIONS, EXPERIENCE_LEVELS, FIELD_LABELS, GOALS, LOCATION_OPTIONS, changedKeys, draftFromUser, fieldFromServerMessage,
+  toPayload, validateDraft, type DraftErrors, type DraftKey, type ProfileDraft,
+} from '@shared/utils/profileForm';
 import type { FitnessExperience, FitnessGoal, User, WorkoutLocation } from '@shared/types/repwise';
 
-const GOALS: FitnessGoal[] = ['Muscle building', 'Fat loss', 'Strength', 'Endurance', 'General fitness'];
-const EXPERIENCE: FitnessExperience[] = ['Beginner', 'Intermediate', 'Advanced'];
-const LOCATIONS: Array<{ value: WorkoutLocation; label: string }> = [
-  { value: 'Both', label: 'Gym & Home' },
-  { value: 'Gym', label: 'Gym' },
-  { value: 'Home', label: 'Home' },
-];
-const EQUIPMENT = ['Bodyweight', 'Dumbbells', 'Barbell', 'Kettlebell', 'Pull-Up Bar', 'Bench', 'Resistance Bands', 'Cables & Machines'];
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) UIManager.setLayoutAnimationEnabledExperimental(true);
 
-const num = (s: string) => (s.trim() === '' ? NaN : Number(s));
+/** One labelled value that turns into its editor in place. */
+const Row: React.FC<{
+  label: string; editing: boolean; modified?: boolean; saved?: boolean; error?: string | null; hint?: string;
+  view: React.ReactNode; children?: React.ReactNode;
+}> = ({ label, editing, modified, saved, error, hint, view, children }) => {
+  const t = useTheme();
+  return (
+    <View
+      style={{
+        gap: 6, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, borderLeftWidth: 3,
+        borderLeftColor: editing && modified ? t.accent : 'transparent',
+        backgroundColor: saved ? 'rgba(183,243,107,0.25)' : editing && modified ? (t.isDark ? 'rgba(183,243,107,0.08)' : 'rgba(183,243,107,0.18)') : 'transparent',
+      }}
+    >
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text v="label" tone="muted">{label}</Text>
+        {editing && modified ? <Text v="caption" tone="accent">Edited</Text> : null}
+      </View>
+      {editing ? children : typeof view === 'string' ? <Text v="bodyStrong">{view}</Text> : view}
+      {editing && error ? (
+        <View style={{ flexDirection: 'row', gap: 5, alignItems: 'center' }} accessibilityLiveRegion="polite">
+          <Icon name="alert-circle-outline" size={14} color={t.danger} />
+          <Text v="caption" style={{ color: t.danger, flex: 1 }}>{error}</Text>
+        </View>
+      ) : editing && hint ? <Text v="caption" tone="muted">{hint}</Text> : null}
+    </View>
+  );
+};
 
 export default function AccountScreen() {
   const t = useTheme();
+  // Typed loosely on purpose: the 'beforeRemove' event comes from React Navigation underneath Expo Router.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const navigation = useNavigation() as any;
   const { user, setUser, notify } = useApp();
-  const p = user?.profile;
-  const [name, setName] = useState(p?.name ?? '');
-  const [age, setAge] = useState(String(p?.age ?? ''));
-  const [height, setHeight] = useState(String(p?.heightCm ?? ''));
-  const [weight, setWeight] = useState(String(p?.weightKg ?? ''));
-  const [goal, setGoal] = useState<FitnessGoal>(p?.goal ?? 'Muscle building');
-  const [experience, setExperience] = useState<FitnessExperience>(p?.experience ?? 'Intermediate');
-  const [location, setLocation] = useState<WorkoutLocation>(p?.location ?? 'Both');
-  const [equipment, setEquipment] = useState<string[]>(p?.availableEquipment ?? []);
-  const [targetW, setTargetW] = useState(p?.targetWeightKg ? String(p.targetWeightKg) : '');
-  const [days, setDays] = useState(String(p?.daysPerWeek ?? 4));
-  const [duration, setDuration] = useState(String(p?.sessionDurationMin ?? 45));
-  const [limitations, setLimitations] = useState(p?.limitations ?? '');
+  const original = useMemo(() => draftFromUser(user), [user]);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<ProfileDraft>(original);
+  const [touched, setTouched] = useState<Set<DraftKey>>(new Set());
+  const [serverError, setServerError] = useState<{ message: string; field: DraftKey | null } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
+  const [savedKeys, setSavedKeys] = useState<DraftKey[]>([]);
+  const [showAvatar, setShowAvatar] = useState(false);
+  const [discard, setDiscard] = useState<null | { then: () => void }>(null);
   const [verifying, setVerifying] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const savingRef = useRef(false);
+  const allowLeave = useRef(false);
+  const reduceMotion = useRef(false);
+  useEffect(() => { void AccessibilityInfo.isReduceMotionEnabled().then((v) => { reduceMotion.current = v; }).catch(() => {}); }, []);
+  const animate = () => { if (!reduceMotion.current) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); };
+
+  const changed = useMemo(() => changedKeys(original, draft), [original, draft]);
+  const dirty = editing && changed.length > 0;
+  const errors: DraftErrors = useMemo(() => validateDraft(draft), [draft]);
+  const shownError = (k: DraftKey): string | undefined => (touched.has(k) ? errors[k] : undefined) ?? (serverError?.field === k ? serverError.message : undefined);
+
+  // Leaving (header back, swipe, hardware back) with unsaved edits asks first.
+  useEffect(() => {
+    if (!dirty) return;
+    return navigation.addListener('beforeRemove', (e: { preventDefault: () => void; data: { action: unknown } }) => {
+      if (allowLeave.current) return;
+      e.preventDefault();
+      setDiscard({ then: () => { allowLeave.current = true; navigation.dispatch(e.data.action); } });
+    });
+  }, [dirty, navigation]);
+
+  const beginEdit = () => {
+    tap();
+    animate();
+    setDraft(original);
+    setTouched(new Set());
+    setServerError(null);
+    setJustSaved(false);
+    setSavedKeys([]);
+    setEditing(true);
+  };
+  const endEdit = useCallback(() => {
+    animate();
+    setEditing(false);
+    setShowAvatar(false);
+    setServerError(null);
+  }, []);
+
+  const set = <K extends DraftKey>(key: K, value: ProfileDraft[K]) => {
+    setDraft((d) => ({ ...d, [key]: value }));
+    setTouched((s) => new Set(s).add(key));
+    if (serverError && (serverError.field === key || !serverError.field)) setServerError(null);
+  };
+  const blur = (k: DraftKey) => setTouched((s) => new Set(s).add(k));
+
+  const cancel = () => {
+    if (dirty) setDiscard({ then: () => { setDraft(original); endEdit(); } });
+    else endEdit();
+  };
 
   const save = async () => {
-    setError(null);
-    const body = {
-      name,
-      age: num(age),
-      heightCm: num(height),
-      weightKg: num(weight),
-      goal,
-      experience,
-      location,
-      availableEquipment: equipment,
-      daysPerWeek: num(days),
-      sessionDurationMin: num(duration),
-      limitations,
-      targetWeightKg: targetW.trim() === '' ? null : Number(targetW.replace(',', '.')),
-    };
-    if ([body.age, body.heightCm, body.weightKg, body.daysPerWeek, body.sessionDurationMin].some(Number.isNaN)) {
-      setError('Please fill in age, height, weight, weekly days and session duration.');
+    if (savingRef.current || !dirty) return;
+    const problems = validateDraft(draft);
+    if (Object.keys(problems).length) {
+      setTouched(new Set(Object.keys(problems) as DraftKey[]));
       return;
     }
-    if (targetW.trim() !== '' && !(Number(targetW.replace(',', '.')) > 0 && Number(targetW.replace(',', '.')) < 500)) {
-      setError('Target body weight must be a number in kg, or leave it empty.');
-      return;
-    }
+    savingRef.current = true;
     setSaving(true);
+    setServerError(null);
     try {
-      const res = await api<{ user: User }>('/api/profile', { method: 'PUT', body });
+      const keys = changedKeys(original, draft);
+      const res = await api<{ user: User }>('/api/profile', { method: 'PUT', body: toPayload(original, draft) });
       setUser(res.user);
-      notify('Profile and training preferences updated.', 'success');
+      success();
+      setSavedKeys(keys);
+      setJustSaved(true);
+      setTimeout(() => setJustSaved(false), 2500);
+      setTimeout(() => setSavedKeys([]), 1800);
+      notify('Profile updated.', 'success');
+      endEdit();
     } catch (err) {
-      setError(errorMessage(err, 'Could not update profile.'));
+      const message = errorMessage(err, 'Could not save your changes.');
+      setServerError({ message, field: fieldFromServerMessage(message) });
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -88,52 +153,192 @@ export default function AccountScreen() {
     }
   };
 
-  const toggleEq = (e: string) => setEquipment((cur) => (cur.includes(e) ? cur.filter((x) => x !== e) : [...cur, e]));
+  const p = user?.profile;
+  const isPro = user?.planTier === 'pro';
+  const memberSince = user?.createdAt ? new Date(user.createdAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : null;
+  const mod = (k: DraftKey) => changed.includes(k);
+  const sv = (k: DraftKey) => savedKeys.includes(k);
+  const dash = <Text v="bodyStrong" tone="muted">Not set</Text>;
+  const num = (k: DraftKey, extra: Partial<React.ComponentProps<typeof Field>> = {}) => ({
+    value: draft[k] as string,
+    onChangeText: (v: string) => set(k, v as never),
+    onBlur: () => blur(k),
+    error: shownError(k) ?? null,
+    keyboardType: 'decimal-pad' as const,
+    accessibilityLabel: FIELD_LABELS[k],
+    ...extra,
+  });
+
+  const goBack = () => router.back();
+
+  const footer = editing ? (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, borderTopWidth: 1, borderTopColor: t.border, backgroundColor: t.bg }}>
+      <View style={{ flex: 1 }}>
+        <Text v="caption" tone="muted" accessibilityLiveRegion="polite">
+          {saving ? 'Saving…' : dirty ? `${changed.length} unsaved ${changed.length === 1 ? 'change' : 'changes'}` : 'No changes yet'}
+        </Text>
+      </View>
+      <Button title="Cancel" variant="secondary" onPress={cancel} disabled={saving} />
+      <Button title="Save changes" onPress={save} loading={saving} disabled={!dirty} icon="checkmark" />
+    </View>
+  ) : null;
 
   return (
-    <Screen keyboard edges={['top', 'bottom']}>
-      <Header title="Account" subtitle={user?.email} onBack={() => router.back()} />
+    <Screen keyboard edges={['top', 'bottom']} footer={footer}>
+      <Header title="Account" subtitle={editing ? 'Editing profile' : undefined} onBack={goBack} />
 
-      <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text v="bodyStrong">{user?.email}</Text>
-          <Badge label={user?.emailVerified ? 'Verified' : 'Unverified'} tone={user?.emailVerified ? 'accent' : 'muted'} />
+      {!user?.emailVerified && (
+        <Card style={{ borderColor: '#F59E0B' }}>
+          <Text v="small" tone="soft">Your email address has not been verified yet.</Text>
+          <Button small title="Verify Email Now" onPress={verifyEmail} loading={verifying} />
+        </Card>
+      )}
+
+      {/* Identity */}
+      <Card style={{ gap: 14 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <View>
+            <Avatar name={user?.name ?? ''} avatarId={p?.avatarId} seed={user?.id ?? ''} size={76} />
+            {editing && (
+              <Pressable
+                onPress={() => { tap(); animate(); setShowAvatar((v) => !v); }}
+                accessibilityRole="button"
+                accessibilityLabel="Change profile picture"
+                accessibilityState={{ expanded: showAvatar }}
+                hitSlop={8}
+                style={{ position: 'absolute', right: -4, bottom: -4, width: 34, height: 34, borderRadius: 17, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: t.surface }}
+              >
+                <Icon name="camera" size={16} color={t.onAccent} />
+              </Pressable>
+            )}
+          </View>
+          <View style={{ flex: 1, gap: 4 }}>
+            {editing ? (
+              <Field
+                label={FIELD_LABELS.name}
+                value={draft.name}
+                onChangeText={(v) => set('name', v)}
+                onBlur={() => blur('name')}
+                error={shownError('name') ?? null}
+                autoCapitalize="words"
+                maxLength={80}
+                accessibilityLabel="Display name"
+              />
+            ) : (
+              <Text v="title" numberOfLines={1} style={sv('name') ? { backgroundColor: 'rgba(183,243,107,0.25)' } : undefined}>{user?.name}</Text>
+            )}
+          </View>
         </View>
-        {!user?.emailVerified && (
-          <>
-            <Text v="small" tone="soft">Your email address has not been verified yet.</Text>
-            <Button small title="Verify Email Now" onPress={verifyEmail} loading={verifying} />
-          </>
+        <View style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Icon name="lock-closed-outline" size={14} color={t.muted} />
+            <Text v="small" tone="muted" style={{ flex: 1 }} numberOfLines={1}>{user?.email}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+            <Badge label={user?.emailVerified ? 'Verified' : 'Unverified'} tone={user?.emailVerified ? 'accent' : 'muted'} />
+            <Badge label={isPro ? 'REPWISE Pro' : 'Free plan'} tone={isPro ? 'accent' : 'muted'} />
+            {memberSince ? <Text v="caption" tone="muted">Member since {memberSince}</Text> : null}
+          </View>
+        </View>
+        {!editing && (
+          <Button title="Edit profile" icon="pencil" onPress={beginEdit} />
         )}
+        {editing && <Text v="caption" tone="muted">Your email and plan can't be changed here.</Text>}
       </Card>
 
-      <AvatarPicker />
+      {justSaved && !editing && (
+        <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', padding: 12, borderRadius: 14, backgroundColor: 'rgba(183,243,107,0.2)', borderWidth: 1, borderColor: 'rgba(183,243,107,0.5)' }}>
+          <Icon name="checkmark-circle" size={18} color={t.accentText} />
+          <Text v="small">Changes saved.</Text>
+        </View>
+      )}
 
-      <Card>
-        <Text v="heading">Athlete & Training Preferences</Text>
-        <Field label="Display Name" value={name} onChangeText={setName} autoCapitalize="words" />
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <View style={{ flex: 1 }}><Field label="Age" value={age} onChangeText={setAge} keyboardType="number-pad" /></View>
-          <View style={{ flex: 1 }}><Field label="Height (cm)" value={height} onChangeText={setHeight} keyboardType="decimal-pad" /></View>
-          <View style={{ flex: 1 }}><Field label="Weight (kg)" value={weight} onChangeText={setWeight} keyboardType="decimal-pad" /></View>
+      {editing && showAvatar && (
+        <View style={{ gap: 6 }}>
+          <Text v="caption" tone="muted">Picture changes are saved on their own with the Save button in the picker.</Text>
+          <AvatarPicker />
         </View>
-        <Field label="Target body weight (kg)" value={targetW} onChangeText={setTargetW} keyboardType="decimal-pad" placeholder="Optional" hint="Used for goal progress on the Progress screen. Clear to remove." />
-        <Text v="caption" tone="soft">Primary Goal</Text>
-        <ChipRow wrap>{GOALS.map((g) => <Chip key={g} label={g} selected={goal === g} onPress={() => setGoal(g)} />)}</ChipRow>
-        <Text v="caption" tone="soft">Experience</Text>
-        <Segmented options={EXPERIENCE.map((e) => ({ value: e, label: e }))} value={experience} onChange={(v) => setExperience(v as FitnessExperience)} />
-        <Text v="caption" tone="soft">Location</Text>
-        <Segmented options={LOCATIONS} value={location} onChange={(v) => setLocation(v as WorkoutLocation)} />
-        <Text v="caption" tone="soft">Available Equipment</Text>
-        <ChipRow wrap>{EQUIPMENT.map((e) => <Chip key={e} label={e} selected={equipment.includes(e)} onPress={() => toggleEq(e)} />)}</ChipRow>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <View style={{ flex: 1 }}><Field label="Weekly Days (1–7)" value={days} onChangeText={setDays} keyboardType="number-pad" /></View>
-          <View style={{ flex: 1 }}><Field label="Duration (min)" value={duration} onChangeText={setDuration} keyboardType="number-pad" /></View>
-        </View>
-        <Field label="Training Limitations / Notes" value={limitations} onChangeText={setLimitations} multiline numberOfLines={3} style={{ minHeight: 80 }} />
-        {error ? <Text v="small" style={{ color: t.danger }}>{error}</Text> : null}
-        <Button title="Save Preferences" onPress={save} loading={saving} />
+      )}
+
+      {serverError && (
+        <Card style={{ borderColor: t.danger }}>
+          <Text v="small" style={{ color: t.danger }}>
+            <Text v="small" style={{ color: t.danger, fontFamily: fonts.bodyBold }}>Couldn't save. </Text>
+            {serverError.message} Your changes are still here, so you can fix this and try again.
+          </Text>
+        </Card>
+      )}
+
+      <Card style={{ gap: 4 }}>
+        <Text v="heading" style={{ paddingHorizontal: 12, paddingBottom: 4 }}>Training</Text>
+        <Row label={FIELD_LABELS.goal} editing={editing} modified={mod('goal')} saved={sv('goal')} view={<View style={{ alignSelf: 'flex-start' }}><Badge label={p?.goal ?? ''} /></View>}>
+          <ChipRow wrap>{GOALS.map((g) => <Chip key={g} label={g} selected={draft.goal === g} onPress={() => set('goal', g as FitnessGoal)} />)}</ChipRow>
+        </Row>
+        <Row label={FIELD_LABELS.experience} editing={editing} modified={mod('experience')} saved={sv('experience')} view={p?.experience}>
+          <Segmented options={EXPERIENCE_LEVELS.map((e) => ({ value: e, label: e }))} value={draft.experience} onChange={(v) => set('experience', v as FitnessExperience)} />
+        </Row>
+        <Row label={FIELD_LABELS.location} editing={editing} modified={mod('location')} saved={sv('location')} view={LOCATION_OPTIONS.find((o) => o.value === p?.location)?.label}>
+          <Segmented options={LOCATION_OPTIONS} value={draft.location} onChange={(v) => set('location', v as WorkoutLocation)} />
+        </Row>
+        <Row label={FIELD_LABELS.daysPerWeek} editing={editing} modified={mod('daysPerWeek')} saved={sv('daysPerWeek')} error={shownError('daysPerWeek')} view={`${p?.daysPerWeek} days a week`}>
+          <Field {...num('daysPerWeek', { keyboardType: 'number-pad', error: null })} />
+        </Row>
+        <Row label={FIELD_LABELS.sessionDurationMin} editing={editing} modified={mod('sessionDurationMin')} saved={sv('sessionDurationMin')} error={shownError('sessionDurationMin')} view={`${p?.sessionDurationMin} min`}>
+          <Field {...num('sessionDurationMin', { keyboardType: 'number-pad', error: null })} />
+        </Row>
+        <Row
+          label={FIELD_LABELS.availableEquipment} editing={editing} modified={mod('availableEquipment')} saved={sv('availableEquipment')}
+          view={p?.availableEquipment?.length ? <ChipRow wrap>{p.availableEquipment.map((e) => <Chip key={e} label={e} />)}</ChipRow> : dash}
+        >
+          <ChipRow wrap>
+            {[...EQUIPMENT_OPTIONS, ...draft.availableEquipment.filter((e) => !EQUIPMENT_OPTIONS.includes(e))].map((e) => (
+              <Chip key={e} label={e} selected={draft.availableEquipment.includes(e)} onPress={() => set('availableEquipment', draft.availableEquipment.includes(e) ? draft.availableEquipment.filter((x) => x !== e) : [...draft.availableEquipment, e])} />
+            ))}
+          </ChipRow>
+        </Row>
       </Card>
+
+      <Card style={{ gap: 4 }}>
+        <Text v="heading" style={{ paddingHorizontal: 12, paddingBottom: 4 }}>Body</Text>
+        <Row label={FIELD_LABELS.age} editing={editing} modified={mod('age')} saved={sv('age')} error={shownError('age')} view={p?.age ? `${p.age} years` : dash}>
+          <Field {...num('age', { keyboardType: 'number-pad', error: null })} />
+        </Row>
+        <Row label={FIELD_LABELS.heightCm} editing={editing} modified={mod('heightCm')} saved={sv('heightCm')} error={shownError('heightCm')} view={p?.heightCm ? `${p.heightCm} cm` : dash}>
+          <Field {...num('heightCm', { error: null, right: <RNText style={{ color: t.muted, fontFamily: fonts.body }}>cm</RNText> })} />
+        </Row>
+        <Row label={FIELD_LABELS.weightKg} editing={editing} modified={mod('weightKg')} saved={sv('weightKg')} error={shownError('weightKg')} view={p?.weightKg ? `${p.weightKg} kg` : dash}>
+          <Field {...num('weightKg', { error: null, right: <RNText style={{ color: t.muted, fontFamily: fonts.body }}>kg</RNText> })} />
+        </Row>
+        <Row label={FIELD_LABELS.targetWeightKg} editing={editing} modified={mod('targetWeightKg')} saved={sv('targetWeightKg')} error={shownError('targetWeightKg')} hint="Optional. Used for goal progress. Clear it to remove." view={p?.targetWeightKg ? `${p.targetWeightKg} kg` : dash}>
+          <Field {...num('targetWeightKg', { error: null, placeholder: 'Optional', right: <RNText style={{ color: t.muted, fontFamily: fonts.body }}>kg</RNText> })} />
+        </Row>
+      </Card>
+
+      <Card style={{ gap: 4 }}>
+        <Text v="heading" style={{ paddingHorizontal: 12, paddingBottom: 4 }}>Notes</Text>
+        <Row label="Limitations / notes" editing={editing} modified={mod('limitations')} saved={sv('limitations')} error={shownError('limitations')} hint={`${draft.limitations.length}/1000`} view={p?.limitations?.trim() ? <Text v="small">{p.limitations}</Text> : <Text v="small" tone="muted">None noted</Text>}>
+          <Field
+            value={draft.limitations}
+            onChangeText={(v) => set('limitations', v)}
+            onBlur={() => blur('limitations')}
+            multiline
+            numberOfLines={3}
+            style={{ minHeight: 90 }}
+            placeholder="Injuries, medical notes or anything your plan should respect"
+            accessibilityLabel="Limitations and notes"
+          />
+        </Row>
+      </Card>
+
+      <ConfirmSheet
+        visible={!!discard}
+        title="Discard your changes?"
+        body={`You have ${changed.length} unsaved ${changed.length === 1 ? 'change' : 'changes'}. They will be lost.`}
+        confirmLabel="Discard changes"
+        destructive
+        onConfirm={() => { const d = discard; setDiscard(null); d?.then(); }}
+        onClose={() => setDiscard(null)}
+      />
     </Screen>
   );
 }

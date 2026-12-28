@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AvatarPicker } from '../components/AvatarPicker';
+import { ProfileOverview } from '../components/profile/ProfileOverview';
 import { DataPrivacyPanel } from '../components/DataPrivacyPanel';
 import { Check, CreditCard, Info, LogOut, MailCheck, Moon, Shield, Sun } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -7,7 +7,7 @@ import { apiRequest } from '../utils/api';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import { ProfileEngagementRows } from '../components/community/ProfileEngagementRows';
 import { calculateSubscriptionDisplay } from '../utils/fitnessMath';
-import type { FitnessExperience, FitnessGoal, PaymentRecord, User, WorkoutLocation } from '../types/repwise';
+import type { PaymentRecord, User } from '../types/repwise';
 
 export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = ({
   initialFocusPricing = false,
@@ -27,18 +27,6 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
   const [tab, setTab] = useState<'profile' | 'subscription' | 'settings'>(
     initialFocusPricing ? 'subscription' : 'profile'
   );
-  const [name, setName] = useState(user?.profile.name ?? '');
-  const [goal, setGoal] = useState<FitnessGoal>(user?.profile.goal ?? 'Muscle building');
-  const [experience, setExperience] = useState<FitnessExperience>(user?.profile.experience ?? 'Intermediate');
-  const [location, setLocation] = useState<WorkoutLocation>(user?.profile.location ?? 'Both');
-  const [daysPerWeek, setDaysPerWeek] = useState(user?.profile.daysPerWeek ?? 4);
-  const [sessionDurationMin, setSessionDurationMin] = useState(user?.profile.sessionDurationMin ?? 45);
-  const [limitations, setLimitations] = useState(user?.profile.limitations ?? '');
-  const [targetWeight, setTargetWeight] = useState(
-    user?.profile.targetWeightKg ? String(user.profile.targetWeightKg) : ''
-  );
-  const [savingProfile, setSavingProfile] = useState(false);
-
   const [currency, setCurrency] = useState<'USD' | 'NGN'>('USD');
   const [interval, setInterval] = useState<'monthly' | 'yearly'>('yearly');
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
@@ -55,38 +43,6 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
       .then((res) => setPayments(res.payments))
       .catch(() => {});
   }, []);
-
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmedTarget = targetWeight.trim();
-    const targetNum = trimmedTarget === '' ? null : Number(trimmedTarget);
-    if (targetNum !== null && (!Number.isFinite(targetNum) || targetNum < 25 || targetNum > 350)) {
-      notify('Target body weight must be between 25 and 350 kg, or left empty.', 'error');
-      return;
-    }
-    setSavingProfile(true);
-    try {
-      const res = await apiRequest<{ user: User }>('/api/profile', {
-        method: 'PUT',
-        body: JSON.stringify({
-          name,
-          goal,
-          experience,
-          location,
-          daysPerWeek,
-          sessionDurationMin,
-          limitations,
-          targetWeightKg: targetNum,
-        }),
-      });
-      setUser(res.user);
-      notify('Profile and training preferences updated.', 'success');
-    } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not update profile.', 'error');
-    } finally {
-      setSavingProfile(false);
-    }
-  };
 
   const handleVerifyEmail = async () => {
     try {
@@ -177,158 +133,10 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
         </div>
       )}
 
-      {tab === 'profile' && <AvatarPicker />}
-
-      {tab === 'profile' && (
-        <form
-          onSubmit={handleSaveProfile}
-          className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-6 space-y-5"
-        >
-          <h2 className="font-display text-lg font-bold">Athlete & Training Preferences</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label htmlFor="prof-name" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-                Display Name
-              </label>
-              <input
-                id="prof-name"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full min-h-[42px] rounded-xl border border-black/12 dark:border-white/12 bg-transparent px-3.5 text-sm"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="prof-goal" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-                Primary Goal
-              </label>
-              <select
-                id="prof-goal"
-                value={goal}
-                onChange={(e) => setGoal(e.target.value as FitnessGoal)}
-                className="w-full min-h-[42px] rounded-xl border border-black/12 dark:border-white/12 bg-white dark:bg-[#151917] px-3 text-sm"
-              >
-                {(['Muscle building', 'Fat loss', 'Strength', 'Endurance', 'General fitness'] as FitnessGoal[]).map(
-                  (g) => (
-                    <option key={g} value={g}>
-                      {g}
-                    </option>
-                  )
-                )}
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="prof-exp" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-                Experience
-              </label>
-              <select
-                id="prof-exp"
-                value={experience}
-                onChange={(e) => setExperience(e.target.value as FitnessExperience)}
-                className="w-full min-h-[42px] rounded-xl border border-black/12 dark:border-white/12 bg-white dark:bg-[#151917] px-3 text-sm"
-              >
-                <option value="Beginner">Beginner</option>
-                <option value="Intermediate">Intermediate</option>
-                <option value="Advanced">Advanced</option>
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="prof-loc" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-                Location
-              </label>
-              <select
-                id="prof-loc"
-                value={location}
-                onChange={(e) => setLocation(e.target.value as WorkoutLocation)}
-                className="w-full min-h-[42px] rounded-xl border border-black/12 dark:border-white/12 bg-white dark:bg-[#151917] px-3 text-sm"
-              >
-                <option value="Both">Gym & Home</option>
-                <option value="Gym">Gym</option>
-                <option value="Home">Home</option>
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="prof-days" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-                Weekly Days
-              </label>
-              <input
-                id="prof-days"
-                type="number"
-                min={1}
-                max={7}
-                value={daysPerWeek}
-                onChange={(e) => setDaysPerWeek(Number(e.target.value))}
-                className="w-full min-h-[42px] rounded-xl border border-black/12 dark:border-white/12 bg-transparent px-3.5 font-mono-tabular text-sm"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="prof-dur" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-                Target Duration (min)
-              </label>
-              <input
-                id="prof-dur"
-                type="number"
-                min={15}
-                max={120}
-                value={sessionDurationMin}
-                onChange={(e) => setSessionDurationMin(Number(e.target.value))}
-                className="w-full min-h-[42px] rounded-xl border border-black/12 dark:border-white/12 bg-transparent px-3.5 font-mono-tabular text-sm"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="prof-target-weight" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-                Target body weight (kg)
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id="prof-target-weight"
-                  type="number"
-                  inputMode="decimal"
-                  min={25}
-                  max={350}
-                  step="0.1"
-                  placeholder="Optional"
-                  aria-describedby="prof-target-weight-hint"
-                  value={targetWeight}
-                  onChange={(e) => setTargetWeight(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-black/12 dark:border-white/12 bg-transparent px-3.5 font-mono-tabular text-sm"
-                />
-                {targetWeight !== '' && (
-                  <button
-                    type="button"
-                    onClick={() => setTargetWeight('')}
-                    className="min-h-[42px] shrink-0 rounded-xl border border-black/12 dark:border-white/12 px-3 text-xs font-semibold"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-              <p id="prof-target-weight-hint" className="text-[11px] text-[#5A635C] dark:text-[#929B94]">
-                Used for goal progress on the Progress page. Leave empty for no target.
-              </p>
-            </div>
-            <div className="sm:col-span-2 space-y-1.5">
-              <label htmlFor="prof-limits" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-                Training Limitations / Notes
-              </label>
-              <textarea
-                id="prof-limits"
-                rows={2}
-                value={limitations}
-                onChange={(e) => setLimitations(e.target.value)}
-                className="w-full rounded-xl border border-black/12 dark:border-white/12 bg-transparent p-3 text-sm"
-              />
-            </div>
-          </div>
-          <button
-            type="submit"
-            disabled={savingProfile}
-            className="min-h-[44px] rounded-xl bg-[#B7F36B] px-6 text-sm font-semibold text-[#0B0D0C]"
-          >
-            {savingProfile ? 'Saving...' : 'Save Preferences'}
-          </button>
-        </form>
-      )}
+      {/* Kept mounted while other tabs are open so unsaved edits are not lost by switching tabs. */}
+      <div hidden={tab !== 'profile'}>
+        <ProfileOverview />
+      </div>
 
       {tab === 'subscription' && (
         <div className="space-y-6">
