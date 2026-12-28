@@ -47,6 +47,11 @@ const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Google answers 429/500/503/504 when a model is overloaded or rate limited; these are worth retrying. */
+/** A 404 means this model name does not exist for the key (a mistyped or retired GEMINI_MODEL); another model can still answer. */
+function isModelMissing(err: unknown): boolean {
+  return (err as { status?: number })?.status === 404;
+}
+
 function isBusy(err: unknown): boolean {
   const status = (err as { status?: number })?.status;
   return status === 429 || status === 500 || status === 503 || status === 504;
@@ -80,7 +85,7 @@ async function generateOnce(ai: GoogleGenAI, request: GenerateRequest) {
  */
 async function generateFast(ai: GoogleGenAI, request: GenerateRequest) {
   const fallback = process.env.GEMINI_FALLBACK_MODEL?.trim() || FALLBACK_MODEL;
-  const attempts = [request.model, request.model, fallback].filter(
+  const attempts = [request.model, request.model, fallback, FALLBACK_MODEL].filter(
     (model, i) => i < 2 || model !== request.model,
   );
   let lastError: unknown;
@@ -89,6 +94,13 @@ async function generateFast(ai: GoogleGenAI, request: GenerateRequest) {
       return await generateOnce(ai, { ...request, model: attempts[i] });
     } catch (err) {
       lastError = err;
+      if (isModelMissing(err)) {
+        console.error(`Gemini model "${attempts[i]}" was not found; trying another.`);
+        const next = attempts.findIndex((m, j) => j > i && m !== attempts[i]);
+        if (next === -1) throw err;
+        i = next - 1;
+        continue;
+      }
       if (!isBusy(err)) throw err;
       if (i < attempts.length - 1 && i === 0) await sleep(800);
     }
@@ -303,6 +315,7 @@ export async function* streamAICoachReply(params: CoachParams, signal?: AbortSig
     { model: base, structured: true },
     { model: base, structured: false },
     { model: fallback, structured: false },
+    { model: FALLBACK_MODEL, structured: false },
   ];
   let lastError: unknown;
   let i = 0;
@@ -337,6 +350,14 @@ export async function* streamAICoachReply(params: CoachParams, signal?: AbortSig
       lastError = err;
       if (started) throw err; // never restart a reply the athlete has already started reading
       const status = (err as { status?: number })?.status;
+      if (isModelMissing(err)) {
+        // This model name does not exist for the key: skip every remaining attempt that uses it.
+        console.error(`Gemini model "${plan.model}" was not found; trying another.`);
+        const next = plans.findIndex((p, j) => j > i && p.model !== plan.model);
+        if (next === -1) throw err;
+        i = next;
+        continue;
+      }
       if (status === 400) {
         if (plan.structured) {
           noToolsModels.set(plan.model, Date.now() + TOOLS_RETRY_MS); // tools were rejected: same model as plain text, and remember it
