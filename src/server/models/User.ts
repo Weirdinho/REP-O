@@ -43,6 +43,10 @@ const userSchema = new mongoose.Schema(
     billingInterval: { type: String, enum: ['monthly', 'yearly'] },
     /** When paid or trial access ends. Empty means no end date (granted by an administrator). */
     proUntil: Date,
+    /** Access paid for through Stripe or Paystack (or granted as a trial). `proUntil` is the effective end across all sources. */
+    webProUntil: Date,
+    /** Access from an App Store or Google Play subscription, as last computed by the backend. */
+    storeProUntil: Date,
     trialUsedAt: Date,
     appliedPaymentIds: { type: [String], default: [] },
     /** Bumped to sign out every existing session (password reset). */

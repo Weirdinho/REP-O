@@ -8,6 +8,7 @@ import { PWAInstallButton } from '../components/PWAInstallButton';
 import { ProfileEngagementRows } from '../components/community/ProfileEngagementRows';
 import { calculateSubscriptionDisplay } from '../utils/fitnessMath';
 import type { PaymentRecord, User } from '../types/repwise';
+import type { Entitlement } from '../types/billing';
 
 export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = ({
   initialFocusPricing = false,
@@ -30,6 +31,7 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
   const [currency, setCurrency] = useState<'USD' | 'NGN'>('USD');
   const [interval, setInterval] = useState<'monthly' | 'yearly'>('yearly');
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
+  const [entitlement, setEntitlement] = useState<Entitlement | null>(null);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [billingMessage, setBillingMessage] = useState<string | null>(null);
   const [checkingOut, setCheckingOut] = useState(false);
@@ -39,8 +41,11 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
   }, [initialFocusPricing]);
 
   useEffect(() => {
-    apiRequest<{ payments: PaymentRecord[] }>('/api/subscriptions/me')
-      .then((res) => setPayments(res.payments))
+    apiRequest<{ payments: PaymentRecord[]; entitlement?: Entitlement }>('/api/subscriptions/me')
+      .then((res) => {
+        setPayments(res.payments);
+        setEntitlement(res.entitlement ?? null);
+      })
       .catch(() => {});
   }, []);
 
@@ -257,7 +262,20 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
                   </p>
                 </div>
 
-                {user?.planTier === 'pro' && (
+                {user?.planTier === 'pro' && (entitlement?.source === 'app_store' || entitlement?.source === 'play_store') && (
+                  <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
+                    Billed through {entitlement.source === 'app_store' ? 'the Apple App Store' : 'Google Play'}
+                    {entitlement.until ? ` · ${entitlement.willRenew ? 'renews' : 'access until'} ${new Date(entitlement.until).toLocaleDateString()}` : ''}.{' '}
+                    Cancel or change it in your store account
+                    {entitlement.manageUrl ? (
+                      <>
+                        {' '}(<a className="underline" href={entitlement.manageUrl} target="_blank" rel="noreferrer">manage subscription</a>)
+                      </>
+                    ) : null}
+                    .
+                  </p>
+                )}
+                {user?.planTier === 'pro' && entitlement?.source !== 'app_store' && entitlement?.source !== 'play_store' && (
                   <button
                     type="button"
                     onClick={() => setShowCancelConfirm(true)}

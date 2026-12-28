@@ -61,6 +61,18 @@ export const config = {
   get paystackSecretKey() {
     return env('PAYSTACK_SECRET_KEY');
   },
+  /** Shared secret RevenueCat sends in the Authorization header of every webhook. Without it, store events are refused. */
+  get revenueCatWebhookSecret() {
+    return env('REVENUECAT_WEBHOOK_SECRET');
+  },
+  /** Secret (server-side) REST key, used to ask RevenueCat for the truth about a person. Optional but recommended. */
+  get revenueCatSecretKey() {
+    return env('REVENUECAT_SECRET_API_KEY');
+  },
+  /** Name of the RevenueCat entitlement that means Pro. */
+  get revenueCatEntitlementId() {
+    return env('REVENUECAT_ENTITLEMENT_ID') || 'pro';
+  },
   get resendApiKey() {
     return env('RESEND_API_KEY');
   },

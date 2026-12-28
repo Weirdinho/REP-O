@@ -22,6 +22,7 @@ async function providerRequest(url: string, secret: string, init: RequestInit = 
 }
 
 import { notify } from './notifications.ts';
+import { recomputeUserEntitlement } from './storeBilling.ts';
 
 export async function createCheckout(params: {
   provider: 'stripe' | 'paystack';
@@ -107,8 +108,10 @@ export async function confirmPayment(reference: string): Promise<boolean> {
 
   const user = await UserModel.findById(payment.userId);
   if (user) {
-    // Extend from the current expiry so renewing early does not lose days.
-    const from = user.proUntil && user.proUntil > new Date() ? new Date(user.proUntil) : new Date();
+    // Extend from the end of time already paid for on the web, so renewing early does not lose days.
+    // (`proUntil` can be later than that when an App Store or Google Play subscription is also running.)
+    const webBase = user.webProUntil ?? (user.storeProUntil ? undefined : user.proUntil);
+    const from = webBase && webBase > new Date() ? new Date(webBase) : new Date();
     if (payment.interval === 'yearly') from.setUTCFullYear(from.getUTCFullYear() + 1);
     else from.setUTCMonth(from.getUTCMonth() + 1);
     // The filter makes this idempotent when the webhook and the browser redirect race.
@@ -120,10 +123,13 @@ export async function confirmPayment(reference: string): Promise<boolean> {
           subscriptionStatus: 'active',
           billingInterval: payment.interval,
           proUntil: from,
+          webProUntil: from,
         },
         $push: { appliedPaymentIds: payment._id },
       }
     );
+    // With a store subscription also running, the latest end date across both wins. No-op for web-only accounts.
+    if (applied.modifiedCount > 0) await recomputeUserEntitlement(String(user._id));
     if (applied.modifiedCount > 0) {
       await notify(String(user._id), {
         category: 'billing',

@@ -4,6 +4,8 @@ import {
   cancelSubscription,
   getSubscription,
   paystackWebhook,
+  revenueCatWebhook,
+  syncNativeSubscription,
   startCheckout,
   stripeWebhook,
   verifyCheckout,
@@ -18,5 +20,7 @@ billingRouter.get('/app-return', appCheckoutReturn);
 billingRouter.post('/subscriptions/checkout', requireUser, rateLimit(20, 60 * 60_000), startCheckout);
 billingRouter.post('/subscriptions/verify', requireUser, rateLimit(30, 10 * 60_000), verifyCheckout);
 billingRouter.post('/subscriptions/cancel', requireUser, cancelSubscription);
+billingRouter.post('/subscriptions/native/sync', requireUser, rateLimit(20, 10 * 60_000), syncNativeSubscription);
 billingRouter.post('/webhooks/stripe', stripeWebhook);
 billingRouter.post('/webhooks/paystack', paystackWebhook);
+billingRouter.post('/webhooks/revenuecat', rateLimit(300, 60_000), revenueCatWebhook);

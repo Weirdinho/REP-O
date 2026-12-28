@@ -10,6 +10,9 @@ import {
   verifyStripeSignature,
 } from '../services/payments.ts';
 import { HttpError, originOf, route, text } from '../utils/http.ts';
+import { config } from '../config.ts';
+import { safeEqual } from '../auth.ts';
+import { applyRevenueCatEvent, entitlementFor, isStoreBillingEnabled, recomputeUserEntitlement, syncFromRevenueCat } from '../services/storeBilling.ts';
 
 type RawRequest = Request & { rawBody?: Buffer };
 
@@ -24,7 +27,43 @@ export const getSubscription = route(async (req: AuthedRequest, res) => {
     pricing: await getPricingConfig(),
     integrations: getPlatformIntegrations(),
     payments: await listPayments(user.id),
+    // Computed here from every source (web payments, App Store, Google Play, grants). The apps only display it.
+    entitlement: await entitlementFor(user.id),
+    store: { enabled: isStoreBillingEnabled(), entitlementId: config.revenueCatEntitlementId },
   });
+});
+
+/**
+ * The app calls this right after a store purchase or "Restore purchases". The request carries no proof and grants nothing:
+ * the server asks RevenueCat what the person owns and applies only that. Without a RevenueCat secret key it can only
+ * re-read what the webhook already recorded.
+ */
+export const syncNativeSubscription = route(async (req: AuthedRequest, res) => {
+  const user = req.authUser!;
+  if (user.isSample) throw new HttpError(403, 'Create a free account to subscribe. This is a sample profile.');
+  let verified = false;
+  try {
+    verified = await syncFromRevenueCat(user.id);
+  } catch (err) {
+    throw new HttpError(502, (err as Error).message || 'Could not confirm your subscription right now. Please try again.');
+  }
+  if (!verified) await recomputeUserEntitlement(user.id);
+  res.json({
+    verified,
+    entitlement: await entitlementFor(user.id),
+    user: serializeUser(await UserModel.findById(user.id)),
+  });
+});
+
+/** RevenueCat posts every subscription event here, with the shared secret in the Authorization header. */
+export const revenueCatWebhook = route(async (req: Request, res: Response) => {
+  const secret = config.revenueCatWebhookSecret;
+  if (!secret) throw new HttpError(503, 'Store billing is not configured.');
+  const header = String(req.headers.authorization ?? '').trim();
+  const given = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : header;
+  if (!given || !safeEqual(given, secret)) throw new HttpError(401, 'Invalid authorization.');
+  const outcome = await applyRevenueCatEvent(req.body?.event ?? {});
+  res.json({ received: true, outcome });
 });
 
 export const startCheckout = route(async (req: AuthedRequest, res) => {
@@ -79,6 +118,11 @@ export const appCheckoutReturn = (req: Request, res: Response) => {
 
 export const cancelSubscription = route(async (req: AuthedRequest, res) => {
   const user = req.authUser!;
+  // Store subscriptions can only be cancelled in the store; pretending otherwise would keep charging the person.
+  const ent = await entitlementFor(user.id);
+  if (ent.active && (ent.source === 'app_store' || ent.source === 'play_store')) {
+    throw new HttpError(409, `This subscription is managed in ${ent.source === 'app_store' ? 'the App Store' : 'Google Play'}. Cancel it there and you will keep Pro until ${ent.until?.slice(0, 10) ?? 'the end of the period'}.`, { manageUrl: ent.manageUrl });
+  }
   // Time already paid for is kept until it runs out; nothing renews automatically.
   // Trials and complimentary access end immediately.
   const keepsPaidTime = Boolean(user.proUntil && user.billingInterval && user.subscriptionStatus !== 'trial');

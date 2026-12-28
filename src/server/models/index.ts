@@ -9,7 +9,7 @@ import { ConversationModel } from './Conversation.ts';
 import { ContentVideoModel } from './ContentVideo.ts';
 import { FavoriteModel } from './Favorite.ts';
 import { ContentProjectModel } from './ContentProject.ts';
-import { PaymentModel } from './Payment.ts';
+import { BillingEventModel, PaymentModel, StoreSubscriptionModel } from './Payment.ts';
 import { SettingModel } from './Setting.ts';
 import { CardioGoalModel, CardioSessionModel } from './Cardio.ts';
 import { MealFavoriteModel, MealPreferenceModel, MealShownModel } from './Meals.ts';
@@ -52,6 +52,8 @@ export const ALL_MODELS: Array<{ init: () => Promise<unknown> }> = [
   FavoriteModel,
   ContentProjectModel,
   PaymentModel,
+  StoreSubscriptionModel,
+  BillingEventModel,
   SettingModel,
   FoodEntryModel,
   CustomFoodModel,

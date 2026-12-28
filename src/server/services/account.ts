@@ -31,6 +31,7 @@ import {
   PushDeliveryModel,
   PushDeviceModel,
   PaymentModel,
+  StoreSubscriptionModel,
   RecoveryLogModel,
   SavedMealModel,
   ScannedProductModel,
@@ -96,12 +97,14 @@ export const USER_DATA: readonly OwnedCollection[] = [
   { key: 'challengeParticipation', model: ChallengeParticipantModel, ownerField: 'userId', exported: true },
   { key: 'friends', model: FriendModel, ownerField: 'userId', exported: false },
   { key: 'mobilitySessions', model: MobilitySessionModel, ownerField: 'userId', exported: true },
+  { key: 'storeSubscriptions', model: StoreSubscriptionModel, ownerField: 'userId', exported: true },
   { key: 'actionTokens', model: ActionTokenModel, ownerField: 'userId', exported: false },
 ];
 
 /** Models that hold no personal data, or are handled by dedicated code below. Used by the drift test. */
 export const NOT_PLAIN_USER_DATA = [
   'User', // the account itself
+  'BillingEvent', // processed webhook event ids only, no user reference, expires after 60 days
   'Payment', // anonymised and retained, see anonymisePayments
   'Challenge', // shared records, see detachFromChallenges
   'AccountDeletion', // this feature's own bookkeeping

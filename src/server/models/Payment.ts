@@ -23,3 +23,48 @@ const paymentSchema = new mongoose.Schema(
 );
 
 export const PaymentModel = mongoose.model('Payment', paymentSchema);
+
+/**
+ * One App Store or Google Play subscription belonging to one person, kept in step with RevenueCat events.
+ * The REPWISE backend, not the phone, decides what these rows mean (see utils/entitlement.ts).
+ * `_id` is `${userId}:${store}:${productId}` so a repeated event updates the same row.
+ */
+const storeSubscriptionSchema = new mongoose.Schema(
+  {
+    _id: { type: String },
+    userId: { type: String, ref: 'User', required: true, index: true },
+    store: { type: String, enum: ['app_store', 'play_store'], required: true },
+    productId: { type: String, required: true },
+    interval: { type: String, enum: ['monthly', 'yearly'] },
+    periodType: { type: String, enum: ['trial', 'intro', 'normal'], default: 'normal' },
+    purchasedAt: Date,
+    /** End of the period already paid for (or of the trial). Access runs to here, whatever else happens. */
+    expiresAt: Date,
+    /** Extra days the store keeps access on while it retries a failed charge. */
+    graceUntil: Date,
+    willRenew: { type: Boolean, default: true },
+    billingIssueAt: Date,
+    refundedAt: Date,
+    paused: { type: Boolean, default: false },
+    environment: { type: String, enum: ['production', 'sandbox'], default: 'production' },
+    /** Time of the newest event applied; older events that arrive late are ignored. */
+    lastEventAtMs: { type: Number, default: 0 },
+    lastEventType: String,
+    lastSyncedAt: Date,
+  },
+  { timestamps: true, versionKey: false },
+);
+storeSubscriptionSchema.index({ userId: 1, store: 1, productId: 1 });
+
+export const StoreSubscriptionModel = mongoose.model('StoreSubscription', storeSubscriptionSchema);
+
+/** Event ids already processed, so a webhook the provider sends twice changes nothing the second time. Expires after 60 days. */
+const billingEventSchema = new mongoose.Schema(
+  {
+    _id: { type: String },
+    type: String,
+    receivedAt: { type: Date, default: Date.now, expires: 60 * 24 * 3600 },
+  },
+  { versionKey: false },
+);
+export const BillingEventModel = mongoose.model('BillingEvent', billingEventSchema);

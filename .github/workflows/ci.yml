@@ -77,6 +77,20 @@ jobs:
           for s in engagement2 gamification; do
             BASE=http://127.0.0.1:3056 ADMIN_PASSCODE=ci-admin-passcode-1234 node scripts/e2e-$s.mjs || (cat server2.log; exit 1)
           done
+      - name: Store billing API checks (simulated RevenueCat webhooks, fresh database)
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/repwise_ci_e2e3
+          MONGODB_DB: repwise_ci_e2e3
+          JWT_SECRET: ci-only-secret-not-used-anywhere-else-1234567890
+          APP_URL: http://127.0.0.1:3057
+          PORT: '3057'
+          NODE_ENV: production
+          ADMIN_PASSCODE: ci-admin-passcode-1234
+          REVENUECAT_WEBHOOK_SECRET: ci-only-webhook-secret-1234567890
+        run: |
+          node server.ts > server3.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3057/api/health && break; sleep 1; done
+          BASE=http://127.0.0.1:3057 REVENUECAT_WEBHOOK_SECRET=ci-only-webhook-secret-1234567890 node scripts/e2e-billing.mjs || (cat server3.log; exit 1)
       - name: Dependency audit (production dependencies, high severity and above)
         run: npm audit --omit=dev --audit-level=high
         continue-on-error: true

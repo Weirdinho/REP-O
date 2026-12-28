@@ -1,15 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
+import { Platform } from 'react-native';
 import * as Linking from 'expo-linking';
-import * as WebBrowser from 'expo-web-browser';
+import { identifyPurchaser, loadStorePackages, purchase, restore, storePurchasesAvailable, type StorePackage } from '@/lib/purchases';
 import { api, errorMessage } from '@/lib/api';
-import { APP_SCHEME } from '@/lib/config';
 import { useApp } from '@/state/AppContext';
 import { useTheme } from '@/theme';
-import { calculateSubscriptionDisplay } from '@shared/utils/fitnessMath';
-import { Badge, Button, Card, ConfirmSheet, Divider, Header, Icon, Screen, Segmented, Text } from '@/components/ui';
+import { Badge, Button, Card, Divider, Header, Icon, Screen, Segmented, Text } from '@/components/ui';
 import type { PaymentRecord, User } from '@shared/types/repwise';
+import type { Entitlement } from '@shared/types/billing';
 
 const Feature: React.FC<{ label: string }> = ({ label }) => {
   const t = useTheme();
@@ -21,112 +21,122 @@ const Feature: React.FC<{ label: string }> = ({ label }) => {
   );
 };
 
+const STATE_COPY = (e: Entitlement | null, until: string | null): { label: string; tone: 'accent' | 'muted' | 'danger'; line: string | null } => {
+  if (!e || !e.active) {
+    if (e?.status === 'refunded') return { label: 'Refunded', tone: 'muted', line: 'Your purchase was refunded, so Pro access ended.' };
+    if (e?.status === 'expired') return { label: 'Expired', tone: 'muted', line: until ? `Your Pro access ended on ${until}.` : 'Your Pro access has ended.' };
+    return { label: 'Free', tone: 'muted', line: null };
+  }
+  switch (e.status) {
+    case 'trial': return { label: 'Free trial', tone: 'accent', line: until ? `Trial ends ${until}${e.willRenew ? ' and then renews' : ''}.` : null };
+    case 'cancelled': return { label: 'Ends soon', tone: 'danger', line: until ? `Renewal is off. You keep Pro until ${until}.` : null };
+    case 'billing_issue': return { label: 'Payment problem', tone: 'danger', line: 'The store could not charge your payment method. Update it in your store account to keep Pro.' };
+    case 'grace': return { label: 'Payment problem', tone: 'danger', line: 'Your payment did not go through. Pro stays on briefly while the store retries.' };
+    default: return { label: 'Active', tone: 'accent', line: until ? `${e.willRenew ? 'Renews' : 'Access until'} ${until}.` : 'Pro is on for your account.' };
+  }
+};
+
+const SOURCE_LABEL: Record<string, string> = { app_store: 'Apple App Store', play_store: 'Google Play', web: 'REPWISE website', trial: 'Built-in trial', granted: 'Granted by REPWISE', none: '' };
+
 export default function SubscriptionScreen() {
   const t = useTheme();
-  const { user, setUser, pricing, integrations, notify, refreshUser } = useApp();
-  const [currency, setCurrency] = useState<'USD' | 'NGN'>('USD');
-  const [interval, setInterval] = useState<'monthly' | 'yearly'>('yearly');
+  const { user, setUser, notify, refreshUser } = useApp();
+  const native = Platform.OS === 'ios' || Platform.OS === 'android';
+  const [entitlement, setEntitlement] = useState<Entitlement | null>(null);
   const [payments, setPayments] = useState<PaymentRecord[] | null>(null);
+  const [packages, setPackages] = useState<StorePackage[] | null>(null);
+  const [interval, setInterval] = useState<'monthly' | 'yearly'>('yearly');
   const [message, setMessage] = useState<string | null>(null);
-  const [checkingOut, setCheckingOut] = useState(false);
-  const [confirmCancel, setConfirmCancel] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
+  const [busy, setBusy] = useState<'buy' | 'restore' | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
-  const isPro = user?.planTier === 'pro';
-  const price = calculateSubscriptionDisplay(pricing, currency, interval);
-  const provider = currency === 'NGN' ? 'paystack' : 'stripe';
-  const configured = currency === 'NGN' ? integrations.paystackConfigured : integrations.stripeConfigured;
+  const isPro = entitlement ? entitlement.active : user?.planTier === 'pro';
+  const until = entitlement?.until ? new Date(entitlement.until).toLocaleDateString() : user?.proUntil ? new Date(user.proUntil).toLocaleDateString() : null;
+  const state = STATE_COPY(entitlement, until);
+  const storeSource = entitlement?.source === 'app_store' || entitlement?.source === 'play_store';
+  const canBuy = storePurchasesAvailable();
 
-  const loadPayments = useCallback(async () => {
+  const load = useCallback(async () => {
+    setLoadError(false);
     try {
-      const res = await api<{ payments: PaymentRecord[] }>('/api/subscriptions/me');
+      const res = await api<{ payments: PaymentRecord[]; entitlement: Entitlement }>('/api/subscriptions/me');
       setPayments(res.payments);
+      setEntitlement(res.entitlement);
     } catch {
+      setLoadError(true);
       setPayments((cur) => cur ?? []);
     }
-  }, []);
-  useEffect(() => {
-    void loadPayments();
-  }, [loadPayments]);
-
-  const subscribe = async () => {
-    setMessage(null);
-    setCheckingOut(true);
-    try {
-      const { checkoutUrl } = await api<{ checkoutUrl: string }>('/api/subscriptions/checkout', {
-        method: 'POST',
-        body: { provider, interval, client: 'app' },
-      });
-      const result = await WebBrowser.openAuthSessionAsync(checkoutUrl, `${APP_SCHEME}://checkout`);
-      if (result.type === 'success' && result.url) {
-        const q = Linking.parse(result.url).queryParams ?? {};
-        const pick = (v: unknown) => (Array.isArray(v) ? String(v[0]) : typeof v === 'string' ? v : '');
-        const reference = pick(q.reference) || pick(q.trxref);
-        if (pick(q.checkout) === 'cancelled' || (pick(q.checkout) !== 'success' && !reference)) {
-          setMessage('Checkout was cancelled. You have not been charged.');
-        } else if (reference) {
-          const res = await api<{ paid: boolean; user: User; payments: PaymentRecord[] }>('/api/subscriptions/verify', {
-            method: 'POST',
-            body: { reference },
-          });
-          setUser(res.user);
-          setPayments(res.payments);
-          if (res.paid) notify('Payment confirmed. Welcome to REPWISE Pro!', 'success');
-          else setMessage('Your payment is still being confirmed. Pull back here in a moment to check again.');
-        } else {
-          await refreshUser();
-        }
-      } else {
-        // Closed without returning: the payment may still have gone through.
-        const me = await refreshUser();
-        if (me?.planTier === 'pro') notify('Payment confirmed. Welcome to REPWISE Pro!', 'success');
-        else setMessage('Checkout was cancelled. You have not been charged.');
+    if (native && storePurchasesAvailable()) {
+      try {
+        if (user?.id) await identifyPurchaser(user.id);
+        setPackages(await loadStorePackages());
+      } catch {
+        setPackages([]);
       }
-      void loadPayments();
-    } catch (err) {
-      setMessage(errorMessage(err, 'Checkout is not available right now.'));
-    } finally {
-      setCheckingOut(false);
+    } else {
+      setPackages([]);
     }
+  }, [native, user?.id]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const apply = (res: { entitlement: Entitlement | null; user: User | null; verified: boolean }, success: string) => {
+    if (res.user) setUser(res.user);
+    if (res.entitlement) setEntitlement(res.entitlement);
+    if (res.entitlement?.active) notify(success, 'success');
+    else setMessage(res.verified ? 'No active subscription was found for this account.' : 'The store has not confirmed this yet. This can take a minute. Pull down to check again.');
   };
 
-  const cancel = async () => {
-    setCancelling(true);
+  const buy = async (pkg: StorePackage) => {
+    setMessage(null);
+    setBusy('buy');
     try {
-      const res = await api<{ user: User }>('/api/subscriptions/cancel', { method: 'POST' });
-      setUser(res.user);
-      setConfirmCancel(false);
-      notify(res.user.planTier === 'pro' ? 'Pro will not renew. Access continues until it ends.' : 'Subscription downgraded to Free.', 'info');
-    } catch {
-      notify('Could not cancel subscription.', 'error');
+      const res = await purchase(pkg);
+      if (res.cancelled) setMessage('Purchase cancelled. You have not been charged.');
+      else apply(res, 'Welcome to REPWISE Pro!');
+    } catch (err) {
+      setMessage(errorMessage(err, 'The purchase could not be completed. You have not been charged.'));
     } finally {
-      setCancelling(false);
+      setBusy(null);
     }
   };
 
-  const until = user?.proUntil ? new Date(user.proUntil).toLocaleDateString() : null;
-  const keepsPaid = !!(user?.proUntil && user.billingInterval && user.subscriptionStatus !== 'trial');
+  const restoreAll = async () => {
+    setMessage(null);
+    setBusy('restore');
+    try {
+      const res = await restore();
+      if (!res.cancelled) apply(res, 'Purchases restored. Pro is back on.');
+    } catch (err) {
+      setMessage(errorMessage(err, 'Could not restore purchases right now.'));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const manage = () => {
+    const url = entitlement?.manageUrl ?? (Platform.OS === 'ios' ? 'https://apps.apple.com/account/subscriptions' : 'https://play.google.com/store/account/subscriptions');
+    void Linking.openURL(url);
+  };
+
+  const chosen = packages?.find((p) => p.interval === interval) ?? packages?.[0] ?? null;
+  const showBuy = !isPro || entitlement?.status === 'expired';
 
   return (
-    <Screen edges={['top', 'bottom']} onRefresh={async () => { await refreshUser(); await loadPayments(); }}>
+    <Screen edges={['top', 'bottom']} onRefresh={async () => { await refreshUser(); await load(); }}>
       <Header title="Subscription" onBack={() => router.back()} />
 
       <Card>
-        <Text v="caption" tone="muted">
-          Current Membership{isPro && until ? ` · ${user?.subscriptionStatus === 'trial' ? 'Trial' : 'Access'} until ${until}` : ''}
-        </Text>
+        <Text v="caption" tone="muted">Current plan</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <Text v="title" style={{ flex: 1 }}>{isPro ? 'REPWISE Pro Active' : 'REPWISE Free Tier'}</Text>
-          {user?.subscriptionStatus === 'trial' ? <Badge label="Trial" /> : user?.subscriptionStatus === 'cancelled' ? <Badge label="Cancelled" tone="danger" /> : <Badge label={isPro ? 'Active' : 'Free'} tone={isPro ? 'accent' : 'muted'} />}
+          <Text v="title" style={{ flex: 1 }}>{isPro ? 'REPWISE Pro' : 'REPWISE Free'}</Text>
+          <Badge label={state.label} tone={state.tone} />
         </View>
+        {state.line ? <Text v="small" tone="soft">{state.line}</Text> : null}
+        {isPro && entitlement && SOURCE_LABEL[entitlement.source] ? <Text v="caption" tone="muted">Billed through {SOURCE_LABEL[entitlement.source]}{entitlement.sandbox ? ' (test purchase)' : ''}</Text> : null}
+        {loadError ? <Text v="small" style={{ color: t.danger }}>Could not load your latest subscription details. Pull down to retry.</Text> : null}
       </Card>
-
-      <Segmented options={[{ value: 'USD', label: 'USD · Stripe' }, { value: 'NGN', label: 'NGN · Paystack' }]} value={currency} onChange={(v) => setCurrency(v as 'USD' | 'NGN')} />
-      <Segmented
-        options={[{ value: 'monthly', label: 'Monthly' }, { value: 'yearly', label: `Yearly (-${price.savingsPct}%)` }]}
-        value={interval}
-        onChange={(v) => setInterval(v as 'monthly' | 'yearly')}
-      />
 
       {message ? (
         <Card alt>
@@ -136,11 +146,10 @@ export default function SubscriptionScreen() {
 
       <Card>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text v="heading">Free Plan</Text>
+          <Text v="heading">Free</Text>
           {!isPro && <Badge label="Current plan" tone="muted" />}
         </View>
-        <Text v="mono" style={{ fontSize: 22 }}>$0 <Text v="small" tone="muted">/forever</Text></Text>
-        <Feature label="Core stick-figure library" />
+        <Feature label="Core exercise library" />
         <Feature label="Up to 3 saved plans" />
         <Feature label="Workout logging & weight log" />
         <Feature label="Basic food, calorie, macro and water tracking" />
@@ -151,24 +160,56 @@ export default function SubscriptionScreen() {
           <Text v="heading">REPWISE Pro</Text>
           {isPro && <Badge label="Current plan" />}
         </View>
-        <Text v="mono" tone="accent" style={{ fontSize: 22 }}>
-          {price.formatted} <Text v="small" tone="muted">/{interval === 'yearly' ? 'yr' : 'mo'}</Text>
-        </Text>
         <Feature label="Unlimited AI workout routines" />
         <Feature label="Full exercise breakdowns & Pro drills" />
         <Feature label="REPWISE AI Coach & deeper analytics" />
         <Feature label="Barcode scanning & saved meals/templates" />
         <Feature label="Copy a day, pantry matching & longer meal ideas" />
-        <Divider />
-        <Button title={checkingOut ? 'Redirecting…' : 'Subscribe'} icon="card-outline" onPress={subscribe} disabled={isPro} loading={checkingOut} />
-        <Text v="caption" tone="muted" style={{ textAlign: 'center' }}>
-          {isPro
-            ? 'You already have REPWISE Pro.'
-            : configured
-              ? `Secure checkout with ${currency === 'NGN' ? 'Paystack' : 'Stripe'}.`
-              : `Checkout in ${currency} is not available yet.`}
-        </Text>
-        {isPro && user?.subscriptionStatus !== 'cancelled' && <Button variant="danger" small title="Cancel Pro Subscription" onPress={() => setConfirmCancel(true)} />}
+
+        {showBuy ? (
+          <>
+            <Divider />
+            {!native ? (
+              <Text v="small" tone="muted">Subscribe on the REPWISE website. Pro then works on every device you sign in on.</Text>
+            ) : !canBuy ? (
+              <Text v="small" tone="muted">Purchases are not available in this build of the app.</Text>
+            ) : packages === null ? (
+              <Text v="small" tone="muted">Loading prices from the store…</Text>
+            ) : packages.length === 0 ? (
+              <Text v="small" tone="muted">The store did not return any plans right now. Check your connection and pull down to retry.</Text>
+            ) : (
+              <>
+                <Segmented options={packages.map((p) => ({ value: p.interval, label: p.title }))} value={chosen?.interval ?? interval} onChange={(v) => setInterval(v as 'monthly' | 'yearly')} />
+                {chosen ? (
+                  <View style={{ gap: 2 }}>
+                    <Text v="mono" tone="accent" style={{ fontSize: 22 }}>{chosen.priceString} <Text v="small" tone="muted">/{chosen.interval === 'yearly' ? 'year' : 'month'}</Text></Text>
+                    {chosen.perMonthString ? <Text v="caption" tone="muted">About {chosen.perMonthString} per month</Text> : null}
+                    {chosen.trialText ? <Text v="small" tone="accent">Start with {chosen.trialText}</Text> : null}
+                    {chosen.introText ? <Text v="small" tone="accent">Intro offer: {chosen.introText}</Text> : null}
+                  </View>
+                ) : null}
+                <Button title={busy === 'buy' ? 'Waiting for the store…' : chosen?.trialText ? 'Start free trial' : 'Subscribe'} icon="card-outline" onPress={() => chosen && buy(chosen)} loading={busy === 'buy'} disabled={!chosen || busy !== null} />
+              </>
+            )}
+          </>
+        ) : null}
+
+        {isPro && storeSource ? <Button variant="secondary" small title={`Manage in ${entitlement?.source === 'app_store' ? 'App Store' : 'Google Play'}`} icon="open-outline" onPress={manage} /> : null}
+        {isPro && entitlement?.source === 'web' ? <Text v="caption" tone="muted">Billed on the REPWISE website. Manage or cancel it there.</Text> : null}
+
+        {native && canBuy ? <Button variant="ghost" small title={busy === 'restore' ? 'Restoring…' : 'Restore purchases'} onPress={restoreAll} loading={busy === 'restore'} disabled={busy !== null} /> : null}
+
+        {native && showBuy && chosen ? (
+          <Text v="caption" tone="muted" style={{ textAlign: 'center' }}>
+            Payment is charged to your {Platform.OS === 'ios' ? 'Apple ID' : 'Google Play account'} at confirmation{chosen.trialText ? ' after the free trial ends' : ''}. The subscription renews automatically unless cancelled at least 24 hours before the period ends. Manage or cancel any time in your store account settings.
+          </Text>
+        ) : null}
+        {native && showBuy ? (
+          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16 }}>
+            <Text v="caption" tone="accent" onPress={() => void Linking.openURL('https://rep-o.onrender.com/terms')} accessibilityRole="link">Terms</Text>
+            <Text v="caption" tone="accent" onPress={() => void Linking.openURL('https://rep-o.onrender.com/privacy')} accessibilityRole="link">Privacy</Text>
+          </View>
+        ) : null}
       </Card>
 
       <Card>
@@ -176,7 +217,7 @@ export default function SubscriptionScreen() {
         {payments === null ? (
           <Text v="small" tone="muted">Loading…</Text>
         ) : payments.length === 0 ? (
-          <Text v="small" tone="muted">No transactions recorded on this account.</Text>
+          <Text v="small" tone="muted">No website payments on this account. Store purchases appear in your App Store or Google Play receipts.</Text>
         ) : (
           payments.map((p, i) => (
             <View key={p.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: t.border }}>
@@ -191,21 +232,6 @@ export default function SubscriptionScreen() {
           ))
         )}
       </Card>
-
-      <ConfirmSheet
-        visible={confirmCancel}
-        title="Cancel REPWISE Pro?"
-        body={
-          keepsPaid
-            ? `Your paid Pro access stays until ${until}. After that, your logged workouts and measurements are kept and Free limits apply.`
-            : 'You will retain your logged workouts and measurements, while saved plans above 3 and Pro drills will revert to Free limits.'
-        }
-        confirmLabel="Confirm Cancel"
-        destructive
-        loading={cancelling}
-        onConfirm={cancel}
-        onClose={() => setConfirmCancel(false)}
-      />
     </Screen>
   );
 }

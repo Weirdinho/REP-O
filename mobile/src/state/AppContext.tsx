@@ -3,6 +3,7 @@
  * same REST API: nothing is stored locally except the sign-in token and display preferences.
  */
 import { syncPushRegistration, unregisterPush } from '@/lib/push';
+import { identifyPurchaser } from '@/lib/purchases';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   api,
@@ -205,6 +206,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     },
     [refreshUserData],
   );
+
+  // Tie store purchases made on this device to the signed-in account (no-op without store keys or in Expo Go).
+  const purchaserId = user?.id ?? null;
+  useEffect(() => {
+    void identifyPurchaser(purchaserId);
+  }, [purchaserId]);
 
   // A rejected token (expired, revoked, password changed elsewhere) signs the person out cleanly.
   useEffect(() => {
