@@ -1,17 +1,10 @@
 import { MOBILITY_MAX_DAILY_MIN, MOBILITY_MAX_DAILY_SESSIONS, MOBILITY_MIN_CREDIT_SEC, MOBILITY_MIN_ELAPSED_RATIO, MOBILITY_ROUTINES, MOBILITY_ROUTINE_BY_ID, routineSeconds } from '../../data/mobility.ts';
-import { summariseSteps } from '../../utils/stepSync.ts';
 import { addDays, localDate } from '../../utils/tz.ts';
-import { MobilitySessionModel, StepDayModel, UserProgressModel } from '../models/index.ts';
+import { MobilitySessionModel } from '../models/index.ts';
 import { HttpError } from '../utils/http.ts';
 import { syncXp } from './gamification.ts';
 import { userTimezone } from './notifications.ts';
 
-export const STEP_PLATFORM_SOURCES = ['healthkit', 'health_connect'] as const;
-export const MAX_STEPS_PER_DAY = 100_000;
-/** Most days one request may carry, and how far back history may reach. */
-export const STEP_SYNC_DAYS = 31;
-export const STEP_HISTORY_DAYS = 90;
-export const DEFAULT_STEP_GOAL = 8000;
 /** A started routine that is never finished is dropped after this long. */
 const STALE_RUN_MS = 3 * 60 * 60_000;
 const MAX_MANUAL_SEC = 3 * 3600;
@@ -96,83 +89,4 @@ export async function logManual(userId: string, input: { routineId?: unknown; mi
 export async function listSessions(userId: string) {
   const rows = await MobilitySessionModel.find({ userId, status: 'done' }).sort({ date: -1, finishedAt: -1 }).limit(60).lean();
   return { sessions: rows.map(shape) };
-}
-
-export async function stepStatus(userId: string) {
-  const prog: any = await UserProgressModel.findById(userId).select('stepsConsentAt stepGoal').lean();
-  const [days, latest] = await Promise.all([StepDayModel.countDocuments({ userId }), StepDayModel.findOne({ userId }).sort({ syncedAt: -1 }).select('source syncedAt').lean() as Promise<any>]);
-  return {
-    consent: Boolean(prog?.stepsConsentAt),
-    consentAt: prog?.stepsConsentAt ? new Date(prog.stepsConsentAt).toISOString() : null,
-    daysStored: days,
-    goal: prog?.stepGoal ?? DEFAULT_STEP_GOAL,
-    goalIsDefault: !prog?.stepGoal,
-    source: (latest?.source ?? null) as 'healthkit' | 'health_connect' | null,
-    lastSyncedAt: latest?.syncedAt ? new Date(latest.syncedAt).toISOString() : null,
-    // The server cannot read a health platform. Only the phone app can, so this is true once any platform data has arrived.
-    platformReaderAvailable: days > 0,
-    note: 'Steps come from Apple Health or Health Connect on your phone, read with your permission. Typed-in steps are never accepted.',
-  };
-}
-
-export async function setStepConsent(userId: string, on: boolean) {
-  if (on) await UserProgressModel.updateOne({ _id: userId }, { $set: { stepsConsentAt: new Date() } }, { upsert: true });
-  else {
-    await UserProgressModel.updateOne({ _id: userId }, { $unset: { stepsConsentAt: 1 } });
-    await StepDayModel.deleteMany({ userId });
-  }
-  return stepStatus(userId);
-}
-
-export async function setStepGoal(userId: string, goal: unknown) {
-  const n = Math.round(Number(goal));
-  if (!Number.isFinite(n) || n < 1000 || n > 50000) throw new HttpError(400, 'Choose a daily goal between 1,000 and 50,000 steps.');
-  await UserProgressModel.updateOne({ _id: userId }, { $set: { stepGoal: n } }, { upsert: true });
-  return stepStatus(userId);
-}
-
-/**
- * Accepts day totals only from a health platform source, only with consent, only for real recent days. A day is replaced by the
- * newest platform total (platforms revise totals as other devices sync), so re-sending the same history changes nothing and
- * never awards anything twice: XP keys are one per day.
- */
-export async function syncSteps(userId: string, body: { source?: unknown; tz?: unknown; days?: unknown }) {
-  const prog: any = await UserProgressModel.findById(userId).select('stepsConsentAt').lean();
-  if (!prog?.stepsConsentAt) throw new HttpError(403, 'Allow step syncing first.');
-  const source = String(body.source ?? '');
-  if (!(STEP_PLATFORM_SOURCES as readonly string[]).includes(source)) throw new HttpError(400, 'Steps can only come from Apple Health or Health Connect.');
-  if (!Array.isArray(body.days) || body.days.length === 0 || body.days.length > STEP_SYNC_DAYS) throw new HttpError(400, `Send 1 to ${STEP_SYNC_DAYS} days at a time.`);
-  const deviceTz = typeof body.tz === 'string' && body.tz.length <= 64 ? body.tz : undefined;
-  const tz = await userTimezone(userId);
-  const today = localDate(new Date(), tz);
-  // One day of slack each way for phones that have just crossed a time zone.
-  const latest = addDays(today, 1);
-  const from = addDays(today, -STEP_HISTORY_DAYS);
-  const seen = new Set<string>();
-  const ops: any[] = [];
-  for (const d of body.days as any[]) {
-    const date = String(d?.date ?? '');
-    const steps = Math.floor(Number(d?.steps));
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > latest || date < from) throw new HttpError(400, `Each day must be within the last ${STEP_HISTORY_DAYS} days and not in the future.`);
-    if (!Number.isFinite(steps) || steps < 0 || steps > MAX_STEPS_PER_DAY) throw new HttpError(400, 'A day must be between 0 and 100,000 steps.');
-    if (seen.has(date)) throw new HttpError(400, 'Each date may appear only once.');
-    seen.add(date);
-    ops.push({ updateOne: { filter: { userId, date }, update: { $set: { steps, source, tz: deviceTz, syncedAt: new Date() }, $setOnInsert: { _id: `step_${userId}_${date}` } }, upsert: true } });
-  }
-  await StepDayModel.bulkWrite(ops);
-  const awards = await syncXp(userId, tz);
-  const xp = awards.filter((a) => a.source === 'steps').reduce((n, a) => n + a.amount, 0);
-  return { ...(await stepStatus(userId)), xp };
-}
-
-/** Everything the Steps card shows, from stored platform totals in the person's own calendar. Same maths the phone uses offline. */
-export async function stepSummary(userId: string) {
-  const status = await stepStatus(userId);
-  if (!status.consent) return { ...status, summary: null, rewardsFrom: null };
-  const tz = await userTimezone(userId);
-  const today = localDate(new Date(), tz);
-  const rows: any[] = await StepDayModel.find({ userId, date: { $gte: addDays(today, -STEP_HISTORY_DAYS) } }).select('date steps').lean();
-  const days: Record<string, number> = {};
-  for (const r of rows) days[r.date] = r.steps;
-  return { ...status, summary: summariseSteps(days, status.goal, today), rewardsFrom: status.consentAt ? localDate(status.consentAt, tz) : null };
 }

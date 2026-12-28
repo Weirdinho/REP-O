@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import mongoose from 'mongoose';
-import { MobilitySessionModel, NotificationPrefModel, StepDayModel, UserProgressModel, XpEventModel } from '../models/index.ts';
-import { loadMobilityDays, loadNutritionIndex, loadStepDays } from './activity.ts';
-import { finishSession, logManual, setStepConsent, startSession, stepStatus, syncSteps } from './mobility.ts';
+import { MobilitySessionModel, NotificationPrefModel, UserProgressModel, XpEventModel } from '../models/index.ts';
+import { loadMobilityDays, loadNutritionIndex } from './activity.ts';
+import { finishSession, logManual, startSession } from './mobility.ts';
 
 const uri = process.env.TEST_MONGODB_URI;
 const skip = !uri;
@@ -19,7 +19,7 @@ before(async () => {
 });
 after(async () => {
   if (skip) return;
-  await Promise.all([MobilitySessionModel.deleteMany({ userId: U }), StepDayModel.deleteMany({ userId: U }), UserProgressModel.deleteMany({ _id: U }), XpEventModel.deleteMany({ userId: U }), NotificationPrefModel.deleteMany({ _id: U })]);
+  await Promise.all([MobilitySessionModel.deleteMany({ userId: U }), UserProgressModel.deleteMany({ _id: U }), XpEventModel.deleteMany({ userId: U }), NotificationPrefModel.deleteMany({ _id: U })]);
   await mongoose.disconnect();
 });
 
@@ -62,53 +62,4 @@ test('typed-in sessions are kept but never counted', { skip }, async () => {
   assert.deepEqual(await loadMobilityDays(U), before);
   await assert.rejects(logManual(U, { minutes: 0 }), /1 and 180/);
   await assert.rejects(logManual(U, { minutes: 10, date: '2099-01-01' }), /last 30 days/);
-});
-
-test('steps need consent, a platform source and sane values', { skip }, async () => {
-  const today = new Date().toISOString().slice(0, 10);
-  await assert.rejects(syncSteps(U, { source: 'healthkit', days: [{ date: today, steps: 100 }] }), /Allow step syncing/);
-  assert.equal((await stepStatus(U)).consent, false);
-  await setStepConsent(U, true);
-  await assert.rejects(syncSteps(U, { source: 'manual', days: [{ date: today, steps: 100 }] }), /Apple Health or Health Connect/);
-  await assert.rejects(syncSteps(U, { source: 'healthkit', days: [{ date: today, steps: 999999 }] }), /100,000/);
-  await assert.rejects(syncSteps(U, { source: 'healthkit', days: [{ date: '2099-01-01', steps: 5 }] }), /90 days/);
-  const st = await syncSteps(U, { source: 'healthkit', days: [{ date: today, steps: 4200 }] });
-  assert.equal(st.daysStored, 1);
-  assert.equal((await loadStepDays(U)).days[0].steps, 4200);
-});
-
-test('revoking consent deletes stored steps and hides them from the engine', { skip }, async () => {
-  const st = await setStepConsent(U, false);
-  assert.equal(st.consent, false);
-  assert.equal(st.daysStored, 0);
-  assert.equal((await loadStepDays(U)).days.length, 0);
-});
-
-test('step rewards: only from the day of connecting, once per day, never from history', { skip }, async () => {
-  const { addDays, localDate } = await import('../../utils/tz.ts');
-  const { loadNutritionIndex } = await import('./activity.ts');
-  const { stepSummary, setStepGoal } = await import('./mobility.ts');
-  const today = localDate(new Date(), 'UTC');
-  await setStepConsent(U, true);
-  await assert.rejects(setStepGoal(U, 10), /1,000 and 50,000/);
-  await setStepGoal(U, 6000);
-  const history = Array.from({ length: 20 }, (_, i) => ({ date: addDays(today, -(i + 1)), steps: 9000 + i }));
-  const first = await syncSteps(U, { source: 'health_connect', tz: 'UTC', days: history.slice(0, 20) });
-  assert.equal(first.xp, 0, 'history before connecting earns nothing');
-  assert.equal((await loadStepDays(U)).days.length, 0, 'history is not visible to the reward engine');
-  const sum = await stepSummary(U);
-  assert.equal(sum.summary!.week.filter((d) => d.steps !== null).length, 6, 'history is visible in the Steps card');
-  assert.ok(sum.summary!.bestDay && sum.summary!.bestWeek, 'records appear once two weeks of data exist');
-  await assert.rejects(syncSteps(U, { source: 'health_connect', days: [{ date: today, steps: 1 }, { date: today, steps: 2 }] }), /only once/);
-  const a = await syncSteps(U, { source: 'health_connect', tz: 'UTC', days: [{ date: today, steps: 5200 }] });
-  assert.equal(a.xp, 10, 'a verified 5,000+ step day earns 10 XP');
-  const b = await syncSteps(U, { source: 'health_connect', tz: 'UTC', days: [{ date: today, steps: 7400 }] });
-  assert.equal(b.xp, 0, 'syncing the same day again awards nothing more');
-  assert.equal(await XpEventModel.countDocuments({ userId: U, source: 'steps' }), 1);
-  const idx = await loadNutritionIndex(U);
-  assert.equal(idx.steps?.length, 1);
-  assert.equal(idx.stepGoal, 6000);
-  const low = await syncSteps(U, { source: 'health_connect', tz: 'UTC', days: [{ date: today, steps: 3000 }] });
-  assert.equal(low.xp, 0);
-  assert.equal(await XpEventModel.countDocuments({ userId: U, source: 'steps' }), 1, 'a later lower total does not take XP back or add any');
 });

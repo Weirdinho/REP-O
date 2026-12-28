@@ -10,7 +10,7 @@ import type { AuthedRequest } from '../auth.ts';
 import { ChallengeModel, ChallengeParticipantModel, FriendModel, LeaderboardProfileModel, NutritionGoalModel, UserBadgeModel, UserModel, XpEventModel, newId } from '../models/index.ts';
 import { MUSCLE_GROUPS } from '../models/shared.ts';
 import { evaluateBadges, ensureOfficialChallenges, loadActivity, refreshChallengeProgress } from '../services/engagement.ts';
-import { loadNutritionIndex, loadStepDays } from '../services/activity.ts';
+import { loadNutritionIndex } from '../services/activity.ts';
 import { announceLevel, buildSummary, ensureBackfilled, syncXp, takeCelebrations, totalXp, unseenOf } from '../services/gamification.ts';
 import { buildLeaderboard, firstName } from '../services/leaderboard.ts';
 import { notify, userTimezone } from '../services/notifications.ts';
@@ -39,10 +39,6 @@ const METRIC_INFO: Record<ChallengeMetric, { unit: string; max: number; category
   mobility_minutes: { unit: 'min', max: 3000, category: 'mobility' },
   mobility_days: { unit: 'days', max: 92, category: 'mobility' },
   mobility_streak_days: { unit: 'days', max: 92, category: 'mobility' },
-  steps_total: { unit: 'steps', max: 3_000_000, category: 'steps' },
-  steps_best_day: { unit: 'steps', max: 100_000, category: 'steps' },
-  steps_goal_days: { unit: 'days', max: 92, category: 'steps' },
-  steps_goal_streak: { unit: 'days', max: 92, category: 'steps' },
 };
 /** Metrics people can pick when hosting their own challenge. The rest exist for official challenges. */
 const CUSTOM_METRICS: ChallengeMetric[] = ['workouts', 'active_days', 'streak_days', 'weeks_with_4_days', 'cardio_sessions', 'cardio_distance_km', 'cardio_minutes', 'total_reps', 'muscle_sets'];
@@ -126,13 +122,12 @@ export const listChallenges = route(async (req: AuthedRequest, res) => {
     ],
   }).sort({ endDate: 1, createdAt: -1 }).limit(200).lean();
   const hasGoal = Boolean(await NutritionGoalModel.exists({ _id: user.id }));
-  // Step challenges stay hidden until the person has allowed it AND real platform step data exists.
-  const stepsOn = (await loadStepDays(user.id)).days.length > 0;
   const out = docs
     .filter((c) => canSee(c, user.id, joined.has(String(c._id))))
+    // A challenge whose measure this version no longer knows (for example one from a retired feature) is never shown.
+    .filter((c: any) => Boolean(METRIC_INFO[c.metric as keyof typeof METRIC_INFO]))
     // Protein challenges cannot be measured without targets, so they only appear once the person has set them.
     .filter((c: any) => hasGoal || joined.has(String(c._id)) || !(c.tags ?? []).includes('needs-nutrition-goal'))
-    .filter((c: any) => stepsOn || joined.has(String(c._id)) || !(c.tags ?? []).includes('needs-steps'))
     .map((c) => challengeOut(c, user.id, today, joined.get(String(c._id))))
     .filter((c) => (status === 'mine' ? Boolean(c.me) || c.createdByMe : c.status === status));
   res.json({ challenges: out });
@@ -413,11 +408,11 @@ export const getRecommended = route(async (req: AuthedRequest, res) => {
     avgWeekly: idx.workouts.filter((w) => w.date >= weeks4).length / 4,
     daysSinceActive: last ? dayDiff(last, today) : null,
     hasNutritionGoal: Boolean(goal),
-    hasSteps: (nutrition.steps ?? []).length > 0,
     recentLoggedDays: [...nutrition.logged].filter((d) => d >= addDays(today, -13)).length,
   };
   const joined = new Set(parts.map((p: any) => p.challengeId));
-  const docs: any[] = await ChallengeModel.find({ visibility: 'public', kind: 'official', endDate: { $gte: today }, startDate: { $lte: addDays(today, 14) } }).limit(120).lean();
+  let docs: any[] = await ChallengeModel.find({ visibility: 'public', kind: 'official', endDate: { $gte: today }, startDate: { $lte: addDays(today, 14) } }).limit(120).lean();
+  docs = docs.filter((c) => Boolean(METRIC_INFO[c.metric as keyof typeof METRIC_INFO]));
   const candidates: RecCandidate[] = docs
     .filter((c) => !joined.has(String(c._id)))
     .map((c) => ({ id: String(c._id), name: c.name, period: c.period ?? 'custom', difficulty: c.difficulty ?? 'intermediate', category: c.category, metric: c.metric, target: c.target, tags: c.tags ?? [], startDate: c.startDate, endDate: c.endDate }));

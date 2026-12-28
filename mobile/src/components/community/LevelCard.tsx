@@ -76,7 +76,7 @@ export const LevelCard: React.FC<{ refreshRef?: RefreshRef; onOpen: (s: 'badges'
       <Button title={recent ? 'Hide recent XP' : 'Recent XP'} variant="ghost" small icon={recent ? 'chevron-up' : 'chevron-down'} onPress={() => setRecent((r) => !r)} />
       {recent ? (data.recent.length === 0 ? <Text v="small" tone="muted">No XP yet. Finish a workout and it shows up here.</Text> : data.recent.map((e) => (
         <View key={e.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-          <Text v="small" style={{ flex: 1 }} numberOfLines={1}>{e.label || XP_SOURCE_LABEL[e.source]} <Text v="small" tone="muted">· {new Date(e.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</Text></Text>
+          <Text v="small" style={{ flex: 1 }} numberOfLines={1}>{e.label || (XP_SOURCE_LABEL[e.source] ?? "Earlier activity")} <Text v="small" tone="muted">· {new Date(e.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</Text></Text>
           <Text v="bodyStrong" tone="accent" style={{ fontSize: 13 }}>+{e.amount}</Text>
         </View>
       ))) : null}

@@ -40,7 +40,6 @@ import {
   XpEventModel,
   DuelModel,
   MobilitySessionModel,
-  StepDayModel,
   UserModel,
   WaterLogModel,
   ProgrammeModel,
@@ -97,7 +96,6 @@ export const USER_DATA: readonly OwnedCollection[] = [
   { key: 'challengeParticipation', model: ChallengeParticipantModel, ownerField: 'userId', exported: true },
   { key: 'friends', model: FriendModel, ownerField: 'userId', exported: false },
   { key: 'mobilitySessions', model: MobilitySessionModel, ownerField: 'userId', exported: true },
-  { key: 'stepDays', model: StepDayModel, ownerField: 'userId', exported: true },
   { key: 'actionTokens', model: ActionTokenModel, ownerField: 'userId', exported: false },
 ];
 

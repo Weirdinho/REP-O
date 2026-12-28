@@ -1,12 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Clock, Footprints, Leaf, Play, ShieldCheck } from 'lucide-react';
+import { Check, Clock, Leaf, Play, ShieldCheck } from 'lucide-react';
 import { MOBILITY_MOVE_BY_ID, MOBILITY_ROUTINES, SWITCH_SEC, routineSeconds, type MobilityMove, type MobilityRoutine } from '../../data/mobility.ts';
 import { apiRequest } from '../../utils/api';
 import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, MUTED, Sheet, Spinner, errMsg } from '../nutrition/ui';
 
 interface SessionOut { id: string; routineId: string; source: 'timed' | 'manual'; date: string; durationSec: number; verified: boolean }
 interface FinishOut { session: SessionOut; counted: boolean; reason: string | null; xp: number }
-interface StepStatus { consent: boolean; daysStored: number }
 
 interface Phase { label: string; sec: number; move?: MobilityMove; side?: string }
 export function buildPhases(r: MobilityRoutine): Phase[] {
@@ -107,7 +106,6 @@ const Runner: React.FC<{ routine: MobilityRoutine; runId: string; startedMs: num
 /** Mobility routines, history, and the (honest) status of step data. */
 export const MobilityCard: React.FC = () => {
   const [sessions, setSessions] = useState<SessionOut[] | null>(null);
-  const [steps, setSteps] = useState<StepStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [run, setRun] = useState<{ routine: MobilityRoutine; id: string; startedMs: number } | null>(null);
   const [result, setResult] = useState<FinishOut | null>(null);
@@ -118,8 +116,8 @@ export const MobilityCard: React.FC = () => {
 
   const load = useCallback(() => {
     setError(null);
-    Promise.all([apiRequest<{ sessions: SessionOut[] }>('/api/mobility/sessions'), apiRequest<StepStatus>('/api/steps')])
-      .then(([s, st]) => { setSessions(s.sessions); setSteps(st); })
+    apiRequest<{ sessions: SessionOut[] }>('/api/mobility/sessions')
+      .then((s) => { setSessions(s.sessions); })
       .catch((e) => setError(errMsg(e)));
   }, []);
   useEffect(load, [load]);
@@ -142,11 +140,6 @@ export const MobilityCard: React.FC = () => {
       setManual(false);
       load();
     } catch (e) { setMsg(errMsg(e)); }
-    setBusy(false);
-  };
-  const toggleConsent = async (allow: boolean) => {
-    setBusy(true);
-    try { setSteps(await apiRequest<StepStatus>('/api/steps/consent', { method: 'POST', body: JSON.stringify({ allow }) })); } catch (e) { setMsg(errMsg(e)); }
     setBusy(false);
   };
 
@@ -203,18 +196,6 @@ export const MobilityCard: React.FC = () => {
         </>
       )}
       {msg && <p role="status" className="text-sm">{msg}</p>}
-      {steps && (
-        <div className="rounded-xl border border-black/10 dark:border-white/10 p-3 space-y-2">
-          <p className="flex items-center gap-2 text-sm font-semibold"><Footprints className="h-4 w-4" aria-hidden="true" /> Steps and health data</p>
-          <p className={`text-xs ${MUTED}`}>Steps are read from Apple Health or Health Connect by the REPWISE phone app. Connect them in the app, on the Steps screen. Typed-in steps are never accepted, and your steps are private.</p>
-          {steps.consent && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs">{steps.daysStored} day{steps.daysStored === 1 ? '' : 's'} of step data stored</span>
-              <button type="button" disabled={busy} onClick={() => toggleConsent(false)} className={BTN_GHOST}>Turn off and delete step data</button>
-            </div>
-          )}
-        </div>
-      )}
       {run && (
         <Runner
           routine={run.routine}

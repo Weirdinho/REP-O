@@ -14,8 +14,6 @@ export interface RecContext {
   /** Days since the last workout or verified cardio session, or null if there has never been one. */
   daysSinceActive: number | null;
   hasNutritionGoal: boolean;
-  /** True once real platform step data exists. Step challenges are never recommended before that. */
-  hasSteps?: boolean;
   /** Distinct days with food logged in the last 14 days. */
   recentLoggedDays: number;
 }
@@ -65,7 +63,6 @@ export function recommend(candidates: RecCandidate[], ctx: RecContext, limit = 3
   for (const c of candidates) {
     if (c.period === 'day' || c.period === 'custom') continue;
     if (c.tags.includes('needs-nutrition-goal') && !ctx.hasNutritionGoal) continue;
-    if (c.tags.includes('needs-steps') && !ctx.hasSteps) continue;
     if (impliedWeeklyWorkouts(c) > weeklyCap + 0.01) continue;
     // Coming back from a break: only gentle restarts (and seasonal events), nothing that asks for a full schedule.
     if (returning && !c.tags.includes('comeback') && !c.tags.includes('limited')) continue;

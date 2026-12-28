@@ -11,7 +11,6 @@ import { ActivityBarChart, CompletionRing } from '@/components/Charts';
 import { Avatar, Button, Card, EmptyState, Icon, Screen, SectionHeader, Text } from '@/components/ui';
 import { calculateWorkoutStreak } from '@shared/utils/fitnessMath';
 import { BellButton } from '@/components/notifications/BellButton';
-import { StepsCard } from '@/components/steps/StepsCard';
 import { HomeLevelCard } from '@/components/community/HomeLevelCard';
 import { ReadinessCard } from '@/components/training/ReadinessCard';
 import { NextTargetsCard } from '@/components/training/NextTargetsCard';
@@ -103,7 +102,6 @@ export default function HomeScreen() {
       </View>
 
       <HomeLevelCard />
-      <StepsCard />
       <ReadinessCard />
       <NextTargetsCard />
 

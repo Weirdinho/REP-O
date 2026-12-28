@@ -89,7 +89,7 @@ export const LevelCard: React.FC<{ onOpenBadges?: () => void; onOpenChallenges?:
             <ul className="divide-y divide-black/8 dark:divide-white/8">
               {recent.map((e) => (
                 <li key={e.id} className="flex items-center justify-between gap-3 py-2 text-xs">
-                  <span className="min-w-0 truncate"><span className="font-semibold">{e.label || XP_SOURCE_LABEL[e.source]}</span> <span className={MUTED}>· {XP_SOURCE_LABEL[e.source]} · {new Date(e.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span></span>
+                  <span className="min-w-0 truncate"><span className="font-semibold">{e.label || (XP_SOURCE_LABEL[e.source] ?? "Earlier activity")}</span> <span className={MUTED}>· {(XP_SOURCE_LABEL[e.source] ?? "Earlier activity")} · {new Date(e.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span></span>
                   <span className="shrink-0 font-mono-tabular font-bold text-[#2F5A00] dark:text-[#B7F36B]">+{e.amount}</span>
                 </li>
               ))}

@@ -10,7 +10,7 @@ interface Suspicious { thresholds: { highDayXp: number }; highDays: Array<{ user
 interface AuditPage { rows: Array<{ id: string; action: string; userId: string; amount: number; reason: string; operator: string; adminRole: string; totalBefore: number; totalAfter: number; at: string }>; page: number; pages: number; total: number }
 
 const FLAG_LABEL: Record<string, string> = { adjustment: 'Manual', reversal: 'Reversal', reversed: 'Reversed', 'large-adjustment': 'Large adjustment', 'repeat-adjustments': 'Repeated adjustments', 'high-day': 'High XP day', 'duplicate-like': 'Possible duplicate' };
-const SOURCES = ['workout', 'cardio', 'pr', 'consistency', 'challenge', 'badge', 'nutrition', 'mobility', 'steps', 'duel', 'adjustment'];
+const SOURCES = ['workout', 'cardio', 'pr', 'consistency', 'challenge', 'badge', 'nutrition', 'mobility', 'duel', 'adjustment'];
 const label = (s: string) => (XP_SOURCE_LABEL as Record<string, string>)[s] ?? s;
 const fmt = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const INPUT = 'min-h-[40px] rounded-xl border border-white/10 bg-[#0B0D0C] px-3 text-xs text-[#F4F6F2] placeholder:text-[#929B94] focus-visible:outline-2 focus-visible:outline-[#B7F36B]';

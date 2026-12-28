@@ -22,7 +22,7 @@ const workout = () => ({ title: 'Test session', durationSec: 2400, exercises: [e
 const A = await signup('Duel A', 'da'), B = await signup('Duel B', 'db'), anon = client();
 let r;
 // ---- access control ----
-for (const p of ['/duels', '/mobility', '/mobility/sessions', '/steps']) { r = await anon.call('GET', p); ok(r.s === 401, `${p} needs sign-in`, r.s); }
+for (const p of ['/duels', '/mobility', '/mobility/sessions']) { r = await anon.call('GET', p); ok(r.s === 401, `${p} needs sign-in`, r.s); }
 r = await anon.call('GET', '/admin/xp/ledger'); ok(r.s === 401 || r.s === 403, 'admin ledger is closed to anonymous', r.s);
 r = await A.c.call('GET', '/admin/xp/ledger'); ok(r.s === 401 || r.s === 403, 'admin ledger is closed to ordinary users', r.s);
 
@@ -51,35 +51,11 @@ r = await A.c.call('POST', '/mobility/manual', { routineId: 'custom', minutes: 3
 r = await A.c.call('GET', '/mobility/sessions'); ok(r.j.sessions.length === 2 && r.j.sessions.every((s) => !s.verified), 'neither session is verified', r.j);
 r = await A.c.call('GET', '/gamification/summary'); ok(!JSON.stringify(r.j).includes('Mobility session'), 'no mobility XP was granted');
 
-// ---- steps ----
-const dayStr = (off) => { const d = new Date(Date.now() + off * 86400000); return d.toISOString().slice(0, 10); };
-const today = dayStr(0);
-r = await A.c.call('GET', '/steps'); ok(r.s === 200 && r.j.consent === false && r.j.daysStored === 0 && r.j.source === null, 'steps start off with nothing stored', r.j);
-r = await A.c.call('GET', '/steps/summary'); ok(r.s === 200 && r.j.summary === null, 'no summary without consent', r.j);
-r = await A.c.call('POST', '/steps/sync', { source: 'healthkit', days: [{ date: today, steps: 1000 }] }); ok(r.s === 403, 'sync refused without consent');
-r = await A.c.call('PUT', '/steps/goal', { goal: 12 }); ok(r.s === 400, 'goal out of range refused');
-r = await A.c.call('POST', '/steps/consent', { allow: true }); ok(r.s === 200 && r.j.consent === true, 'consent recorded');
-r = await A.c.call('GET', '/challenges?status=active'); ok(!(r.j.challenges ?? []).some((c) => c.category === 'steps'), 'no step challenge is offered before any step data exists');
-r = await A.c.call('POST', '/steps/sync', { source: 'manual', days: [{ date: today, steps: 1000 }] }); ok(r.s === 400, 'typed-in steps rejected');
-r = await A.c.call('POST', '/steps/sync', { source: 'healthkit', days: [{ date: today, steps: 999999 }] }); ok(r.s === 400, 'impossible day total rejected');
-r = await A.c.call('POST', '/steps/sync', { source: 'healthkit', days: [{ date: dayStr(-200), steps: 10 }] }); ok(r.s === 400, 'dates older than 90 days rejected');
-r = await A.c.call('POST', '/steps/sync', { source: 'healthkit', days: [{ date: dayStr(10), steps: 10 }] }); ok(r.s === 400, 'future dates rejected');
-r = await A.c.call('PUT', '/steps/goal', { goal: 7000 }); ok(r.s === 200 && r.j.goal === 7000, 'goal saved');
-const hist = Array.from({ length: 20 }, (_, i) => ({ date: dayStr(-(i + 1)), steps: 6000 + i * 100 }));
-const xpBefore = (await A.c.call('GET', '/gamification/summary')).j.level.xp;
-r = await A.c.call('POST', '/steps/sync', { source: 'healthkit', tz: 'Africa/Lagos', days: hist }); ok(r.s === 200 && r.j.xp === 0, 'historical days before connecting earn no XP', r.j);
-r = await A.c.call('GET', '/challenges?status=active'); ok(!(r.j.challenges ?? []).some((c) => c.category === 'steps'), 'history alone does not unlock step challenges');
-r = await A.c.call('GET', '/steps/summary'); ok(r.j.summary.avg7 !== null && r.j.summary.bestDay && r.j.rewardsFrom, 'summary uses history for averages and records', r.j.summary);
-r = await A.c.call('POST', '/steps/sync', { source: 'healthkit', tz: 'Africa/Lagos', days: [{ date: today, steps: 5600 }] }); ok(r.s === 200 && r.j.xp === 10, 'a verified 5,000+ step day earns 10 XP', r.j);
-r = await A.c.call('POST', '/steps/sync', { source: 'healthkit', tz: 'Africa/Lagos', days: [{ date: today, steps: 8100 }] }); ok(r.s === 200 && r.j.xp === 0, 'syncing the same day again earns nothing', r.j);
-r = await A.c.call('POST', '/steps/sync', { source: 'healthkit', tz: 'Africa/Lagos', days: hist }); ok(r.j.xp === 0, 're-sending history earns nothing');
-const xpAfter = (await A.c.call('GET', '/gamification/summary')).j.level.xp; ok(xpAfter - xpBefore >= 10 && xpAfter - xpBefore <= 60, 'balance moved only by the one step day (plus any badge)', { xpBefore, xpAfter });
-r = await A.c.call('GET', '/challenges?status=active'); ok((r.j.challenges ?? []).some((c) => c.category === 'steps'), 'step challenges appear once real step data exists after connecting');
-r = await A.c.call('GET', '/gamification/summary'); ok(!JSON.stringify(r.j).includes('"steps":8100'), 'raw step counts are not exposed through the gamification summary');
-r = await B.c.call('GET', `/leaderboard?period=month&scope=friends&board=xp`); ok(r.s === 200 && !JSON.stringify(r.j).includes('8100'), 'step counts never appear on leaderboards', { s: r.s, body: JSON.stringify(r.j).slice(0, 200) });
-r = await A.c.call('GET', '/account/export'); ok(r.s === 200 && JSON.stringify(r.j).includes('stepDays'), 'steps are part of the data export', r.s);
-r = await A.c.call('POST', '/steps/consent', { allow: false }); ok(r.s === 200 && r.j.consent === false && r.j.daysStored === 0, 'turning off deletes stored steps');
-r = await A.c.call('GET', '/challenges?status=active'); ok(!(r.j.challenges ?? []).some((c) => c.category === 'steps' && c.joined !== true), 'step challenges hide again after disconnecting');
+// ---- step tracking has been removed ----
+for (const [m, p] of [['GET', '/steps'], ['GET', '/steps/summary'], ['POST', '/steps/sync'], ['POST', '/steps/consent'], ['PUT', '/steps/goal']]) { r = await A.c.call(m, p, m === 'GET' ? undefined : {}); ok(r.s === 404, `${m} /api${p} no longer exists`, r.s); }
+r = await A.c.call('GET', '/challenges?status=active'); ok(r.s === 200 && !(r.j.challenges ?? []).some((c) => c.category === 'steps' || /steps_/.test(c.metric)), 'no step challenge is ever offered', (r.j.challenges ?? []).map((c) => c.category));
+r = await A.c.call('GET', '/badges'); ok(r.s === 200 && !JSON.stringify(r.j).toLowerCase().includes('step'), 'no step badge exists', r.s);
+r = await A.c.call('GET', '/account/export'); ok(r.s === 200 && !JSON.stringify(r.j).includes('stepDays'), 'export has no step data', r.s);
 
 // ---- admin XP ledger ----
 const adm = client();

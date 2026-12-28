@@ -81,7 +81,7 @@ export interface NotificationList {
 // ---------- BADGES ----------
 export type BadgeRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 /** The collections badges are shown in. */
-export type BadgeCategory = 'consistency' | 'strength' | 'endurance' | 'volume' | 'muscle' | 'nutrition' | 'mobility' | 'steps' | 'progress' | 'community' | 'special';
+export type BadgeCategory = 'consistency' | 'strength' | 'endurance' | 'volume' | 'muscle' | 'nutrition' | 'mobility' | 'progress' | 'community' | 'special';
 
 /** Name of a measured value. Seasonal badges use `event:<id>`. */
 export type BadgeStat = string;
@@ -151,16 +151,12 @@ export type ChallengeMetric =
   | 'mobility_minutes'
   | 'mobility_days'
   | 'mobility_streak_days'
-  | 'steps_total'
-  | 'steps_best_day'
-  | 'steps_goal_days'
-  | 'steps_goal_streak'
   | 'protein_days'
   | 'full_body_workouts'
   | 'working_sets'
   | 'distinct_exercises';
 
-export type ChallengeCategory = 'workouts' | 'consistency' | 'cardio' | 'strength' | 'muscle' | 'nutrition' | 'volume' | 'special' | 'mobility' | 'steps';
+export type ChallengeCategory = 'workouts' | 'consistency' | 'cardio' | 'strength' | 'muscle' | 'nutrition' | 'volume' | 'special' | 'mobility';
 export type ChallengePeriod = 'day' | 'week' | 'month' | 'event' | 'custom';
 export type ChallengeDifficulty = 'beginner' | 'intermediate' | 'advanced';
 
@@ -293,7 +289,7 @@ export interface BadgeUnlock {
 }
 
 // ---------- XP, LEVELS AND CELEBRATIONS ----------
-export type XpSource = 'workout' | 'cardio' | 'pr' | 'consistency' | 'challenge' | 'badge' | 'nutrition' | 'mobility' | 'steps' | 'duel' | 'adjustment';
+export type XpSource = 'workout' | 'cardio' | 'pr' | 'consistency' | 'challenge' | 'badge' | 'nutrition' | 'mobility' | 'duel' | 'adjustment';
 
 export interface XpEventOut {
   id: string;

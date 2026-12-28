@@ -30,7 +30,7 @@ test('the badge catalogue is large, unique and every badge is verifiable', () =>
 });
 
 test('every collection the brief asks for has badges, and ids that existed before are kept', () => {
-  for (const c of ['consistency', 'strength', 'endurance', 'volume', 'muscle', 'nutrition', 'mobility', 'steps', 'progress', 'community', 'special']) assert.ok(BADGES.some((b) => b.category === c), c);
+  for (const c of ['consistency', 'strength', 'endurance', 'volume', 'muscle', 'nutrition', 'mobility', 'progress', 'community', 'special']) assert.ok(BADGES.some((b) => b.category === c), c);
   for (const id of ['first-workout', 'workouts-10', 'workouts-50', 'workouts-100', 'streak-7', 'streak-30', 'first-pr', 'strength-50t', 'strength-250t', 'first-cardio', 'cardio-50km', 'cardio-250km', 'challenge-first', 'challenge-champion', 'consistency-award', 'early-riser']) {
     assert.ok(BADGE_BY_ID.has(id), `${id} was removed`);
   }
@@ -87,8 +87,7 @@ test('each day offers three daily challenges: training, cardio and nutrition', (
   assert.equal(keys[1], 'daily-cardio');
   assert.ok(['daily-meals', 'daily-protein'].includes(keys[2]));
   const list = officialInstances('2026-12-28');
-  assert.equal(list.filter((i) => i.period === 'day' && !i.tags.includes('needs-steps')).length, 3, 'three everyday challenges');
-  assert.equal(list.filter((i) => i.period === 'day' && i.tags.includes('needs-steps')).length, 2, 'plus the two step challenges, shown only to people with step data');
+  assert.equal(list.filter((i) => i.period === 'day').length, 3);
   assert.ok(list.filter((i) => i.period === 'day').every((i) => i.startDate === '2026-12-28' && i.endDate === '2026-12-28'));
 });
 
@@ -248,35 +247,14 @@ test('the first log of an exercise is a baseline, not a personal record', () => 
   assert.deepEqual(realRecordCounts([s(['bench'], ['bench', 'bench'])], ['bench']), [1], 'one exercise counts once per session');
 });
 
-test('mobility metrics read only the verified mobility days; steps likewise', () => {
-  const nutrition = { logged: new Set<string>(), protein: new Set<string>(), macro: new Set<string>(), mobility: [{ date: '2026-12-02', sessions: 1, minutes: 10 }, { date: '2026-12-03', sessions: 2, minutes: 25 }, { date: '2026-12-20', sessions: 1, minutes: 6 }], steps: [{ date: '2026-12-02', steps: 5000 }] };
+test('mobility metrics read only the verified mobility days', () => {
+  const nutrition = { logged: new Set<string>(), protein: new Set<string>(), macro: new Set<string>(), mobility: [{ date: '2026-12-02', sessions: 1, minutes: 10 }, { date: '2026-12-03', sessions: 2, minutes: 25 }, { date: '2026-12-20', sessions: 1, minutes: 6 }] };
   const idx = indexActivity([], [], 'UTC', nutrition);
   const win = { startDate: '2026-12-01', endDate: '2026-12-07' } as any;
   assert.equal(challengeProgress({ ...win, metric: 'mobility_sessions' }, idx, '2026-12-01'), 3);
   assert.equal(challengeProgress({ ...win, metric: 'mobility_minutes' }, idx, '2026-12-01'), 35);
   assert.equal(challengeProgress({ ...win, metric: 'mobility_days' }, idx, '2026-12-01'), 2);
   assert.equal(challengeProgress({ ...win, metric: 'mobility_streak_days' }, idx, '2026-12-01'), 2);
-  assert.equal(challengeProgress({ ...win, metric: 'steps_total' }, idx, '2026-12-01'), 5000);
   const none = indexActivity([], [], 'UTC');
   assert.equal(challengeProgress({ ...win, metric: 'mobility_minutes' }, none, '2026-12-01'), 0);
-});
-
-test('step challenges and badges read verified platform steps and the personal goal', () => {
-  const steps = [{ date: '2026-12-01', steps: 12000 }, { date: '2026-12-02', steps: 8000 }, { date: '2026-12-03', steps: 9000 }, { date: '2026-12-05', steps: 20500 }];
-  const nutrition = { logged: new Set<string>(), protein: new Set<string>(), macro: new Set<string>(), steps, stepGoal: 8000 };
-  const idx = indexActivity([], [], 'UTC', nutrition);
-  const win = { startDate: '2026-12-01', endDate: '2026-12-07' } as any;
-  assert.equal(challengeProgress({ ...win, metric: 'steps_best_day' }, idx, '2026-12-01'), 20500);
-  assert.equal(challengeProgress({ ...win, metric: 'steps_total' }, idx, '2026-12-01'), 49500);
-  assert.equal(challengeProgress({ ...win, metric: 'steps_goal_days' }, idx, '2026-12-01'), 4);
-  assert.equal(challengeProgress({ ...win, metric: 'steps_goal_streak' }, idx, '2026-12-01'), 3, 'a missing day breaks the streak');
-  assert.equal(challengeProgress({ ...win, metric: 'steps_goal_streak' }, idx, '2026-12-02'), 2, 'only days since joining count');
-  const noGoal = indexActivity([], [], 'UTC', { ...nutrition, stepGoal: undefined });
-  assert.equal(challengeProgress({ ...win, metric: 'steps_goal_streak' }, noGoal, '2026-12-01'), 0, 'no goal set, no goal streak');
-  const stats = badgeStats([], [], 0, 'UTC', { nutrition });
-  assert.equal(stats.stepsTotal, 49500);
-  assert.equal(stats.stepsBestDay, 20500);
-  assert.equal(stats.stepGoalStreak, 3);
-  const none = badgeStats([], [], 0, 'UTC', {});
-  assert.equal(none.stepsTotal, 0);
 });

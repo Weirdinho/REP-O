@@ -135,23 +135,6 @@ export const BADGES: BadgeDefinition[] = [
     ['mobility-streak-21', 'Flexible Habit', 21, 'epic', 'Mobility twenty-one days running.'],
   ]),
 
-  // ---- STEPS (platform-verified steps counted after connecting) ----
-  ...ladder('steps-total', 'Step Total', 'steps', 'mountain', 'stepsTotal', (n) => `Walk ${n0(n)} steps in total, counted by Apple Health or Health Connect after you connect`, [
-    ['steps-50k', 'First 50K Steps', 50000, 'common', 'Fifty thousand verified steps.'],
-    ['steps-250k', 'Quarter Million', 250000, 'uncommon', 'A quarter of a million verified steps.'],
-    ['steps-1m', 'Million Stepper', 1000000, 'rare', 'One million verified steps.'],
-    ['steps-5m', 'Long Haul Walker', 5000000, 'epic', 'Five million verified steps.'],
-  ]),
-  ...ladder('steps-day', 'Big Walking Day', 'steps', 'flame', 'stepsBestDay', (n) => `Walk ${n0(n)} steps in a single day (counted by your phone's health platform)`, [
-    ['steps-day-10k', '10K Day', 10000, 'uncommon', 'Ten thousand steps in one day.'],
-    ['steps-day-20k', '20K Day', 20000, 'epic', 'Twenty thousand steps in one day.'],
-  ]),
-  ...ladder('steps-streak', 'Step Goal Streak', 'steps', 'target', 'stepGoalStreak', (n) => `Meet your own daily step goal ${n} days in a row`, [
-    ['steps-streak-3', 'Goal Getter', 3, 'common', 'Your step goal three days running.'],
-    ['steps-streak-7', 'Goal Week', 7, 'rare', 'Your step goal seven days running.'],
-    ['steps-streak-30', 'Goal Month', 30, 'epic', 'Your step goal thirty days running.'],
-  ]),
-
   // ---- PROGRESS ----
   single('first-week', 'First Week Completed', 'A full week of real training.', 'Be active on 3+ days in one calendar week', 'calendar', 'common', 'progress', 'strongWeeks', 1),
   ...ladder('months', 'Strong Months', 'progress', 'mountain', 'strongMonths', (n) => `Be active on 8+ days in each of ${n} calendar month${n === 1 ? '' : 's'}`, [
@@ -210,7 +193,6 @@ export const BADGE_CATEGORIES: Array<{ id: BadgeCategory; label: string; blurb: 
   { id: 'muscle', label: 'Muscle development', blurb: 'Working sets by muscle area.' },
   { id: 'nutrition', label: 'Nutrition', blurb: 'Logging and hitting your targets.' },
   { id: 'mobility', label: 'Mobility', blurb: 'Timed stretching and recovery sessions.' },
-  { id: 'steps', label: 'Steps', blurb: 'Walking, verified by your phone.' },
   { id: 'progress', label: 'Progress', blurb: 'Milestones and levels.' },
   { id: 'community', label: 'Community', blurb: 'Challenges and friends.' },
   { id: 'special', label: 'Special events', blurb: 'Limited-edition seasonal badges.' },
