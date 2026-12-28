@@ -43,6 +43,8 @@ ok(r.j.target.calories === start, 'target has NOT changed by itself');
 r = await A('GET', '/nutrition/goals'); ok(r.j.goals.calorieTarget === start, 'saved goals untouched until accepted');
 const newT = a.suggestion.newTarget;
 
+for (const bad of ['abc', null, 1.5, 99999, [], {}]) { r = await A('POST', '/nutrition/adaptive/apply', { newTarget: bad }); ok(r.s === 400, 'bad newTarget '+JSON.stringify(bad)+' -> 400', r.s); }
+r = await A('POST', '/nutrition/adaptive/apply', {}); ok(r.s === 400, 'missing newTarget -> 400', r.s);
 r = await A('POST', '/nutrition/adaptive/apply', { newTarget: newT + 50 }); ok(r.s === 409, 'a stale or tampered number is refused', r.s);
 r = await B('POST', '/nutrition/adaptive/apply', { newTarget: newT }); ok(r.s === 404, "another person's apply does nothing", r.s);
 r = await A('POST', '/nutrition/adaptive/apply', { newTarget: newT }); ok(r.s === 200 && r.j.target.calories === newT && r.j.history[0].kind === 'accepted' && r.j.history[0].from === start, 'accepted suggestion applied and logged', r.j.target);

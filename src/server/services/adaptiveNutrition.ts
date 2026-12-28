@@ -5,7 +5,7 @@ import { macrosForCalories } from '../../utils/nutritionMath.ts';
 import { addDays } from '../../utils/tz.ts';
 import { BodyMeasurementModel, FoodEntryModel, NutritionGoalModel } from '../models/index.ts';
 import { localToday } from './adaptiveTraining.ts';
-import { HttpError } from '../utils/http.ts';
+import { HttpError, numberInRange } from '../utils/http.ts';
 
 const SNOOZE_DAYS = 7;
 const HISTORY_CAP = 20;
@@ -70,7 +70,8 @@ async function writeTarget(userId: string, goal: GoalDoc, newTarget: number, kin
 }
 
 /** Applies the CURRENT suggestion if, and only if, it is still the one the person was shown. */
-export async function applySuggestion(userId: string, expectedTarget: unknown) {
+export async function applySuggestion(userId: string, expectedTargetRaw: unknown) {
+  const expectedTarget = typeof expectedTargetRaw === 'number' && Number.isInteger(expectedTargetRaw) ? numberInRange(expectedTargetRaw, 500, 10000, 'newTarget') : (() => { throw new HttpError(400, 'newTarget must be a whole number of calories.'); })();
   const today = await localToday(userId);
   const data = await load(userId, today);
   if (!data) throw new HttpError(404, 'Set your nutrition goals first.');
