@@ -9,6 +9,7 @@ import { MEDIA_ASSETS } from '../data/mediaAssets';
 import { calculateWorkoutStreak } from '../utils/fitnessMath';
 import { avatarFor } from '../utils/avatar';
 import { NextSessionTargetsCard } from '../components/training/NextSessionTargetsCard';
+import { HomeLevelCard } from '../components/community/HomeLevelCard';
 import { ReadinessCard } from '../components/training/ReadinessCard';
 
 const TodaysNutritionCard: React.FC = () => {
@@ -130,6 +131,8 @@ export const HomeDashboard: React.FC = () => {
         </div>
 
       </div>
+
+      <HomeLevelCard />
 
       {/* Hero Row: Today's Workout Card + Daily Completion Ring */}
       <div className="grid gap-5 lg:grid-cols-12">

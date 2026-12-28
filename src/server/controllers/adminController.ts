@@ -39,6 +39,7 @@ import {
   setSetting,
 } from '../repository.ts';
 import { getPlatformIntegrations } from '../services/integrations.ts';
+import { adjustXp, listAudit, listLedger, reverseXp, suspicious, userProgression } from '../services/adminXp.ts';
 import { HttpError, numberInRange, oneOf, route, text } from '../utils/http.ts';
 
 const DAY = 86_400_000;
@@ -360,4 +361,30 @@ export const updateSettings = route(async (req, res) => {
     await setSetting('brand_tagline', text(brandTagline, 200) || DEFAULT_TAGLINE);
   if (typeof maintenanceMode === 'boolean') await setSetting('maintenance_mode', maintenanceMode);
   res.json({ settings: await platformSettings() });
+});
+
+// ---------- XP ledger (full administrators only; every change is an appended, audited row) ----------
+
+const actorOf = (req: AuthedRequest) => ({ role: (req.adminRole ?? 'content_manager') as 'admin' | 'content_manager', ip: req.ip });
+
+export const adminXpLedger = route(async (req: AuthedRequest, res) => {
+  res.json(await listLedger(req.query as Record<string, string>));
+});
+export const adminXpUser = route(async (req: AuthedRequest, res) => {
+  res.json(await userProgression(String(req.params.id)));
+});
+export const adminXpSuspicious = route(async (_req: AuthedRequest, res) => {
+  res.json(await suspicious());
+});
+export const adminXpAudit = route(async (req: AuthedRequest, res) => {
+  res.json(await listAudit(req.query as Record<string, string>));
+});
+export const adminXpAdjust = route(async (req: AuthedRequest, res) => {
+  const b = req.body ?? {};
+  const r = await adjustXp({ userId: String(b.userId ?? ''), amount: b.amount, reason: b.reason, operator: b.operator, requestId: b.requestId, confirm: b.confirm }, actorOf(req));
+  res.status(r.duplicate ? 200 : 201).json(r);
+});
+export const adminXpReverse = route(async (req: AuthedRequest, res) => {
+  const b = req.body ?? {};
+  res.status(201).json(await reverseXp(String(req.params.id), { reason: b.reason, operator: b.operator, confirm: b.confirm }, actorOf(req)));
 });

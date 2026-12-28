@@ -40,6 +40,8 @@ export const CHALLENGE_TEMPLATES: ChallengeTemplate[] = [
 
   // ---- WEEKLY ----
   T({ key: 'week-active-3', period: 'week', name: 'Three active days', description: 'Be active on three different days this week. Workouts and tracked cardio both count, and a gentle restart is fine.', category: 'consistency', metric: 'active_days', unit: 'days', target: 3, difficulty: 'beginner', xp: 50, points: 10, tags: ['comeback'] }),
+  T({ key: 'week-mobility-3', period: 'week', name: 'Three mobility sessions', description: 'Finish three timed mobility sessions this week (5 minutes or more each). Run them in the app: typed-in sessions do not count.', category: 'mobility', metric: 'mobility_sessions', unit: 'sessions', target: 3, difficulty: 'beginner', xp: 40, points: 8 }),
+  T({ key: 'week-mobility-60', period: 'week', name: '60 minutes of mobility', description: 'Build up 60 minutes of timed stretching and mobility work this week.', category: 'mobility', metric: 'mobility_minutes', unit: 'min', target: 60, difficulty: 'intermediate', xp: 60, points: 12 }),
   T({ key: 'week-active-4', period: 'week', name: 'Four active days', description: 'Be active on four different days this week.', category: 'consistency', metric: 'active_days', unit: 'days', target: 4, difficulty: 'intermediate', xp: 70, points: 15 }),
   T({ key: 'week-workouts-3', period: 'week', name: '3 workouts this week', description: `Finish three real workouts (${REAL}) this week.`, category: 'workouts', metric: 'workouts', unit: 'workouts', target: 3, difficulty: 'beginner', xp: 60, points: 10 }),
   T({ key: 'week-workouts-4', period: 'week', name: '4 workouts this week', description: `Finish four real workouts (${REAL}) this week.`, category: 'workouts', metric: 'workouts', unit: 'workouts', target: 4, difficulty: 'intermediate', xp: 90, points: 15 }),
@@ -56,6 +58,7 @@ export const CHALLENGE_TEMPLATES: ChallengeTemplate[] = [
   T({ key: 'week-logging-5', period: 'week', name: 'Log meals five days', description: 'Log at least two meals on five days this week.', category: 'nutrition', metric: 'nutrition_days', unit: 'days', target: 5, difficulty: 'beginner', xp: 50, points: 8 }),
 
   // ---- MONTHLY ----
+  T({ key: 'month-mobility-days-12', period: 'month', name: 'Mobility on 12 days', description: 'Do a timed mobility session on 12 different days this month.', category: 'mobility', metric: 'mobility_days', unit: 'days', target: 12, difficulty: 'intermediate', xp: 120, points: 14 }),
   T({ key: 'month-workouts-8', period: 'month', name: '8 workouts this month', description: `Finish eight real workouts (${REAL}) this month.`, category: 'workouts', metric: 'workouts', unit: 'workouts', target: 8, difficulty: 'beginner', xp: 100, points: 12 }),
   T({ key: 'workouts-12', period: 'month', name: '12 workouts this month', description: `Finish 12 real workouts (${REAL}) before the month ends.`, category: 'workouts', metric: 'workouts', unit: 'workouts', target: 12, difficulty: 'intermediate', xp: 150, points: 15 }),
   T({ key: 'month-workouts-16', period: 'month', name: '16 workouts this month', description: `Finish 16 real workouts (${REAL}) this month.`, category: 'workouts', metric: 'workouts', unit: 'workouts', target: 16, difficulty: 'intermediate', xp: 200, points: 18 }),

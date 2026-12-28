@@ -81,7 +81,7 @@ export interface NotificationList {
 // ---------- BADGES ----------
 export type BadgeRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 /** The collections badges are shown in. */
-export type BadgeCategory = 'consistency' | 'strength' | 'endurance' | 'volume' | 'muscle' | 'nutrition' | 'progress' | 'community' | 'special';
+export type BadgeCategory = 'consistency' | 'strength' | 'endurance' | 'volume' | 'muscle' | 'nutrition' | 'mobility' | 'progress' | 'community' | 'special';
 
 /** Name of a measured value. Seasonal badges use `event:<id>`. */
 export type BadgeStat = string;
@@ -147,12 +147,17 @@ export type ChallengeMetric =
   | 'weight_increases'
   | 'weeks_with_3_days'
   | 'nutrition_days'
+  | 'mobility_sessions'
+  | 'mobility_minutes'
+  | 'mobility_days'
+  | 'mobility_streak_days'
+  | 'steps_total'
   | 'protein_days'
   | 'full_body_workouts'
   | 'working_sets'
   | 'distinct_exercises';
 
-export type ChallengeCategory = 'workouts' | 'consistency' | 'cardio' | 'strength' | 'muscle' | 'nutrition' | 'volume' | 'special';
+export type ChallengeCategory = 'workouts' | 'consistency' | 'cardio' | 'strength' | 'muscle' | 'nutrition' | 'volume' | 'special' | 'mobility' | 'steps';
 export type ChallengePeriod = 'day' | 'week' | 'month' | 'event' | 'custom';
 export type ChallengeDifficulty = 'beginner' | 'intermediate' | 'advanced';
 
@@ -285,7 +290,7 @@ export interface BadgeUnlock {
 }
 
 // ---------- XP, LEVELS AND CELEBRATIONS ----------
-export type XpSource = 'workout' | 'cardio' | 'pr' | 'consistency' | 'challenge' | 'badge' | 'nutrition';
+export type XpSource = 'workout' | 'cardio' | 'pr' | 'consistency' | 'challenge' | 'badge' | 'nutrition' | 'mobility' | 'duel' | 'adjustment';
 
 export interface XpEventOut {
   id: string;
@@ -363,4 +368,45 @@ export interface RewardSummary {
   levelAfter: number;
   badges: BadgeUnlock[];
   challengesCompleted: string[];
+}
+
+// ---------- Friend challenges ----------
+export type DuelStatus = 'pending' | 'active' | 'completed' | 'declined' | 'cancelled' | 'expired';
+
+export interface DuelPerson {
+  displayName: string;
+  handle?: string;
+  avatarId?: string;
+  avatarUrl?: string;
+}
+export interface DuelScoreOut {
+  score: number;
+  /** Plain-words detail, e.g. "3 of 4 planned days". */
+  detail: string;
+  sessions: number;
+}
+export interface DuelOut {
+  id: string;
+  format: 'workouts' | 'schedule' | 'volume' | 'prs';
+  days: number;
+  status: DuelStatus;
+  /** Whether I sent it or received it. */
+  role: 'challenger' | 'opponent';
+  me: DuelPerson;
+  opponent: DuelPerson;
+  createdAt: string;
+  expiresAt: string;
+  startDate?: string;
+  endDate?: string;
+  daysLeft?: number;
+  /** Live while active: computed from saved workouts each time. */
+  live?: { me: DuelScoreOut; opponent: DuelScoreOut; leader: 'me' | 'opponent' | 'tied' };
+  /** Final once completed. */
+  result?: { winner: 'me' | 'opponent' | null; reason: 'win' | 'draw' | 'no-activity'; me: DuelScoreOut; opponent: DuelScoreOut; xp: number };
+}
+export interface DuelsResponse {
+  incoming: DuelOut[];
+  outgoing: DuelOut[];
+  active: DuelOut[];
+  history: DuelOut[];
 }

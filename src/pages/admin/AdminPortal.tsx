@@ -13,12 +13,14 @@ import {
   Sparkles,
   Trash2,
   Users,
+  Zap,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest, setMemoryAdminToken } from '../../utils/api';
 import { BrandLogo } from '../../components/BrandLogo';
 import { ActivityBarChart, TrendLineChart } from '../../components/Charts';
 import { AdminAIStudio } from './AdminAIStudio';
+import { AdminXpLedger } from './AdminXpLedger';
 import type {
   ContentProject,
   ContentVideo,
@@ -39,6 +41,7 @@ type AdminSection =
   | 'studio'
   | 'analytics'
   | 'subscriptions'
+  | 'xp'
   | 'settings';
 
 interface AdminOverviewData {
@@ -314,6 +317,7 @@ export const AdminPortal: React.FC = () => {
     { id: 'exercises', label: 'Exercises', icon: Dumbbell },
     { id: 'programs', label: 'Programs', icon: Layers },
     { id: 'subscriptions', label: 'Subscriptions', icon: CreditCard },
+    ...(overview.adminRole === 'admin' ? [{ id: 'xp' as const, label: 'XP ledger', icon: Zap }] : []),
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
@@ -452,6 +456,8 @@ export const AdminPortal: React.FC = () => {
               </div>
             </div>
           )}
+
+          {section === 'xp' && overview.adminRole === 'admin' && <AdminXpLedger />}
 
           {section === 'studio' && (
             <AdminAIStudio

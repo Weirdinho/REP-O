@@ -6,12 +6,13 @@ import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import { useTheme } from '@/theme';
 import { Badge, Button, Card, ChipRow, Chip, EmptyState, ErrorBanner, Field, Loading, ProgressBar, Text, success, tap } from '@/components/ui';
+import { DuelsPanel } from './DuelsPanel';
 import { CATEGORY_LABEL, CountNote, DIFFICULTY_LABEL, PERIOD_LABEL, fmtRange, num, timeLeftLabel, type RefreshRef } from './common';
 import type { Challenge, ChallengeDifficulty, RecommendedChallenge } from '@shared/types/engagement';
 
-type View_ = 'foryou' | 'browse' | 'upcoming' | 'completed';
+type View_ = 'foryou' | 'friends' | 'browse' | 'upcoming' | 'completed';
 type Kind = 'all' | 'day' | 'week' | 'month' | 'strength' | 'consistency' | 'event';
-const VIEWS: Array<{ id: View_; label: string }> = [{ id: 'foryou', label: 'For you' }, { id: 'browse', label: 'Browse' }, { id: 'upcoming', label: 'Upcoming' }, { id: 'completed', label: 'Completed' }];
+const VIEWS: Array<{ id: View_; label: string }> = [{ id: 'foryou', label: 'For you' }, { id: 'friends', label: 'Friends' }, { id: 'browse', label: 'Browse' }, { id: 'upcoming', label: 'Upcoming' }, { id: 'completed', label: 'Completed' }];
 const KINDS: Array<{ id: Kind; label: string }> = [{ id: 'all', label: 'All' }, { id: 'day', label: 'Daily' }, { id: 'week', label: 'Weekly' }, { id: 'month', label: 'Monthly' }, { id: 'strength', label: 'Strength' }, { id: 'consistency', label: 'Consistency' }, { id: 'event', label: 'Special' }];
 const DIFFS: Array<{ id: 'all' | ChallengeDifficulty; label: string }> = [{ id: 'all', label: 'Any level' }, { id: 'beginner', label: 'Beginner' }, { id: 'intermediate', label: 'Intermediate' }, { id: 'advanced', label: 'Advanced' }];
 const matchesKind = (c: Challenge, k: Kind) => (k === 'all' ? true : k === 'strength' ? c.category === 'strength' || c.category === 'volume' : k === 'consistency' ? c.category === 'consistency' : c.period === k);
@@ -78,11 +79,12 @@ export const ChallengeCard: React.FC<{ c: Challenge; busy: boolean; reason?: str
   );
 };
 
-export const ChallengesTab: React.FC<{ refreshRef: RefreshRef }> = ({ refreshRef }) => {
+export const ChallengesTab: React.FC<{ refreshRef: RefreshRef; focusFriends?: number }> = ({ refreshRef, focusFriends }) => {
   const t = useTheme();
   const { user, notify } = useApp();
   const isPro = user?.planTier === 'pro';
-  const [view, setView] = useState<View_>('foryou');
+  const [view, setView] = useState<View_>(focusFriends ? 'friends' : 'foryou');
+  useEffect(() => { if (focusFriends) setView('friends'); }, [focusFriends]);
   const [kind, setKind] = useState<Kind>('all');
   const [diff, setDiff] = useState<'all' | ChallengeDifficulty>('all');
   const [active, setActive] = useState<Challenge[] | null>(null);
@@ -159,7 +161,9 @@ export const ChallengesTab: React.FC<{ refreshRef: RefreshRef }> = ({ refreshRef
         {VIEWS.map((o) => <Chip key={o.id} label={o.label} selected={view === o.id} onPress={() => setView(o.id)} />)}
       </ChipRow>
       <ErrorBanner message={actionError} />
-      {error ? (
+      {view === 'friends' ? (
+        <DuelsPanel reloadKey={focusFriends} />
+      ) : error ? (
         <ErrorBanner message={error} onRetry={() => void load()} />
       ) : active === null ? (
         <View style={{ height: 180 }}><Loading label="Loading challenges…" /></View>

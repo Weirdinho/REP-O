@@ -10,7 +10,7 @@ import type { AuthedRequest } from '../auth.ts';
 import { ChallengeModel, ChallengeParticipantModel, FriendModel, LeaderboardProfileModel, NutritionGoalModel, UserBadgeModel, UserModel, XpEventModel, newId } from '../models/index.ts';
 import { MUSCLE_GROUPS } from '../models/shared.ts';
 import { evaluateBadges, ensureOfficialChallenges, loadActivity, refreshChallengeProgress } from '../services/engagement.ts';
-import { loadNutritionIndex } from '../services/activity.ts';
+import { loadNutritionIndex, loadStepDays } from '../services/activity.ts';
 import { announceLevel, buildSummary, ensureBackfilled, syncXp, takeCelebrations, totalXp, unseenOf } from '../services/gamification.ts';
 import { buildLeaderboard, firstName } from '../services/leaderboard.ts';
 import { notify, userTimezone } from '../services/notifications.ts';
@@ -35,6 +35,11 @@ const METRIC_INFO: Record<ChallengeMetric, { unit: string; max: number; category
   full_body_workouts: { unit: 'sessions', max: 100, category: 'workouts' },
   working_sets: { unit: 'sets', max: 2000, category: 'strength' },
   distinct_exercises: { unit: 'exercises', max: 50, category: 'workouts' },
+  mobility_sessions: { unit: 'sessions', max: 100, category: 'mobility' },
+  mobility_minutes: { unit: 'min', max: 3000, category: 'mobility' },
+  mobility_days: { unit: 'days', max: 92, category: 'mobility' },
+  mobility_streak_days: { unit: 'days', max: 92, category: 'mobility' },
+  steps_total: { unit: 'steps', max: 3_000_000, category: 'steps' },
 };
 /** Metrics people can pick when hosting their own challenge. The rest exist for official challenges. */
 const CUSTOM_METRICS: ChallengeMetric[] = ['workouts', 'active_days', 'streak_days', 'weeks_with_4_days', 'cardio_sessions', 'cardio_distance_km', 'cardio_minutes', 'total_reps', 'muscle_sets'];
@@ -118,10 +123,13 @@ export const listChallenges = route(async (req: AuthedRequest, res) => {
     ],
   }).sort({ endDate: 1, createdAt: -1 }).limit(200).lean();
   const hasGoal = Boolean(await NutritionGoalModel.exists({ _id: user.id }));
+  // Step challenges stay hidden until the person has allowed it AND real platform step data exists.
+  const stepsOn = (await loadStepDays(user.id)).length > 0;
   const out = docs
     .filter((c) => canSee(c, user.id, joined.has(String(c._id))))
     // Protein challenges cannot be measured without targets, so they only appear once the person has set them.
     .filter((c: any) => hasGoal || joined.has(String(c._id)) || !(c.tags ?? []).includes('needs-nutrition-goal'))
+    .filter((c: any) => stepsOn || joined.has(String(c._id)) || !(c.tags ?? []).includes('needs-steps'))
     .map((c) => challengeOut(c, user.id, today, joined.get(String(c._id))))
     .filter((c) => (status === 'mine' ? Boolean(c.me) || c.createdByMe : c.status === status));
   res.json({ challenges: out });

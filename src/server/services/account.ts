@@ -38,6 +38,9 @@ import {
   UserBadgeModel,
   UserProgressModel,
   XpEventModel,
+  DuelModel,
+  MobilitySessionModel,
+  StepDayModel,
   UserModel,
   WaterLogModel,
   ProgrammeModel,
@@ -93,6 +96,8 @@ export const USER_DATA: readonly OwnedCollection[] = [
   { key: 'leaderboardProfile', model: LeaderboardProfileModel, ownerField: '_id', exported: true },
   { key: 'challengeParticipation', model: ChallengeParticipantModel, ownerField: 'userId', exported: true },
   { key: 'friends', model: FriendModel, ownerField: 'userId', exported: false },
+  { key: 'mobilitySessions', model: MobilitySessionModel, ownerField: 'userId', exported: true },
+  { key: 'stepDays', model: StepDayModel, ownerField: 'userId', exported: true },
   { key: 'actionTokens', model: ActionTokenModel, ownerField: 'userId', exported: false },
 ];
 
@@ -102,6 +107,8 @@ export const NOT_PLAIN_USER_DATA = [
   'Payment', // anonymised and retained, see anonymisePayments
   'Challenge', // shared records, see detachFromChallenges
   'AccountDeletion', // this feature's own bookkeeping
+  'Duel', // two-person records, removed for both when either account is deleted, see detachFromChallenges
+  'AdminAudit', // immutable record of administrator XP changes: keeps only a user id, the amount and the reason, and is deliberately retained
   'Exercise', // shared library
   'ContentVideo', // admin content
   'ContentProject', // admin content
@@ -214,6 +221,8 @@ async function detachFromChallenges(userId: string, counts: Record<string, numbe
   const emptied = await ChallengeModel.deleteMany({ createdBy: userId, kind: 'custom', participantCount: { $lte: 0 } });
   counts.customChallenges = (counts.customChallenges ?? 0) + emptied.deletedCount;
   await ChallengeModel.updateMany({ createdBy: userId }, { $unset: { createdBy: '' } });
+  const duels = await DuelModel.deleteMany({ $or: [{ challengerId: userId }, { opponentId: userId }] });
+  counts.friendChallenges = (counts.friendChallenges ?? 0) + duels.deletedCount;
   const inbound = await FriendModel.deleteMany({ friendId: userId });
   counts.friendsOfOthers = (counts.friendsOfOthers ?? 0) + inbound.deletedCount;
 }

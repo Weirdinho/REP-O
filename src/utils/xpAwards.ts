@@ -42,6 +42,7 @@ export function activityAwards(sessions: SessionLite[], cardio: CardioLite[], nu
   }
   const nFrom = windowDays === null ? '9999-99-99' : addDays(today, -XP.nutritionWindowDays);
   for (const d of nutrition.logged) if (d >= nFrom && d <= today) out.push({ key: `nutrition:${d}`, source: 'nutrition', amount: XP.nutritionDay, label: 'Food log completed', date: d });
+  for (const m of nutrition.mobility ?? []) if (m.minutes >= 5 && m.date >= nFrom && m.date <= today) out.push({ key: `mobility:${m.date}`, source: 'mobility', amount: XP.mobilityDay, label: 'Mobility session', date: m.date });
   return out;
 }
 

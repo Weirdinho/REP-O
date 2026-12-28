@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowUpCircle, Share2, Trophy } from 'lucide-react';
-import { apiRequest } from '../../utils/api';
+import { apiRequest, XP_CHANGED_EVENT } from '../../utils/api';
 import { useApp } from '../../context/AppContext';
 import { ModalSheet } from '../ModalSheet';
 import type { Celebration } from '../../types/engagement.ts';
@@ -40,6 +40,13 @@ export const CelebrationHost: React.FC = () => {
   useEffect(() => {
     if (!activeWorkoutPlan) fetchQueue();
   }, [fetchQueue, consumerTab, activeWorkoutPlan]);
+
+  // A save that earned something queues a celebration on the server a moment later; look for it right away.
+  useEffect(() => {
+    const on = () => { if (!activeWorkoutPlan) window.setTimeout(fetchQueue, 400); };
+    window.addEventListener(XP_CHANGED_EVENT, on);
+    return () => window.removeEventListener(XP_CHANGED_EVENT, on);
+  }, [fetchQueue, activeWorkoutPlan]);
 
   const current = !activeWorkoutPlan ? queue[0] : undefined;
   const dismiss = useCallback(() => {

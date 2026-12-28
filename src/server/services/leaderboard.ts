@@ -69,7 +69,7 @@ async function buildXpLeaderboard(userId: string, tz: string, period: Leaderboar
   const ids = people.map((p) => p.id);
   const yesterday = addDays(today, -1);
   const rows: Array<{ _id: { u: string; d: string }; xp: number; training: number }> = await XpEventModel.aggregate([
-    { $match: { userId: { $in: ids }, date: { $gte: start, $lte: end }, source: { $ne: 'badge' } } },
+    { $match: { userId: { $in: ids }, date: { $gte: start, $lte: end }, source: { $nin: ['badge', 'adjustment'] } } },
     { $group: { _id: { u: '$userId', d: '$date' }, xp: { $sum: '$amount' }, training: { $sum: { $cond: [{ $in: ['$source', ['workout', 'cardio']] }, 1, 0] } } } },
   ]);
   const total = new Map<string, number>();

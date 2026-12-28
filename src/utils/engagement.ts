@@ -7,6 +7,8 @@ import { addDays, dayDiff, inRange, localParts, monthEndYmd, monthStartYmd, week
 // ---------- INPUT SHAPES (what the server loads) ----------
 export interface SessionLite {
   completedAt: string | Date;
+  /** When the server stored the session. Missing on rows saved before it existed. */
+  savedAt?: string | Date;
   durationSec: number;
   totalSets: number;
   totalReps: number;
@@ -50,8 +52,16 @@ export interface NutritionIndex {
   protein: Set<string>;
   /** Three or more meal slots logged and calories, protein, carbs and fat all within 15% of target. */
   macro: Set<string>;
+  /** Verified mobility days and step days travel with this index so every caller of loadNutritionIndex gets them. */
+  mobility?: MobilityDay[];
+  steps?: StepDayLite[];
 }
 export const EMPTY_NUTRITION: NutritionIndex = { logged: new Set(), protein: new Set(), macro: new Set() };
+
+/** One day of server-timed mobility work: sessions that really ran for their planned time. Manually typed entries never appear here. */
+export interface MobilityDay { date: string; sessions: number; minutes: number }
+/** One day of steps reported by the phone's health platform, only with the person's permission. */
+export interface StepDayLite { date: string; steps: number }
 
 export interface NutritionDayRow {
   date: string;
@@ -217,6 +227,16 @@ export function challengeProgress(c: ChallengeWindow, idx: ActivityIndex, since:
       return new Set(ws.flatMap((w) => w.session.exercises.filter((e) => e.sets.some(isWorkingSet)).map((e) => e.exerciseId ?? ''))).size;
     case 'full_body_workouts':
       return ws.filter((w) => isFullBodySession(w.session)).length;
+    case 'mobility_sessions':
+      return (idx.nutrition.mobility ?? []).filter((m) => inRange(m.date, from, to)).reduce((n, m) => n + m.sessions, 0);
+    case 'mobility_minutes':
+      return Math.round((idx.nutrition.mobility ?? []).filter((m) => inRange(m.date, from, to)).reduce((n, m) => n + m.minutes, 0));
+    case 'mobility_days':
+      return (idx.nutrition.mobility ?? []).filter((m) => inRange(m.date, from, to)).length;
+    case 'mobility_streak_days':
+      return longestStreak(new Set((idx.nutrition.mobility ?? []).map((m) => m.date).filter((d) => inRange(d, from, to))));
+    case 'steps_total':
+      return (idx.nutrition.steps ?? []).filter((m) => inRange(m.date, from, to)).reduce((n, m) => n + m.steps, 0);
     case 'nutrition_days':
       return [...idx.nutrition.logged].filter((d) => inRange(d, from, to)).length;
     case 'protein_days':
@@ -417,6 +437,9 @@ export function badgeStats(sessions: SessionLite[], cardio: CardioLite[], challe
     ...sets,
     balancedGroups: Object.values(sets).filter((n) => n >= 25).length,
     nutritionDays: idx.nutrition.logged.size,
+    mobilitySessions: (idx.nutrition.mobility ?? []).reduce((n, m) => n + m.sessions, 0),
+    mobilityMinutes: Math.round((idx.nutrition.mobility ?? []).reduce((n, m) => n + m.minutes, 0)),
+    mobilityStreakDays: longestStreak(new Set((idx.nutrition.mobility ?? []).map((m) => m.date))),
     proteinDays: idx.nutrition.protein.size,
     macroDays: idx.nutrition.macro.size,
   };

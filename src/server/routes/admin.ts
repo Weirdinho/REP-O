@@ -1,6 +1,12 @@
 import { Router } from 'express';
 import {
   adminLogin,
+  adminXpAdjust,
+  adminXpAudit,
+  adminXpLedger,
+  adminXpReverse,
+  adminXpSuspicious,
+  adminXpUser,
   adminLogout,
   claimAdmin,
   createExercise,
@@ -23,6 +29,7 @@ export const adminRouter = Router();
 export const studioRouter = Router();
 
 const passcodeLimit = rateLimit(10, 15 * 60_000);
+const adjustLimit = rateLimit(20, 60 * 60_000);
 
 adminRouter.get('/status', getAdminStatus);
 adminRouter.post('/claim', passcodeLimit, claimAdmin);
@@ -31,6 +38,12 @@ adminRouter.post('/logout', adminLogout);
 adminRouter.use(requireAdmin);
 adminRouter.get('/overview', getOverview);
 adminRouter.patch('/users/:id', requireFullAdmin, updateUser);
+adminRouter.get('/xp/ledger', requireFullAdmin, adminXpLedger);
+adminRouter.get('/xp/suspicious', requireFullAdmin, adminXpSuspicious);
+adminRouter.get('/xp/audit', requireFullAdmin, adminXpAudit);
+adminRouter.get('/xp/users/:id', requireFullAdmin, adminXpUser);
+adminRouter.post('/xp/adjust', requireFullAdmin, adjustLimit, adminXpAdjust);
+adminRouter.post('/xp/:id/reverse', requireFullAdmin, adjustLimit, adminXpReverse);
 adminRouter.post('/exercises', createExercise);
 adminRouter.delete('/exercises/:id', deleteExercise);
 adminRouter.post('/projects', upsertProject);

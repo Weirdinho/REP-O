@@ -12,6 +12,7 @@ import { SummarySection } from '@/components/cardio/SummarySection';
 import { GoalsSheet } from '@/components/cardio/GoalsSheet';
 import { HistoryList } from '@/components/cardio/HistoryList';
 import { AnalyticsSection } from '@/components/cardio/AnalyticsSection';
+import { MobilityCard } from '@/components/cardio/MobilityCard';
 import { StartSheet } from '@/components/cardio/StartSheet';
 import { cardioVersion, loadActiveSession } from '@/components/cardio/store';
 
@@ -89,6 +90,8 @@ export default function CardioScreen() {
       ) : (
         <SummarySection summary={summary} onEditGoals={() => setGoalsOpen(true)} />
       )}
+
+      <MobilityCard />
 
       <HistoryList refreshKey={refreshKey} onChanged={() => void loadSummary()} onLogFirst={() => setStartOpen(true)} />
       <AnalyticsSection refreshKey={refreshKey} />

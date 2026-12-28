@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { idField } from './shared.ts';
+import { expiresAtField, idField } from './shared.ts';
 
 const CATEGORIES = ['workout_reminder', 'scheduled_workout', 'workout_complete', 'personal_record', 'milestone', 'challenge_invite', 'challenge_update', 'challenge_complete', 'badge', 'level_up', 'challenge_new', 'leaderboard', 'winback', 'weekly_review', 'billing', 'security'];
 
@@ -52,8 +52,8 @@ const challengeSchema = new mongoose.Schema(
     slug: { type: String, maxlength: 120 },
     name: { type: String, required: true, maxlength: 80 },
     description: { type: String, default: '', maxlength: 400 },
-    category: { type: String, required: true, enum: ['workouts', 'consistency', 'cardio', 'strength', 'muscle', 'nutrition', 'volume', 'special'] },
-    metric: { type: String, required: true, enum: ['workouts', 'active_days', 'streak_days', 'weeks_with_4_days', 'cardio_sessions', 'cardio_distance_km', 'cardio_minutes', 'total_reps', 'muscle_sets', 'volume_kg', 'pr_count', 'weight_increases', 'weeks_with_3_days', 'nutrition_days', 'protein_days', 'full_body_workouts', 'working_sets', 'distinct_exercises'] },
+    category: { type: String, required: true, enum: ['workouts', 'consistency', 'cardio', 'strength', 'muscle', 'nutrition', 'volume', 'special', 'mobility', 'steps'] },
+    metric: { type: String, required: true, enum: ['workouts', 'active_days', 'streak_days', 'weeks_with_4_days', 'cardio_sessions', 'cardio_distance_km', 'cardio_minutes', 'total_reps', 'muscle_sets', 'volume_kg', 'pr_count', 'weight_increases', 'weeks_with_3_days', 'nutrition_days', 'protein_days', 'full_body_workouts', 'working_sets', 'distinct_exercises', 'mobility_sessions', 'mobility_minutes', 'mobility_days', 'mobility_streak_days', 'steps_total'] },
     unit: { type: String, required: true, maxlength: 20 },
     target: { type: Number, required: true, min: 1, max: 100_000 },
     muscleGroup: { type: String, maxlength: 30 },
@@ -190,8 +190,17 @@ const xpEventSchema = new mongoose.Schema(
     _id: idField('xp'),
     userId: { type: String, required: true },
     key: { type: String, required: true, maxlength: 120 },
-    source: { type: String, required: true, enum: ['workout', 'cardio', 'pr', 'consistency', 'challenge', 'badge', 'nutrition'] },
-    amount: { type: Number, required: true, min: 1, max: 2000 },
+    source: { type: String, required: true, enum: ['workout', 'cardio', 'pr', 'consistency', 'challenge', 'badge', 'nutrition', 'mobility', 'duel', 'adjustment'] },
+    /** Awards are positive. Only support adjustments and reversals are negative, and they are always new rows. */
+    amount: { type: Number, required: true, min: -2000, max: 2000, validate: { validator: (n: number) => n !== 0, message: 'amount cannot be zero' } },
+    /** 'posted' for every row. A reversed row stays posted; the reversal is its own row that points back via refId. */
+    status: { type: String, enum: ['posted'], default: 'posted' },
+    /** For a reversal: the id of the row it cancels. */
+    refId: { type: String },
+    /** For an adjustment or reversal: why, and who. Admin access is passcode based, so `operator` is the name the admin typed. */
+    reason: { type: String, maxlength: 300 },
+    adminRole: { type: String, enum: ['admin', 'content_manager'] },
+    operator: { type: String, maxlength: 60 },
     label: { type: String, default: '', maxlength: 120 },
     /** Local date the activity happened (used for weekly boards). */
     date: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
@@ -200,9 +209,46 @@ const xpEventSchema = new mongoose.Schema(
   { versionKey: false },
 );
 xpEventSchema.index({ userId: 1, key: 1 }, { unique: true });
+xpEventSchema.index({ refId: 1 }, { unique: true, partialFilterExpression: { refId: { $type: 'string' } } });
+xpEventSchema.index({ source: 1, at: -1 });
 xpEventSchema.index({ userId: 1, at: -1 });
 xpEventSchema.index({ date: 1, userId: 1 });
+/**
+ * Ledger rows are append-only: once written they are never edited through the application. Corrections are new rows
+ * (an adjustment, or a reversal that points at the original). Deleting is only done by account deletion (deleteMany).
+ */
+export function makeAppendOnly(schema: mongoose.Schema, name: string): void {
+  const refuse = () => { throw new Error(`${name} rows are append-only and cannot be modified.`); };
+  schema.pre('save', function () { if (!this.isNew) refuse(); });
+  for (const op of ['updateOne', 'updateMany', 'findOneAndUpdate', 'replaceOne', 'findOneAndReplace', 'findOneAndDelete', 'deleteOne', 'findOneAndRemove'] as const) {
+    schema.pre(op as any, refuse);
+  }
+}
+makeAppendOnly(xpEventSchema, 'XP ledger');
 export const XpEventModel = mongoose.model('XpEvent', xpEventSchema);
+
+/** Everything an administrator does to XP, written once and never changed. */
+const adminAuditSchema = new mongoose.Schema(
+  {
+    _id: idField('aud'),
+    action: { type: String, required: true, enum: ['xp_adjust', 'xp_reverse'] },
+    userId: { type: String, required: true },
+    xpEventId: { type: String },
+    amount: { type: Number, required: true },
+    reason: { type: String, required: true, maxlength: 300 },
+    adminRole: { type: String, required: true },
+    operator: { type: String, required: true, maxlength: 60 },
+    totalBefore: { type: Number, required: true },
+    totalAfter: { type: Number, required: true },
+    ip: { type: String, maxlength: 64 },
+    at: { type: Date, default: Date.now },
+  },
+  { versionKey: false },
+);
+adminAuditSchema.index({ userId: 1, at: -1 });
+adminAuditSchema.index({ at: -1 });
+makeAppendOnly(adminAuditSchema, 'Admin audit');
+export const AdminAuditModel = mongoose.model('AdminAudit', adminAuditSchema);
 
 /** Per-person gamification state that is not derivable from the ledger. */
 const userProgressSchema = new mongoose.Schema(
@@ -216,7 +262,90 @@ const userProgressSchema = new mongoose.Schema(
     announcedLevel: { type: Number, default: 1 },
     /** Local Monday of the last week a "new challenges" note was sent. */
     lastNewChallengeWeek: { type: String },
+    /** When the person allowed REPWISE to store step counts from their phone's health platform. Absent means no permission. */
+    stepsConsentAt: { type: Date },
   },
   { versionKey: false },
 );
 export const UserProgressModel = mongoose.model('UserProgress', userProgressSchema);
+
+
+/**
+ * A friend-versus-friend challenge. Scores are never stored while it runs: they are computed from the two people's saved
+ * workouts each time anyone looks, so there is nothing to tamper with. The baselines are snapshots taken at acceptance so
+ * the comparison stays fair even if someone later changes their plan.
+ */
+const duelSchema = new mongoose.Schema(
+  {
+    _id: idField('duel'),
+    challengerId: { type: String, required: true },
+    opponentId: { type: String, required: true },
+    /** Sorted pair, used to allow only one open duel between the same two people. */
+    pairKey: { type: String, required: true },
+    format: { type: String, required: true, enum: ['workouts', 'schedule', 'volume', 'prs'] },
+    days: { type: Number, required: true, min: 3, max: 30 },
+    status: { type: String, required: true, enum: ['pending', 'active', 'completed', 'declined', 'cancelled', 'expired'], default: 'pending' },
+    createdAt: { type: Date, default: Date.now },
+    expiresAt: { type: Date, required: true },
+    startedAt: { type: Date },
+    /** Local dates (YYYY-MM-DD). Each person is scored on their own local calendar. */
+    startDate: { type: String },
+    endDate: { type: String },
+    baselines: { type: mongoose.Schema.Types.Mixed },
+    result: { type: mongoose.Schema.Types.Mixed },
+    finalizedAt: { type: Date },
+    notified: { type: mongoose.Schema.Types.Mixed, default: {} },
+  },
+  { versionKey: false },
+);
+duelSchema.index({ pairKey: 1 }, { unique: true, partialFilterExpression: { status: { $in: ['pending', 'active'] } } });
+duelSchema.index({ challengerId: 1, status: 1, createdAt: -1 });
+duelSchema.index({ opponentId: 1, status: 1, createdAt: -1 });
+duelSchema.index({ status: 1, endDate: 1 });
+export const DuelModel = mongoose.model('Duel', duelSchema);
+
+
+/**
+ * A mobility or stretching session. `timed` ones are run through the in-app routine and the server checks that the clock
+ * really ran (verified). `manual` ones are typed in afterwards: they are kept for the person's own history but never earn
+ * XP or count toward challenges, because nothing proves them.
+ */
+const mobilitySessionSchema = new mongoose.Schema(
+  {
+    _id: idField('mob'),
+    userId: { type: String, required: true },
+    routineId: { type: String, required: true, maxlength: 40 },
+    source: { type: String, required: true, enum: ['timed', 'manual'] },
+    status: { type: String, enum: ['running', 'done'], default: 'done' },
+    /** Local date of the session (the person's own calendar). */
+    date: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
+    startedAt: { type: Date, required: true },
+    finishedAt: { type: Date },
+    /** Seconds the routine is meant to take, from the catalogue. */
+    plannedSec: { type: Number, required: true, min: 0, max: 7200 },
+    /** Seconds credited. For timed sessions this is capped by the real time the server saw pass. */
+    durationSec: { type: Number, default: 0, min: 0, max: 7200 },
+    movesDone: { type: Number, default: 0, min: 0, max: 40 },
+    verified: { type: Boolean, default: false },
+    expiresAt: expiresAtField,
+  },
+  { versionKey: false },
+);
+mobilitySessionSchema.index({ userId: 1, date: -1 });
+mobilitySessionSchema.index({ userId: 1, status: 1 });
+export const MobilitySessionModel = mongoose.model('MobilitySession', mobilitySessionSchema);
+
+/** One day of steps reported by the phone's health platform, stored only after the person gave permission. */
+const stepDaySchema = new mongoose.Schema(
+  {
+    _id: idField('step'),
+    userId: { type: String, required: true },
+    date: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
+    steps: { type: Number, required: true, min: 0, max: 100_000 },
+    source: { type: String, required: true, enum: ['healthkit', 'health_connect'] },
+    syncedAt: { type: Date, default: Date.now },
+  },
+  { versionKey: false },
+);
+stepDaySchema.index({ userId: 1, date: 1 }, { unique: true });
+export const StepDayModel = mongoose.model('StepDay', stepDaySchema);

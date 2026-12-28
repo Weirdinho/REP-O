@@ -53,6 +53,8 @@ const workoutSessionSchema = new mongoose.Schema(
     notes: { type: String, default: '', maxlength: 2000 },
     newPRs: [personalRecordSchema],
     completedAt: { type: Date, default: Date.now },
+    /** When the server stored it. completedAt can be an offline time; this cannot be set by the client. Friend challenges use it to stop back-filled sessions. Older rows do not have it. */
+    savedAt: { type: Date, default: Date.now },
     expiresAt: expiresAtField,
   },
   { versionKey: false },

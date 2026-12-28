@@ -122,6 +122,19 @@ export const BADGES: BadgeDefinition[] = [
     ['macro-30', 'Macro Grandmaster', 30, 'epic', 'Thirty days with every macro on target.'],
   ]),
 
+  // ---- MOBILITY (only timed, server-verified sessions count) ----
+  ...ladder('mobility-sessions', 'Mobility Sessions', 'mobility', 'leaf', 'mobilitySessions', (n) => `Complete ${n} timed mobility session${n === 1 ? '' : 's'} (5+ minutes each)`, [
+    ['mobility-1', 'First Stretch', 1, 'common', 'You finished a timed mobility session.'],
+    ['mobility-10', 'Loosening Up', 10, 'uncommon', 'Ten timed mobility sessions.'],
+    ['mobility-40', 'Supple Habit', 40, 'rare', 'Forty timed mobility sessions.'],
+    ['mobility-100', 'Mobility Devotee', 100, 'epic', 'A hundred timed mobility sessions.'],
+  ]),
+  ...ladder('mobility-streak', 'Mobility Streak', 'mobility', 'flame', 'mobilityStreakDays', (n) => `Do timed mobility on ${n} days in a row`, [
+    ['mobility-streak-3', 'Three-Day Flow', 3, 'common', 'Mobility three days running.'],
+    ['mobility-streak-7', 'Weekly Flow', 7, 'rare', 'Mobility seven days running.'],
+    ['mobility-streak-21', 'Flexible Habit', 21, 'epic', 'Mobility twenty-one days running.'],
+  ]),
+
   // ---- PROGRESS ----
   single('first-week', 'First Week Completed', 'A full week of real training.', 'Be active on 3+ days in one calendar week', 'calendar', 'common', 'progress', 'strongWeeks', 1),
   ...ladder('months', 'Strong Months', 'progress', 'mountain', 'strongMonths', (n) => `Be active on 8+ days in each of ${n} calendar month${n === 1 ? '' : 's'}`, [
@@ -179,6 +192,7 @@ export const BADGE_CATEGORIES: Array<{ id: BadgeCategory; label: string; blurb: 
   { id: 'endurance', label: 'Endurance', blurb: 'Distance and time on your feet.' },
   { id: 'muscle', label: 'Muscle development', blurb: 'Working sets by muscle area.' },
   { id: 'nutrition', label: 'Nutrition', blurb: 'Logging and hitting your targets.' },
+  { id: 'mobility', label: 'Mobility', blurb: 'Timed stretching and recovery sessions.' },
   { id: 'progress', label: 'Progress', blurb: 'Milestones and levels.' },
   { id: 'community', label: 'Community', blurb: 'Challenges and friends.' },
   { id: 'special', label: 'Special events', blurb: 'Limited-edition seasonal badges.' },

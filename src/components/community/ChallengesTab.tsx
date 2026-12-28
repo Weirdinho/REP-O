@@ -5,13 +5,15 @@ import { useApp } from '../../context/AppContext';
 import type { Challenge, ChallengeDifficulty, RecommendedChallenge } from '../../types/engagement.ts';
 import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED, Spinner, errMsg } from '../nutrition/ui';
 import { Chip, DIFFICULTY, InlineError, ProgressBar, SegmentedControl, fmtRange, num, timeLeftLabel } from './common';
+import { DuelsPanel } from './DuelsPanel';
 import { ChallengeDetailSheet, CreateChallengeSheet } from './ChallengeSheets';
 
-type View = 'foryou' | 'browse' | 'upcoming' | 'completed';
+type View = 'foryou' | 'friends' | 'browse' | 'upcoming' | 'completed';
 type Kind = 'all' | 'day' | 'week' | 'month' | 'strength' | 'consistency' | 'event';
 
 const VIEWS: Array<{ id: View; label: string }> = [
   { id: 'foryou', label: 'For you' },
+  { id: 'friends', label: 'Friends' },
   { id: 'browse', label: 'Browse' },
   { id: 'upcoming', label: 'Upcoming' },
   { id: 'completed', label: 'Completed' },
@@ -87,7 +89,8 @@ export const ChallengeCard: React.FC<{ c: Challenge; busy: boolean; reason?: str
 export const ChallengesTab: React.FC<{ openId: string | null }> = ({ openId }) => {
   const { user, setConsumerTab } = useApp();
   const isPro = user?.planTier === 'pro';
-  const [view, setView] = useState<View>('foryou');
+  const isDuelLink = Boolean(openId?.startsWith('duel-'));
+  const [view, setView] = useState<View>(isDuelLink ? 'friends' : 'foryou');
   const [kind, setKind] = useState<Kind>('all');
   const [diff, setDiff] = useState<'all' | ChallengeDifficulty>('all');
   const [active, setActive] = useState<Challenge[] | null>(null);
@@ -104,7 +107,9 @@ export const ChallengesTab: React.FC<{ openId: string | null }> = ({ openId }) =
   const [codeMsg, setCodeMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
-    if (openId) setDetailId(openId);
+    if (!openId) return;
+    if (openId.startsWith('duel-')) setView('friends');
+    else setDetailId(openId);
   }, [openId]);
 
   const load = useCallback(() => {
@@ -190,7 +195,9 @@ export const ChallengesTab: React.FC<{ openId: string | null }> = ({ openId }) =
 
       <InlineError message={actionError} />
 
-      {error ? (
+      {view === 'friends' ? (
+        <DuelsPanel openId={openId} />
+      ) : error ? (
         <ErrorState message={error} onRetry={load} />
       ) : active === null ? (
         <Spinner label="Loading challenges…" />

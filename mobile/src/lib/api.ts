@@ -57,6 +57,14 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
+const xpListeners = new Set<() => void>();
+/** Subscribe to "something that can earn XP just succeeded" (workout, cardio, food, mobility, duels). Returns an unsubscribe. */
+export function onXpChanged(cb: () => void): () => void {
+  xpListeners.add(cb);
+  return () => { xpListeners.delete(cb); };
+}
+const XP_PATHS = /^\/api\/(workouts|cardio|meals|nutrition|mobility|duels|challenges)(\/|$|\?)/;
+
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = options.body !== undefined ? 'POST' : 'GET', body, admin, timeoutMs = 25_000 } = options;
   const headers: Record<string, string> = {
@@ -114,6 +122,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     }
     throw new ApiError(String(json.error || `Request failed (${res.status}).`), res.status, json);
   }
+  if (method !== 'GET' && XP_PATHS.test(path)) xpListeners.forEach((cb) => { try { cb(); } catch { /* listener errors never break a save */ } });
   return json as T;
 }
 

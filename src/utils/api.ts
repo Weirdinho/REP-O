@@ -11,6 +11,10 @@ export function setMemoryAdminToken(token: string | null): void {
   adminBearerToken = token;
 }
 
+/** Fired after a request that can earn XP succeeds, so level cards and celebrations refresh immediately. */
+export const XP_CHANGED_EVENT = 'repwise:xp-changed';
+const XP_PATHS = /^\/api\/(workouts|cardio|meals|nutrition|mobility|duels|challenges)(\/|$|\?)/;
+
 /** Fired when the server rejects a request because the feature needs REPWISE Pro. */
 export const PRO_REQUIRED_EVENT = 'repwise:pro-required';
 
@@ -77,6 +81,9 @@ export async function apiRequest<T>(
     throw err;
   }
 
+  if (typeof window !== 'undefined' && rest.method && rest.method !== 'GET' && XP_PATHS.test(url)) {
+    window.dispatchEvent(new CustomEvent(XP_CHANGED_EVENT));
+  }
   return json as T;
 }
 

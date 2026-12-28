@@ -14,6 +14,7 @@ export default function CommunityScreen() {
   const [section, setSection] = useState<Section>(isSection(params.section) ? params.section : 'challenges');
   const refreshRef = useRef<(() => Promise<void>) | null>(null);
   const handled = useRef('');
+  const [focusFriends, setFocusFriends] = useState(0);
 
   // Deep links: ?section=badges|leaderboard|challenges|leaderboard-settings and ?id=<challengeId>.
   useEffect(() => {
@@ -22,6 +23,7 @@ export default function CommunityScreen() {
     handled.current = key;
     if (isSection(params.section)) setSection(params.section);
     if (params.section === 'leaderboard-settings') router.push('/community/leaderboard-settings');
+    else if (params.id && String(params.id).startsWith('duel-')) { setSection('challenges'); setFocusFriends((n) => n + 1); }
     else if (params.id) router.push({ pathname: '/community/challenge/[id]', params: { id: String(params.id) } });
   }, [params.section, params.id]);
 
@@ -34,7 +36,7 @@ export default function CommunityScreen() {
         value={section}
         onChange={(v) => setSection(v as Section)}
       />
-      {section === 'challenges' ? <ChallengesTab refreshRef={refreshRef} /> : section === 'badges' ? <BadgesTab refreshRef={refreshRef} /> : <LeaderboardTab refreshRef={refreshRef} />}
+      {section === 'challenges' ? <ChallengesTab refreshRef={refreshRef} focusFriends={focusFriends} /> : section === 'badges' ? <BadgesTab refreshRef={refreshRef} /> : <LeaderboardTab refreshRef={refreshRef} />}
     </Screen>
   );
 }

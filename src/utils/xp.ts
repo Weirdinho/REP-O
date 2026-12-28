@@ -25,6 +25,11 @@ export function levelForXp(xp: number): number {
 }
 
 const TITLES: Array<[number, string]> = [[1, 'Rookie'], [5, 'Regular'], [10, 'Contender'], [15, 'Athlete'], [20, 'Veteran'], [30, 'Elite'], [45, 'Master'], [60, 'Legend']];
+/** The next level at which the title changes, or null at the top. Titles are the level rewards REPWISE gives. */
+export const nextTitleMilestone = (level: number): { level: number; title: string } | null => {
+  const n = TITLES.find(([from]) => from > level);
+  return n ? { level: n[0], title: n[1] } : null;
+};
 export const levelTitle = (level: number): string => [...TITLES].reverse().find(([from]) => level >= from)![1];
 
 export function levelInfo(xp: number): LevelInfo {
@@ -54,6 +59,7 @@ export const XP = {
   weekConsistency: 75,
   weekConsistencyDays: 3,
   /** A day with at least two meal slots logged (today or yesterday only). */
+  mobilityDay: 15,
   nutritionDay: 10,
   /** How far back an activity can still earn XP (offline sync tolerance). Older activity still counts for stats. */
   windowDays: 7,
@@ -73,4 +79,7 @@ export const XP_SOURCE_LABEL = {
   challenge: 'Challenge',
   badge: 'Badge',
   nutrition: 'Nutrition log',
+  mobility: 'Mobility session',
+  duel: 'Friend challenge',
+  adjustment: 'Support adjustment',
 } as const;

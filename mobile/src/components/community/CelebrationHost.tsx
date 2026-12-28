@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, Share, View } from 'react-native';
 import { usePathname } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { api } from '@/lib/api';
+import { api, onXpChanged } from '@/lib/api';
 import { radius, useTheme } from '@/theme';
 import { Button, Text, success } from '@/components/ui';
 import { RARITY_STYLE } from '@shared/data/badgeArt';
@@ -27,6 +27,8 @@ export const CelebrationHost: React.FC<{ userId: string }> = ({ userId }) => {
       .catch(() => {});
   }, []);
   useEffect(() => { if (!inWorkout) fetchQueue(); }, [fetchQueue, inWorkout, path, userId]);
+
+  useEffect(() => onXpChanged(() => { if (!inWorkout) setTimeout(fetchQueue, 400); }), [fetchQueue, inWorkout]);
 
   const current = !inWorkout ? queue[0] : undefined;
   useEffect(() => { if (current) success(); }, [current?.id]);

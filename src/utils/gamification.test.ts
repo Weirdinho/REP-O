@@ -30,7 +30,7 @@ test('the badge catalogue is large, unique and every badge is verifiable', () =>
 });
 
 test('every collection the brief asks for has badges, and ids that existed before are kept', () => {
-  for (const c of ['consistency', 'strength', 'endurance', 'volume', 'muscle', 'nutrition', 'progress', 'community', 'special']) assert.ok(BADGES.some((b) => b.category === c), c);
+  for (const c of ['consistency', 'strength', 'endurance', 'volume', 'muscle', 'nutrition', 'mobility', 'progress', 'community', 'special']) assert.ok(BADGES.some((b) => b.category === c), c);
   for (const id of ['first-workout', 'workouts-10', 'workouts-50', 'workouts-100', 'streak-7', 'streak-30', 'first-pr', 'strength-50t', 'strength-250t', 'first-cardio', 'cardio-50km', 'cardio-250km', 'challenge-first', 'challenge-champion', 'consistency-award', 'early-riser']) {
     assert.ok(BADGE_BY_ID.has(id), `${id} was removed`);
   }
@@ -245,4 +245,17 @@ test('the first log of an exercise is a baseline, not a personal record', () => 
   assert.deepEqual(realRecordCounts([s(['bench', 'row', 'squat'], ['bench', 'row', 'squat']), s(['bench'], ['bench']), s(['bench', 'curl'], ['curl'])]), [0, 1, 0]);
   assert.deepEqual(realRecordCounts([s(['bench'], ['bench'])], ['bench']), [1], 'history before the window counts');
   assert.deepEqual(realRecordCounts([s(['bench'], ['bench', 'bench'])], ['bench']), [1], 'one exercise counts once per session');
+});
+
+test('mobility metrics read only the verified mobility days; steps likewise', () => {
+  const nutrition = { logged: new Set<string>(), protein: new Set<string>(), macro: new Set<string>(), mobility: [{ date: '2026-12-02', sessions: 1, minutes: 10 }, { date: '2026-12-03', sessions: 2, minutes: 25 }, { date: '2026-12-20', sessions: 1, minutes: 6 }], steps: [{ date: '2026-12-02', steps: 5000 }] };
+  const idx = indexActivity([], [], 'UTC', nutrition);
+  const win = { startDate: '2026-12-01', endDate: '2026-12-07' } as any;
+  assert.equal(challengeProgress({ ...win, metric: 'mobility_sessions' }, idx, '2026-12-01'), 3);
+  assert.equal(challengeProgress({ ...win, metric: 'mobility_minutes' }, idx, '2026-12-01'), 35);
+  assert.equal(challengeProgress({ ...win, metric: 'mobility_days' }, idx, '2026-12-01'), 2);
+  assert.equal(challengeProgress({ ...win, metric: 'mobility_streak_days' }, idx, '2026-12-01'), 2);
+  assert.equal(challengeProgress({ ...win, metric: 'steps_total' }, idx, '2026-12-01'), 5000);
+  const none = indexActivity([], [], 'UTC');
+  assert.equal(challengeProgress({ ...win, metric: 'mobility_minutes' }, none, '2026-12-01'), 0);
 });

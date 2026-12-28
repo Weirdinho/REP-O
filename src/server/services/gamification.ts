@@ -16,7 +16,7 @@ import { notify } from './notifications.ts';
 
 export async function totalXp(userId: string): Promise<number> {
   const r = await XpEventModel.aggregate([{ $match: { userId } }, { $group: { _id: null, xp: { $sum: '$amount' } } }]);
-  return r[0]?.xp ?? 0;
+  return Math.max(0, r[0]?.xp ?? 0); // a total below zero is never shown or used for levels
 }
 
 /** Writes each award once. Returns only the awards that were new, so callers know what was really earned. */
@@ -123,8 +123,8 @@ export async function buildSummary(userId: string, tz: string): Promise<Gamifica
   const [total, recent, week, todayRows, owned, joined] = await Promise.all([
     totalXp(userId),
     XpEventModel.find({ userId }).sort({ at: -1 }).limit(8).lean(),
-    XpEventModel.aggregate([{ $match: { userId, date: { $gte: weekStart, $lte: addDays(weekStart, 6) }, source: { $ne: 'badge' } } }, { $group: { _id: null, xp: { $sum: '$amount' } } }]),
-    XpEventModel.aggregate([{ $match: { userId, date: today, source: { $ne: 'badge' } } }, { $group: { _id: null, xp: { $sum: '$amount' } } }]),
+    XpEventModel.aggregate([{ $match: { userId, date: { $gte: weekStart, $lte: addDays(weekStart, 6) }, source: { $nin: ['badge', 'adjustment'] } } }, { $group: { _id: null, xp: { $sum: '$amount' } } }]),
+    XpEventModel.aggregate([{ $match: { userId, date: today, source: { $nin: ['badge', 'adjustment'] } } }, { $group: { _id: null, xp: { $sum: '$amount' } } }]),
     UserBadgeModel.find({ userId }).select('badgeId').lean(),
     ChallengeParticipantModel.find({ userId, completedAt: { $exists: false } }).limit(50).lean(),
   ]);

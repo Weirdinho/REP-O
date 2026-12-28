@@ -1,3 +1,4 @@
+import { MobilityCard } from '../components/mobility/MobilityCard';
 import React, { useCallback, useEffect, useState } from 'react';
 import { HeartPulse, Keyboard, Play } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -127,6 +128,7 @@ export const CardioPage: React.FC = () => {
         <FinishReview finished={view.finished} onSaved={saved} onResume={() => backToSession(view.finished)} onDiscard={discard} />
       )}
       {view.name === 'pick' && <StartFlow onStart={startFrom} onCancel={() => setView({ name: 'home' })} />}
+      {view.name === 'home' && <MobilityCard />}
       {view.name === 'manual' && <ManualForm initialActivity={view.activity} onSaved={saved} onCancel={() => setView({ name: 'home' })} />}
       {view.name === 'saved' && (
         <SavedSummary session={view.session} onDone={() => setView({ name: 'home' })} onAnother={() => setView({ name: 'pick' })} />
