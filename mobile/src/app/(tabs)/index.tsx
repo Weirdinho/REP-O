@@ -13,6 +13,7 @@ import { calculateWorkoutStreak } from '@shared/utils/fitnessMath';
 import { BellButton } from '@/components/notifications/BellButton';
 import { HomeLevelCard } from '@/components/community/HomeLevelCard';
 import { ReadinessCard } from '@/components/training/ReadinessCard';
+import { TodayHero } from '@/components/training/TodayHero';
 import { NextTargetsCard } from '@/components/training/NextTargetsCard';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -73,33 +74,8 @@ export default function HomeScreen() {
         <BellButton />
       </View>
 
-      {/* Today's workout */}
-      <View style={{ backgroundColor: '#151917', borderRadius: 16, padding: 20, gap: 14, borderWidth: 1, borderColor: t.border }}>
-        <Text v="caption" style={{ color: '#B7F36B' }}>
-          {todaysPlan ? (isNext ? 'Next Up in Your Plan' : "Today's Scheduled Workout") : 'Get started'}
-        </Text>
-        <Text v="display" style={{ color: '#F4F6F2', fontSize: 26, lineHeight: 30 }}>
-          {todaysPlan ? todaysPlan.title : 'Create Your First Training Plan'}
-        </Text>
-        {todaysPlan ? (
-          <Text v="small" style={{ color: '#C8CFC9' }}>
-            {todaysPlan.split} · {todaysPlan.durationMin} min · {todaysPlan.exercises.length} exercises ·{' '}
-            {Array.from(new Set(todaysPlan.exercises.flatMap((e) => e.targetMuscles))).slice(0, 3).join(', ')}
-          </Text>
-        ) : (
-          <Text v="small" style={{ color: '#929B94' }}>Build a tailored gym or home split in the Workout Planner to get started.</Text>
-        )}
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          {todaysPlan ? (
-            <>
-              <Button title="Start Workout" icon="play" onPress={() => router.push(`/workout/${todaysPlan.id}`)} style={{ flex: 1 }} />
-              <Button title="View Routine" variant="secondary" onPress={() => router.navigate('/plans')} />
-            </>
-          ) : (
-            <Button title="Open Workout Planner" icon="arrow-forward" onPress={() => router.navigate('/plans')} style={{ flex: 1 }} />
-          )}
-        </View>
-      </View>
+      {/* Today: the server decides what to do (see utils/todayEngine) */}
+      <TodayHero />
 
       <HomeLevelCard />
       <ReadinessCard />

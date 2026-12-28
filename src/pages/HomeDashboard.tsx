@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Calendar, Clock, Flame, Play, Trophy, Utensils } from 'lucide-react';
+import { ArrowRight, Calendar, Clock, Flame, Trophy, Utensils } from 'lucide-react';
 import { apiRequest } from '../utils/api';
 import { todayLocal } from '../utils/nutritionMath';
 import type { NutritionDayLog } from '../types/nutrition';
@@ -11,6 +11,8 @@ import { avatarFor } from '../utils/avatar';
 import { NextSessionTargetsCard } from '../components/training/NextSessionTargetsCard';
 import { HomeLevelCard } from '../components/community/HomeLevelCard';
 import { ReadinessCard } from '../components/training/ReadinessCard';
+import { TodayHero } from '../components/TodayHero';
+import type { TodayResponse } from '../types/today';
 
 const TodaysNutritionCard: React.FC = () => {
   const { setConsumerTab } = useApp();
@@ -70,6 +72,19 @@ export const HomeDashboard: React.FC = () => {
     openExerciseDetail,
     setConsumerTab,
   } = useApp();
+
+  // The server decides what to do today (see utils/todayEngine). The local guess below is only used if that call fails.
+  const [today, setToday] = React.useState<TodayResponse | null>(null);
+  const [todayError, setTodayError] = React.useState(false);
+  const [todayTick, setTodayTick] = React.useState(0);
+  React.useEffect(() => {
+    let cancelled = false;
+    setTodayError(false);
+    apiRequest<TodayResponse>('/api/today')
+      .then((r) => !cancelled && setToday(r))
+      .catch(() => !cancelled && setTodayError(true));
+    return () => { cancelled = true; };
+  }, [todayTick, sessions.length, plans.length]);
 
   const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const todayIndex = (new Date().getDay() + 6) % 7;
@@ -148,58 +163,15 @@ export const HomeDashboard: React.FC = () => {
             referrerPolicy="no-referrer"
             className="absolute inset-0 h-full w-full object-cover opacity-20"
           />
-          <div className="relative z-10 flex flex-wrap items-start justify-between gap-4">
-            <div className="space-y-2 max-w-lg">
-              <p className="text-xs font-medium text-[#B7F36B]">
-                {todaysPlan && !scheduledToday ? 'Next Up in Your Plan' : "Today's Scheduled Workout"}
-              </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-balance">
-                {todaysPlan ? todaysPlan.title : 'Create Your First Training Plan'}
-              </h2>
-              {todaysPlan ? (
-                <p className="text-xs sm:text-sm text-[#C8CFC9]">
-                  {todaysPlan.split} · {todaysPlan.durationMin} min · {todaysPlan.exercises.length} exercises ·{' '}
-                  {Array.from(new Set(todaysPlan.exercises.flatMap((e) => e.targetMuscles))).slice(0, 3).join(', ')}
-                </p>
-              ) : (
-                <p className="text-sm text-[#929B94]">
-                  Build a tailored gym or home split in the Workout Planner to get started.
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="relative z-10 flex flex-wrap items-center gap-3">
-            {todaysPlan ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => startWorkoutPlan(todaysPlan)}
-                  className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-[#B7F36B] px-5 py-2.5 text-sm font-semibold text-[#0B0D0C] transition hover:brightness-95"
-                >
-                  <Play className="h-4 w-4 fill-current" />
-                  <span>Start Workout</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConsumerTab('workouts')}
-                  className="inline-flex min-h-[46px] items-center gap-1.5 rounded-xl border border-white/20 px-4 py-2.5 text-xs font-semibold text-[#F4F6F2] hover:bg-white/10 transition"
-                >
-                  <span>View Routine</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConsumerTab('workouts')}
-                className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-[#B7F36B] px-5 py-2.5 text-sm font-semibold text-[#0B0D0C]"
-              >
-                <span>Open Workout Planner</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            )}
-          </div>
+          <TodayHero
+            today={today}
+            error={todayError}
+            onRetry={() => setTodayTick((n) => n + 1)}
+            plans={plans}
+            onStart={startWorkoutPlan}
+            onOpenPlanner={() => setConsumerTab('workouts')}
+            onOpenWorkouts={() => setConsumerTab('workouts')}
+          />
         </div>
 
         {/* Daily & Weekly Completion Card */}

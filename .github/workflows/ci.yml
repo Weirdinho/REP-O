@@ -92,6 +92,7 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:3057/api/health && break; sleep 1; done
           BASE=http://127.0.0.1:3057 REVENUECAT_WEBHOOK_SECRET=ci-only-webhook-secret-1234567890 node scripts/e2e-billing.mjs || (cat server3.log; exit 1)
           BASE=http://127.0.0.1:3057 node scripts/e2e-library.mjs || (cat server3.log; exit 1)
+          BASE=http://127.0.0.1:3057 node scripts/e2e-today.mjs || (cat server3.log; exit 1)
       - name: Dependency audit (production dependencies, high severity and above)
         run: npm audit --omit=dev --audit-level=high
         continue-on-error: true
