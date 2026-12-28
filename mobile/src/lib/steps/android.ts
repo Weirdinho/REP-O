@@ -1,17 +1,24 @@
-import { Platform } from 'react-native';
+import { Platform, TurboModuleRegistry } from 'react-native';
 import type { StepDayTotal } from '@shared/utils/stepSync';
 import { startOfLocalDay, startOfNextLocalDay } from './dates';
 import { StepPlatformError, type PlatformState, type StepPlatform } from './types';
 
 const STEPS_READ = { accessType: 'read', recordType: 'Steps' } as const;
 
+let cached: typeof import('react-native-health-connect') | null | undefined;
+
+/** Loaded only when the native Health Connect module is in this build (it is not in Expo Go or older development builds). */
 function hc(): typeof import('react-native-health-connect') | null {
+  if (cached !== undefined) return cached;
+  cached = null;
   if (Platform.OS !== 'android') return null;
   try {
-    return require('react-native-health-connect');
+    if (!TurboModuleRegistry.get('HealthConnect')) return null;
+    cached = require('react-native-health-connect');
   } catch {
-    return null;
+    cached = null;
   }
+  return cached;
 }
 
 let initialised = false;

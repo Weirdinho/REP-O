@@ -1,19 +1,28 @@
-import { Platform } from 'react-native';
-import { Linking } from 'react-native';
+import { Linking, Platform, TurboModuleRegistry } from 'react-native';
 import type { StepDayTotal } from '@shared/utils/stepSync';
 import { startOfLocalDay, ymd } from './dates';
 import { StepPlatformError, type PlatformState, type StepPlatform } from './types';
 
 const STEPS = 'HKQuantityTypeIdentifierStepCount' as const;
 
-/** The module is loaded lazily so Expo Go and web builds, which do not contain it, simply report "unavailable". */
+let cached: typeof import('@kingstinct/react-native-healthkit') | null | undefined;
+
+/**
+ * The module is loaded lazily, and only when its native half is present in the running app. Expo Go and development builds made
+ * before the health modules were added do not contain it; requiring the JavaScript anyway would throw and log an error on every
+ * check. So the native module is looked up first, and the answer is remembered.
+ */
 function hk(): typeof import('@kingstinct/react-native-healthkit') | null {
+  if (cached !== undefined) return cached;
+  cached = null;
   if (Platform.OS !== 'ios') return null;
   try {
-    return require('@kingstinct/react-native-healthkit');
+    if (!TurboModuleRegistry.get('NitroModules')) return null;
+    cached = require('@kingstinct/react-native-healthkit');
   } catch {
-    return null;
+    cached = null;
   }
+  return cached;
 }
 
 export const healthKit: StepPlatform = {
