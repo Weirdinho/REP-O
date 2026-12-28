@@ -2,8 +2,9 @@ import { EQUIPMENT_FILTERS, equipmentTags, categoryOptions, primaryMuscleOptions
 import { findAlternatives } from '../utils/alternatives';
 import { MUSCLES } from '../utils/anatomy';
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Lock, Plus, Search, ShieldAlert, SlidersHorizontal, UserRound, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Heart, Lock, Plus, Search, ShieldAlert, SlidersHorizontal, UserRound, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { apiRequest } from '../utils/api';
 import { StickFigurePlayer } from '../components/StickFigurePlayer';
 import { Disclosure, FormGuide } from '../components/FormGuide';
 import { ExerciseAnatomyPanel } from '../components/anatomy/ExerciseAnatomyPanel';
@@ -64,6 +65,29 @@ export const ExerciseLibrary: React.FC = () => {
   const [finderOpen, setFinderOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [visible, setVisible] = useState(PAGE_SIZE);
+  // Favourites and recently viewed live on the server so they follow the person across web and the app.
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [recent, setRecent] = useState<string[]>([]);
+  const [onlySaved, setOnlySaved] = useState(false);
+  const signedIn = !!user;
+  React.useEffect(() => {
+    if (!signedIn) return;
+    apiRequest<{ favorites: string[]; recent: string[] }>('/api/exercises/prefs')
+      .then((r) => { setFavorites(r.favorites); setRecent(r.recent); })
+      .catch(() => {});
+  }, [signedIn]);
+  const toggleFavorite = async (id: string) => {
+    const on = !favorites.includes(id);
+    const before = favorites;
+    setFavorites(on ? [id, ...favorites] : favorites.filter((x) => x !== id));
+    try {
+      const r = await apiRequest<{ favorites: string[] }>(`/api/exercises/${encodeURIComponent(id)}/favorite`, { method: 'PUT', body: JSON.stringify({ favorite: on }) });
+      setFavorites(r.favorites);
+    } catch (err) {
+      setFavorites(before);
+      notify(err instanceof Error ? err.message : 'Could not update favourites.', 'error');
+    }
+  };
 
   const equipmentOptions = useMemo(() => {
     const present = new Set<string>();
@@ -92,10 +116,19 @@ export const ExerciseLibrary: React.FC = () => {
     [exercises, muscleFilter, difficultyFilter, locationFilter, typeFilter, equipmentFilter, categoryFilter, primaryFilter, search, fineMuscle, includeSecondary]
   );
 
-  React.useEffect(() => { setVisible(PAGE_SIZE); }, [filtered]);
+  const shown = useMemo(() => (onlySaved ? filtered.filter((e) => favorites.includes(e.id)) : filtered), [filtered, onlySaved, favorites]);
+  const recentExercises = useMemo(() => recent.map((id) => exercises.find((e) => e.id === id)).filter((e): e is Exercise => !!e).slice(0, 8), [recent, exercises]);
+  React.useEffect(() => { setVisible(PAGE_SIZE); }, [shown]);
   const activeFilters = [difficultyFilter, locationFilter, typeFilter, equipmentFilter, categoryFilter, primaryFilter].filter((v) => v !== 'All').length;
 
   const activeExercise: Exercise | undefined = exercises.find((e) => e.id === detailId);
+  const viewedId = activeExercise?.id;
+  React.useEffect(() => {
+    if (!viewedId || !signedIn) return;
+    apiRequest<{ recent: string[] }>('/api/exercises/recent', { method: 'POST', body: JSON.stringify({ id: viewedId }) })
+      .then((r) => setRecent(r.recent))
+      .catch(() => {});
+  }, [viewedId, signedIn]);
 
   const startSingleExerciseSession = (ex: Exercise) => {
     startWorkoutPlan({
@@ -144,6 +177,17 @@ export const ExerciseLibrary: React.FC = () => {
           </button>
 
           <div className="flex items-center gap-2">
+            {signedIn && (
+              <button
+                type="button"
+                onClick={() => void toggleFavorite(activeExercise.id)}
+                aria-pressed={favorites.includes(activeExercise.id)}
+                aria-label={favorites.includes(activeExercise.id) ? 'Remove from favourites' : 'Save to favourites'}
+                className="inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border border-black/12 dark:border-white/12"
+              >
+                <Heart className={`h-4 w-4 ${favorites.includes(activeExercise.id) ? 'fill-[#B7F36B] text-[#B7F36B]' : ''}`} />
+              </button>
+            )}
             {lockedPro ? (
               <button
                 type="button"
@@ -431,17 +475,45 @@ export const ExerciseLibrary: React.FC = () => {
            </label>
           </div>
         )}
-        <div className="flex items-center justify-end text-xs text-[#5A635C] dark:text-[#929B94]">
-          <span className="font-mono-tabular">{filtered.length} results</span>
+        <div className="flex items-center justify-between gap-3 text-xs text-[#5A635C] dark:text-[#929B94]">
+          {signedIn ? (
+            <button
+              type="button"
+              onClick={() => setOnlySaved((v) => !v)}
+              aria-pressed={onlySaved}
+              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 font-semibold ${onlySaved ? 'border-[#B7F36B] text-[#111412] dark:text-[#B7F36B]' : 'border-black/12 dark:border-white/12'}`}
+            >
+              <Heart className={`h-3.5 w-3.5 ${onlySaved ? 'fill-[#B7F36B] text-[#B7F36B]' : ''}`} />
+              Saved{favorites.length ? ` (${favorites.length})` : ''}
+            </button>
+          ) : <span />}
+          <span className="font-mono-tabular">{shown.length} results</span>
         </div>
+        {signedIn && recentExercises.length > 0 && !search && !onlySaved && (
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-[#5A635C] dark:text-[#929B94]">Recently viewed</p>
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {recentExercises.map((ex) => (
+                <button
+                  key={ex.id}
+                  type="button"
+                  onClick={() => { setDetailId(ex.id); openExerciseDetail(ex.id); }}
+                  className="min-h-[40px] shrink-0 rounded-full border border-black/12 dark:border-white/12 px-3.5 text-xs font-semibold"
+                >
+                  {ex.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Results Grid */}
-      {filtered.length === 0 ? (
+      {shown.length === 0 ? (
         <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-10 text-center space-y-2">
-          <p className="font-display text-lg font-bold">No matching exercises</p>
+          <p className="font-display text-lg font-bold">{onlySaved && filtered.length > 0 ? 'No saved exercises here yet' : 'No matching exercises'}</p>
           <p className="text-sm text-[#5A635C] dark:text-[#929B94]">
-            Try clearing one of your muscle, equipment, or difficulty filters.
+            {onlySaved && filtered.length > 0 ? 'Tap the heart on an exercise to save it for later.' : 'Try clearing one of your muscle, equipment, or difficulty filters.'}
           </p>
           <button
             type="button"
@@ -455,6 +527,7 @@ export const ExerciseLibrary: React.FC = () => {
               setCategoryFilter('All');
               setPrimaryFilter('All');
               setFineMuscle(null);
+              setOnlySaved(false);
             }}
             className="mt-2 rounded-xl bg-[#B7F36B] px-4 py-2 text-xs font-semibold text-[#0B0D0C]"
           >
@@ -463,15 +536,15 @@ export const ExerciseLibrary: React.FC = () => {
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.slice(0, visible).map((ex) => (
+          {shown.slice(0, visible).map((ex) => (
+            <div key={ex.id} className="relative">
             <button
-              key={ex.id}
               type="button"
               onClick={() => {
                 setDetailId(ex.id);
                 openExerciseDetail(ex.id);
               }}
-              className="group rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-5 text-left transition hover:border-[#B7F36B] flex flex-col justify-between gap-4"
+              className="group h-full w-full rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-5 text-left transition hover:border-[#B7F36B] flex flex-col justify-between gap-4"
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs text-[#5A635C] dark:text-[#929B94]">
@@ -496,12 +569,24 @@ export const ExerciseLibrary: React.FC = () => {
                 <span className="font-semibold text-[#111412] dark:text-[#B7F36B]">Inspect Form →</span>
               </div>
             </button>
+            {signedIn && (
+              <button
+                type="button"
+                onClick={() => void toggleFavorite(ex.id)}
+                aria-pressed={favorites.includes(ex.id)}
+                aria-label={`${favorites.includes(ex.id) ? 'Remove' : 'Save'} ${ex.name} ${favorites.includes(ex.id) ? 'from' : 'to'} favourites`}
+                className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-full"
+              >
+                <Heart className={`h-4 w-4 ${favorites.includes(ex.id) ? 'fill-[#B7F36B] text-[#B7F36B]' : 'text-[#929B94]'}`} />
+              </button>
+            )}
+            </div>
           ))}
         </div>
       )}
-      {filtered.length > visible && (
+      {shown.length > visible && (
         <div className="flex flex-col items-center gap-2 pt-2">
-          <p className="text-xs text-[#5A635C] dark:text-[#929B94]" role="status">Showing {visible} of {filtered.length}</p>
+          <p className="text-xs text-[#5A635C] dark:text-[#929B94]" role="status">Showing {visible} of {shown.length}</p>
           <button type="button" onClick={() => setVisible((v) => v + PAGE_SIZE)} className="min-h-[48px] rounded-xl border border-black/15 px-6 text-sm font-semibold dark:border-white/15">Show more</button>
         </div>
       )}

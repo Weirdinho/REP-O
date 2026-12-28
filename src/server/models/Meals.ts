@@ -38,3 +38,15 @@ const mealShownSchema = new mongoose.Schema(
 );
 mealShownSchema.index({ userId: 1, mealId: 1, date: 1 }, { unique: true });
 export const MealShownModel = mongoose.model('MealShown', mealShownSchema);
+
+/** Favourite and recently viewed exercises (one document per person; _id is the user id). */
+const exercisePrefsSchema = new mongoose.Schema(
+  {
+    _id: { type: String }, // userId
+    favorites: { type: [{ type: String, maxlength: 80 }], default: [] },
+    recent: { type: [{ type: String, maxlength: 80 }], default: [] },
+    updatedAt: { type: Date, default: Date.now },
+  },
+  { versionKey: false },
+);
+export const ExercisePrefsModel = mongoose.model('ExercisePrefs', exercisePrefsSchema);

@@ -2,8 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useApp } from '@/state/AppContext';
+import { useExercisePrefs } from '@/lib/exercisePrefs';
 import { useTheme } from '@/theme';
-import { Badge, Button, Card, EmptyState, Header, Icon, Row, Screen, Segmented, Text } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, Header, Icon, IconButton, Row, Screen, Segmented, Text } from '@/components/ui';
 import { StickFigure } from '@/components/StickFigure';
 import { ExerciseAnatomyPanel } from '@/components/anatomy/ExerciseAnatomyPanel';
 import { findAlternatives } from '@shared/utils/alternatives';
@@ -99,6 +100,9 @@ export default function ExerciseDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { exercises, user, notify, setActivePlan } = useApp();
   const ex = exercises.find((e) => e.id === id);
+  const { favorites, toggleFavorite, markViewed } = useExercisePrefs(!!user, (m) => notify(m, 'error'));
+  const viewedId = ex?.id;
+  React.useEffect(() => { if (viewedId) markViewed(viewedId); }, [viewedId, markViewed]);
   const equip = user?.profile.availableEquipment;
   const alternatives = useMemo(
     () => (ex ? findAlternatives(ex, exercises, { owned: equip?.length ? userEquipmentTags(equip) : undefined, limit: 6 }) : []),
@@ -145,7 +149,7 @@ export default function ExerciseDetail() {
 
   return (
     <Screen>
-      <Header title={ex.name} onBack={() => router.back()} />
+      <Header title={ex.name} onBack={() => router.back()} right={user ? <IconButton name={favorites.includes(ex.id) ? 'heart' : 'heart-outline'} label={favorites.includes(ex.id) ? 'Remove from favourites' : 'Save to favourites'} onPress={() => void toggleFavorite(ex.id)} /> : undefined} />
       <View style={{ gap: 8 }}>
         <Row style={{ flexWrap: 'wrap', gap: 6 }}>
           {[ex.muscleGroup, ex.exerciseType, ex.difficulty, ex.location, ex.equipment].map((c) => <Badge key={c} label={c} tone="muted" />)}

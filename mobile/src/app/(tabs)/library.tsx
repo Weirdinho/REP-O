@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { FlatList, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useApp } from '@/state/AppContext';
+import { useExercisePrefs } from '@/lib/exercisePrefs';
+import type { Exercise } from '@shared/types/repwise';
 import { useTheme } from '@/theme';
 import { Card, Chip, ChipRow, Field, Icon, Screen, Sheet, Text, Button, Row } from '@/components/ui';
 import { AnatomyMap } from '@/components/anatomy/AnatomyMap';
@@ -32,7 +34,10 @@ const FilterRow: React.FC<{ label: string; options: string[][]; value: string; o
 
 export default function LibraryScreen() {
   const t = useTheme();
-  const { exercises } = useApp();
+  const { exercises, user, notify } = useApp();
+  const signedIn = !!user;
+  const { favorites, recent, toggleFavorite } = useExercisePrefs(signedIn, (m) => notify(m, 'error'));
+  const [onlySaved, setOnlySaved] = useState(false);
   const [search, setSearch] = useState('');
   const [muscle, setMuscle] = useState<string>('All');
   const [difficulty, setDifficulty] = useState('All');
@@ -63,11 +68,13 @@ export default function LibraryScreen() {
     () => filterExercises(exercises, { query: search, muscleGroup: muscle, difficulty, location, type, equipment, category, primaryMuscle: primary }),
     [exercises, muscle, difficulty, location, type, equipment, category, primary, search],
   );
-  const filtered = useMemo(() => filterByFineMuscle(base, fineMuscle, includeSecondary), [base, fineMuscle, includeSecondary]);
+  const byMuscle = useMemo(() => filterByFineMuscle(base, fineMuscle, includeSecondary), [base, fineMuscle, includeSecondary]);
+  const filtered = useMemo(() => (onlySaved ? byMuscle.filter((e) => favorites.includes(e.id)) : byMuscle), [byMuscle, onlySaved, favorites]);
+  const recentExercises = useMemo(() => recent.map((id) => exercises.find((e) => e.id === id)).filter((e): e is Exercise => !!e).slice(0, 8), [recent, exercises]);
   const mapRoles = useMemo(() => (fineMuscle ? { [fineMuscle]: 'primary' as const } : undefined), [fineMuscle]);
 
   const reset = () => {
-    setSearch(''); setMuscle('All'); setDifficulty('All'); setLocation('All'); setType('All'); setEquipment('All'); setCategory('All'); setPrimary('All'); setFineMuscle(null);
+    setSearch(''); setMuscle('All'); setDifficulty('All'); setLocation('All'); setType('All'); setEquipment('All'); setCategory('All'); setPrimary('All'); setFineMuscle(null); setOnlySaved(false);
   };
   const activeFilters = [difficulty, location, type, equipment, category, primary].filter((v) => v !== 'All').length;
 
@@ -93,6 +100,7 @@ export default function LibraryScreen() {
       </ChipRow>
       <ChipRow>
         <Chip label="Find by muscle" icon="body-outline" selected={!!fineMuscle} onPress={() => setMapOpen(true)} />
+        {signedIn ? <Chip label={favorites.length ? `Saved (${favorites.length})` : 'Saved'} icon={onlySaved ? 'heart' : 'heart-outline'} selected={onlySaved} onPress={() => setOnlySaved((v) => !v)} /> : null}
         {fineMuscle ? (
           <>
             <Chip label={`${SHORT_LABELS[fineMuscle]} · ${includeSecondary ? 'primary + secondary' : 'primary'} · tap to clear`} selected onPress={() => setFineMuscle(null)} />
@@ -100,6 +108,16 @@ export default function LibraryScreen() {
           </>
         ) : null}
       </ChipRow>
+      {signedIn && recentExercises.length > 0 && !search && !onlySaved ? (
+        <View style={{ gap: 6 }}>
+          <Text v="label" tone="muted">Recently viewed</Text>
+          <ChipRow>
+            {recentExercises.map((ex) => (
+              <Chip key={ex.id} label={ex.name} onPress={() => router.push(`/exercise/${ex.id}`)} />
+            ))}
+          </ChipRow>
+        </View>
+      ) : null}
       <Row style={{ justifyContent: 'space-between' }}>
         <Chip
           label={showFilters ? 'Hide filters' : activeFilters ? `More filters (${activeFilters})` : 'More filters'}
@@ -135,11 +153,11 @@ export default function LibraryScreen() {
         initialNumToRender={10}
         ListEmptyComponent={
           <Card style={{ alignItems: 'center', padding: 28 }}>
-            <Text v="heading">{exercises.length === 0 ? 'No exercises loaded' : 'No matching exercises'}</Text>
+            <Text v="heading">{exercises.length === 0 ? 'No exercises loaded' : onlySaved && byMuscle.length > 0 ? 'No saved exercises here yet' : 'No matching exercises'}</Text>
             <Text v="small" tone="muted" style={{ textAlign: 'center' }}>
               {exercises.length === 0
                 ? 'The exercise library could not be loaded. Check your connection and pull to retry from Home.'
-                : 'Try clearing one of your muscle, equipment, or difficulty filters.'}
+                : onlySaved && byMuscle.length > 0 ? 'Tap the heart on an exercise to save it for later.' : 'Try clearing one of your muscle, equipment, or difficulty filters.'}
             </Text>
             {exercises.length > 0 && <Button title="Reset Filters" small onPress={reset} />}
           </Card>
@@ -150,7 +168,14 @@ export default function LibraryScreen() {
               <Text v="small" tone="muted">{ex.muscleGroup} · {ex.exerciseType}</Text>
               {ex.isPro && <Text v="caption" tone="accent">Pro</Text>}
             </Row>
-            <Text v="title">{ex.name}</Text>
+            <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+              <Text v="title" style={{ flex: 1 }}>{ex.name}</Text>
+              {signedIn ? (
+                <Pressable onPress={() => void toggleFavorite(ex.id)} hitSlop={10} accessibilityRole="button" accessibilityState={{ selected: favorites.includes(ex.id) }} accessibilityLabel={`${favorites.includes(ex.id) ? 'Remove' : 'Save'} ${ex.name} ${favorites.includes(ex.id) ? 'from' : 'to'} favourites`}>
+                  <Icon name={favorites.includes(ex.id) ? 'heart' : 'heart-outline'} size={22} color={favorites.includes(ex.id) ? t.accentText : t.muted} />
+                </Pressable>
+              ) : null}
+            </Row>
             <Text v="small" tone="muted">{ex.equipment} · {ex.difficulty} · {ex.location}</Text>
             <View style={{ height: 1, backgroundColor: t.border, marginTop: 4 }} />
             <Row style={{ justifyContent: 'space-between' }}>

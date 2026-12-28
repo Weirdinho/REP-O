@@ -22,6 +22,8 @@ const exerciseSchema = new mongoose.Schema(
     recommendedReps: { type: String, default: '10-12' },
     recommendedRestSec: { type: Number, min: 0, max: 600, default: 75 },
     relatedIds: [{ type: String, ref: 'Exercise' }],
+    /** Licensed demonstration media (validated by utils/exerciseMedia.ts); empty for now. */
+    media: { type: [mongoose.Schema.Types.Mixed], default: undefined },
     /** Stick-figure keyframes (nested geometry, stored as authored). */
     poses: { type: [mongoose.Schema.Types.Mixed], default: [] },
     sidePoses: { type: [mongoose.Schema.Types.Mixed], default: [] },

@@ -85,6 +85,26 @@ export interface StickPose {
   scenery?: Array<{ from: Point2D; to: Point2D; width: number; color?: string }>;
 }
 
+/**
+ * A demonstration clip or animation for an exercise. REPWISE ships none today: every entry must be media we are licensed to
+ * show (own production or a written licence), with its credit and licence recorded. When an exercise has no media the apps
+ * show the illustrated figure and written steps instead.
+ */
+export interface ExerciseMedia {
+  kind: 'video' | 'animation';
+  /** https URL of the file or stream we host or are licensed to embed. */
+  url: string;
+  /** https URL of a still image shown before playback. */
+  posterUrl?: string;
+  durationSec?: number;
+  /** Who made it, shown beside the clip. */
+  credit: string;
+  /** Licence or agreement under which it is shown, e.g. 'Owned by REPWISE', 'CC BY 4.0', 'Licensed: <agreement id>'. */
+  license: string;
+  /** Accessible description of what the clip shows (also used as the caption). */
+  description: string;
+}
+
 export interface Exercise {
   id: string;
   name: string;
@@ -105,6 +125,8 @@ export interface Exercise {
   recommendedReps: string;
   recommendedRestSec: number;
   relatedIds: string[];
+  /** Optional licensed demonstration media. Absent = illustrated fallback. */
+  media?: ExerciseMedia[];
   /** Front view (facing the viewer). */
   poses: StickPose[];
   /** Side view. When absent the Front/Side toggle is hidden. */

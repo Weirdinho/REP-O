@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getExercises } from '../controllers/exerciseController.ts';
+import { getExercisePrefs, getExercises, markExerciseViewed, setExerciseFavorite } from '../controllers/exerciseController.ts';
 import { createPlan, deletePlan, getPlans, updatePlan } from '../controllers/planController.ts';
 import { updateProfile } from '../controllers/profileController.ts';
 import { getExerciseProgress, getInsights, getProgress, saveMeasurement } from '../controllers/progressController.ts';
@@ -10,6 +10,9 @@ import { requirePro, requireUser } from '../middleware/auth.ts';
 export const trainingRouter = Router();
 
 trainingRouter.get('/exercises', getExercises);
+trainingRouter.get('/exercises/prefs', requireUser, getExercisePrefs);
+trainingRouter.post('/exercises/recent', requireUser, markExerciseViewed);
+trainingRouter.put('/exercises/:id/favorite', requireUser, setExerciseFavorite);
 
 // ---------- PROFILE & ONBOARDING ----------
 trainingRouter.put('/profile', requireUser, updateProfile);
