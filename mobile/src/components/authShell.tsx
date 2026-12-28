@@ -2,7 +2,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
-import { BrandMark, Card, ErrorBanner, IconButton, Row, Screen, Text } from '@/components/ui';
+import { BrandMark, ErrorBanner, IconButton, Row, Screen, Text } from '@/components/ui';
 import { useTheme } from '@/theme';
 
 export const AuthShell: React.FC<{
@@ -12,7 +12,9 @@ export const AuthShell: React.FC<{
   info?: string | null;
   children: React.ReactNode;
   onBack?: () => void;
-}> = ({ title, subtitle, error, info, children, onBack }) => {
+  /** Shown as a progress bar, e.g. { current: 1, total: 2, label: 'Account' } for sign-up. */
+  step?: { current: number; total: number; label: string; next: string };
+}> = ({ title, subtitle, error, info, children, onBack, step }) => {
   const t = useTheme();
   const back = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/welcome')));
   return (
@@ -24,9 +26,19 @@ export const AuthShell: React.FC<{
         </Row>
         <BrandMark size={26} />
       </Row>
-      <Card style={{ padding: 20, gap: 16 }}>
+      {step ? (
+        <View accessible accessibilityLabel={`Step ${step.current} of ${step.total}: ${step.label}`} style={{ gap: 6 }}>
+          <Row style={{ gap: 6 }}>
+            {Array.from({ length: step.total }).map((_, i) => (
+              <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i < step.current ? t.accent : 'rgba(255,255,255,0.15)' }} />
+            ))}
+          </Row>
+          <Text v="caption" tone="muted">Step {step.current} of {step.total} · {step.label}  →  {step.next}</Text>
+        </View>
+      ) : null}
+      <View style={{ gap: 16, paddingTop: 8 }}>
         <View style={{ gap: 6 }}>
-          <Text v="title" accessibilityRole="header">{title}</Text>
+          <Text v="display" accessibilityRole="header" style={{ fontSize: 30, lineHeight: 34 }}>{title}</Text>
           <Text v="small" tone="muted">{subtitle}</Text>
         </View>
         {error ? <ErrorBanner message={error} /> : null}
@@ -36,7 +48,7 @@ export const AuthShell: React.FC<{
           </View>
         ) : null}
         {children}
-      </Card>
+      </View>
     </Screen>
   );
 };

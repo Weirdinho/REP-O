@@ -90,7 +90,10 @@ const Ctx = createContext<AppContextValue | null>(null);
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [boot, setBoot] = useState<BootState>('loading');
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
-  const [user, setUser] = useState<User | null>(null);
+  const [accountUser, setUser] = useState<User | null>(null);
+  // True from the moment sign-out starts until the account is cleared, so the signed-in screens vanish at once.
+  const [signingOut, setSigningOut] = useState(false);
+  const user = signingOut ? null : accountUser;
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [plans, setPlans] = useState<WorkoutPlan[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
@@ -182,6 +185,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const signOut = useCallback(async () => {
+    setSigningOut(true);
     await unregisterPush(); // while the token still identifies the account
     try {
       await api('/api/auth/logout', { method: 'POST' });
@@ -195,6 +199,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch {
       // ignore
     }
+    setSigningOut(false);
   }, [clearAccount, refreshPublic]);
 
   const signIn = useCallback(

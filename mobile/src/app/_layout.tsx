@@ -24,7 +24,8 @@ void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Gate() {
   const { boot, user, theme, toasts, retryBoot } = useApp();
-  const palette = theme === 'light' ? lightPalette : darkPalette;
+  // Signed-out screens are always dark (status bar and background included).
+  const palette = theme === 'light' && !!user ? lightPalette : darkPalette;
   const [fontsLoaded, fontError] = useFonts({
     Archivo_700Bold,
     Archivo_800ExtraBold,

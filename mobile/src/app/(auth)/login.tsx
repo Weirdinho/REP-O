@@ -41,13 +41,13 @@ export default function Login() {
   };
 
   return (
-    <AuthShell title="Sign in to REPWISE" subtitle="Sync your workouts, stick-figure guides, and PR history across devices." error={error}>
+    <AuthShell title="Welcome back" subtitle="Sign in to pick up where you left off." error={error}>
       <Field
-        label="Email Address"
+        label="Email"
         value={email}
         onChangeText={setEmail}
         error={errors.email}
-        placeholder="athlete@example.com"
+        placeholder="you@example.com"
         keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
@@ -74,7 +74,7 @@ export default function Login() {
       <Row style={{ justifyContent: 'flex-end' }}>
         <Button title="Forgot password?" variant="ghost" small onPress={() => router.push('/forgot')} />
       </Row>
-      <Button title="Sign In" onPress={submit} loading={busy} />
+      <Button title="Sign in" onPress={submit} loading={busy} />
       <GoogleButton disabled={busy} onError={setError} />
       <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4 }}>
         <Text v="small" tone="muted">New to REPWISE?</Text>

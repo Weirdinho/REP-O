@@ -28,8 +28,23 @@ export type ConsumerTab =
   | 'community'
   | 'notifications';
 
+/**
+ * True when REPWISE is opened as the app rather than as the public website: the /app address, or an installed
+ * (standalone) home-screen app. The public website keeps living at its existing addresses.
+ */
+export function isAppEntry(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (window.location.pathname === '/app' || window.location.pathname.startsWith('/app/')) return true;
+  try {
+    return window.matchMedia('(display-mode: standalone)').matches || (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+  } catch {
+    return false;
+  }
+}
+
 export type AppView =
   | 'welcome'
+  | 'appwelcome'
   | 'auth'
   | 'onboarding'
   | 'consumer'
@@ -42,6 +57,8 @@ export interface ToastItem {
 }
 
 export interface AuthIntent {
+  /** Where the Back button on the auth screens returns to. */
+  from?: 'welcome' | 'appwelcome';
   mode: 'login' | 'signup';
   startTrial: boolean;
 }
@@ -130,7 +147,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   });
 
-  const [view, setView] = useState<AppView>('welcome');
+  const [view, setView] = useState<AppView>(() => (isAppEntry() ? 'appwelcome' : 'welcome'));
+  const viewRef = useRef<AppView>(view);
+  viewRef.current = view;
   const [consumerTab, setTab] = useState<ConsumerTab>('home');
   const [tabIntent, setTabIntent] = useState<{ section?: string; id?: string } | null>(null);
   const [authIntent, setAuthIntent] = useState<AuthIntent>({ mode: 'login', startTrial: false });
@@ -244,7 +263,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [notify]);
 
   const openAuth = useCallback((mode: AuthIntent['mode'] = 'login', startTrial = false) => {
-    setAuthIntent({ mode, startTrial });
+    setAuthIntent({ mode, startTrial, from: viewRef.current === 'welcome' ? 'welcome' : 'appwelcome' });
     setView('auth');
   }, []);
 
@@ -259,11 +278,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const logout = useCallback(async () => {
-    try {
-      await apiRequest('/api/auth/logout', { method: 'POST' });
-    } catch {
-      // ignore
-    }
+    // Start the server sign-out first (it needs the current session), then clear everything on screen straight away
+    // so the dashboard is never visible while the request is in flight.
+    const serverSignOut = apiRequest('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
     setMemoryUserToken(null);
     setUser(null);
     setPlans([]);
@@ -276,7 +293,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSelectedVideoId(null);
     workoutInProgress.current = false;
     setTab('home');
-    setView('welcome');
+    setView('appwelcome');
+    try {
+      window.history.replaceState(null, '', '/app');
+    } catch {
+      // history unavailable: the view state alone is enough
+    }
+    await serverSignOut;
   }, []);
 
   const initialised = useRef(false);
@@ -348,6 +371,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         } else if (readPendingReel()) {
           notify('Sign in or create a free account to watch this breakdown.', 'info');
           openAuth('signup');
+        } else {
+          setView(isAppEntry() ? 'appwelcome' : 'welcome');
         }
       } catch {
         // stay on welcome

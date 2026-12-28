@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { useApp } from '@/state/AppContext';
 
 export interface Palette {
@@ -64,7 +65,11 @@ export const fonts = {
 export const radius = { sm: 8, md: 12, lg: 16, xl: 24, pill: 999 } as const;
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 
+/** The logged-out screens are always dark, whatever the saved theme is. */
+export const ForceDarkContext = createContext(false);
+
 export function useTheme(): Palette {
   const { theme } = useApp();
-  return theme === 'light' ? lightPalette : darkPalette;
+  const forceDark = useContext(ForceDarkContext);
+  return theme === 'light' && !forceDark ? lightPalette : darkPalette;
 }

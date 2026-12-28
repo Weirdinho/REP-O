@@ -18,7 +18,6 @@ export default function Signup() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
   const [show, setShow] = useState(false);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +29,6 @@ export default function Signup() {
     if (!EMAIL_RE.test(email.trim())) next.email = 'Enter a valid email address.';
     const weak = passwordProblem(password);
     if (weak) next.password = weak;
-    else if (confirm !== password) next.confirm = 'Passwords do not match.';
     setErrors(next);
     setError(null);
     if (Object.keys(next).length) return;
@@ -38,7 +36,7 @@ export default function Signup() {
     try {
       const res = await api<{ user: User; token: string }>('/api/auth/signup', {
         method: 'POST',
-        body: { name: name.trim(), email: email.trim(), password, confirmPassword: confirm, startTrial },
+        body: { name: name.trim(), email: email.trim(), password, confirmPassword: password, startTrial },
       });
       await signIn(res.token, res.user);
       notify(
@@ -55,12 +53,13 @@ export default function Signup() {
 
   return (
     <AuthShell
-      title="Create your athlete profile"
-      subtitle={startTrial ? 'Start your free Pro trial—takes under a minute.' : 'Takes under a minute—personalize your goals next.'}
+      title="Create your account"
+      step={{ current: 1, total: 2, label: 'Account', next: 'Personalise your plan' }}
+      subtitle={startTrial ? 'Start your free Pro trial—takes under a minute.' : 'Just the basics now. You will personalise your plan next.'}
       error={error}
     >
-      <Field label="Full Name" value={name} onChangeText={setName} error={errors.name} placeholder="Your full name" autoComplete="name" textContentType="name" autoCapitalize="words" returnKeyType="next" accessibilityLabel="Full name" />
-      <Field label="Email Address" value={email} onChangeText={setEmail} error={errors.email} placeholder="athlete@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" returnKeyType="next" accessibilityLabel="Email address" />
+      <Field label="Name" value={name} onChangeText={setName} error={errors.name} placeholder="Your name" autoComplete="name" textContentType="name" autoCapitalize="words" returnKeyType="next" accessibilityLabel="Name" />
+      <Field label="Email" value={email} onChangeText={setEmail} error={errors.email} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" returnKeyType="next" accessibilityLabel="Email address" />
       <Field
         label="Password"
         value={password}
@@ -72,17 +71,17 @@ export default function Signup() {
         autoCapitalize="none"
         autoComplete="new-password"
         textContentType="newPassword"
-        returnKeyType="next"
+        returnKeyType="go"
+        onSubmitEditing={submit}
         accessibilityLabel="Password"
         right={<Button title={show ? 'Hide' : 'Show'} variant="ghost" small onPress={() => setShow((s) => !s)} />}
       />
-      <Field label="Confirm Password" value={confirm} onChangeText={setConfirm} error={errors.confirm} placeholder="Re-enter your password" secureTextEntry={!show} autoCapitalize="none" autoComplete="new-password" textContentType="newPassword" returnKeyType="go" onSubmitEditing={submit} accessibilityLabel="Confirm password" />
       <Text v="caption" tone="muted">
         By creating an account you agree to the{' '}
         <Text v="caption" tone="accent" accessibilityRole="link" onPress={() => router.push({ pathname: '/legal/[slug]', params: { slug: 'terms' } })}>Terms of Service</Text> and{' '}
         <Text v="caption" tone="accent" accessibilityRole="link" onPress={() => router.push({ pathname: '/legal/[slug]', params: { slug: 'privacy' } })}>Privacy Policy</Text>.
       </Text>
-      <Button title="Create Account" onPress={submit} loading={busy} />
+      <Button title="Create account" onPress={submit} loading={busy} />
       <GoogleButton disabled={busy} onError={setError} />
       <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4 }}>
         <Text v="small" tone="muted">Already have an account?</Text>

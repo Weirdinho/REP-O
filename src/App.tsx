@@ -1,5 +1,5 @@
 import React from 'react';
-import { AppProvider, useApp } from './context/AppContext';
+import { AppProvider, isAppEntry, useApp } from './context/AppContext';
 import { AppShell } from './components/AppShell';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { legalSlugFromPath } from './utils/legalPath';
@@ -10,6 +10,7 @@ function lazyNamed<M extends Record<string, unknown>, K extends keyof M>(load: (
 }
 
 const WelcomePage = lazyNamed(() => import('./pages/WelcomePage'), 'WelcomePage');
+const AppWelcome = lazyNamed(() => import('./pages/AppWelcome'), 'AppWelcome');
 const AuthScreens = lazyNamed(() => import('./pages/AuthScreens'), 'AuthScreens');
 const OnboardingFlow = lazyNamed(() => import('./pages/OnboardingFlow'), 'OnboardingFlow');
 const HomeDashboard = lazyNamed(() => import('./pages/HomeDashboard'), 'HomeDashboard');
@@ -40,7 +41,7 @@ if (typeof window !== 'undefined' && !legalSlugFromPath(window.location.pathname
   } catch {
     // storage blocked: assume a first visit
   }
-  void (returning ? import('./pages/HomeDashboard') : import('./pages/WelcomePage')).catch(() => {});
+  void (returning ? import('./pages/HomeDashboard') : isAppEntry() ? import('./pages/AppWelcome') : import('./pages/WelcomePage')).catch(() => {});
 }
 
 const PageLoading: React.FC<{ full?: boolean }> = ({ full }) => (
@@ -96,6 +97,10 @@ const RootRouter: React.FC = () => {
 
   if (view === 'welcome') {
     return <WelcomePage />;
+  }
+
+  if (view === 'appwelcome') {
+    return <AppWelcome />;
   }
 
   if (view === 'auth') {
