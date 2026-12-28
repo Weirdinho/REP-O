@@ -1,3 +1,4 @@
+import { afterNutritionLog } from '../services/engagement.ts';
 import { SEED_MEALS, SEED_MEALS_BY_ID } from '../../data/meals.ts';
 import { ALLERGENS, DIET_OPTIONS } from '../../types/meals.ts';
 import type { Allergen, DietTag, Meal, MealPreferences, MealRecommendationResponse } from '../../types/meals.ts';
@@ -190,5 +191,6 @@ export const logMeal = route(async (req: AuthedRequest, res) => {
   });
   const docs = await FoodEntryModel.find({ userId: user.id, date }).sort({ createdAt: 1 });
   const entries = docs.map(entryOut);
+  void afterNutritionLog(user.id);
   res.status(201).json({ entry: entryOut(entry), date, entries, totals: sumMacros(entries) });
 });

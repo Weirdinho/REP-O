@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { SegmentedControl } from '../components/community/common';
 import { ChallengesTab } from '../components/community/ChallengesTab';
 import { BadgesTab } from '../components/community/BadgesTab';
+import { LevelCard } from '../components/community/LevelCard';
 import { LeaderboardTab } from '../components/community/LeaderboardTab';
 
 type Tab = 'challenges' | 'badges' | 'leaderboard';
@@ -41,6 +42,7 @@ export const CommunityPage: React.FC = () => {
           options={[{ id: 'challenges', label: 'Challenges' }, { id: 'badges', label: 'Badges' }, { id: 'leaderboard', label: 'Leaderboard' }]}
         />
       </div>
+      <LevelCard onOpenBadges={() => setTab('badges')} onOpenChallenges={() => setTab('challenges')} />
       {tab === 'challenges' && <ChallengesTab openId={challengeId} />}
       {tab === 'badges' && <BadgesTab />}
       {tab === 'leaderboard' && <LeaderboardTab openSettings={lbSettings} />}

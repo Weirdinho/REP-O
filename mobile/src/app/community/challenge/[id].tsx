@@ -6,7 +6,7 @@ import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import { useTheme } from '@/theme';
 import { Badge, Button, Card, Chip, ChipRow, ErrorBanner, Header, Loading, ProgressBar, Screen, Text, success } from '@/components/ui';
-import { CopyCode, CountNote, UserAvatar, fmtRange, num } from '@/components/community/common';
+import { CopyCode, CountNote, DIFFICULTY_LABEL, UserAvatar, fmtRange, num, timeLeftLabel } from '@/components/community/common';
 import type { Challenge, ChallengeParticipantRow, FriendRow } from '@shared/types/engagement';
 
 export default function ChallengeDetailScreen() {
@@ -69,6 +69,8 @@ export default function ChallengeDetailScreen() {
         <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             <Badge label={c.status === 'ended' ? 'Ended' : c.status === 'active' ? 'Active' : 'Upcoming'} tone={c.status === 'active' ? 'accent' : 'muted'} />
+            <Badge label={DIFFICULTY_LABEL[c.difficulty]} tone="muted" />
+            {c.tags.includes('limited') ? <Badge label="Limited time" /> : null}
             <Badge label={c.kind === 'official' ? 'Official' : 'Custom'} tone="muted" />
             <Badge label={c.visibility === 'private' ? 'Private' : 'Public'} tone="muted" />
             {c.me?.completed ? <Badge label="Completed" /> : null}
@@ -79,7 +81,10 @@ export default function ChallengeDetailScreen() {
             <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
               <View style={{ gap: 2 }}><Text v="label" tone="muted">Goal</Text><Text v="bodyStrong">{num(c.target)} {c.unit}{c.muscleGroup ? ` · ${c.muscleGroup}` : ''}</Text></View>
               <View style={{ gap: 2 }}><Text v="label" tone="muted">People joined</Text><Text v="bodyStrong">{num(c.participantCount, 0)}</Text></View>
-              <View style={{ gap: 2 }}><Text v="label" tone="muted">Completion reward</Text><Text v="bodyStrong">{c.points} leaderboard points</Text></View>
+              <View style={{ gap: 2 }}><Text v="label" tone="muted">Completion reward</Text><Text v="bodyStrong">{c.xp > 0 ? `+${c.xp} XP` : 'Bragging rights'}{c.rewardBadgeName ? ` and the “${c.rewardBadgeName}” badge` : ''}</Text></View>
+              <View style={{ gap: 2 }}><Text v="label" tone="muted">Dates</Text><Text v="bodyStrong">{fmtRange(c.startDate, c.endDate)}</Text></View>
+              <View style={{ gap: 2 }}><Text v="label" tone="muted">Time</Text><Text v="bodyStrong">{timeLeftLabel(c)}</Text></View>
+              {c.communityTotal !== undefined ? <View style={{ gap: 2 }}><Text v="label" tone="muted">Community total</Text><Text v="bodyStrong">{num(c.communityTotal, 0)} {c.unit} together</Text></View> : null}
             </View>
             {c.me ? (
               <View style={{ gap: 6 }} accessible accessibilityLabel={`Your progress: ${num(c.me.progress)} of ${num(c.target)} ${c.unit}`}>

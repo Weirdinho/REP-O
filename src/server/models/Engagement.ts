@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { idField } from './shared.ts';
 
-const CATEGORIES = ['workout_reminder', 'scheduled_workout', 'workout_complete', 'personal_record', 'milestone', 'challenge_invite', 'challenge_update', 'challenge_complete', 'badge', 'leaderboard', 'winback', 'weekly_review', 'billing', 'security'];
+const CATEGORIES = ['workout_reminder', 'scheduled_workout', 'workout_complete', 'personal_record', 'milestone', 'challenge_invite', 'challenge_update', 'challenge_complete', 'badge', 'level_up', 'challenge_new', 'leaderboard', 'winback', 'weekly_review', 'billing', 'security'];
 
 const notificationSchema = new mongoose.Schema(
   {
@@ -52,8 +52,8 @@ const challengeSchema = new mongoose.Schema(
     slug: { type: String, maxlength: 120 },
     name: { type: String, required: true, maxlength: 80 },
     description: { type: String, default: '', maxlength: 400 },
-    category: { type: String, required: true, enum: ['workouts', 'consistency', 'cardio', 'strength', 'muscle'] },
-    metric: { type: String, required: true, enum: ['workouts', 'active_days', 'streak_days', 'weeks_with_4_days', 'cardio_sessions', 'cardio_distance_km', 'cardio_minutes', 'total_reps', 'muscle_sets'] },
+    category: { type: String, required: true, enum: ['workouts', 'consistency', 'cardio', 'strength', 'muscle', 'nutrition', 'volume', 'special'] },
+    metric: { type: String, required: true, enum: ['workouts', 'active_days', 'streak_days', 'weeks_with_4_days', 'cardio_sessions', 'cardio_distance_km', 'cardio_minutes', 'total_reps', 'muscle_sets', 'volume_kg', 'pr_count', 'weight_increases', 'weeks_with_3_days', 'nutrition_days', 'protein_days', 'full_body_workouts', 'working_sets', 'distinct_exercises'] },
     unit: { type: String, required: true, maxlength: 20 },
     target: { type: Number, required: true, min: 1, max: 100_000 },
     muscleGroup: { type: String, maxlength: 30 },
@@ -66,6 +66,13 @@ const challengeSchema = new mongoose.Schema(
     /** People invited by a friend can join a private challenge without the code. */
     invitedUserIds: { type: [String], default: [] },
     points: { type: Number, default: 15 },
+    /** XP paid once when a participant completes it. Custom challenges pay none. */
+    xp: { type: Number, default: 0, min: 0, max: 1000 },
+    period: { type: String, enum: ['day', 'week', 'month', 'event', 'custom'], default: 'custom' },
+    difficulty: { type: String, enum: ['beginner', 'intermediate', 'advanced'], default: 'intermediate' },
+    tags: { type: [String], default: [] },
+    templateKey: { type: String, maxlength: 60 },
+    rewardBadgeId: { type: String, maxlength: 60 },
     participantCount: { type: Number, default: 0 },
     createdAt: { type: Date, default: Date.now },
   },
@@ -88,6 +95,8 @@ const participantSchema = new mongoose.Schema(
     progress: { type: Number, default: 0 },
     completedAt: { type: Date },
     halfNotified: { type: Boolean, default: false },
+    oneAwayNotified: { type: Boolean, default: false },
+    endingNotified: { type: Boolean, default: false },
   },
   { versionKey: false },
 );
@@ -171,3 +180,43 @@ pushDeliverySchema.index({ userId: 1, status: 1, sentAt: -1 });
 pushDeliverySchema.index({ status: 1, sendAfter: 1 });
 pushDeliverySchema.index({ notificationId: 1 }, { unique: true });
 export const PushDeliveryModel = mongoose.model('PushDelivery', pushDeliverySchema);
+
+/**
+ * The XP ledger: one row per award. (userId, key) is unique, so the same activity can never pay twice no matter how many
+ * times it is replayed, retried or re-saved. The key names the thing that earned it (workout:2026-12-28, badge:streak-7 ...).
+ */
+const xpEventSchema = new mongoose.Schema(
+  {
+    _id: idField('xp'),
+    userId: { type: String, required: true },
+    key: { type: String, required: true, maxlength: 120 },
+    source: { type: String, required: true, enum: ['workout', 'cardio', 'pr', 'consistency', 'challenge', 'badge', 'nutrition'] },
+    amount: { type: Number, required: true, min: 1, max: 2000 },
+    label: { type: String, default: '', maxlength: 120 },
+    /** Local date the activity happened (used for weekly boards). */
+    date: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
+    at: { type: Date, default: Date.now },
+  },
+  { versionKey: false },
+);
+xpEventSchema.index({ userId: 1, key: 1 }, { unique: true });
+xpEventSchema.index({ userId: 1, at: -1 });
+xpEventSchema.index({ date: 1, userId: 1 });
+export const XpEventModel = mongoose.model('XpEvent', xpEventSchema);
+
+/** Per-person gamification state that is not derivable from the ledger. */
+const userProgressSchema = new mongoose.Schema(
+  {
+    _id: { type: String }, // userId
+    /** Set once the one-time XP backfill from existing history has run. */
+    backfilledAt: { type: Date },
+    /** Celebrations waiting to be shown (badge, level up, challenge). Cleared when the app shows them. Capped at 20. */
+    unseen: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    /** Highest level already announced, so a level up is celebrated once. */
+    announcedLevel: { type: Number, default: 1 },
+    /** Local Monday of the last week a "new challenges" note was sent. */
+    lastNewChallengeWeek: { type: String },
+  },
+  { versionKey: false },
+);
+export const UserProgressModel = mongoose.model('UserProgress', userProgressSchema);

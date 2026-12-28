@@ -5,7 +5,7 @@ import { apiRequest } from '../../utils/api';
 import { useApp } from '../../context/AppContext';
 import type { Challenge, ChallengeMetric, ChallengeParticipantRow, FriendRow } from '../../types/engagement.ts';
 import { BTN_GHOST, BTN_PRIMARY, ErrorState, INPUT, MUTED, Spinner, errMsg } from '../nutrition/ui';
-import { Avatar, Chip, InlineError, METRICS, MUSCLES, ProgressBar, fmtRange, num, todayLocal } from './common';
+import { Avatar, Chip, DIFFICULTY, InlineError, METRICS, MUSCLES, ProgressBar, fmtRange, num, timeLeftLabel, todayLocal } from './common';
 
 export const CountNote: React.FC = () => (
   <div className={`flex gap-2 rounded-xl border border-black/10 p-3 text-xs dark:border-white/10 ${MUTED}`}>
@@ -102,8 +102,10 @@ export const ChallengeDetailSheet: React.FC<{ id: string; onClose: () => void; o
         <div className="space-y-4">
           <div className="flex flex-wrap gap-1.5">
             <Chip tone={c.status === 'active' ? 'lime' : 'neutral'}>{c.status === 'ended' ? 'Ended' : c.status === 'active' ? 'Active' : 'Upcoming'}</Chip>
+            <Chip tone={DIFFICULTY[c.difficulty].tone}>{DIFFICULTY[c.difficulty].label}</Chip>
             <Chip>{c.kind === 'official' ? 'Official' : 'Custom'}</Chip>
             <Chip>{c.visibility === 'private' ? 'Private' : 'Public'}</Chip>
+            {c.tags.includes('limited') && <Chip tone="amber">Limited time</Chip>}
             {c.me?.completed && <Chip tone="lime">Completed ✓</Chip>}
           </div>
           {c.description && <p className="text-sm">{c.description}</p>}
@@ -118,8 +120,22 @@ export const ChallengeDetailSheet: React.FC<{ id: string; onClose: () => void; o
             </div>
             <div>
               <dt className={`text-[11px] ${MUTED}`}>Completion reward</dt>
-              <dd className="font-semibold">{c.points} leaderboard points</dd>
+              <dd className="font-semibold">{c.xp > 0 ? `+${c.xp} XP` : 'Bragging rights'}{c.rewardBadgeName ? ` and the “${c.rewardBadgeName}” badge` : ''}</dd>
             </div>
+            <div>
+              <dt className={`text-[11px] ${MUTED}`}>Dates</dt>
+              <dd className="font-semibold">{fmtRange(c.startDate, c.endDate)}</dd>
+            </div>
+            <div>
+              <dt className={`text-[11px] ${MUTED}`}>Time</dt>
+              <dd className="font-semibold">{timeLeftLabel(c)}</dd>
+            </div>
+            {c.communityTotal !== undefined && (
+              <div className="col-span-2 rounded-xl border border-[#B7F36B]/40 bg-[#B7F36B]/10 p-3">
+                <dt className={`text-[11px] ${MUTED}`}>Community total</dt>
+                <dd className="font-semibold">{num(c.communityTotal, 0)} {c.unit} finished together by {num(c.participantCount, 0)} {c.participantCount === 1 ? 'person' : 'people'}</dd>
+              </div>
+            )}
           </dl>
 
           {c.me ? (

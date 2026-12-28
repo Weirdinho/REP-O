@@ -1,5 +1,7 @@
 import { BADGES } from '../data/badges.ts';
-import type { BadgeStat, Challenge, ChallengeCategory, ChallengeMetric } from '../types/engagement.ts';
+import { CHALLENGE_TEMPLATES, dailyKeys, type ChallengeTemplate } from '../data/challengeCatalog.ts';
+import { SEASONAL_EVENTS } from '../data/seasonalEvents.ts';
+import type { Challenge, ChallengeCategory, ChallengeDifficulty, ChallengeMetric, ChallengePeriod } from '../types/engagement.ts';
 import { addDays, dayDiff, inRange, localParts, monthEndYmd, monthStartYmd, weekStartYmd } from './tz.ts';
 
 // ---------- INPUT SHAPES (what the server loads) ----------
@@ -10,7 +12,7 @@ export interface SessionLite {
   totalReps: number;
   totalVolumeKg: number;
   prCount: number;
-  exercises: Array<{ muscleGroup?: string; sets: Array<{ completed: boolean; type?: string; reps: number }> }>;
+  exercises: Array<{ exerciseId?: string; muscleGroup?: string; sets: Array<{ completed: boolean; type?: string; reps: number; weightKg?: number }> }>;
 }
 export interface CardioLite {
   startedAt: string | Date;
@@ -20,24 +22,118 @@ export interface CardioLite {
   verified: boolean;
 }
 
+/**
+ * Personal records that beat an earlier lift. The first time someone logs an exercise there is nothing to beat, so that
+ * baseline is not a record: otherwise one first session with five new exercises would "set five PRs". Input is sorted
+ * oldest first; `seenBefore` holds exercises logged before the first entry.
+ */
+export function realRecordCounts(sessions: Array<{ exerciseIds: string[]; prExerciseIds: string[] }>, seenBefore: Iterable<string> = []): number[] {
+  const seen = new Set(seenBefore);
+  return sessions.map((s) => {
+    const n = new Set(s.prExerciseIds.filter((id) => seen.has(id))).size;
+    for (const id of s.exerciseIds) seen.add(id);
+    return n;
+  });
+}
+
 /** A workout only counts toward challenges, badges and leaderboards when it is a real session. */
 export const MIN_WORKOUT_SEC = 300;
 export const MIN_WORKOUT_SETS = 3;
 export const isQualifyingWorkout = (s: Pick<SessionLite, 'durationSec' | 'totalSets'>): boolean =>
   s.durationSec >= MIN_WORKOUT_SEC && s.totalSets >= MIN_WORKOUT_SETS;
 
+/** Days on which food logging meets each bar. Built by nutritionDays() from the person's own entries and targets. */
+export interface NutritionIndex {
+  /** At least two meal slots logged. */
+  logged: Set<string>;
+  /** Logged, and protein reached 90% of the target. Needs a nutrition goal. */
+  protein: Set<string>;
+  /** Three or more meal slots logged and calories, protein, carbs and fat all within 15% of target. */
+  macro: Set<string>;
+}
+export const EMPTY_NUTRITION: NutritionIndex = { logged: new Set(), protein: new Set(), macro: new Set() };
+
+export interface NutritionDayRow {
+  date: string;
+  /** Distinct meal slots (breakfast, lunch, dinner, snack) with at least one entry. */
+  meals: number;
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+}
+export interface NutritionTargets {
+  calorieTarget: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+}
+
+/**
+ * A day only counts when enough of it was logged to mean something: two meal slots for "logged" and protein days,
+ * three for macro days. Two-sided bounds (never "as little as possible") so eating too little is not rewarded.
+ */
+export function nutritionDays(rows: NutritionDayRow[], goal?: NutritionTargets | null): NutritionIndex {
+  const out: NutritionIndex = { logged: new Set(), protein: new Set(), macro: new Set() };
+  const within = (v: number, t: number, tol: number) => t > 0 && v >= t * (1 - tol) && v <= t * (1 + tol);
+  for (const r of rows) {
+    if (r.meals < 2) continue;
+    out.logged.add(r.date);
+    if (!goal) continue;
+    if (goal.proteinG > 0 && r.proteinG >= goal.proteinG * 0.9) out.protein.add(r.date);
+    if (r.meals >= 3 && within(r.kcal, goal.calorieTarget, 0.15) && within(r.proteinG, goal.proteinG, 0.15) && within(r.carbsG, goal.carbsG, 0.15) && within(r.fatG, goal.fatG, 0.15)) out.macro.add(r.date);
+  }
+  return out;
+}
+
 export interface ActivityIndex {
   /** Local dates (YYYY-MM-DD) with a qualifying workout or verified cardio session. */
   days: Set<string>;
   workouts: Array<{ date: string; session: SessionLite }>;
   cardio: CardioLite[];
+  nutrition: NutritionIndex;
 }
 
-export function indexActivity(sessions: SessionLite[], cardio: CardioLite[], tz: string): ActivityIndex {
+export function indexActivity(sessions: SessionLite[], cardio: CardioLite[], tz: string, nutrition: NutritionIndex = EMPTY_NUTRITION): ActivityIndex {
   const workouts = sessions.filter(isQualifyingWorkout).map((session) => ({ date: localParts(session.completedAt, tz).date, session }));
   const verified = cardio.filter((c) => c.verified);
   const days = new Set<string>([...workouts.map((w) => w.date), ...verified.map((c) => c.date)]);
-  return { days, workouts, cardio: verified };
+  return { days, workouts, cardio: verified, nutrition };
+}
+
+const isWorkingSet = (x: { completed: boolean; type?: string }) => x.completed && (x.type ?? 'normal') !== 'warmup';
+const heaviest = (sets: Array<{ completed: boolean; type?: string; reps: number; weightKg?: number }>) =>
+  sets.filter((x) => isWorkingSet(x) && x.reps > 0).reduce((m, x) => Math.max(m, x.weightKg ?? 0), 0);
+
+/** Exercises where the heaviest working weight inside [from, to] beats everything lifted before `from` (and there was history). */
+export function weightIncreases(workouts: ActivityIndex['workouts'], from: string, to: string): number {
+  const before = new Map<string, number>();
+  const inside = new Map<string, number>();
+  for (const w of workouts) {
+    const target = w.date < from ? before : inRange(w.date, from, to) ? inside : null;
+    if (!target) continue;
+    for (const e of w.session.exercises) {
+      if (!e.exerciseId) continue;
+      const top = heaviest(e.sets);
+      if (top > 0) target.set(e.exerciseId, Math.max(target.get(e.exerciseId) ?? 0, top));
+    }
+  }
+  let n = 0;
+  for (const [id, top] of inside) {
+    const prior = before.get(id);
+    if (prior && top > prior) n += 1;
+  }
+  return n;
+}
+
+/** A session that trained four or more areas with two or more working sets each. */
+export function isFullBodySession(s: SessionLite): boolean {
+  const per = new Map<string, number>();
+  for (const e of s.exercises) {
+    const g = e.muscleGroup ?? 'Full Body';
+    per.set(g, (per.get(g) ?? 0) + e.sets.filter(isWorkingSet).length);
+  }
+  return [...per.entries()].filter(([g, n]) => g !== 'Full Body' && n >= 2).length >= 4;
 }
 
 export function longestStreak(days: Iterable<string>, from?: string, to?: string): number {
@@ -107,6 +203,24 @@ export function challengeProgress(c: ChallengeWindow, idx: ActivityIndex, since:
       return Math.round(cs.reduce((s, x) => s + x.durationSec / 60, 0));
     case 'total_reps':
       return ws.reduce((s, w) => s + w.session.totalReps, 0);
+    case 'weeks_with_3_days':
+      return weeksWithDays(dayList, 3).length;
+    case 'volume_kg':
+      return Math.round(ws.reduce((n, w) => n + w.session.totalVolumeKg, 0));
+    case 'pr_count':
+      return ws.reduce((n, w) => n + w.session.prCount, 0);
+    case 'weight_increases':
+      return weightIncreases(idx.workouts, from, to);
+    case 'working_sets':
+      return ws.reduce((n, w) => n + w.session.exercises.reduce((m, e) => m + e.sets.filter(isWorkingSet).length, 0), 0);
+    case 'distinct_exercises':
+      return new Set(ws.flatMap((w) => w.session.exercises.filter((e) => e.sets.some(isWorkingSet)).map((e) => e.exerciseId ?? ''))).size;
+    case 'full_body_workouts':
+      return ws.filter((w) => isFullBodySession(w.session)).length;
+    case 'nutrition_days':
+      return [...idx.nutrition.logged].filter((d) => inRange(d, from, to)).length;
+    case 'protein_days':
+      return [...idx.nutrition.protein].filter((d) => inRange(d, from, to)).length;
     case 'muscle_sets':
       return ws.reduce(
         (s, w) =>
@@ -126,33 +240,9 @@ export function challengeStatus(c: { startDate: string; endDate: string }, today
 }
 
 // ---------- OFFICIAL CHALLENGES ----------
-export interface OfficialTemplate {
-  key: string;
-  period: 'week' | 'month';
-  name: string;
-  description: string;
-  category: ChallengeCategory;
-  metric: ChallengeMetric;
-  unit: string;
-  target: number;
-  points: number;
-  /** Rotates by month for muscle challenges. */
-  muscleGroups?: string[];
-}
-
-export const OFFICIAL_TEMPLATES: OfficialTemplate[] = [
-  { key: 'workouts-12', period: 'month', name: '12 workouts this month', description: 'Finish 12 real workouts (5 minutes and 3 working sets or more) before the month ends.', category: 'workouts', metric: 'workouts', unit: 'workouts', target: 12, points: 15 },
-  { key: 'four-days-weekly', period: 'month', name: 'Four days, every week', description: 'Be active at least four days in each of four weeks this month. Workouts and tracked cardio both count.', category: 'consistency', metric: 'weeks_with_4_days', unit: 'weeks', target: 4, points: 15 },
-  { key: 'streak-7', period: 'month', name: 'Seven-day streak', description: 'Be active seven days in a row at some point this month.', category: 'consistency', metric: 'streak_days', unit: 'days', target: 7, points: 15 },
-  { key: 'run-20km', period: 'month', name: 'Cover 20 km', description: 'Run, walk, cycle or hike 20 km in total with the cardio tracker (timer or GPS sessions).', category: 'cardio', metric: 'cardio_distance_km', unit: 'km', target: 20, points: 15 },
-  { key: 'cardio-8', period: 'month', name: 'Eight cardio sessions', description: 'Complete eight tracked cardio sessions this month.', category: 'cardio', metric: 'cardio_sessions', unit: 'sessions', target: 8, points: 15 },
-  { key: 'reps-500', period: 'week', name: '500 reps this week', description: 'Complete 500 working reps across your workouts this week.', category: 'strength', metric: 'total_reps', unit: 'reps', target: 500, points: 15 },
-  { key: 'week-active-4', period: 'week', name: 'Four active days', description: 'Be active on four different days this week.', category: 'consistency', metric: 'active_days', unit: 'days', target: 4, points: 15 },
-  { key: 'muscle-sets', period: 'month', name: 'Muscle focus: 50 sets', description: 'Complete 50 working sets for this month\'s focus muscle group.', category: 'muscle', metric: 'muscle_sets', unit: 'sets', target: 50, points: 15, muscleGroups: ['Back', 'Chest', 'Quadriceps', 'Shoulders', 'Glutes', 'Hamstrings'] },
-];
-
 export interface OfficialInstance {
   slug: string;
+  templateKey: string;
   name: string;
   description: string;
   category: ChallengeCategory;
@@ -160,64 +250,182 @@ export interface OfficialInstance {
   unit: string;
   target: number;
   points: number;
+  xp: number;
+  period: ChallengePeriod;
+  difficulty: ChallengeDifficulty;
+  tags: string[];
   muscleGroup?: string;
+  rewardBadgeId?: string;
   startDate: string;
   endDate: string;
 }
 
+const nextMonthStart = (ymd: string) => addDays(monthEndYmd(ymd), 1);
+
+function instanceOf(t: ChallengeTemplate, start: string, end: string, slugDate: string, rotation: number): OfficialInstance {
+  const muscleGroup = t.muscleGroups ? t.muscleGroups[rotation % t.muscleGroups.length] : undefined;
+  return {
+    slug: `official:${t.key}:${slugDate}`,
+    templateKey: t.key,
+    name: muscleGroup ? `${muscleGroup} focus: ${t.target} sets` : t.name,
+    description: muscleGroup ? `Complete ${t.target} working sets for ${muscleGroup.toLowerCase()} ${t.period === 'week' ? 'this week' : 'this month'}.` : t.description,
+    category: t.category,
+    metric: t.metric,
+    unit: t.unit,
+    target: t.target,
+    points: t.points,
+    xp: t.xp,
+    period: t.period,
+    difficulty: t.difficulty,
+    tags: t.tags ?? [],
+    ...(muscleGroup ? { muscleGroup } : {}),
+    startDate: start,
+    endDate: end,
+  };
+}
+
+/** Seasonal windows that are running or start within the next 45 days. */
+export function eventInstances(today: string): OfficialInstance[] {
+  return SEASONAL_EVENTS.filter((e) => e.end >= today && e.start <= addDays(today, 45)).map((e) => ({
+    slug: `official:event:${e.id}`,
+    templateKey: `event-${e.id}`,
+    name: e.name,
+    description: e.description,
+    category: 'special' as const,
+    metric: 'active_days' as const,
+    unit: 'days',
+    target: e.target,
+    points: 20,
+    xp: e.id.startsWith('summer') ? 250 : 200,
+    period: 'event' as const,
+    difficulty: e.id.startsWith('summer') ? ('intermediate' as const) : ('beginner' as const),
+    tags: ['limited'],
+    rewardBadgeId: `event-${e.id}`,
+    startDate: e.start,
+    endDate: e.end,
+  }));
+}
+
+/**
+ * The challenges that should exist for `today`: today's three daily challenges, this and next week's, this and next
+ * month's, and any seasonal event that is running or opening soon. Current ones come first.
+ */
 export function officialInstances(today: string): OfficialInstance[] {
   const monthStart = monthStartYmd(today);
-  const monthEnd = monthEndYmd(today);
   const wk = weekStartYmd(today);
-  const monthIndex = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7));
-  return OFFICIAL_TEMPLATES.map((t) => {
-    const month = t.period === 'month';
-    const muscleGroup = t.muscleGroups ? t.muscleGroups[monthIndex % t.muscleGroups.length] : undefined;
-    return {
-      slug: `official:${t.key}:${month ? monthStart.slice(0, 7) : wk}`,
-      name: muscleGroup ? `${muscleGroup} focus: ${t.target} sets` : t.name,
-      description: muscleGroup ? `Complete ${t.target} working sets for ${muscleGroup.toLowerCase()} this month.` : t.description,
-      category: t.category,
-      metric: t.metric,
-      unit: t.unit,
-      target: t.target,
-      points: t.points,
-      ...(muscleGroup ? { muscleGroup } : {}),
-      startDate: month ? monthStart : wk,
-      endDate: month ? monthEnd : addDays(wk, 6),
-    };
-  });
+  const nextWk = addDays(wk, 7);
+  const nextMonth = nextMonthStart(today);
+  const monthIndex = (ymd: string) => Number(ymd.slice(0, 4)) * 12 + Number(ymd.slice(5, 7));
+  const weekIndex = (ymd: string) => Math.floor(Date.parse(`${ymd}T00:00:00Z`) / (7 * 86_400_000));
+  const byKey = new Map(CHALLENGE_TEMPLATES.map((t) => [t.key, t]));
+  const out: OfficialInstance[] = [];
+  for (const key of dailyKeys(today)) out.push(instanceOf(byKey.get(key)!, today, today, today, 0));
+  for (const t of CHALLENGE_TEMPLATES) {
+    if (t.period === 'week') out.push(instanceOf(t, wk, addDays(wk, 6), wk, weekIndex(wk)));
+    if (t.period === 'month') out.push(instanceOf(t, monthStart, monthEndYmd(today), monthStart.slice(0, 7), monthIndex(monthStart)));
+  }
+  out.push(...eventInstances(today));
+  for (const t of CHALLENGE_TEMPLATES) {
+    if (t.period === 'week') out.push(instanceOf(t, nextWk, addDays(nextWk, 6), nextWk, weekIndex(nextWk)));
+    if (t.period === 'month') out.push(instanceOf(t, nextMonth, monthEndYmd(nextMonth), nextMonth.slice(0, 7), monthIndex(nextMonth)));
+  }
+  return out;
 }
 
 // ---------- BADGES ----------
-export type BadgeStats = Record<BadgeStat, number>;
+export type BadgeStats = Record<string, number>;
 
-export function badgeStats(
-  sessions: SessionLite[],
-  cardio: CardioLite[],
-  challengesCompleted: number,
-  tz: string,
-): BadgeStats {
-  const idx = indexActivity(sessions, cardio, tz);
+/** Values the server supplies from other collections. Missing values count as zero. */
+export interface ExtraBadgeInputs {
+  challengesJoined?: number;
+  socialChallenges?: number;
+  hostedGuests?: number;
+  friends?: number;
+  level?: number;
+  nutrition?: NutritionIndex;
+}
+
+const AREA_OF: Record<string, 'chestSets' | 'backSets' | 'legSets' | 'shoulderSets' | 'armSets' | 'coreSets'> = {
+  Chest: 'chestSets',
+  Back: 'backSets',
+  Quadriceps: 'legSets',
+  Hamstrings: 'legSets',
+  Glutes: 'legSets',
+  Calves: 'legSets',
+  Shoulders: 'shoulderSets',
+  Biceps: 'armSets',
+  Triceps: 'armSets',
+  Forearms: 'armSets',
+  'Abs & Core': 'coreSets',
+};
+
+/** Months (YYYY-MM) with at least `min` active days. */
+function monthsWithDays(days: Iterable<string>, min: number): string[] {
+  const per = new Map<string, number>();
+  for (const d of new Set(days)) per.set(d.slice(0, 7), (per.get(d.slice(0, 7)) ?? 0) + 1);
+  return [...per.entries()].filter(([, n]) => n >= min).map(([m]) => m).sort();
+}
+
+/** Times someone was active on 3 days within a week after 14 or more days with nothing. */
+export function countComebacks(daysIn: Iterable<string>): number {
+  const days = [...new Set(daysIn)].sort();
+  let n = 0;
+  for (let i = 1; i < days.length; i++) {
+    if (dayDiff(days[i - 1], days[i]) >= 15 && days[i + 2] && dayDiff(days[i], days[i + 2]) <= 6) n += 1;
+  }
+  return n;
+}
+
+export function badgeStats(sessions: SessionLite[], cardio: CardioLite[], challengesCompleted: number, tz: string, extra: ExtraBadgeInputs = {}): BadgeStats {
+  const idx = indexActivity(sessions, cardio, tz, extra.nutrition);
   const cardioKm = idx.cardio.reduce((s, c) => s + (c.distanceKm ?? 0), 0);
   const early = idx.workouts.filter((w) => {
     const start = new Date(new Date(w.session.completedAt).getTime() - w.session.durationSec * 1000);
     return localParts(start, tz).hour < 7;
   }).length;
-  return {
+  const sets: Record<string, number> = { chestSets: 0, backSets: 0, legSets: 0, shoulderSets: 0, armSets: 0, coreSets: 0 };
+  for (const w of idx.workouts) {
+    for (const e of w.session.exercises) {
+      const key = e.muscleGroup ? AREA_OF[e.muscleGroup] : undefined;
+      if (key) sets[key] += e.sets.filter(isWorkingSet).length;
+    }
+  }
+  const dayList = [...idx.days];
+  const weeks3 = weeksWithDays(dayList, 3);
+  const stats: BadgeStats = {
     workouts: idx.workouts.length,
     streakDays: longestStreak(idx.days),
-    prs: sessions.reduce((s, x) => s + x.prCount, 0),
+    prs: idx.workouts.reduce((s, w) => s + w.session.prCount, 0),
+    prSessions: idx.workouts.filter((w) => w.session.prCount > 0).length,
     liftedKg: Math.round(idx.workouts.reduce((s, w) => s + w.session.totalVolumeKg, 0)),
+    bestSessionKg: Math.round(idx.workouts.reduce((m, w) => Math.max(m, w.session.totalVolumeKg), 0)),
     cardioKm: Math.round(cardioKm * 10) / 10,
     cardioSessions: idx.cardio.length,
+    cardioMinutes: Math.round(idx.cardio.reduce((s, c) => s + c.durationSec / 60, 0)),
     challengesCompleted,
+    challengesJoined: extra.challengesJoined ?? 0,
+    socialChallenges: extra.socialChallenges ?? 0,
+    hostedGuests: extra.hostedGuests ?? 0,
+    friends: extra.friends ?? 0,
+    level: extra.level ?? 1,
     fourDayWeekStreak: longestConsecutiveWeeks(weeksWithDays(idx.days, 4)),
+    weekStreak3: longestConsecutiveWeeks(weeks3),
+    strongWeeks: weeks3.length,
+    strongMonths: monthsWithDays(idx.days, 8).length,
+    comebacks: countComebacks(idx.days),
     earlyWorkouts: early,
+    ...sets,
+    balancedGroups: Object.values(sets).filter((n) => n >= 25).length,
+    nutritionDays: idx.nutrition.logged.size,
+    proteinDays: idx.nutrition.protein.size,
+    macroDays: idx.nutrition.macro.size,
   };
+  // Limited-edition badges are measured only inside their own window.
+  for (const e of SEASONAL_EVENTS) stats[`event:${e.id}`] = dayList.filter((d) => inRange(d, e.start, e.end)).length;
+  return stats;
 }
 
-export const unlockedBadgeIds = (stats: BadgeStats): string[] => BADGES.filter((b) => stats[b.stat] >= b.target).map((b) => b.id);
+export const unlockedBadgeIds = (stats: BadgeStats): string[] => BADGES.filter((b) => (stats[b.stat] ?? 0) >= b.target).map((b) => b.id);
 
 // ---------- LEADERBOARD SCORING ----------
 export const SCORING_RULES = [

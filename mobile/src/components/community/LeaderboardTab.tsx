@@ -7,12 +7,14 @@ import { useTheme } from '@/theme';
 import { Button, Card, EmptyState, ErrorBanner, Loading, Segmented, Text } from '@/components/ui';
 import { SHARED_NOTE, fmtDay, num, type RefreshRef } from './common';
 import { LeaderboardRowView, ProfileForm } from './LeaderboardParts';
-import type { FriendRow, LeaderboardPeriod, LeaderboardProfile, LeaderboardResponse, LeaderboardScope } from '@shared/types/engagement';
+import type { FriendRow, LeaderboardBoard, LeaderboardCohort, LeaderboardPeriod, LeaderboardProfile, LeaderboardResponse, LeaderboardScope } from '@shared/types/engagement';
 
 export const LeaderboardTab: React.FC<{ refreshRef: RefreshRef }> = ({ refreshRef }) => {
   const t = useTheme();
   const [period, setPeriod] = useState<LeaderboardPeriod>('week');
   const [scope, setScope] = useState<LeaderboardScope>('community');
+  const [kind, setKind] = useState<LeaderboardBoard>('xp');
+  const [cohort, setCohort] = useState<LeaderboardCohort>('level');
   const [board, setBoard] = useState<LeaderboardResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [profile, setProfile] = useState<LeaderboardProfile | null>(null);
@@ -21,9 +23,9 @@ export const LeaderboardTab: React.FC<{ refreshRef: RefreshRef }> = ({ refreshRe
 
   const loadBoard = useCallback(async () => {
     setError(null);
-    try { setBoard(await api<LeaderboardResponse>(`/api/leaderboard?period=${period}&scope=${scope}`)); }
+    try { setBoard(await api<LeaderboardResponse>(`/api/leaderboard?period=${period}&scope=${scope}&board=${kind}&cohort=${cohort}`)); }
     catch (e) { setError(errorMessage(e, 'Could not load the leaderboard.')); }
-  }, [period, scope]);
+  }, [period, scope, kind, cohort]);
   const loadMeta = useCallback(async () => {
     await Promise.all([
       api<{ profile: LeaderboardProfile }>('/api/leaderboard/profile').then((r) => setProfile(r.profile)).catch(() => {}),
@@ -37,6 +39,7 @@ export const LeaderboardTab: React.FC<{ refreshRef: RefreshRef }> = ({ refreshRe
     return () => { refreshRef.current = null; };
   }, [loadBoard, loadMeta, refreshRef]);
 
+  const unit = kind === 'xp' ? 'XP' : 'pts';
   const inRows = board?.rows.some((r) => r.isMe) ?? false;
 
   return (
@@ -55,6 +58,8 @@ export const LeaderboardTab: React.FC<{ refreshRef: RefreshRef }> = ({ refreshRe
       ) : null}
 
       <Segmented options={[{ value: 'week', label: 'This week' }, { value: 'month', label: 'This month' }]} value={period} onChange={(v) => setPeriod(v as LeaderboardPeriod)} />
+      <Segmented options={[{ value: 'xp', label: 'XP' }, { value: 'consistency', label: 'Consistency' }]} value={kind} onChange={(v) => setKind(v as LeaderboardBoard)} />
+      {kind === 'xp' && scope === 'community' ? <Segmented options={[{ value: 'level', label: 'My level' }, { value: 'all', label: 'Everyone' }]} value={cohort} onChange={(v) => setCohort(v as LeaderboardCohort)} /> : null}
       <Segmented options={[{ value: 'community', label: 'Community' }, { value: 'friends', label: 'Friends' }]} value={scope} onChange={(v) => setScope(v as LeaderboardScope)} />
 
       {error ? (
@@ -64,7 +69,7 @@ export const LeaderboardTab: React.FC<{ refreshRef: RefreshRef }> = ({ refreshRe
       ) : (
         <View style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text v="small" tone="muted">{fmtDay(board.startDate)} – {fmtDay(board.endDate)}</Text>
+            <Text v="small" tone="muted">{board.cohortLabel ? `${board.cohortLabel} · ` : ''}{fmtDay(board.startDate)} – {fmtDay(board.endDate)}</Text>
             <Text v="small" tone="muted" accessibilityLiveRegion="polite">{num(board.totalRanked, 0)} {board.totalRanked === 1 ? 'person' : 'people'} ranked</Text>
           </View>
           {board.rows.length === 0 ? (
@@ -73,20 +78,20 @@ export const LeaderboardTab: React.FC<{ refreshRef: RefreshRef }> = ({ refreshRe
               title={scope === 'friends' ? (friends && friends.length === 0 ? 'No friends yet' : 'No points from friends yet') : 'Nobody has joined yet'}
               body={scope === 'friends'
                 ? friends && friends.length === 0
-                  ? 'Add friends by handle in your leaderboard profile to compare points with them.'
+                  ? 'Add friends by handle in your leaderboard profile to compare with them.'
                   : 'None of your friends have earned points in this period yet.'
                 : 'Nobody has joined the leaderboard yet.'}
               action={scope === 'friends' && friends && friends.length === 0 ? { label: 'Add friends', onPress: () => router.push('/community/leaderboard-settings') } : undefined}
             />
           ) : (
             <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }} >
-              {board.rows.map((r, i) => <LeaderboardRowView key={`${r.rank}-${r.handle ?? r.displayName}-${i}`} r={r} last={i === board.rows.length - 1} />)}
+              {board.rows.map((r, i) => <LeaderboardRowView unit={unit} key={`${r.rank}-${r.handle ?? r.displayName}-${i}`} r={r} last={i === board.rows.length - 1} />)}
             </Card>
           )}
           {board.me && !inRows ? (
             <View style={{ gap: 6 }}>
               <Text v="label" tone="muted" style={{ paddingHorizontal: 4 }}>Your position</Text>
-              <Card style={{ padding: 0, overflow: 'hidden' }}><LeaderboardRowView r={board.me} last /></Card>
+              <Card style={{ padding: 0, overflow: 'hidden' }}><LeaderboardRowView unit={unit} r={board.me} last /></Card>
             </View>
           ) : null}
           {profile?.optedIn && !board.me ? <Text v="small" tone="muted">You are on the leaderboard but have no points in this period yet.</Text> : null}

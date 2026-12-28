@@ -32,7 +32,19 @@ export const METRICS: Array<{ id: ChallengeMetric; label: string; unit: string; 
   { id: 'muscle_sets', label: 'Sets for one muscle group', unit: 'sets', max: 1000 },
 ];
 export const MUSCLES = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Abs & Core', 'Quadriceps', 'Hamstrings', 'Glutes', 'Calves', 'Full Body'];
-export const CATEGORY_LABEL = { workouts: 'Workouts', consistency: 'Consistency', cardio: 'Cardio', strength: 'Strength', muscle: 'Muscle' } as const;
+export const CATEGORY_LABEL: Record<string, string> = { workouts: 'Workouts', consistency: 'Consistency', cardio: 'Cardio', strength: 'Strength', muscle: 'Muscle', nutrition: 'Nutrition', volume: 'Volume', special: 'Special' };
+export const DIFFICULTY_LABEL = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' } as const;
+export const PERIOD_LABEL = { day: 'Daily', week: 'Weekly', month: 'Monthly', event: 'Special event', custom: 'Custom' } as const;
+/** "3 days left", "Last day", "Starts in 5 days", "Ended". */
+export function timeLeftLabel(c: { status: string; daysLeft?: number | null; startDate: string }): string {
+  if (c.status === 'ended') return 'Ended';
+  if (c.status === 'upcoming') {
+    const n = Math.max(1, Math.round((parseDay(c.startDate).getTime() - parseDay(todayLocal()).getTime()) / 86_400_000));
+    return n === 1 ? 'Starts tomorrow' : `Starts in ${n} days`;
+  }
+  const d = c.daysLeft ?? 0;
+  return d <= 1 ? 'Last day' : `${d} days left`;
+}
 
 export const SHARED_NOTE =
   'If you join, other people on the leaderboard can see your display name, your handle if you set one, your avatar if you choose to show it, and your points. Your workouts, weights, cardio and body data are never shared. You are invisible until you join and can leave at any time.';

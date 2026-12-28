@@ -11,6 +11,8 @@ export const CATEGORY_ICON: Record<NotificationCategory, IconName> = {
   challenge_update: 'timer-outline',
   challenge_complete: 'trophy-outline',
   badge: 'ribbon-outline',
+  level_up: 'arrow-up-circle-outline',
+  challenge_new: 'sparkles-outline',
   leaderboard: 'podium-outline',
   winback: 'leaf-outline',
   weekly_review: 'clipboard-outline',

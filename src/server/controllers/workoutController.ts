@@ -145,7 +145,7 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
   await seedTimezone(user.id, req.get('x-timezone'));
   // Pending next-session recommendations for the exercises just trained are now out of date.
   await supersedePending(user.id, [...new Set(exercises.map((e) => e.exerciseId))], String(session._id));
-  const newBadges = await afterActivity(user.id, 'workout', {
+  const rewards = await afterActivity(user.id, 'workout', {
     sessionId: String(session._id),
     title,
     prs: session.newPRs.length,
@@ -155,7 +155,8 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
   res.status(201).json({
     session: toPlain(session),
     personalRecords: await listUserPersonalRecords(user.id),
-    newBadges,
+    newBadges: rewards.badges,
+    rewards,
   });
 });
 

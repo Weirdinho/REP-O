@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Header, Screen, Segmented } from '@/components/ui';
 import { BadgesTab } from '@/components/community/BadgesTab';
 import { ChallengesTab } from '@/components/community/ChallengesTab';
+import { LevelCard } from '@/components/community/LevelCard';
 import { LeaderboardTab } from '@/components/community/LeaderboardTab';
 
 type Section = 'challenges' | 'badges' | 'leaderboard';
@@ -27,6 +28,7 @@ export default function CommunityScreen() {
   return (
     <Screen onRefresh={async () => { await refreshRef.current?.(); }}>
       <Header title="Community" subtitle="Challenges, badges and leaderboards" onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      <LevelCard refreshRef={refreshRef} onOpen={(x) => setSection(x)} />
       <Segmented
         options={[{ value: 'challenges', label: 'Challenges' }, { value: 'badges', label: 'Badges' }, { value: 'leaderboard', label: 'Leaderboard' }]}
         value={section}

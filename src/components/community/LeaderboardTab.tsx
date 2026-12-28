@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, Loader2, Minus, ShieldCheck, UserMinus, UserPlus } from 'lucide-react';
 import { apiRequest } from '../../utils/api';
-import type { FriendRow, LeaderboardPeriod, LeaderboardProfile, LeaderboardResponse, LeaderboardRow, LeaderboardScope } from '../../types/engagement.ts';
+import type { FriendRow, LeaderboardBoard, LeaderboardCohort, LeaderboardPeriod, LeaderboardProfile, LeaderboardResponse, LeaderboardRow, LeaderboardScope } from '../../types/engagement.ts';
 import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED, Spinner, errMsg } from '../nutrition/ui';
 import { Avatar, InlineError, SegmentedControl, fmtDay, num } from './common';
 
@@ -22,7 +22,7 @@ const Movement: React.FC<{ n: number }> = ({ n }) =>
     </span>
   );
 
-const Row: React.FC<{ r: LeaderboardRow }> = ({ r }) => (
+const Row: React.FC<{ r: LeaderboardRow; unit: string }> = ({ r, unit }) => (
   <li className={`flex items-center gap-2.5 px-3 py-2.5 sm:gap-3 sm:px-4 ${r.isMe ? 'bg-[#B7F36B]/12' : ''}`} aria-current={r.isMe ? 'true' : undefined}>
     <span className="w-6 shrink-0 text-center font-mono-tabular text-sm font-bold">{r.rank}</span>
     <span className="w-8 shrink-0 text-center"><Movement n={r.movement} /></span>
@@ -35,7 +35,7 @@ const Row: React.FC<{ r: LeaderboardRow }> = ({ r }) => (
     </span>
     <span className="shrink-0 text-right">
       <span className="block font-mono-tabular text-sm font-bold">{num(r.points, 0)}</span>
-      <span className={`block text-[10px] ${MUTED}`}>pts</span>
+      <span className={`block text-[10px] ${MUTED}`}>{unit}</span>
     </span>
   </li>
 );
@@ -170,6 +170,8 @@ const FriendsPanel: React.FC<{ friends: FriendRow[]; onChange: () => void }> = (
 export const LeaderboardTab: React.FC<{ openSettings: boolean }> = ({ openSettings }) => {
   const [period, setPeriod] = useState<LeaderboardPeriod>('week');
   const [scope, setScope] = useState<LeaderboardScope>('community');
+  const [kind, setKind] = useState<LeaderboardBoard>('xp');
+  const [cohort, setCohort] = useState<LeaderboardCohort>('level');
   const [board, setBoard] = useState<LeaderboardResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [profile, setProfile] = useState<LeaderboardProfile | null>(null);
@@ -181,10 +183,10 @@ export const LeaderboardTab: React.FC<{ openSettings: boolean }> = ({ openSettin
 
   const loadBoard = useCallback(() => {
     setError(null);
-    apiRequest<LeaderboardResponse>(`/api/leaderboard?period=${period}&scope=${scope}`)
+    apiRequest<LeaderboardResponse>(`/api/leaderboard?period=${period}&scope=${scope}&board=${kind}&cohort=${cohort}`)
       .then(setBoard)
       .catch((e) => setError(errMsg(e, 'Could not load the leaderboard.')));
-  }, [period, scope]);
+  }, [period, scope, kind, cohort]);
   const loadProfile = useCallback(() => {
     apiRequest<{ profile: LeaderboardProfile }>('/api/leaderboard/profile').then((r) => setProfile(r.profile)).catch(() => {});
   }, []);
@@ -207,6 +209,7 @@ export const LeaderboardTab: React.FC<{ openSettings: boolean }> = ({ openSettin
     }
   }, [openSettings]);
 
+  const unit = kind === 'xp' ? 'XP' : 'pts';
   const optedIn = profile?.optedIn ?? board?.optedIn ?? false;
   const inRows = board?.rows.some((r) => r.isMe) ?? false;
 
@@ -248,6 +251,8 @@ export const LeaderboardTab: React.FC<{ openSettings: boolean }> = ({ openSettin
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl label="Period" value={period} onChange={setPeriod} options={[{ id: 'week', label: 'This week' }, { id: 'month', label: 'This month' }]} />
+        <SegmentedControl label="Ranking" value={kind} onChange={setKind} options={[{ id: 'xp', label: 'XP' }, { id: 'consistency', label: 'Consistency' }]} />
+        {kind === 'xp' && scope === 'community' && <SegmentedControl label="Compare with" value={cohort} onChange={setCohort} options={[{ id: 'level', label: 'My level' }, { id: 'all', label: 'Everyone' }]} />}
         <SegmentedControl label="Scope" value={scope} onChange={setScope} options={[{ id: 'community', label: 'Community' }, { id: 'friends', label: 'Friends' }]} />
       </div>
 
@@ -259,25 +264,26 @@ export const LeaderboardTab: React.FC<{ openSettings: boolean }> = ({ openSettin
         <div className="space-y-2">
           <div className={`flex flex-wrap items-center justify-between gap-2 text-xs ${MUTED}`}>
             <span>{fmtDay(board.startDate)} – {fmtDay(board.endDate)}</span>
+            {board.cohortLabel && <span className="font-semibold text-[#111412] dark:text-[#F4F6F2]">{board.cohortLabel}</span>}
             <span role="status">{num(board.totalRanked, 0)} {board.totalRanked === 1 ? 'person' : 'people'} ranked</span>
           </div>
           {board.rows.length === 0 ? (
             <div className={`${CARD} p-8 text-center text-sm ${MUTED}`}>
               {scope === 'friends'
                 ? friends.length === 0
-                  ? 'You are not following anyone yet. Add friends by handle below to compare points with them.'
+                  ? 'You are not following anyone yet. Add friends by handle below to compare with them.'
                   : 'None of your friends have earned points in this period yet.'
                 : 'Nobody has joined the leaderboard yet.'}
             </div>
           ) : (
             <ol className={`${CARD} divide-y divide-black/8 overflow-hidden dark:divide-white/8`} aria-label="Leaderboard">
-              {board.rows.map((r) => <Row key={`${r.rank}-${r.handle ?? r.displayName}`} r={r} />)}
+              {board.rows.map((r) => <Row key={`${r.rank}-${r.handle ?? r.displayName}`} r={r} unit={unit} />)}
             </ol>
           )}
           {board.me && !inRows && (
             <div>
               <p className={`mb-1 px-1 text-[11px] font-semibold uppercase tracking-wide ${MUTED}`}>Your position</p>
-              <ol className={`${CARD} overflow-hidden`}><Row r={board.me} /></ol>
+              <ol className={`${CARD} overflow-hidden`}><Row r={board.me} unit={unit} /></ol>
             </div>
           )}
           <details className={`${CARD} group p-4`}>

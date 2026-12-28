@@ -20,6 +20,7 @@ import { BrandLogo } from './BrandLogo';
 import { ModalSheet } from './ModalSheet';
 import { NotificationBell } from './NotificationBell';
 import { MyAvatar } from './AvatarBadge';
+import { CelebrationHost } from './community/CelebrationHost';
 import { FloatingCoachButton } from './FloatingCoachButton';
 import { PWAInstallButton } from './PWAInstallButton';
 import { ResumeWorkoutBanner, SyncStatusChip } from './SyncStatus';
@@ -247,6 +248,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </ul>
         </ModalSheet>
       )}
+      <CelebrationHost />
       <FloatingCoachButton
         onOpen={() => setConsumerTab('coach')}
         hidden={Boolean(activeWorkoutPlan) || consumerTab === 'coach'}

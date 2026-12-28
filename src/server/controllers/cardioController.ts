@@ -109,12 +109,12 @@ export const createCardio = route(async (req: AuthedRequest, res) => {
   });
 
   const km = distanceKm ? `${distanceKm} km in ` : '';
-  const newBadges = await afterActivity(user.id, 'cardio', {
+  const rewards = await afterActivity(user.id, 'cardio', {
     sessionId: String(doc._id),
     title: info.label,
     summary: `${info.label}: ${km}${Math.round(durationSec / 60)} min.`,
   });
-  res.status(201).json({ session: cardioOut(doc), newBadges, summary: await loadSummary(user.id, tz) });
+  res.status(201).json({ session: cardioOut(doc), newBadges: rewards.badges, rewards, summary: await loadSummary(user.id, tz) });
 });
 
 export const listCardio = route(async (req: AuthedRequest, res) => {

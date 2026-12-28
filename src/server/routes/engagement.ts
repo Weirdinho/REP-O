@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import {
-  addFriend, createChallenge, getBadges, getChallenge, getLeaderboard, getLeaderboardProfile, getMyBadges,
+  acknowledgeCelebrations, addFriend, listCelebrations, createChallenge, getBadges, getGamification, getRecommended, getXpHistory, getChallenge, getLeaderboard, getLeaderboardProfile, getMyBadges,
   inviteFriend, join, joinByCode, leave, listChallenges, listFriends, removeFriend, saveLeaderboardProfile,
 } from '../controllers/communityController.ts';
 import {
@@ -28,6 +28,7 @@ export const challengesRouter = Router();
 challengesRouter.use(requireUser);
 challengesRouter.get('/', listChallenges);
 challengesRouter.post('/', requirePro('Custom challenges'), createChallenge);
+challengesRouter.get('/recommended', getRecommended);
 challengesRouter.post('/join-by-code', joinByCode);
 challengesRouter.get('/:id', getChallenge);
 challengesRouter.post('/:id/join', join);
@@ -47,3 +48,10 @@ leaderboardRouter.put('/profile', saveLeaderboardProfile);
 leaderboardRouter.get('/friends', listFriends);
 leaderboardRouter.post('/friends', addFriend);
 leaderboardRouter.delete('/friends/:handle', removeFriend);
+
+export const gamificationRouter = Router();
+gamificationRouter.use(requireUser);
+gamificationRouter.get('/summary', getGamification);
+gamificationRouter.get('/xp', getXpHistory);
+gamificationRouter.get('/celebrations', listCelebrations);
+gamificationRouter.post('/celebrations/seen', acknowledgeCelebrations);

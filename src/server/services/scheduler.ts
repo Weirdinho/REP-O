@@ -9,6 +9,7 @@ import { WINBACK_COPY, winbackStage } from '../../utils/pushPolicy.ts';
 import { ensureTimeBased } from '../controllers/notificationController.ts';
 import { CardioSessionModel, PushDeviceModel, UserModel } from '../models/index.ts';
 import { lastSessionAt, serializeUser } from '../repository.ts';
+import { runChallengeNotices } from './challengeNotices.ts';
 import { runWeeklyDigests } from './digest.ts';
 import { getPreferences, notify } from './notifications.ts';
 import { processReceipts, releaseDeferred } from './push.ts';
@@ -77,6 +78,7 @@ export async function runSchedulerOnce(now = new Date()): Promise<Record<string,
   await step('deferredPushes', () => releaseDeferred(now));
   await step('receipts', () => processReceipts(now));
   await step('digests', () => runWeeklyDigests(now));
+  await step('challengeNotices', () => runChallengeNotices(now));
   return result;
 }
 

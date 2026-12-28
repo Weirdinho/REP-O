@@ -36,6 +36,8 @@ import {
   ScannedProductModel,
   TrainingRecommendationModel,
   UserBadgeModel,
+  UserProgressModel,
+  XpEventModel,
   UserModel,
   WaterLogModel,
   ProgrammeModel,
@@ -86,6 +88,8 @@ export const USER_DATA: readonly OwnedCollection[] = [
   { key: 'pushDevices', model: PushDeviceModel, ownerField: 'userId', exported: false }, // tokens are credentials for sending to a phone
   { key: 'pushDeliveries', model: PushDeliveryModel, ownerField: 'userId', exported: true },
   { key: 'badges', model: UserBadgeModel, ownerField: 'userId', exported: true },
+  { key: 'xpLedger', model: XpEventModel, ownerField: 'userId', exported: true },
+  { key: 'gamificationProgress', model: UserProgressModel, ownerField: '_id', exported: false }, // pending celebrations only
   { key: 'leaderboardProfile', model: LeaderboardProfileModel, ownerField: '_id', exported: true },
   { key: 'challengeParticipation', model: ChallengeParticipantModel, ownerField: 'userId', exported: true },
   { key: 'friends', model: FriendModel, ownerField: 'userId', exported: false },

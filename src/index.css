@@ -94,3 +94,10 @@
 @keyframes repwise-saved-flash { 0% { background-color: rgba(183, 243, 107, 0.45); } 100% { background-color: transparent; } }
 .repwise-saved-flash { animation: repwise-saved-flash 1.6s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .repwise-saved-flash { animation: none !important; } }
+
+/* Gamification celebrations: a short reveal and a few lime sparks, only for epic/legendary. */
+@keyframes repwise-reveal { 0% { opacity: 0; transform: scale(.7) rotate(-6deg); } 60% { opacity: 1; transform: scale(1.08) rotate(1deg); } 100% { opacity: 1; transform: none; } }
+.repwise-reveal { animation: repwise-reveal 650ms cubic-bezier(.22,1,.36,1) both; }
+@keyframes repwise-spark { 0% { opacity: 0; transform: translate(0,0) scale(.4); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1); } }
+.repwise-spark { position: absolute; left: 50%; top: 42%; width: 7px; height: 7px; border-radius: 9999px; background: #B7F36B; animation: repwise-spark 1.3s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .repwise-reveal, .repwise-spark { animation: none !important; } .repwise-spark { display: none; } }

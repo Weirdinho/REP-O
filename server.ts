@@ -23,7 +23,7 @@ import { authRouter } from './src/server/routes/auth.ts';
 import { billingRouter } from './src/server/routes/billing.ts';
 import { contentRouter } from './src/server/routes/content.ts';
 import { cardioRouter } from './src/server/routes/cardio.ts';
-import { badgesRouter, challengesRouter, leaderboardRouter, notificationsRouter } from './src/server/routes/engagement.ts';
+import { badgesRouter, challengesRouter, gamificationRouter, leaderboardRouter, notificationsRouter } from './src/server/routes/engagement.ts';
 import { foodRouter } from './src/server/routes/food.ts';
 import { mealsRouter } from './src/server/routes/meals.ts';
 import { nutritionRouter } from './src/server/routes/nutrition.ts';
@@ -105,6 +105,7 @@ app.post('/api/notifications/unsubscribe', express.urlencoded({ extended: false,
 app.use('/api/notifications', notificationsRouter);
 app.use('/api/challenges', challengesRouter);
 app.use('/api/badges', badgesRouter);
+app.use('/api/gamification', gamificationRouter);
 app.use('/api/leaderboard', leaderboardRouter);
 app.use('/api', billingRouter);
 app.use('/api', adaptiveRouter);

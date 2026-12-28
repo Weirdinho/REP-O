@@ -1,6 +1,6 @@
 import { AvatarBadge } from '../AvatarBadge';
 import React from 'react';
-import type { ChallengeMetric } from '../../types/engagement.ts';
+import type { Challenge, ChallengeDifficulty, ChallengeMetric } from '../../types/engagement.ts';
 
 /** YYYY-MM-DD → local Date (no timezone shift). */
 export function parseDay(s: string): Date {
@@ -26,6 +26,23 @@ export const METRICS: Array<{ id: ChallengeMetric; label: string; unit: string; 
   { id: 'total_reps', label: 'Total reps', unit: 'reps', max: 50000 },
   { id: 'muscle_sets', label: 'Sets for one muscle group', unit: 'sets', max: 1000 },
 ];
+
+export const DIFFICULTY: Record<ChallengeDifficulty, { label: string; tone: 'emerald' | 'sky' | 'violet' }> = {
+  beginner: { label: 'Beginner', tone: 'emerald' },
+  intermediate: { label: 'Intermediate', tone: 'sky' },
+  advanced: { label: 'Advanced', tone: 'violet' },
+};
+
+/** "3 days left", "Last day", "Starts in 5 days", "Ended". */
+export function timeLeftLabel(c: Pick<Challenge, 'status' | 'daysLeft' | 'startDate'>): string {
+  if (c.status === 'ended') return 'Ended';
+  if (c.status === 'upcoming') {
+    const n = Math.max(1, Math.round((parseDay(c.startDate).getTime() - parseDay(todayLocal()).getTime()) / 86_400_000));
+    return n === 1 ? 'Starts tomorrow' : `Starts in ${n} days`;
+  }
+  const d = c.daysLeft ?? 0;
+  return d <= 1 ? 'Last day' : `${d} days left`;
+}
 export const MUSCLES = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Abs & Core', 'Quadriceps', 'Hamstrings', 'Glutes', 'Calves', 'Full Body'];
 
 export const Chip: React.FC<{ children: React.ReactNode; tone?: 'neutral' | 'lime' | 'amber' | 'sky' | 'violet' | 'emerald' }> = ({ children, tone = 'neutral' }) => {

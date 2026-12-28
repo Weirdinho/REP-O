@@ -9,6 +9,7 @@ import { useFonts } from 'expo-font';
 import { Archivo_700Bold, Archivo_800ExtraBold } from '@expo-google-fonts/archivo';
 import { Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
 import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
+import { CelebrationHost } from '@/components/community/CelebrationHost';
 import { AppProvider, useApp } from '@/state/AppContext';
 import { BrandMark, Button, Text, ToastHost } from '@/components/ui';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
@@ -113,6 +114,7 @@ function Gate() {
       </Stack>
       <SyncRunnerHost />
       {!!user && onboarded && <FloatingCoachButton />}
+      {!!user && onboarded && <CelebrationHost userId={user.id} />}
       <ToastHost toasts={toasts} />
     </>,
   );

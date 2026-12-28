@@ -1,3 +1,4 @@
+import { afterNutritionLog } from '../services/engagement.ts';
 import type {
   Food,
   FoodEntry,
@@ -244,6 +245,7 @@ export const addNutritionEntry = route(async (req: AuthedRequest, res) => {
     grams: round1(p.servingGrams * p.quantity),
     ...p.macros,
   });
+  void afterNutritionLog(user.id);
   res.status(201).json({ entry: entryOut(entry), ...(await dayLog(user.id, date)) });
 });
 
@@ -315,6 +317,7 @@ export const copyNutritionEntries = route(async (req: AuthedRequest, res) => {
       fatG: e.fatG,
     })),
   );
+  void afterNutritionLog(user.id);
   res.status(201).json(await dayLog(user.id, toDate));
 });
 
@@ -400,6 +403,7 @@ export const logSavedMeal = route(async (req: AuthedRequest, res) => {
       fatG: i.fatG,
     })),
   );
+  void afterNutritionLog(user.id);
   res.status(201).json(await dayLog(user.id, date));
 });
 
@@ -656,5 +660,6 @@ export const addNutritionBatch = route(async (req: AuthedRequest, res) => {
     docs.push({ userId: user.id, date, meal, name, servingLabel: text(it.servingLabel, 80) || `~${Math.round(grams)} g (photo estimate)`, servingGrams: grams, quantity: 1, grams: round1(grams), ...macros });
   }
   const entries = await FoodEntryModel.insertMany(docs);
+  void afterNutritionLog(user.id);
   res.status(201).json({ added: entries.map(entryOut), ...(await dayLog(user.id, date)) });
 });

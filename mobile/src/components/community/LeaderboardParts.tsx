@@ -30,7 +30,7 @@ export const Movement: React.FC<{ n: number }> = ({ n }) => {
   );
 };
 
-export const LeaderboardRowView: React.FC<{ r: LeaderboardRow; last?: boolean }> = ({ r, last }) => {
+export const LeaderboardRowView: React.FC<{ r: LeaderboardRow; last?: boolean; unit?: string }> = ({ r, last, unit = 'pts' }) => {
   const t = useTheme();
   return (
     <View
@@ -47,7 +47,7 @@ export const LeaderboardRowView: React.FC<{ r: LeaderboardRow; last?: boolean }>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
         <Text v="bodyStrong" style={{ fontFamily: 'JetBrainsMono_500Medium' }}>{r.points.toLocaleString()}</Text>
-        <Text v="caption" tone="muted" style={{ fontSize: 10 }}>pts</Text>
+        <Text v="caption" tone="muted" style={{ fontSize: 10 }}>{unit}</Text>
       </View>
     </View>
   );
