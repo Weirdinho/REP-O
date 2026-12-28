@@ -9,3 +9,12 @@ export function passwordProblem(password: string): string | null {
   }
   return null;
 }
+
+/** The same rule, split into parts so a form can show which ones are still missing. All met <=> passwordProblem() is null (up to the length cap). */
+export function passwordChecks(password: string): Array<{ id: 'length' | 'letter' | 'number'; label: string; met: boolean }> {
+  return [
+    { id: 'length', label: '8+ characters', met: password.length >= 8 },
+    { id: 'letter', label: 'A letter', met: /[A-Za-z]/.test(password) },
+    { id: 'number', label: 'A number', met: /[0-9]/.test(password) },
+  ];
+}

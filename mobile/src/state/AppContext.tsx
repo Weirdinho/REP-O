@@ -184,26 +184,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setFavoriteVideoIds([]);
   }, []);
 
+  /** The sign-out still talking to the server, if any. A new sign-in waits for it so it cannot be wiped by the old one finishing late. */
+  const pendingSignOut = useRef<Promise<void> | null>(null);
   const signOut = useCallback(async () => {
     setSigningOut(true);
-    await unregisterPush(); // while the token still identifies the account
-    try {
-      await api('/api/auth/logout', { method: 'POST' });
-    } catch {
-      // the token is dropped locally either way
-    }
-    await saveToken(null);
-    clearAccount();
+    const run = (async () => {
+      await unregisterPush(); // while the token still identifies the account
+      try {
+        await api('/api/auth/logout', { method: 'POST' });
+      } catch {
+        // the token is dropped locally either way
+      }
+      await saveToken(null);
+      clearAccount();
+      setSigningOut(false);
+    })();
+    pendingSignOut.current = run;
+    await run;
+    if (pendingSignOut.current === run) pendingSignOut.current = null;
     try {
       await refreshPublic();
     } catch {
       // ignore
     }
-    setSigningOut(false);
   }, [clearAccount, refreshPublic]);
 
   const signIn = useCallback(
     async (token: string, u: User) => {
+      await pendingSignOut.current;
       await saveToken(token);
       setUserToken(token);
       setUser(u);

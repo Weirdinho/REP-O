@@ -2,11 +2,15 @@
 
 **Public website vs app.** The marketing website keeps its existing addresses (`/`, `/terms`, `/privacy`, ...). The app's own front door is `/app`; an installed home-screen app (standalone display mode) also opens it, and signing out returns there. Signed-in users who open `/app` go straight into the app. Protected data is still guarded by the API (401 without a session), not by the screen shown.
 
-**Web.** `src/pages/AppWelcome.tsx` (single-screen welcome, no website navigation) leads to `src/pages/AuthScreens.tsx` (sign in, create account with a 2-step progress bar, forgot/reset password). Same auth endpoints and session handling as before; sign-up asks only for name, email and one password (with show/hide). Logout clears the signed-in screens immediately and ends the server session in the background, so the dashboard is never visible while the request runs.
+**Screens.** Welcome, Sign in, Create account and Forgot/Reset share one design on web and native: a REPWISE gym photo fading into the form, 60px fields with lifting labels, and a barbell that loads a plate for each password requirement met (`passwordChecks` in `src/utils/password.ts`, tested to agree with the server rule `passwordProblem`).
 
-**Native.** `mobile/src/app/(auth)/welcome.tsx` is one immersive screen using the bundled hero photo; the auth screens are always dark and share `authShell.tsx`. Sign-out hides signed-in screens at once (`signingOut` in `AppContext`). The long pricing/product tour was removed from the native welcome screen (the public website and in-app subscription screen still cover it); the Pro trial remains one tap away.
+- Web: `src/pages/AppWelcome.tsx`, `src/pages/AuthScreens.tsx`, `src/components/auth/`. Photos: `src/assets/auth/`.
+- Native: `mobile/src/app/(auth)/`, `mobile/src/components/authShell.tsx`, `mobile/src/components/auth/`. Platform push animation when opening a form, cross-fade when swapping forms, next/go keyboard chaining, haptics, safe areas. The keyboard uses "padding" on Android because the window is edge to edge and does not resize.
 
-**Not verified:** native screens on real devices/simulators (only type-checked and bundled), the email step of password reset (needs mail configured), and no licensed gym photography was added to the web version (it uses the animated figure).
+**Authentication logic is unchanged.** No server file was touched. The screens call the same endpoints and context functions. All original sign-up fields are present: full name, email, password, confirm password. Emails and names are trimmed before sending; server errors that name a field are shown next to it.
 
-## Authentication logic is unchanged
-No server auth file was touched. The screens call the same endpoints (`/api/auth/signup`, `/login`, `/forgot-password`, `/reset-password`, `/logout`, `/me`) and the same context functions. Client-side differences, all presentation: emails and names are trimmed before sending; sign-up has one password field (with show/hide) and sends it as both `password` and `confirmPassword`, which the server's own match check accepts; reset sends `confirmNewPassword` the same way. Browser checks: `scripts/ui/`.
+**Bugs fixed along the way**
+- Native: after sign-up the app could stop on an empty screen, because `/auth` (where the navigator lands when the available screens change) always redirected to the locked home. `HomeRedirect` now picks a screen that is valid for the person's state.
+- Web and native: sign-out clears the screen immediately and finishes on the server in the background, so a quick new sign-in now waits for it. Otherwise the late sign-out could end the new session.
+
+**Checks.** `scripts/ui/` (web). The native screens were exercised by rendering them with react-native-web in a throwaway copy; they have not been run on an iOS or Android device or simulator, so real keyboard behaviour, haptics, password managers and transitions still need a device pass. Reset emails need a configured mail service.

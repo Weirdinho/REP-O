@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { apiRequest, setMemoryUserToken } from '../utils/api';
+import { apiRequest, setMemoryUserToken, trackSignOut } from '../utils/api';
 import type {
   BodyMeasurement,
   ContentVideo,
@@ -281,6 +281,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Start the server sign-out first (it needs the current session), then clear everything on screen straight away
     // so the dashboard is never visible while the request is in flight.
     const serverSignOut = apiRequest('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
+    trackSignOut(serverSignOut);
     setMemoryUserToken(null);
     setUser(null);
     setPlans([]);

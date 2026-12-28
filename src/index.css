@@ -101,3 +101,14 @@
 @keyframes repwise-spark { 0% { opacity: 0; transform: translate(0,0) scale(.4); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1); } }
 .repwise-spark { position: absolute; left: 50%; top: 42%; width: 7px; height: 7px; border-radius: 9999px; background: #B7F36B; animation: repwise-spark 1.3s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .repwise-reveal, .repwise-spark { animation: none !important; } .repwise-spark { display: none; } }
+
+/* Signed-out screens: content slides in from the side you are heading to, and browser autofill keeps the dark field. */
+@keyframes repwise-auth-in { from { opacity: 0; transform: translateX(var(--from, 0)); } to { opacity: 1; transform: none; } }
+.repwise-auth-in { animation: repwise-auth-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.repwise-auth input:-webkit-autofill,
+.repwise-auth input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #F4F6F2;
+  caret-color: #F4F6F2;
+  transition: background-color 99999s ease-out;
+}
+@media (prefers-reduced-motion: reduce) { .repwise-auth-in { animation: none !important; } }

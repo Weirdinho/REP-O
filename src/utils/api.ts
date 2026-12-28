@@ -35,11 +35,24 @@ export function streamHeaders(): Record<string, string> {
   return h;
 }
 
+/**
+ * The sign-out still talking to the server, if any. The screen changes immediately on sign-out, so a quick new sign-in waits
+ * for it; otherwise the late reply would clear the cookie of the session that was just created.
+ */
+let pendingSignOut: Promise<unknown> | null = null;
+export function trackSignOut(p: Promise<unknown>): void {
+  pendingSignOut = p;
+  void p.finally(() => {
+    if (pendingSignOut === p) pendingSignOut = null;
+  });
+}
+
 export async function apiRequest<T>(
   url: string,
   options: RequestInit & { adminAuth?: boolean } = {}
 ): Promise<T> {
   const { adminAuth, headers, ...rest } = options;
+  if (pendingSignOut && (url === '/api/auth/login' || url === '/api/auth/signup')) await pendingSignOut;
   const reqHeaders = new Headers(headers);
   reqHeaders.set('X-Requested-With', 'REPWISE-App');
   try {

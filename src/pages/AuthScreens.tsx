@@ -1,10 +1,14 @@
-import React, { useRef, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2, Lock, Mail, User as UserIcon } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, CheckCircle2, CircleAlert, Loader2, Lock, Mail, User as UserIcon } from 'lucide-react';
 import { readPendingReel, useApp } from '../context/AppContext';
 import { apiRequest, setMemoryUserToken } from '../utils/api';
 import { BrandLogo } from '../components/BrandLogo';
+import { AuthField } from '../components/auth/AuthField';
+import { PasswordBarbell } from '../components/auth/PasswordBarbell';
 import type { User } from '../types/repwise';
-import { PASSWORD_HINT, passwordProblem } from '../utils/password';
+import { passwordProblem } from '../utils/password';
+import rackPhoto from '../assets/auth/rack.webp';
+import dumbbellsPhoto from '../assets/auth/dumbbells.webp';
 
 type AuthMode = 'login' | 'signup' | 'forgot' | 'reset';
 
@@ -15,14 +19,24 @@ export const AuthScreens: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [resetCode, setResetCode] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [previewResetCode, setPreviewResetCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [showPassword, setShowPassword] = useState(false);
-  const emailRef = useRef<HTMLInputElement>(null);
+  const [submitCount, setSubmitCount] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // After a failed submit, take people straight to the first field that needs attention.
+  useEffect(() => {
+    if (Object.keys(fieldErrors).length > 0) formRef.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
+    // Only when a submit produced new errors, not when typing clears one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [submitCount]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,14 +51,16 @@ export const AuthScreens: React.FC = () => {
     if (mode === 'signup') {
       const weak = passwordProblem(password);
       if (weak) problems.password = weak;
+      else if (confirmPassword !== password) problems.confirmPassword = 'Passwords do not match.';
     }
     if (mode === 'reset') {
       if (!/^\d{6}$/.test(resetCode.trim())) problems.resetCode = 'Enter the 6-digit code from your email.';
       const weakNew = passwordProblem(newPassword);
       if (weakNew) problems.newPassword = weakNew;
+      else if (confirmNewPassword !== newPassword) problems.confirmNewPassword = 'Passwords do not match.';
     }
     setFieldErrors(problems);
-    if (Object.keys(problems).length > 0) return;
+    if (Object.keys(problems).length > 0) return setSubmitCount((n) => n + 1);
     setSubmitting(true);
 
     try {
@@ -55,7 +71,7 @@ export const AuthScreens: React.FC = () => {
             name: name.trim(),
             email: mail,
             password,
-            confirmPassword: password,
+            confirmPassword,
             startTrial: authIntent.startTrial,
             referredByVideoId: readPendingReel(),
           }),
@@ -95,15 +111,23 @@ export const AuthScreens: React.FC = () => {
       } else if (mode === 'reset') {
         const res = await apiRequest<{ ok: boolean; message: string }>('/api/auth/reset-password', {
           method: 'POST',
-          body: JSON.stringify({ email: mail, code: resetCode.trim(), newPassword, confirmNewPassword: newPassword }),
+          body: JSON.stringify({ email: mail, code: resetCode.trim(), newPassword, confirmNewPassword }),
         });
         setInfoMessage(res.message);
         setPreviewResetCode(null);
         setNewPassword('');
+        setConfirmNewPassword('');
         setMode('login');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authentication failed.');
+      const message = err instanceof Error ? err.message : 'Authentication failed.';
+      const status = (err as { status?: number }).status;
+      const field = (err as { data?: { field?: string } }).data?.field;
+      // Show the server's message next to the field it is about; anything else goes in the banner.
+      if (field === 'email' || field === 'password') setFieldErrors({ [field]: message });
+      else if (status === 409 && mode === 'signup') setFieldErrors({ email: message });
+      else setError(message);
+      setSubmitCount((n) => n + 1);
     } finally {
       setSubmitting(false);
     }
@@ -112,287 +136,228 @@ export const AuthScreens: React.FC = () => {
   const switchMode = (m: AuthMode) => {
     setMode(m);
     setError(null);
+    setInfoMessage(null);
     setFieldErrors({});
     setShowPassword(false);
   };
 
-  const input =
-    'w-full min-h-[52px] rounded-2xl border bg-white/[0.05] py-3 pl-11 pr-4 text-base text-[#F4F6F2] placeholder:text-[#6F7871] transition focus:bg-white/[0.08] focus:outline-none';
-  const border = (key: string) => (fieldErrors[key] ? 'border-red-400/70 focus:border-red-400' : 'border-white/12 focus:border-[#B7F36B]');
-  const errorText = (key: string) =>
-    fieldErrors[key] ? (
-      <p id={`err-${key}`} role="alert" className="text-xs text-red-300">
-        {fieldErrors[key]}
-      </p>
-    ) : null;
+  /** Wires a field to its state and clears its error as soon as the person starts fixing it. */
+  const bind = (key: string, value: string, set: (v: string) => void) => ({
+    value,
+    onChange: (v: string) => {
+      set(v);
+      if (fieldErrors[key]) setFieldErrors(({ [key]: _fixed, ...rest }) => rest);
+    },
+    error: fieldErrors[key],
+  });
+  const reveal = { shown: showPassword, toggle: () => setShowPassword((v) => !v) };
 
-  const titles: Record<AuthMode, [string, string]> = {
-    login: ['Welcome back', 'Sign in to pick up where you left off.'],
-    signup: ['Create your account', 'Just the basics now. You will personalise your plan next.'],
-    forgot: ['Reset your password', 'Enter your email and we will send a 6-digit code.'],
-    reset: ['Check your email', 'Enter the code and choose a new password.'],
+  const copy: Record<AuthMode, { title: string; subtitle: string; action: string; busy: string }> = {
+    login: { title: 'Welcome back.', subtitle: 'Sign in and pick up at your next set.', action: 'Sign in', busy: 'Signing in…' },
+    signup: {
+      title: 'Start your log.',
+      subtitle: authIntent.startTrial
+        ? 'Your free Pro trial starts as soon as you join.'
+        : 'Free to join. Your training plan comes next.',
+      action: 'Create account',
+      busy: 'Creating account…',
+    },
+    forgot: { title: 'Reset your password.', subtitle: 'Enter your email and we will send a 6-digit code.', action: 'Send reset code', busy: 'Sending code…' },
+    reset: { title: 'Check your email.', subtitle: 'Enter the code and choose a new password.', action: 'Update password', busy: 'Updating password…' },
   };
+  const t = copy[mode];
+  const isSignup = mode === 'signup';
+  // Sign-up has more fields, so the photo gives up height to the form.
+  const lead = isSignup || mode === 'reset' ? 'pt-[clamp(1.5rem,7dvh,4.5rem)]' : 'pt-[clamp(3rem,24dvh,15rem)]';
+  const link = 'inline-flex min-h-[44px] items-center rounded-lg font-bold text-[#B7F36B] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-[#B7F36B]';
 
-  const passwordToggle = (
-    <button
-      type="button"
-      onClick={() => setShowPassword((v) => !v)}
-      aria-label={showPassword ? 'Hide password' : 'Show password'}
-      aria-pressed={showPassword}
-      className="absolute right-1.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-[#929B94] hover:text-[#F4F6F2] focus-visible:outline-2 focus-visible:outline-[#B7F36B]"
-    >
-      {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-    </button>
+  /** Both photos stay mounted so changing screens cross-fades instead of popping. */
+  const photos = (position: [string, string]) => (
+    <>
+      <img src={rackPhoto} alt="" className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 motion-reduce:transition-none ${position[0]} ${isSignup ? 'opacity-0' : 'opacity-100'}`} />
+      <img src={dumbbellsPhoto} alt="" className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 motion-reduce:transition-none ${position[1]} ${isSignup ? 'opacity-100' : 'opacity-0'}`} />
+    </>
   );
 
   return (
-    <div className="dark relative isolate min-h-[100dvh] overflow-clip bg-[#0B0D0C] text-[#F4F6F2]">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-1/2 top-[-18%] h-[55dvh] w-[120vw] max-w-[820px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(183,243,107,0.16),transparent)]" />
+    <div className="repwise-auth dark relative isolate min-h-[100dvh] overflow-clip bg-[#0B0D0C] text-[#F4F6F2] lg:grid lg:grid-cols-[1.15fr_1fr]">
+      {/* Phone and tablet: the photo sits behind the top of the screen and fades into the form. */}
+      <div aria-hidden="true" className={`absolute inset-x-0 top-0 -z-10 overflow-hidden transition-[height] duration-500 motion-reduce:transition-none lg:hidden ${isSignup || mode === 'reset' ? 'h-[34dvh]' : 'h-[52dvh]'}`}>
+        {photos(['object-[58%_30%]', 'object-[50%_45%]'])}
+        <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(11,13,12,0.55),rgba(11,13,12,0.1)_30%,rgba(11,13,12,0.75)_72%,#0B0D0C)]" />
+        <div className={`absolute inset-0 bg-[#0B0D0C] transition-opacity duration-500 ${isSignup ? 'opacity-40' : 'opacity-0'}`} />
       </div>
-      <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <div className="flex items-center justify-between">
+
+      {/* Desktop: the photo is half the room. */}
+      <aside aria-hidden="true" className="relative hidden overflow-hidden lg:sticky lg:top-0 lg:block lg:h-[100dvh]">
+        {photos(['object-[55%_50%]', 'object-[45%_50%]'])}
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(11,13,12,0.15)_55%,#0B0D0C),linear-gradient(to_top,rgba(11,13,12,0.85),transparent_45%)]" />
+        <p className="absolute bottom-12 left-12 font-display text-[clamp(2.5rem,4vw,3.75rem)] font-extrabold leading-[0.98]">
+          Every rep,
+          <br />
+          on record.
+        </p>
+      </aside>
+
+      <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] lg:py-8">
+        <header className="flex items-center justify-between">
           <button
             type="button"
+            aria-label="Back"
             onClick={() => (mode === 'forgot' || mode === 'reset' ? switchMode('login') : setView(authIntent.from ?? 'appwelcome'))}
-            className="-ml-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-[#B9C1BA] hover:text-[#F4F6F2] focus-visible:outline-2 focus-visible:outline-[#B7F36B]"
+            className="-ml-1 flex h-11 w-11 items-center justify-center rounded-full bg-[#0B0D0C]/55 backdrop-blur-md transition hover:bg-white/10 active:scale-95 focus-visible:outline-2 focus-visible:outline-[#B7F36B]"
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-            <span>Back</span>
           </button>
           <BrandLogo />
-        </div>
+        </header>
 
-        {mode === 'signup' && (
-          <div className="mt-3" role="group" aria-label="Sign-up progress: step 1 of 2">
-            <div className="flex gap-1.5" aria-hidden="true">
-              <span className="h-1 flex-1 rounded-full bg-[#B7F36B]" />
-              <span className="h-1 flex-1 rounded-full bg-white/15" />
-            </div>
-            <p className="mt-1.5 text-[11px] font-medium text-[#929B94]">Step 1 of 2 · Account <span className="text-[#6F7871]">→ Personalise your plan</span></p>
-          </div>
-        )}
-
-        <div key={mode} className="repwise-page-in flex flex-1 flex-col justify-center py-6 sm:py-10">
-          <div className="space-y-1.5">
-            <h1 className="font-display text-[1.9rem] font-bold leading-tight">{titles[mode][0]}</h1>
-            <p className="text-sm text-[#B9C1BA]">{titles[mode][1]}</p>
-          </div>
+        <main key={mode} className={`repwise-auth-in flex flex-1 flex-col ${lead} md:justify-center md:pt-6 ${isSignup ? '[--from:20px]' : '[--from:-20px]'}`}>
+          <h1 className="font-display text-[clamp(2.25rem,10.5vw,2.9rem)] font-extrabold leading-none tracking-[-0.025em]">{t.title}</h1>
+          <p className="mt-2.5 text-[15px] leading-relaxed text-[#C8CFC9]">{t.subtitle}</p>
 
           {error && (
-            <div role="alert" className="mt-5 rounded-2xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-              {error}
+            <div role="alert" className="mt-5 flex items-start gap-2.5 rounded-2xl bg-[#3A1716] px-4 py-3 text-sm text-[#FFD0CC]">
+              <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{error}</span>
             </div>
           )}
 
           {infoMessage && (
-            <div role="status" className="mt-5 space-y-1 rounded-2xl border border-[#B7F36B]/30 bg-[#B7F36B]/10 px-4 py-3 text-sm text-[#DDF8B6]">
-              <div className="flex items-start gap-2 font-semibold">
+            <div role="status" className="mt-5 rounded-2xl bg-[#1D2915] px-4 py-3 text-sm text-[#DDF8B6]">
+              <div className="flex items-start gap-2.5">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{infoMessage}</span>
               </div>
               {previewResetCode && (
-                <p className="font-mono-tabular text-xs">
+                <p className="mt-1 pl-[26px] font-mono-tabular text-xs">
                   Local preview verification code: <strong>{previewResetCode}</strong>
                 </p>
               )}
             </div>
           )}
 
-          <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
-            {mode === 'signup' && (
-              <div className="space-y-1.5">
-                <label htmlFor="auth-name" className="block text-xs font-medium text-[#B9C1BA]">Name</label>
-                <div className="relative">
-                  <UserIcon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#929B94]" aria-hidden="true" />
-                  <input
-                    id="auth-name"
-                    type="text"
-                    autoComplete="name"
-                    autoCapitalize="words"
-                    enterKeyHint="next"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Your name"
-                    aria-invalid={!!fieldErrors.name}
-                    aria-describedby={fieldErrors.name ? 'err-name' : undefined}
-                    className={`${input} ${border('name')}`}
-                  />
-                </div>
-                {errorText('name')}
-              </div>
+          <form ref={formRef} onSubmit={handleSubmit} noValidate className="mt-6 space-y-3.5">
+            {isSignup && (
+              <AuthField id="auth-name" label="Full name" icon={UserIcon} {...bind('name', name, setName)} autoComplete="name" autoCapitalize="words" enterKeyHint="next" />
             )}
 
-            <div className="space-y-1.5">
-              <label htmlFor="auth-email" className="block text-xs font-medium text-[#B9C1BA]">Email</label>
-              <div className="relative">
-                <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#929B94]" aria-hidden="true" />
-                <input
-                  id="auth-email"
-                  ref={emailRef}
-                  type="email"
-                  inputMode="email"
-                  autoComplete={mode === 'signup' ? 'email' : 'username'}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  enterKeyHint={mode === 'forgot' ? 'send' : 'next'}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  aria-invalid={!!fieldErrors.email}
-                  aria-describedby={fieldErrors.email ? 'err-email' : undefined}
-                  className={`${input} ${border('email')}`}
-                />
-              </div>
-              {errorText('email')}
-            </div>
+            <AuthField
+              id="auth-email"
+              label="Email"
+              icon={Mail}
+              {...bind('email', email, setEmail)}
+              type="email"
+              inputMode="email"
+              autoComplete={isSignup ? 'email' : 'username'}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint={mode === 'forgot' ? 'send' : 'next'}
+            />
 
-            {(mode === 'login' || mode === 'signup') && (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="auth-password" className="block text-xs font-medium text-[#B9C1BA]">Password</label>
-                  {mode === 'login' && (
-                    <button
-                      type="button"
-                      onClick={() => switchMode('forgot')}
-                      className="min-h-[32px] text-xs font-semibold text-[#B7F36B] hover:underline"
-                    >
-                      Forgot password?
-                    </button>
-                  )}
-                </div>
-                <div className="relative">
-                  <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#929B94]" aria-hidden="true" />
-                  <input
-                    id="auth-password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    enterKeyHint="go"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={mode === 'signup' ? PASSWORD_HINT : 'Your password'}
-                    aria-invalid={!!fieldErrors.password}
-                    aria-describedby={fieldErrors.password ? 'err-password' : undefined}
-                    className={`${input} pr-14 ${border('password')}`}
-                  />
-                  {passwordToggle}
-                </div>
-                {errorText('password')}
-              </div>
+            {(mode === 'login' || isSignup) && (
+              <AuthField
+                id="auth-password"
+                label="Password"
+                icon={Lock}
+                {...bind('password', password, setPassword)}
+                reveal={reveal}
+                autoComplete={isSignup ? 'new-password' : 'current-password'}
+                enterKeyHint={isSignup ? 'next' : 'go'}
+              />
+            )}
+            {isSignup && <PasswordBarbell value={password} />}
+            {isSignup && (
+              <AuthField
+                id="auth-confirm-password"
+                label="Confirm password"
+                icon={Lock}
+                {...bind('confirmPassword', confirmPassword, setConfirmPassword)}
+                reveal={reveal}
+                hideToggle
+                ok={confirmPassword.length > 0 && confirmPassword === password ? 'Passwords match' : undefined}
+                autoComplete="new-password"
+                enterKeyHint="go"
+              />
             )}
 
             {mode === 'reset' && (
               <>
-                <div className="space-y-1.5">
-                  <label htmlFor="reset-code" className="block text-xs font-medium text-[#B9C1BA]">6-digit code</label>
-                  <input
-                    id="reset-code"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    value={resetCode}
-                    onChange={(e) => setResetCode(e.target.value.replace(/\D/g, ''))}
-                    placeholder="123456"
-                    aria-invalid={!!fieldErrors.resetCode}
-                    aria-describedby={fieldErrors.resetCode ? 'err-resetCode' : undefined}
-                    className={`${input} pl-4 font-mono-tabular tracking-[0.3em] ${border('resetCode')}`}
-                  />
-                  {errorText('resetCode')}
-                </div>
-                <div className="space-y-1.5">
-                  <label htmlFor="new-password" className="block text-xs font-medium text-[#B9C1BA]">New password</label>
-                  <div className="relative">
-                    <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#929B94]" aria-hidden="true" />
-                    <input
-                      id="new-password"
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete="new-password"
-                      autoCapitalize="none"
-                      enterKeyHint="go"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder={PASSWORD_HINT}
-                      aria-invalid={!!fieldErrors.newPassword}
-                      aria-describedby={fieldErrors.newPassword ? 'err-newPassword' : undefined}
-                      className={`${input} pr-14 ${border('newPassword')}`}
-                    />
-                    {passwordToggle}
-                  </div>
-                  {errorText('newPassword')}
-                </div>
+                <AuthField
+                  id="reset-code"
+                  label="6-digit code"
+                  {...bind('resetCode', resetCode, (v) => setResetCode(v.replace(/\D/g, '')))}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  enterKeyHint="next"
+                  className="font-mono-tabular tracking-[0.35em]"
+                />
+                <AuthField id="new-password" label="New password" icon={Lock} {...bind('newPassword', newPassword, setNewPassword)} reveal={reveal} autoComplete="new-password" enterKeyHint="next" />
+                <PasswordBarbell value={newPassword} />
+                <AuthField
+                  id="confirm-new-password"
+                  label="Confirm new password"
+                  icon={Lock}
+                  {...bind('confirmNewPassword', confirmNewPassword, setConfirmNewPassword)}
+                  reveal={reveal}
+                  hideToggle
+                  ok={confirmNewPassword.length > 0 && confirmNewPassword === newPassword ? 'Passwords match' : undefined}
+                  autoComplete="new-password"
+                  enterKeyHint="go"
+                />
               </>
+            )}
+
+            {mode === 'login' && (
+              <div className="!mt-1 flex justify-end">
+                <button type="button" onClick={() => switchMode('forgot')} className={`${link} text-sm`}>
+                  Forgot password?
+                </button>
+              </div>
             )}
 
             <button
               type="submit"
               disabled={submitting}
-              className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-[#B7F36B] text-base font-bold text-[#0B0D0C] shadow-[0_10px_40px_-12px_rgba(183,243,107,0.55)] transition active:scale-[0.98] hover:brightness-95 disabled:opacity-70"
+              aria-busy={submitting}
+              className={`flex min-h-[56px] w-full items-center justify-center gap-2.5 rounded-2xl bg-[#B7F36B] text-[17px] font-bold text-[#0B0D0C] transition hover:bg-[#C6F98A] active:scale-[0.98] disabled:opacity-75 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${mode === 'login' ? '!mt-2' : '!mt-5'}`}
             >
               {submitting && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}
-              {submitting
-                ? mode === 'login'
-                  ? 'Signing in…'
-                  : mode === 'signup'
-                  ? 'Creating account…'
-                  : 'Please wait…'
-                : mode === 'login'
-                ? 'Sign in'
-                : mode === 'signup'
-                ? 'Create account'
-                : mode === 'forgot'
-                ? 'Send reset code'
-                : 'Update password'}
+              {submitting ? t.busy : t.action}
             </button>
-
-            {mode === 'reset' && (
-              <div className="flex justify-center">
-                <button type="button" onClick={() => switchMode('forgot')} className="min-h-[40px] text-sm font-semibold text-[#B7F36B] hover:underline">
-                  Resend code
-                </button>
-              </div>
-            )}
           </form>
 
-          {mode === 'signup' && (
-            <p className="mt-4 text-center text-xs leading-relaxed text-[#929B94]">
+          {isSignup && (
+            <p className="mt-3 text-center text-xs leading-relaxed text-[#A3ACA5]">
               By creating an account you agree to the{' '}
-              <a className="underline" href="/terms" target="_blank" rel="noopener">Terms</a> and{' '}
-              <a className="underline" href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.
+              <a className="underline underline-offset-2 hover:text-[#F4F6F2]" href="/terms" target="_blank" rel="noopener">Terms of Service</a> and{' '}
+              <a className="underline underline-offset-2 hover:text-[#F4F6F2]" href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.
             </p>
           )}
 
-          {(mode === 'login' || mode === 'signup') && integrations.googleAuthConfigured && (
-            <div className="mt-5 space-y-4">
-              <div className="flex items-center gap-3 text-xs text-[#6F7871]" aria-hidden="true">
-                <span className="h-px flex-1 bg-white/10" /> or <span className="h-px flex-1 bg-white/10" />
-              </div>
-              <button
-                type="button"
-                onClick={() => window.location.assign('/api/auth/google')}
-                className="flex min-h-[52px] w-full items-center justify-center rounded-2xl border border-white/15 bg-white/[0.04] text-sm font-semibold hover:border-[#B7F36B]/60"
-              >
-                Continue with Google
-              </button>
-            </div>
+          {(mode === 'login' || isSignup) && integrations.googleAuthConfigured && (
+            <button
+              type="button"
+              onClick={() => window.location.assign('/api/auth/google')}
+              className="mt-3 flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-white/[0.08] text-[15px] font-semibold transition hover:bg-white/[0.13] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-[#B7F36B]"
+            >
+              Continue with Google
+            </button>
           )}
 
-          <p className="mt-6 text-center text-sm text-[#B9C1BA]">
+          <p className="mt-auto flex flex-wrap items-center justify-center gap-x-1.5 pt-5 text-[15px] text-[#C8CFC9] md:mt-6 md:pt-0">
             {mode === 'login' && (
-              <>New to REPWISE?{' '}<button type="button" onClick={() => switchMode('signup')} className="min-h-[40px] font-semibold text-[#B7F36B] hover:underline">Create an account</button></>
+              <>New to REPWISE? <button type="button" onClick={() => switchMode('signup')} className={link}>Create an account</button></>
             )}
-            {mode === 'signup' && (
-              <>Already have an account?{' '}<button type="button" onClick={() => switchMode('login')} className="min-h-[40px] font-semibold text-[#B7F36B] hover:underline">Sign in</button></>
+            {isSignup && (
+              <>Already have an account? <button type="button" onClick={() => switchMode('login')} className={link}>Sign in</button></>
             )}
-            {(mode === 'forgot' || mode === 'reset') && (
-              <button type="button" onClick={() => switchMode('login')} className="min-h-[40px] font-semibold text-[#B7F36B] hover:underline">Back to sign in</button>
-            )}
+            {mode === 'reset' && <button type="button" onClick={() => switchMode('forgot')} className={`${link} mr-4`}>Resend code</button>}
+            {(mode === 'forgot' || mode === 'reset') && <button type="button" onClick={() => switchMode('login')} className={link}>Back to sign in</button>}
           </p>
-        </div>
+        </main>
       </div>
     </div>
   );

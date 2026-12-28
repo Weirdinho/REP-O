@@ -14,7 +14,7 @@ for (const [name,vp] of [['phone',{width:390,height:844}],['desktop',{width:1280
   if(name==='phone'){ await pg.getByRole('button',{name:'More'}).first().click(); await pg.waitForTimeout(600); await pg.getByRole('button',{name:/Profile & settings/}).first().click(); } else { await pg.getByRole('button',{name:/^Profile/}).first().click(); } await pg.waitForTimeout(1500);
   await pg.getByRole('button',{name:'Settings & privacy'}).first().click().catch(()=>{}); await pg.waitForTimeout(800); let out=pg.getByRole('button',{name:'Sign Out'}); 
   if(!(await out.isVisible().catch(()=>false))){ await pg.getByRole('tab',{name:/Account|Settings|Security/i}).first().click().catch(()=>{}); await pg.waitForTimeout(800);} 
-  if(!(await out.isVisible().catch(()=>false))){ await pg.screenshot({path:'/home/claude/scratch/lo-debug.png'}); console.log((await pg.locator('button').allInnerTexts()).join('|').slice(0,500)); }
+  if(!(await out.isVisible().catch(()=>false))){ await pg.screenshot({path:'/tmp/repwise-ui-lo-debug.png'}); console.log((await pg.locator('button').allInnerTexts()).join('|').slice(0,500)); }
   await pg.route('**/api/auth/logout',async r=>{await new Promise(x=>setTimeout(x,3000)); await r.continue();});
   const frames=[]; await pg.exposeFunction('__seen',(s)=>frames.push(s));
   await pg.evaluate(()=>{ new MutationObserver(()=>{ if(document.querySelector('main#main, nav[aria-label]') && !document.body.innerText.includes('Train with intent')) {} }).observe(document.body,{childList:true,subtree:true}); });
@@ -31,7 +31,7 @@ for (const [name,vp] of [['phone',{width:390,height:844}],['desktop',{width:1280
   await pg.getByRole('button',{name:'I already have an account'}).click(); await pg.waitForTimeout(400);
   await pg.getByLabel('Email').fill(email); await pg.getByLabel('Password',{exact:true}).fill('WrongPass999'); await pg.getByRole('button',{name:'Sign in',exact:true}).click(); await pg.waitForTimeout(1500);
   ok(await pg.getByRole('alert').first().isVisible().catch(()=>false), name+' wrong password shows an error');
-  await pg.screenshot({path:`/home/claude/scratch/login-error-${name}.png`});
+  await pg.screenshot({path:`/tmp/repwise-ui-login-error-${name}.png`});
   // forgot password
   await pg.getByRole('button',{name:'Forgot password?'}).click(); await pg.waitForTimeout(400);
   await pg.getByLabel('Email').fill(email); await pg.getByRole('button',{name:'Send reset code'}).click(); await pg.waitForTimeout(1500);
@@ -41,6 +41,10 @@ for (const [name,vp] of [['phone',{width:390,height:844}],['desktop',{width:1280
   // good login
   await pg.getByLabel('Password',{exact:true}).fill(pw); await pg.getByRole('button',{name:'Sign in',exact:true}).click(); await pg.waitForTimeout(3000);
   ok(!(await pg.getByRole('button',{name:'Sign in',exact:true}).isVisible().catch(()=>false)) , name+' correct password signs in');
+  // sign out with a slow server, then sign straight back in: the late sign-out must not end the new session
+  if(name==='desktop'){ await pg.goto(BASE+'/app'); await pg.waitForTimeout(3000); await pg.getByRole('button',{name:/^Profile/}).first().click(); await pg.waitForTimeout(1200); await pg.getByRole('button',{name:'Settings & privacy'}).first().click(); await pg.waitForTimeout(800); await pg.getByRole('button',{name:'Sign Out'}).click();
+    await pg.getByRole('button',{name:'I already have an account'}).click(); await pg.getByLabel('Email').fill(email); await pg.getByLabel('Password',{exact:true}).fill(pw); await pg.getByRole('button',{name:'Sign in',exact:true}).click(); await pg.waitForTimeout(7000);
+    const again=await (await ctx.request.get(BASE+'/api/auth/me',{headers:H})).json(); ok(!!again.user, name+' signing straight back in survives a slow sign-out'); }
   ok(errs.length===0, name+' no console errors '+errs.join('|').slice(0,300));
   await ctx.close();
 }

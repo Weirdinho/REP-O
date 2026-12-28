@@ -1,4 +1,4 @@
-import { Redirect } from 'expo-router';
+import { HomeRedirect } from '@/components/HomeRedirect';
 export default function NotFound() {
-  return <Redirect href="/" />;
+  return <HomeRedirect />;
 }
