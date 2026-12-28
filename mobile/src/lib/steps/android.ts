@@ -18,7 +18,7 @@ function hc(): typeof import('react-native-health-connect') | null {
   } catch {
     cached = null;
   }
-  return cached;
+  return cached ?? null;
 }
 
 let initialised = false;

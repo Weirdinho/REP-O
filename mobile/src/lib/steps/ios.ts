@@ -22,7 +22,7 @@ function hk(): typeof import('@kingstinct/react-native-healthkit') | null {
   } catch {
     cached = null;
   }
-  return cached;
+  return cached ?? null;
 }
 
 export const healthKit: StepPlatform = {
