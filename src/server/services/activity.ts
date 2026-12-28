@@ -1,5 +1,7 @@
 import { nutritionDays, realRecordCounts, type CardioLite, type NutritionDayRow, type NutritionIndex, type NutritionTargets, type SessionLite } from '../../utils/engagement.ts';
 import { CardioSessionModel, FoodEntryModel, MobilitySessionModel, NutritionGoalModel, StepDayModel, UserProgressModel, WorkoutSessionModel } from '../models/index.ts';
+import { localDate } from '../../utils/tz.ts';
+import { userTimezone } from './notifications.ts';
 import { MOBILITY_MAX_DAILY_MIN, MOBILITY_MAX_DAILY_SESSIONS, MOBILITY_MIN_CREDIT_SEC } from '../../data/mobility.ts';
 
 /** Everything the engine measures comes from these loaders: the person's own saved sessions, tracked cardio and food log. */
@@ -75,15 +77,20 @@ export async function loadMobilityDays(userId: string): Promise<Array<{ date: st
   return [...byDay].map(([date, v]) => ({ date, ...v })).sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** Platform-reported steps, only while the person's permission stands. */
-export async function loadStepDays(userId: string): Promise<Array<{ date: string; steps: number }>> {
-  const consent: any = await UserProgressModel.findById(userId).select('stepsConsentAt').lean();
-  if (!consent?.stepsConsentAt) return [];
-  const rows: any[] = await StepDayModel.find({ userId }).select('date steps').lean();
-  return rows.map((r) => ({ date: r.date, steps: r.steps }));
+/**
+ * Platform-reported steps that may earn rewards: only while the person's permission stands, and only for days from the day they
+ * connected. Older days that were synced for history stay visible in the Steps card but never earn XP, badges or challenge progress.
+ */
+export async function loadStepDays(userId: string): Promise<{ days: Array<{ date: string; steps: number }>; goal?: number }> {
+  const prog: any = await UserProgressModel.findById(userId).select('stepsConsentAt stepGoal').lean();
+  if (!prog?.stepsConsentAt) return { days: [] };
+  const tz = await userTimezone(userId);
+  const from = localDate(prog.stepsConsentAt, tz);
+  const rows: any[] = await StepDayModel.find({ userId, date: { $gte: from } }).select('date steps').lean();
+  return { days: rows.map((r) => ({ date: r.date, steps: r.steps })), goal: prog.stepGoal ?? undefined };
 }
 
 export async function loadNutritionIndex(userId: string): Promise<NutritionIndex> {
   const [rows, goal, mobility, steps] = await Promise.all([loadNutritionRows(userId), loadNutritionGoal(userId), loadMobilityDays(userId), loadStepDays(userId)]);
-  return { ...nutritionDays(rows, goal), mobility, steps };
+  return { ...nutritionDays(rows, goal), mobility, steps: steps.days, stepGoal: steps.goal };
 }

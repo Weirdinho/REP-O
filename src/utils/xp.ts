@@ -60,6 +60,8 @@ export const XP = {
   weekConsistencyDays: 3,
   /** A day with at least two meal slots logged (today or yesterday only). */
   mobilityDay: 15,
+  /** One award per verified day with at least STEP_XP_MIN steps. A fixed bar, so changing a personal goal cannot farm XP. */
+  stepDay: 10,
   nutritionDay: 10,
   /** How far back an activity can still earn XP (offline sync tolerance). Older activity still counts for stats. */
   windowDays: 7,
@@ -71,6 +73,9 @@ export const prXp = (count: number): number => (count > 0 ? XP.prFirst + XP.prEx
 export const BADGE_XP: Record<BadgeRarity, number> = { common: 10, uncommon: 20, rare: 40, epic: 80, legendary: 150 };
 
 /** Source labels for the XP history. */
+/** Fewest verified steps in a day that earn the daily steps XP. */
+export const STEP_XP_MIN = 5000;
+
 export const XP_SOURCE_LABEL = {
   workout: 'Workout',
   cardio: 'Cardio',
@@ -80,6 +85,7 @@ export const XP_SOURCE_LABEL = {
   badge: 'Badge',
   nutrition: 'Nutrition log',
   mobility: 'Mobility session',
+  steps: 'Daily steps',
   duel: 'Friend challenge',
   adjustment: 'Support adjustment',
 } as const;

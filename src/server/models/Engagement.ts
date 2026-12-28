@@ -53,7 +53,7 @@ const challengeSchema = new mongoose.Schema(
     name: { type: String, required: true, maxlength: 80 },
     description: { type: String, default: '', maxlength: 400 },
     category: { type: String, required: true, enum: ['workouts', 'consistency', 'cardio', 'strength', 'muscle', 'nutrition', 'volume', 'special', 'mobility', 'steps'] },
-    metric: { type: String, required: true, enum: ['workouts', 'active_days', 'streak_days', 'weeks_with_4_days', 'cardio_sessions', 'cardio_distance_km', 'cardio_minutes', 'total_reps', 'muscle_sets', 'volume_kg', 'pr_count', 'weight_increases', 'weeks_with_3_days', 'nutrition_days', 'protein_days', 'full_body_workouts', 'working_sets', 'distinct_exercises', 'mobility_sessions', 'mobility_minutes', 'mobility_days', 'mobility_streak_days', 'steps_total'] },
+    metric: { type: String, required: true, enum: ['workouts', 'active_days', 'streak_days', 'weeks_with_4_days', 'cardio_sessions', 'cardio_distance_km', 'cardio_minutes', 'total_reps', 'muscle_sets', 'volume_kg', 'pr_count', 'weight_increases', 'weeks_with_3_days', 'nutrition_days', 'protein_days', 'full_body_workouts', 'working_sets', 'distinct_exercises', 'mobility_sessions', 'mobility_minutes', 'mobility_days', 'mobility_streak_days', 'steps_total', 'steps_best_day', 'steps_goal_days', 'steps_goal_streak'] },
     unit: { type: String, required: true, maxlength: 20 },
     target: { type: Number, required: true, min: 1, max: 100_000 },
     muscleGroup: { type: String, maxlength: 30 },
@@ -190,7 +190,7 @@ const xpEventSchema = new mongoose.Schema(
     _id: idField('xp'),
     userId: { type: String, required: true },
     key: { type: String, required: true, maxlength: 120 },
-    source: { type: String, required: true, enum: ['workout', 'cardio', 'pr', 'consistency', 'challenge', 'badge', 'nutrition', 'mobility', 'duel', 'adjustment'] },
+    source: { type: String, required: true, enum: ['workout', 'cardio', 'pr', 'consistency', 'challenge', 'badge', 'nutrition', 'mobility', 'steps', 'duel', 'adjustment'] },
     /** Awards are positive. Only support adjustments and reversals are negative, and they are always new rows. */
     amount: { type: Number, required: true, min: -2000, max: 2000, validate: { validator: (n: number) => n !== 0, message: 'amount cannot be zero' } },
     /** 'posted' for every row. A reversed row stays posted; the reversal is its own row that points back via refId. */
@@ -264,6 +264,8 @@ const userProgressSchema = new mongoose.Schema(
     lastNewChallengeWeek: { type: String },
     /** When the person allowed REPWISE to store step counts from their phone's health platform. Absent means no permission. */
     stepsConsentAt: { type: Date },
+    /** Daily step goal the person chose. Used for the ring and the goal-streak challenge, never for XP. */
+    stepGoal: { type: Number, min: 1000, max: 50000 },
   },
   { versionKey: false },
 );
@@ -343,6 +345,8 @@ const stepDaySchema = new mongoose.Schema(
     date: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
     steps: { type: Number, required: true, min: 0, max: 100_000 },
     source: { type: String, required: true, enum: ['healthkit', 'health_connect'] },
+    /** Time zone the device used to cut this day, so a later zone change is explainable. */
+    tz: { type: String, maxlength: 64 },
     syncedAt: { type: Date, default: Date.now },
   },
   { versionKey: false },

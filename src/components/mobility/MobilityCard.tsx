@@ -6,7 +6,7 @@ import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, MUTED, Sheet, Spinner, errMsg
 
 interface SessionOut { id: string; routineId: string; source: 'timed' | 'manual'; date: string; durationSec: number; verified: boolean }
 interface FinishOut { session: SessionOut; counted: boolean; reason: string | null; xp: number }
-interface StepStatus { consent: boolean; daysStored: number; platformReaderAvailable: boolean; note: string }
+interface StepStatus { consent: boolean; daysStored: number }
 
 interface Phase { label: string; sec: number; move?: MobilityMove; side?: string }
 export function buildPhases(r: MobilityRoutine): Phase[] {
@@ -206,14 +206,13 @@ export const MobilityCard: React.FC = () => {
       {steps && (
         <div className="rounded-xl border border-black/10 dark:border-white/10 p-3 space-y-2">
           <p className="flex items-center gap-2 text-sm font-semibold"><Footprints className="h-4 w-4" aria-hidden="true" /> Steps and health data</p>
-          <p className={`text-xs ${MUTED}`}>{steps.note}</p>
-          {steps.platformReaderAvailable ? null : <p className={`text-xs ${MUTED}`}>Step challenges will appear here after you allow syncing and your phone reports real step counts.</p>}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs">{steps.consent ? 'Syncing allowed' : 'Syncing off'}</span>
-            <button type="button" disabled={busy} onClick={() => toggleConsent(!steps.consent)} className={BTN_GHOST}>
-              {steps.consent ? 'Turn off and delete step data' : 'Allow step syncing'}
-            </button>
-          </div>
+          <p className={`text-xs ${MUTED}`}>Steps are read from Apple Health or Health Connect by the REPWISE phone app. Connect them in the app, on the Steps screen. Typed-in steps are never accepted, and your steps are private.</p>
+          {steps.consent && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs">{steps.daysStored} day{steps.daysStored === 1 ? '' : 's'} of step data stored</span>
+              <button type="button" disabled={busy} onClick={() => toggleConsent(false)} className={BTN_GHOST}>Turn off and delete step data</button>
+            </div>
+          )}
         </div>
       )}
       {run && (

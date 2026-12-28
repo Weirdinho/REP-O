@@ -107,7 +107,7 @@ async function decorate(rows: any[]): Promise<LedgerRowOut[]> {
     XpEventModel.aggregate([
       { $match: { userId: { $in: userIds }, date: { $in: dates }, source: { $ne: 'adjustment' }, refId: { $exists: false } } },
       { $group: { _id: { u: '$userId', s: '$source', d: '$date', a: '$amount', l: '$label' }, n: { $sum: 1 } } },
-      { $match: { n: { $gt: 1 }, '_id.s': { $in: ['workout', 'cardio', 'nutrition', 'mobility'] } } },
+      { $match: { n: { $gt: 1 }, '_id.s': { $in: ['workout', 'cardio', 'nutrition', 'mobility', 'steps'] } } },
     ]),
   ]);
   const uMap = new Map((users as any[]).map((u) => [String(u._id), u]));
@@ -189,7 +189,7 @@ export async function suspicious() {
       { $limit: 50 },
     ]),
     XpEventModel.aggregate([
-      { $match: { source: { $in: ['workout', 'cardio', 'nutrition', 'mobility'] }, refId: { $exists: false } } },
+      { $match: { source: { $in: ['workout', 'cardio', 'nutrition', 'mobility', 'steps'] }, refId: { $exists: false } } },
       { $group: { _id: { u: '$userId', s: '$source', d: '$date', a: '$amount', l: '$label' }, n: { $sum: 1 } } },
       { $match: { n: { $gt: 1 } } },
       { $limit: 50 },

@@ -1,7 +1,7 @@
 import type { XpSource } from '../types/engagement.ts';
 import { isQualifyingWorkout, weeksWithDays, type CardioLite, type NutritionIndex, type SessionLite } from './engagement.ts';
 import { addDays, localParts } from './tz.ts';
-import { XP, prXp } from './xp.ts';
+import { STEP_XP_MIN, XP, prXp } from './xp.ts';
 
 export interface XpAward {
   /** Unique per person: the same key can only ever be paid once. */
@@ -43,6 +43,7 @@ export function activityAwards(sessions: SessionLite[], cardio: CardioLite[], nu
   const nFrom = windowDays === null ? '9999-99-99' : addDays(today, -XP.nutritionWindowDays);
   for (const d of nutrition.logged) if (d >= nFrom && d <= today) out.push({ key: `nutrition:${d}`, source: 'nutrition', amount: XP.nutritionDay, label: 'Food log completed', date: d });
   for (const m of nutrition.mobility ?? []) if (m.minutes >= 5 && m.date >= nFrom && m.date <= today) out.push({ key: `mobility:${m.date}`, source: 'mobility', amount: XP.mobilityDay, label: 'Mobility session', date: m.date });
+  for (const s of nutrition.steps ?? []) if (s.steps >= STEP_XP_MIN && s.date >= nFrom && s.date <= today) out.push({ key: `steps:${s.date}`, source: 'steps', amount: XP.stepDay, label: `${s.steps.toLocaleString('en-US')} steps`, date: s.date });
   return out;
 }
 

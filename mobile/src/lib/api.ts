@@ -63,7 +63,7 @@ export function onXpChanged(cb: () => void): () => void {
   xpListeners.add(cb);
   return () => { xpListeners.delete(cb); };
 }
-const XP_PATHS = /^\/api\/(workouts|cardio|meals|nutrition|mobility|duels|challenges)(\/|$|\?)/;
+const XP_PATHS = /^\/api\/(workouts|cardio|meals|nutrition|mobility|steps|duels|challenges)(\/|$|\?)/;
 
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = options.body !== undefined ? 'POST' : 'GET', body, admin, timeoutMs = 25_000 } = options;

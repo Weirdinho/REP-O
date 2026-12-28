@@ -1,5 +1,5 @@
 import type { AuthedRequest } from '../auth.ts';
-import { catalogue, finishSession, listSessions, logManual, setStepConsent, startSession, stepStatus, syncSteps } from '../services/mobility.ts';
+import { catalogue, finishSession, listSessions, logManual, setStepConsent, setStepGoal, startSession, stepStatus, stepSummary, syncSteps } from '../services/mobility.ts';
 import { MOBILITY_MOVES } from '../../data/mobility.ts';
 import { route } from '../utils/http.ts';
 
@@ -26,4 +26,10 @@ export const stepsConsent = route(async (req: AuthedRequest, res) => {
 });
 export const stepsSync = route(async (req: AuthedRequest, res) => {
   res.json(await syncSteps(req.authUser!.id, req.body ?? {}));
+});
+export const stepsSummary = route(async (req: AuthedRequest, res) => {
+  res.json(await stepSummary(req.authUser!.id));
+});
+export const stepsGoal = route(async (req: AuthedRequest, res) => {
+  res.json(await setStepGoal(req.authUser!.id, req.body?.goal));
 });

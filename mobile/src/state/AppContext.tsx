@@ -13,6 +13,7 @@ import {
   setUserToken,
 } from '@/lib/api';
 import { loadPref, loadToken, saveToken, savePref } from '@/lib/storage';
+import { clearStepCache } from '@/lib/steps/sync';
 import type {
   BodyMeasurement,
   ContentVideo,
@@ -178,6 +179,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setMeasurements([]);
     setActivePlan(null);
     setFavoriteVideoIds([]);
+    void clearStepCache();
   }, []);
 
   const signOut = useCallback(async () => {

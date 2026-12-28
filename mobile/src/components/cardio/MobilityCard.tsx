@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
+import { router } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
 import { radius, useTheme } from '@/theme';
 import { Badge, Button, Card, ErrorBanner, Icon, Loading, ProgressBar, Sheet, Text, success } from '@/components/ui';
@@ -7,7 +8,6 @@ import { MOBILITY_MOVE_BY_ID, MOBILITY_ROUTINES, SWITCH_SEC, routineSeconds, typ
 
 interface SessionOut { id: string; routineId: string; source: 'timed' | 'manual'; date: string; durationSec: number; verified: boolean }
 interface FinishOut { session: SessionOut; counted: boolean; reason: string | null; xp: number }
-interface StepStatus { consent: boolean; daysStored: number; platformReaderAvailable: boolean; note: string }
 interface Phase { label: string; sec: number; move?: MobilityMove; side?: string }
 
 function buildPhases(r: MobilityRoutine): Phase[] {
@@ -74,7 +74,6 @@ const Runner: React.FC<{ routine: MobilityRoutine; runId: string; startedMs: num
 export const MobilityCard: React.FC = () => {
   const t = useTheme();
   const [sessions, setSessions] = useState<SessionOut[] | null>(null);
-  const [steps, setSteps] = useState<StepStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [run, setRun] = useState<{ routine: MobilityRoutine; id: string; startedMs: number } | null>(null);
   const [result, setResult] = useState<FinishOut | null>(null);
@@ -85,8 +84,8 @@ export const MobilityCard: React.FC = () => {
 
   const load = useCallback(() => {
     setError(null);
-    Promise.all([api<{ sessions: SessionOut[] }>('/api/mobility/sessions'), api<StepStatus>('/api/steps')])
-      .then(([s, st]) => { setSessions(s.sessions); setSteps(st); })
+    api<{ sessions: SessionOut[] }>('/api/mobility/sessions')
+      .then((s) => { setSessions(s.sessions); })
       .catch((e) => setError(errorMessage(e)));
   }, []);
   useEffect(load, [load]);
@@ -101,11 +100,6 @@ export const MobilityCard: React.FC = () => {
     setBusy(true); setMsg(null);
     try { const o = await api<{ reason: string }>('/api/mobility/manual', { method: 'POST', body: { routineId: 'custom', minutes: Number(minutes) } }); setMsg(o.reason); setManual(false); load(); }
     catch (e) { setMsg(errorMessage(e)); }
-    setBusy(false);
-  };
-  const consent = async (allow: boolean) => {
-    setBusy(true);
-    try { setSteps(await api<StepStatus>('/api/steps/consent', { method: 'POST', body: { allow } })); } catch (e) { setMsg(errorMessage(e)); }
     setBusy(false);
   };
   const verified = (sessions ?? []).filter((s) => s.source === 'timed' && s.verified);
@@ -148,15 +142,11 @@ export const MobilityCard: React.FC = () => {
         ))}
       </>) : null}
       {msg ? <Text v="small" accessibilityRole="alert">{msg}</Text> : null}
-      {steps ? (
-        <View style={{ gap: 6, borderWidth: 1, borderColor: t.border, borderRadius: radius.md, padding: 12 }}>
-          <Text v="bodyStrong">Steps and health data</Text>
-          <Text v="caption" tone="muted">{steps.note}</Text>
-          <Text v="caption" tone="muted">Step challenges will appear after you allow syncing and your phone reports real step counts.</Text>
-          <Text v="caption">{steps.consent ? 'Syncing allowed' : 'Syncing off'}</Text>
-          <Button title={steps.consent ? 'Turn off and delete step data' : 'Allow step syncing'} variant="ghost" small onPress={() => void consent(!steps.consent)} disabled={busy} />
-        </View>
-      ) : null}
+      <View style={{ gap: 6, borderWidth: 1, borderColor: t.border, borderRadius: radius.md, padding: 12 }}>
+        <Text v="bodyStrong">Steps and health data</Text>
+        <Text v="caption" tone="muted">Connect Apple Health or Health Connect on the Steps screen to track steps and unlock step challenges. Typed-in steps are never accepted.</Text>
+        <Button title="Open Steps" variant="ghost" small onPress={() => router.push('/steps')} />
+      </View>
       {run ? <Runner routine={run.routine} runId={run.id} startedMs={run.startedMs} onClose={() => { setRun(null); load(); }} onDone={(f) => { setRun(null); setResult(f); if (f.counted) success(); load(); }} /> : null}
       <Sheet visible={!!result} onClose={() => setResult(null)} title={result?.counted ? 'Session complete' : 'Session saved'}>
         {result ? (<>

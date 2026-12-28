@@ -68,6 +68,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       title: 'Fitness and health information',
       body: [
         'Training, body-measurement, nutrition, allergy and limitation data can reveal things about your health. We treat it as sensitive: it is used to provide the features above, is not shown to other users, and is not sent to analytics. Only information you choose to share through community features (display name, handle and challenge progress) is visible to others.',
+        'Step counts from Apple Health or Android Health Connect: if you choose to connect, the REPWISE phone app reads your daily step totals (read-only, nothing else) and sends those daily totals to our servers to show your progress and to verify step challenges and rewards. This is optional and off by default. We do not use this data for advertising, do not sell it, do not share it with other users, leaderboards or friends, and do not use it to train AI models. You can turn it off in the Steps screen at any time, which stops syncing and deletes the step data we stored, and you can revoke access in Apple Health or Health Connect. Our use of information received from Health Connect adheres to the Google Play Health Connect permissions policy, including its Limited Use requirements.',
         'REPWISE provides general fitness information. It is not medical advice.',
       ],
     },

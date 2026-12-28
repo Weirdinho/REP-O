@@ -1,5 +1,5 @@
 import { BADGES } from '../data/badges.ts';
-import { CHALLENGE_TEMPLATES, dailyKeys, type ChallengeTemplate } from '../data/challengeCatalog.ts';
+import { CHALLENGE_TEMPLATES, STEP_DAILY_KEYS, dailyKeys, type ChallengeTemplate } from '../data/challengeCatalog.ts';
 import { SEASONAL_EVENTS } from '../data/seasonalEvents.ts';
 import type { Challenge, ChallengeCategory, ChallengeDifficulty, ChallengeMetric, ChallengePeriod } from '../types/engagement.ts';
 import { addDays, dayDiff, inRange, localParts, monthEndYmd, monthStartYmd, weekStartYmd } from './tz.ts';
@@ -55,11 +55,16 @@ export interface NutritionIndex {
   /** Verified mobility days and step days travel with this index so every caller of loadNutritionIndex gets them. */
   mobility?: MobilityDay[];
   steps?: StepDayLite[];
+  /** The person's daily step goal, when they have set one. */
+  stepGoal?: number;
 }
 export const EMPTY_NUTRITION: NutritionIndex = { logged: new Set(), protein: new Set(), macro: new Set() };
 
 /** One day of server-timed mobility work: sessions that really ran for their planned time. Manually typed entries never appear here. */
 export interface MobilityDay { date: string; sessions: number; minutes: number }
+/** Days where verified steps met the person's own goal (none while no goal is set). */
+export const goalDays = (n: NutritionIndex): string[] => (n.stepGoal ? (n.steps ?? []).filter((s) => s.steps >= n.stepGoal!).map((s) => s.date) : []);
+
 /** One day of steps reported by the phone's health platform, only with the person's permission. */
 export interface StepDayLite { date: string; steps: number }
 
@@ -237,6 +242,12 @@ export function challengeProgress(c: ChallengeWindow, idx: ActivityIndex, since:
       return longestStreak(new Set((idx.nutrition.mobility ?? []).map((m) => m.date).filter((d) => inRange(d, from, to))));
     case 'steps_total':
       return (idx.nutrition.steps ?? []).filter((m) => inRange(m.date, from, to)).reduce((n, m) => n + m.steps, 0);
+    case 'steps_best_day':
+      return Math.max(0, ...(idx.nutrition.steps ?? []).filter((m) => inRange(m.date, from, to)).map((m) => m.steps));
+    case 'steps_goal_days':
+      return goalDays(idx.nutrition).filter((d) => inRange(d, from, to)).length;
+    case 'steps_goal_streak':
+      return longestStreak(new Set(goalDays(idx.nutrition).filter((d) => inRange(d, from, to))));
     case 'nutrition_days':
       return [...idx.nutrition.logged].filter((d) => inRange(d, from, to)).length;
     case 'protein_days':
@@ -339,7 +350,7 @@ export function officialInstances(today: string): OfficialInstance[] {
   const weekIndex = (ymd: string) => Math.floor(Date.parse(`${ymd}T00:00:00Z`) / (7 * 86_400_000));
   const byKey = new Map(CHALLENGE_TEMPLATES.map((t) => [t.key, t]));
   const out: OfficialInstance[] = [];
-  for (const key of dailyKeys(today)) out.push(instanceOf(byKey.get(key)!, today, today, today, 0));
+  for (const key of [...dailyKeys(today), ...STEP_DAILY_KEYS]) out.push(instanceOf(byKey.get(key)!, today, today, today, 0));
   for (const t of CHALLENGE_TEMPLATES) {
     if (t.period === 'week') out.push(instanceOf(t, wk, addDays(wk, 6), wk, weekIndex(wk)));
     if (t.period === 'month') out.push(instanceOf(t, monthStart, monthEndYmd(today), monthStart.slice(0, 7), monthIndex(monthStart)));
@@ -437,6 +448,9 @@ export function badgeStats(sessions: SessionLite[], cardio: CardioLite[], challe
     ...sets,
     balancedGroups: Object.values(sets).filter((n) => n >= 25).length,
     nutritionDays: idx.nutrition.logged.size,
+    stepsTotal: (idx.nutrition.steps ?? []).reduce((n, m) => n + m.steps, 0),
+    stepsBestDay: Math.max(0, ...(idx.nutrition.steps ?? []).map((m) => m.steps)),
+    stepGoalStreak: longestStreak(new Set(goalDays(idx.nutrition))),
     mobilitySessions: (idx.nutrition.mobility ?? []).reduce((n, m) => n + m.sessions, 0),
     mobilityMinutes: Math.round((idx.nutrition.mobility ?? []).reduce((n, m) => n + m.minutes, 0)),
     mobilityStreakDays: longestStreak(new Set((idx.nutrition.mobility ?? []).map((m) => m.date))),

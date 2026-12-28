@@ -31,6 +31,9 @@ const REAL = '5 minutes and 3 working sets or more';
 
 export const CHALLENGE_TEMPLATES: ChallengeTemplate[] = [
   // ---- DAILY ----
+  // Step challenges need real step data from a health platform. They stay hidden until some exists (see needs-steps).
+  T({ key: 'daily-steps-5k', period: 'day', name: '5,000 steps', description: 'Walk 5,000 steps today, as counted by Apple Health or Health Connect.', category: 'steps', metric: 'steps_best_day', unit: 'steps', target: 5000, difficulty: 'beginner', xp: 15, points: 2, tags: ['needs-steps'] }),
+  T({ key: 'daily-steps-10k', period: 'day', name: '10,000 steps', description: 'Walk 10,000 steps today, as counted by Apple Health or Health Connect.', category: 'steps', metric: 'steps_best_day', unit: 'steps', target: 10000, difficulty: 'intermediate', xp: 25, points: 3, tags: ['needs-steps'] }),
   T({ key: 'daily-workout', period: 'day', name: 'Train today', description: `Finish one real workout today (${REAL}).`, category: 'workouts', metric: 'workouts', unit: 'workout', target: 1, difficulty: 'beginner', xp: 15, points: 2 }),
   T({ key: 'daily-exercises', period: 'day', name: 'Four different exercises', description: 'Log four different exercises in today\'s workout.', category: 'workouts', metric: 'distinct_exercises', unit: 'exercises', target: 4, difficulty: 'beginner', xp: 15, points: 2 }),
   T({ key: 'daily-sets', period: 'day', name: '15 working sets', description: 'Complete 15 working sets today. Warm-ups do not count.', category: 'strength', metric: 'working_sets', unit: 'sets', target: 15, difficulty: 'intermediate', xp: 20, points: 2 }),
@@ -42,6 +45,8 @@ export const CHALLENGE_TEMPLATES: ChallengeTemplate[] = [
   T({ key: 'week-active-3', period: 'week', name: 'Three active days', description: 'Be active on three different days this week. Workouts and tracked cardio both count, and a gentle restart is fine.', category: 'consistency', metric: 'active_days', unit: 'days', target: 3, difficulty: 'beginner', xp: 50, points: 10, tags: ['comeback'] }),
   T({ key: 'week-mobility-3', period: 'week', name: 'Three mobility sessions', description: 'Finish three timed mobility sessions this week (5 minutes or more each). Run them in the app: typed-in sessions do not count.', category: 'mobility', metric: 'mobility_sessions', unit: 'sessions', target: 3, difficulty: 'beginner', xp: 40, points: 8 }),
   T({ key: 'week-mobility-60', period: 'week', name: '60 minutes of mobility', description: 'Build up 60 minutes of timed stretching and mobility work this week.', category: 'mobility', metric: 'mobility_minutes', unit: 'min', target: 60, difficulty: 'intermediate', xp: 60, points: 12 }),
+  T({ key: 'week-steps-50k', period: 'week', name: '50,000 steps this week', description: 'Walk 50,000 steps this week, as counted by Apple Health or Health Connect.', category: 'steps', metric: 'steps_total', unit: 'steps', target: 50000, difficulty: 'beginner', xp: 70, points: 12, tags: ['needs-steps'] }),
+  T({ key: 'week-steps-goal-7', period: 'week', name: 'Hit your step goal 7 days running', description: 'Meet your own daily step goal on all seven days of the week. Set the goal in the Steps card.', category: 'steps', metric: 'steps_goal_streak', unit: 'days', target: 7, difficulty: 'intermediate', xp: 90, points: 15, tags: ['needs-steps'] }),
   T({ key: 'week-active-4', period: 'week', name: 'Four active days', description: 'Be active on four different days this week.', category: 'consistency', metric: 'active_days', unit: 'days', target: 4, difficulty: 'intermediate', xp: 70, points: 15 }),
   T({ key: 'week-workouts-3', period: 'week', name: '3 workouts this week', description: `Finish three real workouts (${REAL}) this week.`, category: 'workouts', metric: 'workouts', unit: 'workouts', target: 3, difficulty: 'beginner', xp: 60, points: 10 }),
   T({ key: 'week-workouts-4', period: 'week', name: '4 workouts this week', description: `Finish four real workouts (${REAL}) this week.`, category: 'workouts', metric: 'workouts', unit: 'workouts', target: 4, difficulty: 'intermediate', xp: 90, points: 15 }),
@@ -59,6 +64,8 @@ export const CHALLENGE_TEMPLATES: ChallengeTemplate[] = [
 
   // ---- MONTHLY ----
   T({ key: 'month-mobility-days-12', period: 'month', name: 'Mobility on 12 days', description: 'Do a timed mobility session on 12 different days this month.', category: 'mobility', metric: 'mobility_days', unit: 'days', target: 12, difficulty: 'intermediate', xp: 120, points: 14 }),
+  T({ key: 'month-steps-200k', period: 'month', name: 'Walk 200,000 steps', description: 'Reach 200,000 steps this month, as counted by Apple Health or Health Connect.', category: 'steps', metric: 'steps_total', unit: 'steps', target: 200000, difficulty: 'beginner', xp: 120, points: 14, tags: ['needs-steps'] }),
+  T({ key: 'month-steps-350k', period: 'month', name: 'Walk 350,000 steps', description: 'Reach 350,000 steps this month, as counted by Apple Health or Health Connect.', category: 'steps', metric: 'steps_total', unit: 'steps', target: 350000, difficulty: 'intermediate', xp: 200, points: 20, tags: ['needs-steps'] }),
   T({ key: 'month-workouts-8', period: 'month', name: '8 workouts this month', description: `Finish eight real workouts (${REAL}) this month.`, category: 'workouts', metric: 'workouts', unit: 'workouts', target: 8, difficulty: 'beginner', xp: 100, points: 12 }),
   T({ key: 'workouts-12', period: 'month', name: '12 workouts this month', description: `Finish 12 real workouts (${REAL}) before the month ends.`, category: 'workouts', metric: 'workouts', unit: 'workouts', target: 12, difficulty: 'intermediate', xp: 150, points: 15 }),
   T({ key: 'month-workouts-16', period: 'month', name: '16 workouts this month', description: `Finish 16 real workouts (${REAL}) this month.`, category: 'workouts', metric: 'workouts', unit: 'workouts', target: 16, difficulty: 'intermediate', xp: 200, points: 18 }),
@@ -86,6 +93,9 @@ export const CHALLENGE_TEMPLATES: ChallengeTemplate[] = [
 ];
 
 export const TEMPLATE_BY_KEY = new Map(CHALLENGE_TEMPLATES.map((t) => [t.key, t]));
+
+/** Step challenges offered every day, only to people with real step data. */
+export const STEP_DAILY_KEYS = ['daily-steps-5k', 'daily-steps-10k'];
 
 /** Which of three daily challenges to offer on a date: one training, one cardio, one nutrition, rotating. */
 export function dailyKeys(date: string): string[] {

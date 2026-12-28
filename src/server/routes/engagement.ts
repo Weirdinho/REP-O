@@ -7,7 +7,7 @@ import {
   deleteNotification, getNotificationPrefs, getUnreadCount, listNotifications, markAllRead, markRead,
   getPushStatus, registerPushDevice, removePushDevice, saveNotificationPrefs, streamNotifications,
 } from '../controllers/notificationController.ts';
-import { mobilityCatalogue, mobilityFinish, mobilityList, mobilityManual, mobilityStart, stepsConsent, stepsStatus, stepsSync } from '../controllers/mobilityController.ts';
+import { mobilityCatalogue, mobilityFinish, mobilityList, mobilityManual, mobilityStart, stepsConsent, stepsGoal, stepsStatus, stepsSummary, stepsSync } from '../controllers/mobilityController.ts';
 import { answerDuel, createMyDuel, getMyDuel, listMyDuels } from '../controllers/duelController.ts';
 import { requirePro, requireUser } from '../middleware/auth.ts';
 import { rateLimit } from '../middleware/rateLimit.ts';
@@ -81,5 +81,7 @@ mobilityRouter.post('/manual', rateLimit(30, 60 * 60_000), mobilityManual);
 export const stepsRouter = Router();
 stepsRouter.use(requireUser);
 stepsRouter.get('/', stepsStatus);
+stepsRouter.get('/summary', stepsSummary);
+stepsRouter.put('/goal', rateLimit(60, 60 * 60_000), stepsGoal);
 stepsRouter.post('/consent', rateLimit(20, 60 * 60_000), stepsConsent);
 stepsRouter.post('/sync', rateLimit(60, 60 * 60_000), stepsSync);

@@ -32,7 +32,9 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "permissions": []
+      "permissions": [
+        "android.permission.health.READ_STEPS"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -56,6 +58,23 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "REPWISE uses your location only while you track an outdoor run, walk, ride or hike, to measure distance."
+        }
+      ],
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "REPWISE reads your daily step count from Apple Health to show your progress and to verify step challenges. It never writes to Health and shares nothing with other people.",
+          "NSHealthUpdateUsageDescription": false,
+          "background": false
+        }
+      ],
+      "react-native-health-connect",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
         }
       ],
       [

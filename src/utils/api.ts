@@ -13,7 +13,7 @@ export function setMemoryAdminToken(token: string | null): void {
 
 /** Fired after a request that can earn XP succeeds, so level cards and celebrations refresh immediately. */
 export const XP_CHANGED_EVENT = 'repwise:xp-changed';
-const XP_PATHS = /^\/api\/(workouts|cardio|meals|nutrition|mobility|duels|challenges)(\/|$|\?)/;
+const XP_PATHS = /^\/api\/(workouts|cardio|meals|nutrition|mobility|steps|duels|challenges)(\/|$|\?)/;
 
 /** Fired when the server rejects a request because the feature needs REPWISE Pro. */
 export const PRO_REQUIRED_EVENT = 'repwise:pro-required';
