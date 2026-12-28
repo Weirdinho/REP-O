@@ -75,11 +75,16 @@ export function calculateTargets(input: TargetInput): CalculatedTargets {
   if (input.objective === 'gain') calories = tdee * 1.1;
   calories = round(calories, 10);
 
-  const proteinPerKg = input.objective === 'lose' ? 2.0 : input.objective === 'gain' ? 1.8 : 1.6;
-  const proteinG = round(input.weightKg * proteinPerKg);
-  const fatG = round(Math.max(input.weightKg * 0.6, (calories * 0.25) / 9));
+  return { bmr: Math.round(bmr), tdee: Math.round(tdee), calorieTarget: calories, ...macrosForCalories(calories, input.weightKg, input.objective) };
+}
+
+/** Protein 2.0 / 1.6 / 1.8 g per kg (lose / maintain / gain), fat at least 25% of calories and 0.6 g/kg, carbohydrate fills the rest. */
+export function macrosForCalories(calories: number, weightKg: number, objective: NutritionObjective): { proteinG: number; carbsG: number; fatG: number } {
+  const proteinPerKg = objective === 'lose' ? 2.0 : objective === 'gain' ? 1.8 : 1.6;
+  const proteinG = round(weightKg * proteinPerKg);
+  const fatG = round(Math.max(weightKg * 0.6, (calories * 0.25) / 9));
   const carbsG = Math.max(0, round((calories - proteinG * 4 - fatG * 9) / 4));
-  return { bmr: Math.round(bmr), tdee: Math.round(tdee), calorieTarget: calories, proteinG, carbsG, fatG };
+  return { proteinG, carbsG, fatG };
 }
 
 export function macroCalories(m: Pick<Macros, 'proteinG' | 'carbsG' | 'fatG'>): number {

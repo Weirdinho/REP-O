@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
 import { ACTIVITY_LABELS, OBJECTIVE_LABELS, calculateTargets, macroCalories } from '../../utils/nutritionMath';
 import type { ActivityLevel, NutritionGoals, NutritionObjective, Sex } from '../../types/nutrition';
+import { AdaptiveCard } from './AdaptiveCard';
 import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, Field, INPUT, MUTED, Spinner, errMsg, fmt } from './ui';
 
 interface Resp {
@@ -27,6 +28,7 @@ export const GoalsTab: React.FC<{ onSaved: () => void }> = ({ onSaved }) => {
   const [m, setM] = useState({ calorieTarget: '', proteinG: '', carbsG: '', fatG: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [ver, setVer] = useState(0);
 
   const load = useCallback(() => {
     setError(null);
@@ -145,6 +147,7 @@ export const GoalsTab: React.FC<{ onSaved: () => void }> = ({ onSaved }) => {
 
   return (
     <form onSubmit={save} className="grid gap-5 lg:grid-cols-2" noValidate>
+      {!isNew && <AdaptiveCard refreshKey={ver} onChanged={() => { setVer((v) => v + 1); load(); onSaved(); }} />}
       <div className={`${CARD} p-5 space-y-5`}>
         <div>
           <h2 className="font-display text-xl font-bold">{isNew ? 'Set up your targets' : 'Your details'}</h2>

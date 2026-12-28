@@ -11,6 +11,10 @@ import {
   getNutritionGoals,
   getNutritionLog,
   getNutritionSummary,
+  getAdaptiveTarget,
+  applyAdaptiveTarget,
+  snoozeAdaptiveTarget,
+  undoAdaptiveTarget,
   getSavedMeals,
   getWater,
   logSavedMeal,
@@ -33,6 +37,10 @@ const proNutrition = requirePro('Advanced nutrition tools');
 nutritionRouter.get('/goals', getNutritionGoals);
 nutritionRouter.put('/goals', saveNutritionGoals);
 nutritionRouter.post('/goals/preview', previewNutritionGoals);
+nutritionRouter.get('/adaptive', getAdaptiveTarget);
+nutritionRouter.post('/adaptive/apply', applyAdaptiveTarget);
+nutritionRouter.post('/adaptive/snooze', snoozeAdaptiveTarget);
+nutritionRouter.post('/adaptive/undo', undoAdaptiveTarget);
 
 nutritionRouter.get('/foods', searchNutritionFoods);
 nutritionRouter.get('/foods/recent', recentNutritionFoods);

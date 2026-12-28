@@ -82,6 +82,21 @@ const nutritionGoalSchema = new mongoose.Schema(
     manual: { type: Boolean, default: false },
     bmr: Number,
     tdee: Number,
+    /** Adaptive-target state: when the target last changed, a "not now" pause, and a short log of accepted changes. */
+    adaptive: {
+      type: new mongoose.Schema(
+        {
+          lastAdjustedDate: { type: String, match: /^\d{4}-\d{2}-\d{2}$/ },
+          snoozeUntil: { type: String, match: /^\d{4}-\d{2}-\d{2}$/ },
+          history: {
+            type: [new mongoose.Schema({ date: String, from: Number, to: Number, kind: { type: String, enum: ['accepted', 'undo', 'manual'] }, note: { type: String, maxlength: 400 } }, { _id: false })],
+            default: [],
+          },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
     updatedAt: { type: Date, default: Date.now },
   },
   { versionKey: false },

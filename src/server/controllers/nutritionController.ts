@@ -24,6 +24,7 @@ import {
   toPlain,
 } from '../models/index.ts';
 import { listUserMeasurements, listUserSessions } from '../repository.ts';
+import { applySuggestion, getAdaptive, noteManualChange, snoozeSuggestion, undoLastChange } from '../services/adaptiveNutrition.ts';
 import { HttpError, numberInRange, oneOf, route, text } from '../utils/http.ts';
 import { today } from './helpers.ts';
 
@@ -133,12 +134,35 @@ export const saveNutritionGoals = route(async (req: AuthedRequest, res) => {
       fatG: Math.round(numberInRange(body.manual.fatG, 0, 500, 'Fat (g)')),
     };
   }
+  const previous = await NutritionGoalModel.findById(user.id).select('calorieTarget').lean<{ calorieTarget: number }>();
   const saved = await NutritionGoalModel.findOneAndUpdate(
     { _id: user.id },
     { $set: { ...input, ...targets, manual, bmr: calc.bmr, tdee: calc.tdee, updatedAt: new Date() } },
     { upsert: true, returnDocument: 'after', runValidators: true, setDefaultsOnInsert: true },
   );
-  res.json({ goals: goalsOut(saved) });
+  if (previous && previous.calorieTarget !== targets.calorieTarget) await noteManualChange(user.id, previous.calorieTarget, targets.calorieTarget);
+  res.json({ goals: goalsOut(await NutritionGoalModel.findById(user.id)) });
+});
+
+// ---------- ADAPTIVE TARGET ----------
+export const getAdaptiveTarget = route(async (req: AuthedRequest, res) => {
+  const user = req.authUser!;
+  res.json(await getAdaptive(user.id, user.profile?.targetWeightKg));
+});
+export const applyAdaptiveTarget = route(async (req: AuthedRequest, res) => {
+  const user = req.authUser!;
+  await applySuggestion(user.id, req.body?.newTarget);
+  res.json(await getAdaptive(user.id, user.profile?.targetWeightKg));
+});
+export const snoozeAdaptiveTarget = route(async (req: AuthedRequest, res) => {
+  const user = req.authUser!;
+  await snoozeSuggestion(user.id);
+  res.json(await getAdaptive(user.id, user.profile?.targetWeightKg));
+});
+export const undoAdaptiveTarget = route(async (req: AuthedRequest, res) => {
+  const user = req.authUser!;
+  await undoLastChange(user.id);
+  res.json(await getAdaptive(user.id, user.profile?.targetWeightKg));
 });
 
 // ---------- FOODS ----------

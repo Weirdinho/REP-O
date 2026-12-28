@@ -8,6 +8,7 @@ import { Button, Card, Chip, ChipRow, ErrorBanner, Field, Header, Loading, Scree
 import { fmtNum } from '@/components/nutritionUi';
 import { ACTIVITY_LABELS, OBJECTIVE_LABELS, calculateTargets, macroCalories } from '@shared/utils/nutritionMath';
 import type { ActivityLevel, NutritionGoals, NutritionObjective, Sex } from '@shared/types/nutrition';
+import { AdaptiveCard } from '@/components/nutrition/AdaptiveCard';
 import { useProLock } from '@/components/nutritionLocked';
 
 const num = (s: string) => Number(s.replace(',', '.'));
@@ -31,6 +32,7 @@ export default function GoalsScreen() {
   const [fat, setFat] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [ver, setVer] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -102,6 +104,7 @@ export default function GoalsScreen() {
     <Screen keyboard edges={['top', 'bottom']} onRefresh={load}>
       <Header title={existing ? 'Edit goals' : 'Set your goals'} subtitle="Estimates use the Mifflin–St Jeor formula" onBack={() => router.back()} />
       <ErrorBanner message={loadError} onRetry={load} />
+      {existing ? <AdaptiveCard refreshKey={ver} onChanged={() => { setVer((v) => v + 1); void load(); }} /> : null}
 
       <Card>
         <Text v="heading">About you</Text>
