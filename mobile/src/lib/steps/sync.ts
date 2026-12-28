@@ -1,9 +1,9 @@
 import { api } from '@/lib/api';
 import { loadRaw, removeRaw, saveRawStrict } from '@/lib/storage';
-import { EMPTY_CACHE, chunkDays, isStale, mergeCache, planSync, type StepCache } from '@shared/utils/stepSync';
+import { EMPTY_CACHE, type StepCache } from '@shared/utils/stepSync';
+import { runSync } from '@shared/utils/stepSyncRunner';
 import { deviceZone, localToday } from './dates';
 import { stepPlatform } from './index';
-import { StepPlatformError } from './types';
 
 const CACHE_KEY = 'steps_cache_v1';
 
@@ -42,11 +42,7 @@ export async function clearStepCache(): Promise<void> {
 
 let inFlight: Promise<SyncResult> | null = null;
 
-/**
- * Reads recent daily totals from the health platform and uploads them. Reading works offline, so the card always shows fresh
- * numbers; the upload is retried on the next run because `lastSyncedDate` only advances after the server accepted the data.
- * Re-reading overlapping days is deliberate and harmless: each date is replaced, never added to.
- */
+/** Runs the shared, unit-tested sync (src/utils/stepSyncRunner.ts) against this phone's health platform and the REPWISE API. */
 export function syncSteps(opts: { force?: boolean; historyDays?: number } = {}): Promise<SyncResult> {
   if (inFlight) return inFlight;
   inFlight = run(opts).finally(() => { inFlight = null; });
@@ -56,37 +52,21 @@ export function syncSteps(opts: { force?: boolean; historyDays?: number } = {}):
 async function run(opts: { force?: boolean; historyDays?: number }): Promise<SyncResult> {
   const platform = stepPlatform();
   if (!platform) return { ok: false, xp: 0, error: 'This device has no health data store.', uploaded: false, readAllZero: false };
-  const cache = await loadStepCache();
-  if (!opts.force && !isStale(cache, Date.now())) return { ok: true, xp: 0, uploaded: true, readAllZero: false };
-  if ((await platform.state()) !== 'ready') return { ok: false, xp: 0, error: 'Step access is not available.', uploaded: false, readAllZero: false };
-
-  const tz = deviceZone();
-  const today = localToday();
-  // A new time zone moves day boundaries, so re-read the whole recent window rather than only the last few days.
-  const planFrom = cache.tz && cache.tz !== tz ? { ...cache, lastSyncedDate: null } : cache;
-  const dates = planSync(today, planFrom, opts.historyDays);
-  let totals;
-  try {
-    totals = await platform.readDailyTotals(dates);
-  } catch (e) {
-    return { ok: false, xp: 0, error: e instanceof StepPlatformError ? e.message : 'Could not read your steps.', uploaded: false, readAllZero: false };
-  }
-  const merged = mergeCache(cache, totals, { today, now: Date.now(), source: platform.id, tz });
-  let xp = 0;
-  let uploaded = true;
-  let error: string | undefined;
-  try {
-    for (const part of chunkDays(totals)) {
-      const out = await api<{ xp?: number }>('/api/steps/sync', { method: 'POST', body: { source: platform.id, tz, days: part } });
-      xp += out.xp ?? 0;
-    }
-  } catch (e) {
-    uploaded = false;
-    error = e instanceof Error ? e.message : 'Could not reach REPWISE.';
-  }
-  // Show the new numbers either way; only mark the sync done once the server has them.
-  await saveStepCache(uploaded ? merged : { ...merged, lastSyncedDate: cache.lastSyncedDate, lastSyncedAt: cache.lastSyncedAt });
-  return { ok: uploaded, xp, error, uploaded, readAllZero: totals.length > 0 && totals.every((t) => t.steps === 0) };
+  const r = await runSync(
+    {
+      platformId: platform.id,
+      ready: async () => (await platform.state()) === 'ready',
+      read: (dates) => platform.readDailyTotals(dates),
+      upload: (part, meta) => api<{ xp?: number }>('/api/steps/sync', { method: 'POST', body: { source: meta.source, tz: meta.tz, days: part } }),
+      loadCache: loadStepCache,
+      saveCache: saveStepCache,
+      today: () => localToday(),
+      tz: deviceZone,
+      now: () => Date.now(),
+    },
+    opts,
+  );
+  return r;
 }
 
 export async function fetchStepStatus(): Promise<ServerStepStatus> {
