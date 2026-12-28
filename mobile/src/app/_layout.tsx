@@ -17,6 +17,9 @@ import { SyncRunnerHost } from '@/components/SyncStatus';
 import { configurePushHandling, listenForPushTaps } from '@/lib/push';
 import { FloatingCoachButton } from '@/components/FloatingCoachButton';
 import { darkPalette, lightPalette } from '@/theme';
+import { initMonitoring, withMonitoring } from '@/lib/monitoring';
+
+initMonitoring();
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Gate() {
@@ -120,7 +123,7 @@ function Gate() {
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
@@ -131,3 +134,5 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
+
+export default withMonitoring(RootLayout);

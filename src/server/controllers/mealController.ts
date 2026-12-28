@@ -52,7 +52,7 @@ async function favoriteIds(userId: string): Promise<Set<string>> {
 }
 
 export const getMealFavorites = route(async (req: AuthedRequest, res) => {
-  const ids = await MealFavoriteModel.find({ userId: req.authUser!.id }).sort({ createdAt: -1 }).select('mealId').lean();
+  const ids = await MealFavoriteModel.find({ userId: req.authUser!.id }).sort({ createdAt: -1 }).limit(500).select('mealId').lean();
   res.json({ meals: ids.map((f) => SEED_MEALS_BY_ID.get(f.mealId)).filter(Boolean) });
 });
 

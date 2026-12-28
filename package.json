@@ -10,12 +10,14 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/utils/*.test.ts src/data/*.test.ts src/data/library/*.test.ts src/data/anatomy/*.test.ts src/data/anatomy/exerciseMuscles/*.test.ts src/server/services/*.test.ts",
+    "test": "tsx --test src/utils/*.test.ts src/data/*.test.ts src/data/library/*.test.ts src/data/anatomy/*.test.ts src/data/anatomy/exerciseMuscles/*.test.ts src/server/services/*.test.ts src/server/middleware/*.test.ts",
     "test:email": "tsx scripts/test-email.ts",
     "migrate:sqlite": "tsx scripts/migrate-sqlite.ts"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
+    "@sentry/node": "^11.29.0",
+    "@sentry/react": "^11.29.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/compression": "^1.8.1",
     "@vitejs/plugin-react": "^6.1.1",

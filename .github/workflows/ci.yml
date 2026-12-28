@@ -49,12 +49,37 @@ jobs:
           APP_URL: http://127.0.0.1:3055
           PORT: '3055'
           NODE_ENV: production
+          ADMIN_PASSCODE: ci-admin-passcode-1234
         run: |
           node server.ts > server.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:3055/api/health && break; sleep 1; done
           curl -sf http://127.0.0.1:3055/api/health
           curl -sf -o /dev/null http://127.0.0.1:3055/privacy
-          BASE=http://127.0.0.1:3055 node scripts/e2e-account.mjs || (cat server.log; exit 1)
+          curl -sf http://127.0.0.1:3055/healthz
+          # Security headers must be present on the page and absent-by-design on the API.
+          curl -sI http://127.0.0.1:3055/ | tr -d '\r' | grep -i "^content-security-policy:.*frame-ancestors 'none'" || (echo "CSP header missing"; exit 1)
+          curl -sI http://127.0.0.1:3055/ | tr -d '\r' | grep -i "^x-frame-options: DENY" || (echo "X-Frame-Options missing"; exit 1)
+          for s in account profile; do
+            BASE=http://127.0.0.1:3055 ADMIN_PASSCODE=ci-admin-passcode-1234 node scripts/e2e-$s.mjs || (cat server.log; exit 1)
+          done
+      - name: Second API batch on a fresh database (sign-up limits are shared, so each batch needs its own)
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/repwise_ci_e2e2
+          MONGODB_DB: repwise_ci_e2e2
+          JWT_SECRET: ci-only-secret-not-used-anywhere-else-1234567890
+          APP_URL: http://127.0.0.1:3056
+          PORT: '3056'
+          NODE_ENV: production
+          ADMIN_PASSCODE: ci-admin-passcode-1234
+        run: |
+          node server.ts > server2.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3056/api/health && break; sleep 1; done
+          for s in engagement2 gamification; do
+            BASE=http://127.0.0.1:3056 ADMIN_PASSCODE=ci-admin-passcode-1234 node scripts/e2e-$s.mjs || (cat server2.log; exit 1)
+          done
+      - name: Dependency audit (production dependencies, high severity and above)
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
       - name: Report bundle sizes
         run: |
           echo "### Web bundle" >> "$GITHUB_STEP_SUMMARY"

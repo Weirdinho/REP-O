@@ -474,7 +474,7 @@ export const saveLeaderboardProfile = route(async (req: AuthedRequest, res) => {
 });
 
 export const listFriends = route(async (req: AuthedRequest, res) => {
-  const rel = await FriendModel.find({ userId: req.authUser!.id }).sort({ createdAt: -1 }).lean();
+  const rel = await FriendModel.find({ userId: req.authUser!.id }).sort({ createdAt: -1 }).limit(300).lean();
   const profiles = await LeaderboardProfileModel.find({ _id: { $in: rel.map((r) => r.friendId) }, optedIn: true, handle: { $exists: true } }).lean();
   const users = new Map((await UserModel.find({ _id: { $in: profiles.map((p) => p._id) } }).select('name profile.avatarUrl profile.avatarId').lean()).map((u: any) => [String(u._id), u]));
   const friends: FriendRow[] = profiles.map((p: any) => ({

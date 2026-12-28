@@ -12,14 +12,6 @@
     <!-- Canonical URL is set at runtime from the serving origin (Vite would try to resolve a static href="/").
          For crawlers that don't run JS, and for og:image/og:url (which scrapers need as absolute URLs),
          set them to your production domain before deploying — see public/sitemap.xml. -->
-    <script>
-      (function () {
-        var l = document.createElement('link');
-        l.rel = 'canonical';
-        l.href = location.origin + '/';
-        document.head.appendChild(l);
-      })();
-    </script>
     <meta property="og:site_name" content="REPWISE" />
     <meta property="og:title" content="REPWISE — See every rep. Log every set. Know it’s working." />
     <meta

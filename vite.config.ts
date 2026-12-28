@@ -28,6 +28,10 @@ export default defineConfig(() => {
         },
       },
     ],
+    // Release id for error reports: set VITE_RELEASE, or the Git commit Render exposes at build time.
+    define: {
+      __APP_RELEASE__: JSON.stringify(process.env.VITE_RELEASE || process.env.RENDER_GIT_COMMIT || 'dev'),
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

@@ -1,4 +1,7 @@
 import 'dotenv/config';
+import { flushMonitoring, initMonitoring, release, reportError } from './src/server/monitoring.ts';
+
+initMonitoring();
 import fs from 'node:fs';
 import path from 'node:path';
 import compression from 'compression';
@@ -7,6 +10,7 @@ import mongoose from 'mongoose';
 import { viewShared } from './src/server/controllers/shareController.ts';
 import { unsubscribePage, unsubscribeDo } from './src/server/controllers/notificationController.ts';
 import { rateLimit } from './src/server/middleware/rateLimit.ts';
+import { securityHeaders } from './src/server/middleware/securityHeaders.ts';
 import { startScheduler } from './src/server/services/scheduler.ts';
 import { resumePendingDeletions } from './src/server/services/account.ts';
 import { initAuthSecret, verifyMutationOrigin } from './src/server/auth.ts';
@@ -39,11 +43,8 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 // Server-Sent Events must not be buffered by compression.
 app.use(compression({ filter: (req, res) => !String(res.getHeader('Content-Type') ?? '').startsWith('text/event-stream') && compression.filter(req, res) }));
-app.use((_req, res, next) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  next();
-});
+// CSP_MODE=report-only | off lets you loosen the policy without a code change if a new third-party script is added.
+app.use(securityHeaders({ production: isProduction, cspMode: process.env.CSP_MODE?.trim() }));
 app.use(
   express.json({
     limit: '2mb',
@@ -62,10 +63,38 @@ app.use('/api', (req, _res, next) => {
 });
 
 // ---------- HEALTH & CONFIG ----------
-app.get('/api/health', (_req: Request, res: Response) => {
-  const ok = mongoose.connection.readyState === 1;
-  res.status(ok ? 200 : 503).json({ ok, integrations: getPlatformIntegrations() });
+// Liveness: the process is up and answering. Does not touch the database, so a database blip never restarts the server.
+app.get('/healthz', (_req: Request, res: Response) => {
+  res.json({ ok: true, uptimeSec: Math.round(process.uptime()) });
 });
+
+// Readiness: the database answers a ping. Use this for uptime monitors. Reveals the release id, nothing private.
+app.get(
+  '/api/health',
+  route(async (_req, res) => {
+    let db = mongoose.connection.readyState === 1;
+    if (db) {
+      try {
+        await mongoose.connection.db!.admin().ping();
+      } catch {
+        db = false;
+      }
+    }
+    res.status(db ? 200 : 503).json({ ok: db, db, release: release(), integrations: getPlatformIntegrations() });
+  }),
+);
+
+// Browsers post CSP violations here. Stored nowhere; a short line in the log is enough to spot a blocked script.
+app.post(
+  '/api/csp-report',
+  express.json({ type: ['application/csp-report', 'application/json', 'application/reports+json'], limit: '8kb' }),
+  rateLimit(30, 60_000),
+  (req: Request, res: Response) => {
+    const r = (req.body?.['csp-report'] ?? req.body ?? {}) as Record<string, unknown>;
+    console.warn('CSP violation:', String(r['violated-directive'] ?? r.effectiveDirective ?? '?').slice(0, 60), String(r['blocked-uri'] ?? r.blockedURL ?? '?').slice(0, 120).replace(/\?.*$/, ''));
+    res.status(204).end();
+  },
+);
 
 app.get(
   '/api/public/config',
@@ -145,10 +174,37 @@ async function startServer() {
     });
   }
 
-  app.listen(config.port, '0.0.0.0', () => {
+  const server = app.listen(config.port, '0.0.0.0', () => {
     console.log(`REPWISE server listening on http://0.0.0.0:${config.port} (${isProduction ? 'production' : 'development'})`);
   });
+
+  // Render sends SIGTERM on every deploy: stop taking new requests, let running ones finish, then close the database.
+  let closing = false;
+  const shutdown = (signal: string) => {
+    if (closing) return;
+    closing = true;
+    console.log(`${signal} received, shutting down.`);
+    const force = setTimeout(() => process.exit(0), 10_000);
+    force.unref();
+    server.close(async () => {
+      await flushMonitoring();
+      await mongoose.disconnect().catch(() => undefined);
+      process.exit(0);
+    });
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
+
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled rejection:', reason);
+  reportError(reason, { route: 'unhandledRejection' });
+});
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught exception:', err);
+  reportError(err, { route: 'uncaughtException' });
+  flushMonitoring().finally(() => process.exit(1));
+});
 
 startServer().catch((err) => {
   // Driver messages can echo the connection string, so credentials are masked before logging.

@@ -74,7 +74,7 @@ export async function findFood(userId: string, foodId: unknown): Promise<Food> {
 }
 
 export async function dayLog(userId: string, date: string) {
-  const docs = await FoodEntryModel.find({ userId, date }).sort({ createdAt: 1 });
+  const docs = await FoodEntryModel.find({ userId, date }).sort({ createdAt: 1 }).limit(500);
   const entries = docs.map(entryOut);
   return { date, entries, totals: sumMacros(entries) };
 }
@@ -146,7 +146,7 @@ export const searchNutritionFoods = route(async (req: AuthedRequest, res) => {
   const user = req.authUser!;
   const q = text(req.query.q, 80);
   const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 25));
-  const customs = (await CustomFoodModel.find({ userId: user.id }).sort({ createdAt: -1 })).map(customFoodOut);
+  const customs = (await CustomFoodModel.find({ userId: user.id }).sort({ createdAt: -1 }).limit(500)).map(customFoodOut);
   const pool = [...customs, ...SEED_FOODS];
   res.json({ foods: searchFoods(pool, q, limit) });
 });
@@ -338,7 +338,7 @@ const mealOut = (doc: unknown): SavedMeal => {
   return { id: m.id, name: m.name, items, totals: sumMacros(items) };
 };
 const listMeals = async (userId: string) =>
-  (await SavedMealModel.find({ userId }).sort({ createdAt: -1 })).map(mealOut);
+  (await SavedMealModel.find({ userId }).sort({ createdAt: -1 }).limit(200)).map(mealOut);
 
 export const getSavedMeals = route(async (req: AuthedRequest, res) => {
   res.json({ meals: await listMeals(req.authUser!.id) });
