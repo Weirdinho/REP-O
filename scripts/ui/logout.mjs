@@ -12,7 +12,7 @@ for (const [name,vp] of [['phone',{width:390,height:844}],['desktop',{width:1280
   for(let i=0;i<6;i++){ if(!(await pg.getByRole('dialog').first().isVisible().catch(()=>false))) break; await pg.keyboard.press('Escape'); await pg.waitForTimeout(400);}
   ok(!(await pg.getByRole('heading',{name:'Train with intent.'}).isVisible().catch(()=>false)), name+' signed-in user at /app goes straight into the app');
   if(name==='phone'){ await pg.getByRole('button',{name:'More'}).first().click(); await pg.waitForTimeout(600); await pg.getByRole('button',{name:/Profile & settings/}).first().click(); } else { await pg.getByRole('button',{name:/^Profile/}).first().click(); } await pg.waitForTimeout(1500);
-  await pg.getByRole('button',{name:'Settings & privacy'}).first().click().catch(()=>{}); await pg.waitForTimeout(800); let out=pg.getByRole('button',{name:'Sign Out'}); 
+  await pg.getByRole('button',{name:'Settings & privacy'}).first().click().catch(()=>{}); await pg.waitForTimeout(800); let out=pg.getByRole('button',{name:'Sign Out',exact:true}); 
   if(!(await out.isVisible().catch(()=>false))){ await pg.getByRole('tab',{name:/Account|Settings|Security/i}).first().click().catch(()=>{}); await pg.waitForTimeout(800);} 
   if(!(await out.isVisible().catch(()=>false))){ await pg.screenshot({path:'/tmp/repwise-ui-lo-debug.png'}); console.log((await pg.locator('button').allInnerTexts()).join('|').slice(0,500)); }
   await pg.route('**/api/auth/logout',async r=>{await new Promise(x=>setTimeout(x,3000)); await r.continue();});
@@ -42,7 +42,7 @@ for (const [name,vp] of [['phone',{width:390,height:844}],['desktop',{width:1280
   await pg.getByLabel('Password',{exact:true}).fill(pw); await pg.getByRole('button',{name:'Sign in',exact:true}).click(); await pg.waitForTimeout(3000);
   ok(!(await pg.getByRole('button',{name:'Sign in',exact:true}).isVisible().catch(()=>false)) , name+' correct password signs in');
   // sign out with a slow server, then sign straight back in: the late sign-out must not end the new session
-  if(name==='desktop'){ await pg.goto(BASE+'/app'); await pg.waitForTimeout(3000); await pg.getByRole('button',{name:/^Profile/}).first().click(); await pg.waitForTimeout(1200); await pg.getByRole('button',{name:'Settings & privacy'}).first().click(); await pg.waitForTimeout(800); await pg.getByRole('button',{name:'Sign Out'}).click();
+  if(name==='desktop'){ await pg.goto(BASE+'/app'); await pg.waitForTimeout(3000); await pg.getByRole('button',{name:/^Profile/}).first().click(); await pg.waitForTimeout(1200); await pg.getByRole('button',{name:'Settings & privacy'}).first().click(); await pg.waitForTimeout(800); await pg.getByRole('button',{name:'Sign Out',exact:true}).click();
     await pg.getByRole('button',{name:'I already have an account'}).click(); await pg.getByLabel('Email').fill(email); await pg.getByLabel('Password',{exact:true}).fill(pw); await pg.getByRole('button',{name:'Sign in',exact:true}).click(); await pg.waitForTimeout(7000);
     const again=await (await ctx.request.get(BASE+'/api/auth/me',{headers:H})).json(); ok(!!again.user, name+' signing straight back in survives a slow sign-out'); }
   ok(errs.length===0, name+' no console errors '+errs.join('|').slice(0,300));
