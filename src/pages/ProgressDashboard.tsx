@@ -1,3 +1,8 @@
+import { StrengthSection } from '../components/insights/StrengthSection';
+import { ScheduleFitCard } from '../components/insights/ScheduleFitCard';
+import { useTrainingInsights } from '../components/insights/useTrainingInsights';
+import { sessionsKey } from '../utils/muscleMapClient';
+import { setCoachAsk } from '../utils/coachAsk';
 import React, { useMemo, useState } from 'react';
 import { Dumbbell, Plus, Ruler, Scale, Trophy } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -21,6 +26,9 @@ import { MuscleMapSection } from '../components/musclemap/MuscleMapSection';
 
 type TimeRange = '1W' | '1M' | '3M' | '1Y';
 
+type Section = 'overview' | 'strength' | 'bodymap' | 'review';
+const SECTION_OF: Record<string, Section> = { bodymap: 'bodymap', 'weekly-review': 'review', strength: 'strength' };
+
 export const ProgressDashboard: React.FC = () => {
   const {
     user,
@@ -36,15 +44,17 @@ export const ProgressDashboard: React.FC = () => {
   } = useApp();
 
   // Sections of the Progress area. 'bodymap' = training volume body map (no extra top-level nav item).
-  const [section, setSection] = useState<'overview' | 'bodymap' | 'review'>(tabIntent?.section === 'bodymap' ? 'bodymap' : tabIntent?.section === 'weekly-review' ? 'review' : 'overview');
+  const [section, setSection] = useState<Section>(SECTION_OF[tabIntent?.section ?? ''] ?? 'overview');
   React.useEffect(() => {
-    if (tabIntent?.section === 'bodymap' || tabIntent?.section === 'weekly-review') {
-      setSection(tabIntent.section === 'bodymap' ? 'bodymap' : 'review');
+    const wanted = SECTION_OF[tabIntent?.section ?? ''];
+    if (wanted) {
+      setSection(wanted);
       clearTabIntent();
     }
   }, [tabIntent, clearTabIntent]);
 
 
+  const training = useTrainingInsights(`${sessionsKey(sessions)}:${user?.planTier ?? ''}`);
   const insights = useInsights(`${sessions.length}:${measurements.length}:${user?.profile.targetWeightKg ?? ''}:${user?.profile.daysPerWeek ?? ''}:${user?.planTier ?? ''}`);
   const [range, setRange] = useState<TimeRange>('1M');
   const [showLogModal, setShowLogModal] = useState(false);
@@ -144,14 +154,14 @@ export const ProgressDashboard: React.FC = () => {
       </div>
 
 
-      <div role="group" aria-label="Progress sections" className="inline-flex rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-1">
-        {([['overview', 'Overview'], ['review', 'Weekly review'], ['bodymap', 'Body map']] as const).map(([id, label]) => (
+      <div role="group" aria-label="Progress sections" className="flex w-full rounded-xl sm:inline-flex sm:w-auto border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-1">
+        {([['overview', 'Overview'], ['strength', 'Strength'], ['bodymap', 'Body map'], ['review', 'Review']] as const).map(([id, label]) => (
           <button
             key={id}
             type="button"
             aria-pressed={section === id}
             onClick={() => setSection(id)}
-            className={`min-h-[40px] rounded-lg px-4 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-[#B7F36B] ${
+            className={`min-h-[44px] flex-1 rounded-lg px-2 text-xs sm:flex-none sm:px-4 font-semibold transition focus-visible:outline-2 focus-visible:outline-[#B7F36B] ${
               section === id ? 'bg-[#B7F36B] text-[#0B0D0C]' : 'text-[#5A635C] dark:text-[#929B94]'
             }`}
           >
@@ -160,8 +170,10 @@ export const ProgressDashboard: React.FC = () => {
         ))}
       </div>
 
-      {section === 'bodymap' ? (
-        <MuscleMapSection />
+      {section === 'strength' ? (
+        <StrengthSection {...training} onUpgrade={() => setConsumerTab('pricing')} onAsk={(q) => { setCoachAsk(q); setConsumerTab('coach'); }} onOpenExercise={openExerciseDetail} onStart={() => setConsumerTab('workouts')} />
+      ) : section === 'bodymap' ? (
+        <MuscleMapSection training={training} />
       ) : section === 'review' ? (
         <WeeklyReviewSection refreshKey={sessions.length} />
       ) : (
@@ -198,6 +210,7 @@ export const ProgressDashboard: React.FC = () => {
               </div>
             </>
           )}
+          {training.data?.schedule && <ScheduleFitCard fit={training.data.schedule} onChanged={training.retry} />}
           {insights.data.workoutMix && <TrainingMixCard mix={insights.data.workoutMix} />}
           <BodyWeightGoalCard
             bw={insights.data.bodyweight}

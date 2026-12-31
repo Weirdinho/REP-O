@@ -78,3 +78,16 @@ export function stepWithKey(p: Point, key: string, step: number): Point | null {
     default: return null;
   }
 }
+
+/** How far past the edge limit a drag must go before letting go tucks the button away. */
+export const TUCK_OVERSHOOT = 22;
+export const TAB_WIDTH = 24;
+/** The side a drag was pushed past, or null when it ended normally. `raw` is the position before clamping. */
+export function tuckSide(raw: Point, b: Bounds): 'left' | 'right' | null {
+  return raw.x <= b.minX - TUCK_OVERSHOOT ? 'left' : raw.x >= b.maxX + TUCK_OVERSHOOT ? 'right' : null;
+}
+/** Tucked, only a slim tab stays at the edge of the screen, at the same height. */
+export function tabPoint(p: Point, b: Bounds, size: number, margin: number): Point {
+  const c = clampPoint(p, b);
+  return { x: c.x < (b.minX + b.maxX) / 2 ? b.minX - margin : b.maxX + margin + size - TAB_WIDTH, y: c.y };
+}

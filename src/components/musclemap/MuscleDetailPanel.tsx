@@ -1,8 +1,13 @@
+import { useMemo } from 'react';
 import { Lock, X } from 'lucide-react';
 import { FINE_MUSCLE_BY_ID, type FineMuscleId, type MuscleRole } from '../../data/anatomy/muscles.ts';
-import { formatSets, lastTrainedText, shortDay, type MapQuery, type MuscleMapResponse, type MuscleStat } from '../../utils/muscleMapClient.ts';
+import { exercisesTargeting, formatSets, lastTrainedText, shortDay, type MapQuery, type MuscleMapResponse, type MuscleStat } from '../../utils/muscleMapClient.ts';
 import { BTN_GHOST, BTN_PRIMARY, CARD, MUTED } from '../nutrition/ui';
 import { useMuscleDetail } from './useMuscleMap';
+import type { Exercise } from '../../types/repwise';
+import type { InsightMuscle } from '../../utils/insightsClient';
+import type { LiftTrend } from '../../utils/strengthTrends';
+import { GroupContext } from '../insights/VolumeCheck';
 import { MuscleTrendChart } from './MuscleTrendChart';
 
 const ROLE_NAME: Record<MuscleRole, string> = { primary: 'Primary', secondary: 'Secondary', stabiliser: 'Stabiliser' };
@@ -25,14 +30,21 @@ interface Props {
   onUpgrade: () => void;
   onClose: () => void;
   onOpenExercise?: (id: string) => void;
+  exercises: Exercise[];
+  /** Weekly level of the muscle group this muscle belongs to. */
+  group?: InsightMuscle;
+  groupWeeks: number;
+  lifts?: LiftTrend[];
 }
 
 /** Details for one tapped muscle. Free: the overview numbers. Pro: weekly trend, frequency, role split, top exercises, sessions. */
-export function MuscleDetailPanel({ muscle, stat, weights, isPro, query, refreshKey, onUpgrade, onClose, onOpenExercise }: Props) {
+export function MuscleDetailPanel({ muscle, stat, weights, isPro, query, refreshKey, onUpgrade, onClose, onOpenExercise, exercises, group, groupWeeks, lifts }: Props) {
   const m = FINE_MUSCLE_BY_ID[muscle];
   const detail = useMuscleDetail(muscle, query, isPro, refreshKey);
   const a = detail.data?.analytics;
   const trained = stat.effectiveSets > 0;
+  const targeting = useMemo(() => exercisesTargeting(exercises, muscle, { limit: 8 }), [exercises, muscle]);
+  const history = (a?.topExercises ?? []).flatMap((e) => lifts?.find((l) => l.exerciseId === e.id && l.points.length > 1) ?? []).slice(0, 3);
 
   return (
     <section className={`${CARD} p-4 sm:p-5 space-y-4`} aria-label={`${m.label} details`}>
@@ -73,6 +85,8 @@ export function MuscleDetailPanel({ muscle, stat, weights, isPro, query, refresh
           </div>
         </dl>
       )}
+
+      {group && <GroupContext m={group} weeks={groupWeeks} />}
 
       {!isPro ? (
         <div className="rounded-xl border border-dashed border-[#B7F36B]/70 p-4 space-y-3" data-testid="pro-locked-detail">
@@ -163,6 +177,20 @@ export function MuscleDetailPanel({ muscle, stat, weights, isPro, query, refresh
             )}
           </div>
 
+          {history.length > 0 && (
+            <div>
+              <h4 className="text-sm font-bold">Performance on these exercises</h4>
+              <ul className="mt-2 space-y-2 text-sm">
+                {history.map((l) => (
+                  <li key={l.exerciseId} className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0"><span className="block truncate font-semibold">{l.name}</span><span className={`text-xs ${MUTED}`}>{l.note}</span></span>
+                    <span className="shrink-0 font-mono-tabular text-xs font-bold">{l.points[0].value} → {l.current} {l.unit}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div>
             <h4 className="text-sm font-bold">Previous sessions with this muscle</h4>
             {a.recentSessions.length === 0 ? (
@@ -198,6 +226,22 @@ export function MuscleDetailPanel({ muscle, stat, weights, isPro, query, refresh
               </button>
             </p>
           )}
+        </div>
+      )}
+
+      {targeting.length > 0 && (
+        <div>
+          <h4 className="text-sm font-bold">Exercises that train it</h4>
+          <ul className="mt-1 divide-y divide-black/8 dark:divide-white/8">
+            {targeting.map(({ exercise, role }) => (
+              <li key={exercise.id}>
+                <button type="button" onClick={() => onOpenExercise?.(exercise.id)} className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-[#B7F36B]">
+                  <span className="min-w-0 truncate font-semibold">{exercise.name}</span>
+                  <span className={`shrink-0 text-xs ${MUTED}`}>{ROLE_NAME[role]}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </section>

@@ -18,6 +18,7 @@ import {
   toRow,
 } from '../services/adaptiveTraining.ts';
 import { HttpError, numberInRange, route, text } from '../utils/http.ts';
+import { computeTrainingInsights, shapeInsights } from '../services/trainingInsights.ts';
 import { computeWeeklyReview, resolveWeekStart } from '../services/weeklyReview.ts';
 import { sampleExpiry } from './helpers.ts';
 
@@ -55,6 +56,14 @@ export const getRecommendations = route(async (req: AuthedRequest, res) => {
     ? await explainRecommendations(user.id, today, explanationContext(items, extras.weeklyHardSets))
     : { explanation: null, explanationSource: 'deterministic' as const };
   res.json({ ...body, recommendations: items, ...extras, ...explained, proLocked: [] });
+});
+
+/** Volume per muscle, strength direction and schedule fit. Free members get the shaped version, decided here and not in the app. */
+export const getTrainingInsights = route(async (req: AuthedRequest, res) => {
+  const user = req.authUser!;
+  const isPro = user.planTier === 'pro';
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.json(shapeInsights(await computeTrainingInsights(user, isPro), isPro));
 });
 
 const RATINGS = ['too_easy', 'about_right', 'too_hard'] as const;

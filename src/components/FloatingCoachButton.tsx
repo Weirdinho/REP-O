@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Bot } from 'lucide-react';
+import { Bot, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   clampPoint,
   computeBounds,
@@ -9,7 +9,10 @@ import {
   parseStoredRatio,
   snapToSide,
   stepWithKey,
+  tabPoint,
   toRatio,
+  tuckSide,
+  TAB_WIDTH,
   type Bounds,
   type FabRatio,
   type Point,
@@ -18,6 +21,9 @@ import {
 const SIZE = 52;
 const MARGIN = 10;
 const STORAGE_KEY = 'repwise_coach_fab_v1';
+
+const TUCK_KEY = 'repwise_coach_fab_tucked';
+const readTucked = () => { try { return localStorage.getItem(TUCK_KEY) === '1'; } catch { return false; } };
 
 function readStored(): FabRatio | null {
   try {
@@ -76,6 +82,14 @@ export const FloatingCoachButton: React.FC<{ onOpen: () => void; hidden?: boolea
   const suppressClick = useRef(false);
   const [side, setSide] = useState<'left' | 'right'>('right');
   const [dragging, setDragging] = useState(false);
+  const [tucked, setTucked] = useState(readTucked);
+  const tuckedRef = useRef(tucked);
+  const raw = useRef<Point>({ x: 0, y: 0 });
+  const setTuck = (v: boolean) => {
+    tuckedRef.current = v;
+    setTucked(v);
+    try { localStorage.setItem(TUCK_KEY, v ? '1' : '0'); } catch { /* stays for this visit only */ }
+  };
 
   const apply = useCallback((p: Point, animate: boolean) => {
     const el = ref.current;
@@ -84,19 +98,21 @@ export const FloatingCoachButton: React.FC<{ onOpen: () => void; hidden?: boolea
     el.style.transition = animate ? 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)' : 'none';
     el.style.transform = `translate3d(${Math.round(p.x)}px, ${Math.round(p.y)}px, 0)`;
     const b = bounds.current;
+    if (tuckedRef.current && b) return setSide(p.x <= b.minX ? 'left' : 'right');
     if (b) setSide(p.x + SIZE / 2 < (b.minX + b.maxX + SIZE) / 2 ? 'left' : 'right');
   }, []);
 
   /** Re-place the button from its saved ratio (resize, rotation, layout change). Does not overwrite the saved choice. */
   const relayout = useCallback(() => {
     bounds.current = measureBounds();
-    apply(fromRatio(ratio.current, bounds.current), false);
+    const p = fromRatio(ratio.current, bounds.current);
+    apply(tuckedRef.current ? tabPoint(p, bounds.current, SIZE, MARGIN) : p, false);
   }, [apply]);
 
   useLayoutEffect(() => {
     if (hidden) return;
     relayout();
-  }, [hidden, layoutKey, relayout]);
+  }, [hidden, layoutKey, relayout, tucked]);
 
   useEffect(() => {
     if (hidden) return;
@@ -142,7 +158,8 @@ export const FloatingCoachButton: React.FC<{ onOpen: () => void; hidden?: boolea
       setDragging(true);
     }
     const b = bounds.current ?? measureBounds();
-    apply(clampPoint({ x: d.origin.x + dx, y: d.origin.y + dy }, b), false);
+    raw.current = { x: d.origin.x + dx, y: d.origin.y + dy };
+    apply(clampPoint(raw.current, b), false);
   };
 
   const finish = (e: React.PointerEvent<HTMLButtonElement>, cancelled: boolean) => {
@@ -161,11 +178,19 @@ export const FloatingCoachButton: React.FC<{ onOpen: () => void; hidden?: boolea
       window.setTimeout(() => (suppressClick.current = false), 0);
       setDragging(false);
       if (cancelled) apply(d.origin, true);
-      else commit(pos.current, true);
+      else {
+        const away = tuckSide(raw.current, bounds.current ?? measureBounds());
+        commit(pos.current, true);
+        if (away) setTuck(true);
+      }
     }
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      return setTuck(true);
+    }
     const step = e.shiftKey ? 64 : 16;
     const next = stepWithKey(pos.current, e.key, step);
     if (!next) return;
@@ -174,8 +199,26 @@ export const FloatingCoachButton: React.FC<{ onOpen: () => void; hidden?: boolea
     commit(next, false);
   };
 
+  if (tucked) {
+    const Icon = side === 'left' ? ChevronRight : ChevronLeft;
+    return (
+      <button
+        ref={ref}
+        type="button"
+        data-testid="floating-coach-tab"
+        aria-label="Show the AI Coach button"
+        onClick={() => setTuck(false)}
+        style={{ width: TAB_WIDTH, height: SIZE, left: 0, top: 0, transform: 'translate3d(-200px,-200px,0)' }}
+        className={`fixed z-[45] flex items-center justify-center bg-[#B7F36B] text-[#0B0D0C] outline-none ring-offset-2 ring-offset-[#F6F7F4] focus-visible:ring-2 focus-visible:ring-[#111412] dark:ring-offset-[#0B0D0C] dark:focus-visible:ring-[#B7F36B] before:absolute before:-inset-x-2.5 before:-inset-y-1 before:content-[''] ${side === 'left' ? 'rounded-r-xl' : 'rounded-l-xl'}`}
+      >
+        <Icon className="relative h-4 w-4" aria-hidden />
+      </button>
+    );
+  }
+
   return (
     <button
+      key="open"
       ref={ref}
       type="button"
       data-testid="floating-coach"
@@ -200,7 +243,7 @@ export const FloatingCoachButton: React.FC<{ onOpen: () => void; hidden?: boolea
       } repwise-fab`}
     >
       <span id="floating-coach-hint" className="sr-only">
-        Draggable. Use the arrow keys to move this button; press Enter to open the AI Coach.
+        Draggable. Use the arrow keys to move this button; press Enter to open the AI Coach and Escape to tuck the button away at the edge.
       </span>
       <span aria-hidden className="repwise-fab-glow pointer-events-none absolute inset-0 rounded-full" />
       <Bot className="relative h-6 w-6" strokeWidth={2.25} aria-hidden />

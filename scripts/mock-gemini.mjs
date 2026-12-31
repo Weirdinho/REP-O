@@ -16,7 +16,7 @@ http.createServer(async (req, res) => {
   const tools = (body.tools?.[0]?.functionDeclarations ?? []).map((f) => f.name);
   const prompt = String(body.contents?.[0]?.parts?.[0]?.text ?? body.contents ?? '');
   const mode = (/Athlete: (\w[\w-]*)/.exec(prompt.split('\n').filter((l) => l.startsWith('Athlete: ')).pop() ?? '') ?? [])[1] ?? 'plain';
-  last = { mode, tools, model: req.url.split('/models/')[1]?.split(':')[0], system: String(body.systemInstruction?.parts?.[0]?.text ?? '').slice(0, 4000) };
+  last = { mode, tools, model: req.url.split('/models/')[1]?.split(':')[0], system: String(body.systemInstruction?.parts?.[0]?.text ?? '').slice(0, 4000), prompt: prompt.slice(0, 60000) };
   if (mode === 'notools' && tools.length) { res.statusCode = 400; res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ error: { code: 400, status: 'INVALID_ARGUMENT', message: 'tools unsupported' } })); }
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
   const closed = new Promise((r) => res.on('close', r));

@@ -6,6 +6,7 @@ import {
   deleteConversation,
   generateWorkoutPlan,
   getConversations,
+  getSuggestions,
 } from '../controllers/aiController.ts';
 import { requireUser } from '../middleware/auth.ts';
 import { rateLimit } from '../middleware/rateLimit.ts';
@@ -20,6 +21,7 @@ export const aiNetworkLimit = rateLimit(90, 60 * 60_000);
 
 aiRouter.post('/workout-plan', requireUser, aiNetworkLimit, aiLimit, generateWorkoutPlan);
 aiRouter.get('/conversations', requireUser, getConversations);
+aiRouter.get('/suggestions', requireUser, getSuggestions);
 aiRouter.post('/coach', requireUser, aiNetworkLimit, aiLimit, askCoach);
 aiRouter.post('/coach/stream', requireUser, aiNetworkLimit, aiLimit, streamCoach);
 aiRouter.delete('/conversations/:id', requireUser, deleteConversation);

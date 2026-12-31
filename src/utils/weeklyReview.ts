@@ -5,10 +5,10 @@
 import type { FeedbackSummary } from './feedback.ts';
 
 export const REVIEW_METHOD =
-  'Compares this week with your plan and with last week, using only what you logged. Hard sets are counted per muscle (primary muscle 1, secondary 0.5; warm-ups excluded). Under 6 hard sets in a week for a muscle you chose to target is flagged as low, 25 or more as high. These are rules of thumb for general training, not a prescription.';
+  'Compares this week with your plan and with last week, using only what you logged. Hard sets are counted per muscle (primary muscle 1, secondary 0.5; warm-ups excluded). Under 5 hard sets in a week for a muscle you chose to target is flagged as low, more than 20 as high. These are rules of thumb for general training, not a prescription.';
 
-export const LOW_HARD_SETS = 6;
-export const HIGH_HARD_SETS = 25;
+export const LOW_HARD_SETS = 5;
+export const HIGH_HARD_SETS = 21;
 export const BIG_JUMP_PCT = 30;
 
 export interface ReviewSession { date: string; totalSets: number; totalVolumeKg: number; prNames: string[] }

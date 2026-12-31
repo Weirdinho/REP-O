@@ -1,3 +1,4 @@
+import { setCoachFrom } from '../utils/coachAsk';
 import React, { useState } from 'react';
 import {
   Activity,
@@ -250,7 +251,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       )}
       <CelebrationHost />
       <FloatingCoachButton
-        onOpen={() => setConsumerTab('coach')}
+        onOpen={() => { setCoachFrom(consumerTab); setConsumerTab('coach'); }}
         hidden={Boolean(activeWorkoutPlan) || consumerTab === 'coach'}
         layoutKey={`${consumerTab}-${Boolean(activeWorkoutPlan)}`}
       />

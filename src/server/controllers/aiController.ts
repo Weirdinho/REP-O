@@ -7,6 +7,7 @@ import { ConversationModel, UserModel, toPlain } from '../models/index.ts';
 import { advancedInsights, basicInsights } from '../../utils/insights.ts';
 import { lastSessionAt, listExercises, listRecentSessions, listUserConversations, listUserMeasurements, listUserPersonalRecords } from '../repository.ts';
 import { HttpError, route, text } from '../utils/http.ts';
+import { suggestionsFor } from '../services/trainingInsights.ts';
 import { buildCoachTrainingContext } from '../services/coachContext.ts';
 import { buildCoachNutritionContext } from './nutritionController.ts';
 
@@ -99,6 +100,7 @@ export const generateWorkoutPlan = route(async (req: AuthedRequest, res) => {
       targetMuscles: req.body?.targetMuscles || user.profile.targetMuscles,
       daysPerWeek: Number(req.body?.daysPerWeek) || user.profile.daysPerWeek,
       catalog: await listExercises(),
+      training: await coachContext(user, user.planTier === 'pro'),
     });
   } catch (err) {
     console.error(err);
@@ -118,6 +120,12 @@ export const getConversations = route(async (req: AuthedRequest, res) => {
     capabilities: { nutrition: isPro },
     conversations: conversations.map((c) => sanitizeConversation(c as any, isPro)),
   });
+});
+
+/** Opening questions written from the person's own logs. No AI call is made, so this works (and costs nothing) without Gemini. */
+export const getSuggestions = route(async (req: AuthedRequest, res) => {
+  const user = req.authUser!;
+  res.json({ suggestions: await suggestionsFor(user, user.planTier === 'pro', text(req.query.screen, 20) || undefined) });
 });
 
 /** Everything both coach endpoints need: the conversation, the athlete's context and the model parameters. */

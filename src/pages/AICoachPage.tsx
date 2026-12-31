@@ -1,4 +1,4 @@
-import { clearCoachAsk, peekCoachAsk } from '../utils/coachAsk';
+import { clearCoachAsk, coachFrom, peekCoachAsk } from '../utils/coachAsk';
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Bot, Plus, Send, Square, Trash2, Utensils } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -6,18 +6,11 @@ import { apiRequest, streamHeaders } from '../utils/api';
 import { streamCoach } from '../utils/coachStream';
 import type { AIConversation, ChatMessage } from '../types/repwise';
 import { RichResponse } from '../components/RichResponse';
+import { SaveCoachPlan } from '../components/SaveCoachPlan';
+import type { SuggestionsResponse } from '../utils/insightsClient';
 
-const SUGGESTED_PROMPTS = [
-  'How do I perform a Barbell Back Squat with clean depth?',
-  'What exercises target my upper chest effectively?',
-  'What should I train today based on my recent workouts?',
-  'How can I improve my training consistency on a busy week?',
-];
-
-const NUTRITION_PROMPTS = [
-  'How is my protein intake supporting my training?',
-  'Is my calorie intake on track for my goal this week?',
-];
+/** Shown only while the personal questions load or if they cannot be loaded. */
+const FALLBACK_PROMPTS = ['How do I squat with clean depth?', 'How much protein do I need for my goal?', 'How can I stay consistent in a busy week?'];
 
 export const AICoachPage: React.FC = () => {
   const { user, notify, setConsumerTab } = useApp();
@@ -27,6 +20,14 @@ export const AICoachPage: React.FC = () => {
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
   const [input, setInput] = useState(peekCoachAsk);
   useEffect(clearCoachAsk, []);
+  const [suggestions, setSuggestions] = useState<string[] | null>(null);
+  useEffect(() => {
+    let gone = false;
+    apiRequest<SuggestionsResponse>(`/api/ai/suggestions?screen=${encodeURIComponent(coachFrom() ?? '')}`)
+      .then((r) => { if (!gone && r.suggestions.length) setSuggestions(r.suggestions.map((x) => x.text)); })
+      .catch(() => { /* the general questions stay */ });
+    return () => { gone = true; };
+  }, []);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -286,7 +287,7 @@ export const AICoachPage: React.FC = () => {
                   </div>
                 </div>
                 <div className="grid gap-2.5 sm:grid-cols-2">
-                  {(nutritionAware ? [...SUGGESTED_PROMPTS, ...NUTRITION_PROMPTS] : SUGGESTED_PROMPTS).map((p) => (
+                  {(suggestions ?? FALLBACK_PROMPTS).map((p) => (
                     <button
                       key={p}
                       type="button"
@@ -315,6 +316,7 @@ export const AICoachPage: React.FC = () => {
                     </div>
                     <div className="min-w-0 max-w-full flex-1 rounded-2xl rounded-tl-md border border-black/10 bg-[#F6F7F4] px-4 py-3.5 dark:border-white/10 dark:bg-[#1D221F] sm:max-w-[94%]">
                       <RichResponse content={m.content} idPrefix={`${m.id}-`} copyable partial={m.partial} />
+                      {!m.partial && <SaveCoachPlan content={m.content} />}
                     </div>
                   </div>
                 );

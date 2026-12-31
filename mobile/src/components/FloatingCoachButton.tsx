@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, PanResponder, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Animated, PanResponder, Pressable, useWindowDimensions, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,7 +12,10 @@ import {
   parseStoredRatio,
   snapToSide,
   stepWithKey,
+  tabPoint,
   toRatio,
+  tuckSide,
+  TAB_WIDTH,
   type FabRatio,
   type Point,
 } from '@shared/utils/fabPosition';
@@ -25,6 +28,9 @@ const MARGIN = 10;
 /** Height of the bottom tab bar (without the safe-area inset): the button never sits on top of it. */
 const TAB_BAR = 56;
 const PREF_KEY = 'coach_fab_v1';
+const TUCK_KEY = 'coach_fab_tucked';
+/** First part of the address, so the coach can start with questions about what was on screen. */
+const screenOf = (path: string) => (path === '/' ? 'home' : path.startsWith('/training') || path.startsWith('/progress') ? 'progress' : path.split('/')[1] ?? '');
 
 /** Screens where the button would be in the way or has no purpose (the coach itself, live workouts, camera, GPS). */
 function isHiddenOn(path: string): boolean {
@@ -63,6 +69,8 @@ export function FloatingCoachButton() {
   const xy = useRef(new Animated.ValueXY({ x: -200, y: -200 })).current;
   const pos = useRef<Point>({ x: -200, y: -200 });
   const [ready, setReady] = useState(false);
+  const [tucked, setTucked] = useState(false);
+  const raw = useRef<Point>({ x: 0, y: 0 });
   const [reduceMotion, setReduceMotion] = useState(false);
   const reduceRef = useRef(false);
   reduceRef.current = reduceMotion;
@@ -72,9 +80,10 @@ export function FloatingCoachButton() {
 
   useEffect(() => {
     let alive = true;
-    loadPref(PREF_KEY).then((raw) => {
+    Promise.all([loadPref(PREF_KEY), loadPref(TUCK_KEY)]).then(([saved, away]) => {
       if (!alive) return;
-      const stored = parseStoredRatio(raw);
+      setTucked(away === '1');
+      const stored = parseStoredRatio(saved);
       if (stored) ratio.current = stored;
       setReady(true);
     });
@@ -128,8 +137,13 @@ export function FloatingCoachButton() {
 
   const open = useCallback(() => {
     tap();
-    router.push('/coach');
-  }, [router]);
+    router.push({ pathname: '/coach', params: { from: screenOf(path) } });
+  }, [router, path]);
+  const tuck = useCallback((v: boolean) => {
+    tap();
+    setTucked(v);
+    void savePref(TUCK_KEY, v ? '1' : null);
+  }, []);
   const openRef = useRef(open);
   openRef.current = open;
 
@@ -153,24 +167,48 @@ export function FloatingCoachButton() {
             s.moved = true;
             Animated.spring(scale, { toValue: 1.08, useNativeDriver: true, speed: 40, bounciness: 0 }).start();
           }
-          const p = clampPoint({ x: s.origin.x + g.dx, y: s.origin.y + g.dy }, boundsRef.current);
+          raw.current = { x: s.origin.x + g.dx, y: s.origin.y + g.dy };
+          const p = clampPoint(raw.current, boundsRef.current);
           pos.current = p;
           xy.setValue(p);
         },
         onPanResponderRelease: () => {
           Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 30, bounciness: 4 }).start();
-          if (gesture.current.moved) commit(pos.current, true);
-          else openRef.current(); // a tap, not a drag
+          if (gesture.current.moved) {
+            commit(pos.current, true);
+            if (tuckSide(raw.current, boundsRef.current)) tuck(true);
+          } else openRef.current(); // a tap, not a drag
         },
         onPanResponderTerminate: () => {
           Animated.spring(scale, { toValue: 1, useNativeDriver: true }).start();
           if (gesture.current.moved) commit(pos.current, true);
         },
       }),
-    [xy, scale, commit],
+    [xy, scale, commit, tuck],
   );
 
   if (hidden || !ready) return null;
+
+  if (tucked) {
+    const p = tabPoint(fromRatio(ratio.current, bounds), bounds, SIZE, MARGIN);
+    const left = p.x <= bounds.minX;
+    return (
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 40, elevation: 40 }}>
+        <Pressable
+          onPress={() => tuck(false)}
+          hitSlop={{ left: 12, right: 12, top: 4, bottom: 4 }}
+          accessibilityRole="button"
+          accessibilityLabel="Show the AI Coach button"
+          style={{
+            position: 'absolute', left: p.x, top: p.y, width: TAB_WIDTH, height: SIZE, alignItems: 'center', justifyContent: 'center', backgroundColor: t.accent,
+            ...(left ? { borderTopRightRadius: 12, borderBottomRightRadius: 12 } : { borderTopLeftRadius: 12, borderBottomLeftRadius: 12 }),
+          }}
+        >
+          <Ionicons name={left ? 'chevron-forward' : 'chevron-back'} size={16} color={t.onAccent} />
+        </Pressable>
+      </View>
+    );
+  }
 
   const nudge = (dx: number, dy: number) => {
     const key = dx < 0 ? 'ArrowLeft' : dx > 0 ? 'ArrowRight' : dy < 0 ? 'ArrowUp' : 'ArrowDown';
@@ -185,13 +223,14 @@ export function FloatingCoachButton() {
         accessible
         accessibilityRole="button"
         accessibilityLabel="Open AI Coach"
-        accessibilityHint="Double tap to open. You can drag this button to move it."
+        accessibilityHint="Double tap to open. Drag to move it, or push it past the edge to tuck it away."
         accessibilityActions={[
           { name: 'activate', label: 'Open AI Coach' },
           { name: 'moveLeft', label: 'Move button left' },
           { name: 'moveRight', label: 'Move button right' },
           { name: 'moveUp', label: 'Move button up' },
           { name: 'moveDown', label: 'Move button down' },
+          { name: 'tuck', label: 'Tuck button away' },
         ]}
         onAccessibilityAction={(e) => {
           const a = e.nativeEvent.actionName;
@@ -200,6 +239,7 @@ export function FloatingCoachButton() {
           else if (a === 'moveRight') nudge(1, 0);
           else if (a === 'moveUp') nudge(0, -1);
           else if (a === 'moveDown') nudge(0, 1);
+          else if (a === 'tuck') tuck(true);
         }}
         style={{
           position: 'absolute',

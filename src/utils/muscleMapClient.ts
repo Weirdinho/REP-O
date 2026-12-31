@@ -287,3 +287,6 @@ export function periodLabel(range: MuscleMapResponse['range'] | undefined, perio
   if (range.period === 'month') return `Last 30 days · ${span}`;
   return span;
 }
+
+/** Shortcuts for the custom range (Pro). The server allows at most 366 days. */
+export const RANGE_PRESETS = [{ label: '3 months', days: 90 }, { label: '6 months', days: 182 }, { label: '1 year', days: 365 }] as const;

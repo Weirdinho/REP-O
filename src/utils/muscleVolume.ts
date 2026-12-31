@@ -169,6 +169,8 @@ const COARSE_TO_GROUP: Record<MuscleId, MuscleGroup> = {
   hamstrings: 'Hamstrings',
   calves: 'Calves',
 };
+/** Muscle group of one detailed muscle, as used in the weekly totals. */
+export const groupOfMuscle = (id: FineMuscleId): MuscleGroup => COARSE_TO_GROUP[FINE_MUSCLE_BY_ID[id].coarse];
 export const COARSE_GROUPS: MuscleGroup[] = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Abs & Core', 'Quadriceps', 'Hamstrings', 'Glutes', 'Calves'];
 
 const VALID_GROUPS = new Set<string>([...COARSE_GROUPS, 'Full Body']);

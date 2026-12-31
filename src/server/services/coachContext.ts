@@ -9,6 +9,8 @@ import { addDays, localParts, weekStartYmd } from '../../utils/tz.ts';
 import { CardioSessionModel, RecoveryLogModel, WorkoutFeedbackModel } from '../models/index.ts';
 import { listExercises, listRecentSessions, listUserPlans } from '../repository.ts';
 import { pickActivePlan, plannedMusclesForDay, toCheckIn } from './adaptiveTraining.ts';
+import { computeTrainingInsights } from './trainingInsights.ts';
+import { withoutPlateau } from '../../utils/strengthTrends.ts';
 import { getPreferences } from './notifications.ts';
 import { computeWeeklyReview } from './weeklyReview.ts';
 
@@ -58,7 +60,13 @@ export async function buildCoachTrainingContext(user: User, isPro: boolean, now 
     weeklyReviewText = last.review.hasData ? last.text : null;
   }
 
+  const ti = await computeTrainingInsights(user, isPro, { ctx: { sessions, exercises, plans, activePlan: active }, today, tz });
+
   return buildCoachContext({
+    lifts: (isPro ? ti.lifts : ti.lifts.map(withoutPlateau)).filter((l) => l.status !== 'new').slice(0, isPro ? 6 : 3)
+      .map((l) => ({ name: l.name, note: l.note, best: `${l.best} ${l.unit === 'kg' ? 'kg estimated 1RM' : 'reps'} on ${l.bestDate}`, options: l.options.map((o) => o.title) })),
+    muscleNotes: isPro ? ti.muscles.muscles.filter((m) => m.flag).slice(0, 5).map((m) => `${m.muscle}: ${m.note}`) : [],
+    scheduleNote: ti.schedule?.suggestion?.reason ?? null,
     isPro,
     programme: active ? { title: active.title, scheduledDays: active.scheduledDays, exercises: active.exercises.map((e) => ({ name: e.exerciseName, sets: e.sets, reps: e.reps })) } : null,
     history,

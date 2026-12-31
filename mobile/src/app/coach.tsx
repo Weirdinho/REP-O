@@ -8,18 +8,12 @@ import { useTheme } from '@/theme';
 import { Card, ConfirmSheet, ErrorBanner, Field, Header, Icon, IconButton, ListRow, Row, Sheet, Text } from '@/components/ui';
 import type { AIConversation, ChatMessage } from '@shared/types/repwise';
 import { RichResponse, type ViewHandle } from '@/components/RichResponse';
+import { SaveCoachPlan } from '@/components/SaveCoachPlan';
+import type { SuggestionsResponse } from '@shared/utils/insightsClient';
 import { streamCoachReply } from '@/lib/coachStream';
 
-const SUGGESTED = [
-  'How do I perform a Barbell Back Squat with clean depth?',
-  'What exercises target my upper chest effectively?',
-  'What should I train today based on my recent workouts?',
-  'How can I improve my training consistency on a busy week?',
-];
-const NUTRITION_PROMPTS = [
-  'How is my protein intake supporting my training?',
-  'Am I eating enough on my heavy training days?',
-];
+/** Shown only while the personal questions load or if they cannot be loaded. */
+const FALLBACK = ['How do I squat with clean depth?', 'How much protein do I need for my goal?', 'How can I stay consistent in a busy week?'];
 
 export default function CoachScreen() {
   const t = useTheme();
@@ -29,7 +23,15 @@ export default function CoachScreen() {
   const [nutritionCap, setNutritionCap] = useState<boolean | null>(null);
   const [conversations, setConversations] = useState<AIConversation[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const { ask } = useLocalSearchParams<{ ask?: string }>();
+  const { ask, from } = useLocalSearchParams<{ ask?: string; from?: string }>();
+  const [suggestions, setSuggestions] = useState<string[] | null>(null);
+  useEffect(() => {
+    let gone = false;
+    api<SuggestionsResponse>(`/api/ai/suggestions?screen=${encodeURIComponent(typeof from === 'string' ? from : '')}`)
+      .then((r) => { if (!gone && r.suggestions.length) setSuggestions(r.suggestions.map((x) => x.text)); })
+      .catch(() => { /* the general questions stay */ });
+    return () => { gone = true; };
+  }, [from]);
   // A question handed over from another screen is filled in, never sent by itself.
   const [input, setInput] = useState(typeof ask === 'string' ? ask : '');
   const [sending, setSending] = useState(false);
@@ -209,7 +211,7 @@ export default function CoachScreen() {
           <Text v="small" tone="muted">Tailored to your {loc} equipment and training logs.</Text>
         </View>
       </Row>
-      {(nutritionAware ? [...SUGGESTED, ...NUTRITION_PROMPTS] : SUGGESTED).map((p) => (
+      {(suggestions ?? FALLBACK).map((p) => (
         <Card key={p} onPress={() => void send(p)} style={{ padding: 14 }}>
           <Text v="small">{p}</Text>
         </Card>
@@ -274,6 +276,7 @@ export default function CoachScreen() {
                   ) : (
                     <View style={{ width: '100%', borderRadius: 18, borderTopLeftRadius: 6, paddingHorizontal: 14, paddingVertical: 14, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }}>
                       <RichResponse content={m.content} streaming={m.id === 'live'} copyable partial={m.partial} onJump={jumpTo} />
+                      {m.id !== 'live' && !m.partial ? <SaveCoachPlan content={m.content} /> : null}
                     </View>
                   )}
                 </View>

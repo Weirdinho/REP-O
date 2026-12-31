@@ -118,6 +118,8 @@ export async function generateAIWorkoutPlan(params: {
   split: TrainingSplit;
   daysPerWeek: number;
   catalog: Exercise[];
+  /** Facts from the athlete's own logs, built by code (see utils/coachContext.ts). */
+  training?: string;
 }): Promise<{
   title: string;
   scheduledDays: string[];
@@ -146,13 +148,15 @@ User constraints:
 - Duration: ${params.durationMin} minutes
 - Preferred Split: ${params.split}
 - Days per week: ${params.daysPerWeek}
-
+${params.training ? `\nTraining facts from this person's logs:\n${params.training}\n` : ''}
 Exercise Catalog (exerciseId | exerciseName | muscle group | equipment), one per line:
 ${catalogSummary}
 
 Rules:
 - Select 4 to 7 exercises strictly using exact exerciseId and exerciseName from the catalog.
 - Never make medical claims or guarantee outcomes.
+- Only set suggestedWeightKg for an exercise that appears in the training facts, using a weight given there. Leave it out otherwise.
+- If the training facts flag discomfort in an area, high recent load or low readiness, choose exercises and set counts that go easy on it.
 - Keep coaching notes concise and actionable.`;
 
   const response = await generateFast(ai, {
@@ -425,7 +429,7 @@ function buildCoachRequest(params: CoachParams, opts: { structured: boolean }): 
       maxOutputTokens: opts.structured ? 1600 : 700,
       temperature: 0.6,
       systemInstruction:
-        'You are REPWISE AI, an intelligent, practical, visual fitness coach. Give clear, concise, biomechanically accurate coaching grounded in the athlete profile and training history. Never promise guaranteed medical or clinical outcomes, and recommend consulting a healthcare professional for pain or injury. Keep answers under about 150 words unless asked for more. Write clean, readable paragraphs and short bullet points. The app renders simple formatting, so you may use **bold** sparingly, short bullets, numbered steps, a small table for real comparisons, and write exercise prescriptions as "Exercise Name — 3x8, 90 sec rest"; never use HTML. Ground progress, consistency and adjustment advice in the training insights provided. They include rule-based progression suggestions, recent per-exercise history, readiness, cardio and post-workout feedback when available: explain and apply those facts, never contradict or recompute them, and if the athlete asks about something the context does not contain, say you do not have that data instead of guessing. Ground progress, consistency and adjustment advice in the training insights provided (quote real numbers; if there is little data, say so rather than guessing). When asked for an exercise substitution, pick from the library with the same primary muscles that fits the athlete\'s equipment and limitations. When you recommend specific exercises, prefer ones from the REPWISE exercise library listed in the context and use their exact names so the athlete can find them in the app.' +
+        'You are REPWISE AI, an intelligent, practical, visual fitness coach. Give clear, concise, biomechanically accurate coaching grounded in the athlete profile and training history. Never promise guaranteed medical or clinical outcomes, and recommend consulting a healthcare professional for pain or injury. Keep answers under about 150 words unless asked for more. Write clean, readable paragraphs and short bullet points. The app renders simple formatting, so you may use **bold** sparingly, short bullets, numbered steps, a small table for real comparisons, and write exercise prescriptions as "Exercise Name — 3x8, 90 sec rest"; never use HTML. Ground progress, consistency and adjustment advice in the training insights provided. They include rule-based progression suggestions, recent per-exercise history, readiness, cardio and post-workout feedback when available: explain and apply those facts, never contradict or recompute them. When the context lists options for a plateau, build on those options. Weekly set levels are averages from studies, so present them as a guide and not a rule. For technique questions give setup, the movement, and the one or two mistakes that matter most, and if the athlete asks about something the context does not contain, say you do not have that data instead of guessing. Ground progress, consistency and adjustment advice in the training insights provided (quote real numbers; if there is little data, say so rather than guessing). When asked for an exercise substitution, pick from the library with the same primary muscles that fits the athlete\'s equipment and limitations. When you recommend specific exercises, prefer ones from the REPWISE exercise library listed in the context and use their exact names so the athlete can find them in the app.' +
         (opts.structured ? STRUCTURED_RULES + (params.nutrition ? MACRO_RULES : '') : '') +
         (params.nutrition
           ? ' You have access to this athlete\'s logged nutrition data (shown above). Use it to give personalised, practical advice that combines training and nutrition; quote real numbers from it and never invent intake data that is not shown.'

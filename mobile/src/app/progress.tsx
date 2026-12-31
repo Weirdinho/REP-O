@@ -7,6 +7,9 @@ import { useTheme } from '@/theme';
 import { Button, Card, EmptyState, Field, Header, Icon, Row, Screen, Segmented, Sheet, Stat, Text, success } from '@/components/ui';
 import { ActivityBarChart, CompletionRing, TrendLineChart } from '@/components/Charts';
 import { ProgressInsights } from '@/components/ProgressInsights';
+import { ScheduleFitCard } from '@/components/insights/ScheduleFitCard';
+import { useTrainingInsights } from '@/components/insights/useTrainingInsights';
+import { sessionsKey } from '@shared/utils/muscleMapClient';
 import type { BodyMeasurement } from '@shared/types/repwise';
 
 type TimeRange = '1W' | '1M' | '3M' | '1Y';
@@ -15,6 +18,7 @@ const num = (s: string) => (s.trim() ? Number(s) : undefined);
 export default function ProgressScreen() {
   const t = useTheme();
   const { user, sessions, personalRecords, measurements, setMeasurements, refreshUserData, notify } = useApp();
+  const training = useTrainingInsights(`${sessionsKey(sessions)}:${user?.planTier}`);
   const [range, setRange] = useState<TimeRange>('1M');
   const [open, setOpen] = useState(false);
   const [weightKg, setWeightKg] = useState(String(user?.profile.weightKg ?? 75));
@@ -86,6 +90,17 @@ export default function ProgressScreen() {
         </Row>
       </Card>
 
+      <Card onPress={() => router.push('/progress/strength')}>
+        <Row>
+          <Icon name="barbell-outline" size={22} color={t.accentText} />
+          <View style={{ flex: 1 }}>
+            <Text v="bodyStrong">Strength</Text>
+            <Text v="small" tone="muted">Which lifts are moving, and what to do about the ones that are not</Text>
+          </View>
+          <Icon name="chevron-forward" size={18} color={t.muted} />
+        </Row>
+      </Card>
+
       <Card onPress={() => router.push('/training/weekly-review')}>
         <Row>
           <Icon name="clipboard-outline" size={22} color={t.accentText} />
@@ -107,6 +122,8 @@ export default function ProgressScreen() {
           <Icon name="chevron-forward" size={18} color={t.muted} />
         </Row>
       </Card>
+
+      {training.data?.schedule ? <ScheduleFitCard fit={training.data.schedule} onChanged={() => void training.load()} /> : null}
 
       <ProgressInsights sessions={sessions} />
 

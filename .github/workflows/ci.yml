@@ -95,6 +95,7 @@ jobs:
           BASE=http://127.0.0.1:3057 node scripts/e2e-today.mjs || (cat server3.log; exit 1)
           BASE=http://127.0.0.1:3057 node scripts/e2e-adaptive.mjs || (cat server3.log; exit 1)
           BASE=http://127.0.0.1:3057 node scripts/e2e-phase1.mjs || (cat server3.log; exit 1)
+          BASE=http://127.0.0.1:3057 REVENUECAT_WEBHOOK_SECRET=ci-only-webhook-secret-1234567890 node scripts/e2e-phase2.mjs || (cat server3.log; exit 1)
       - name: Dependency audit (production dependencies, high severity and above)
         run: npm audit --omit=dev --audit-level=high
         continue-on-error: true

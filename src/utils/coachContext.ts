@@ -10,7 +10,7 @@
  */
 import type { FeedbackSummary } from './feedback.ts';
 
-export const COACH_CONTEXT_MAX_CHARS = 4200;
+export const COACH_CONTEXT_MAX_CHARS = 6000;
 
 export const cleanLabel = (s: unknown, max = 60): string =>
   String(s ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/[<>{}`]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -49,6 +49,11 @@ export interface CoachContextInput {
   readiness: CoachReadiness | null;
   cardio: { days: number; sessions: number; minutes: number; km: number; lastDate: string | null };
   feedback: { days: number; summary: FeedbackSummary };
+  /** Direction of the main lifts over the last 12 weeks, with ways out of a plateau (Pro). */
+  lifts?: Array<{ name: string; note: string; best: string; options: string[] }>;
+  /** Muscles with too little, too much or suddenly more work (Pro). */
+  muscleNotes?: string[];
+  scheduleNote?: string | null;
   /** Plain text of the latest completed week's review (see reviewToText). */
   weeklyReviewText: string | null;
 }
@@ -77,6 +82,13 @@ export function buildCoachContext(i: CoachContextInput): string {
       out.push(`- ${cleanLabel(r.name)}: ${r.action.replace(/_/g, ' ')}${r.nextWeightKg !== null ? `, next weight ${kg(r.nextWeightKg)}` : ''}${r.targetReps !== null ? `, aim ${r.targetReps} reps` : ''} (confidence ${cleanLabel(r.confidence, 10)})${i.isPro && r.stalled ? ', stalled' : ''}`);
     }
   }
+
+  if (i.lifts?.length) {
+    out.push('Strength over the last 12 weeks:');
+    for (const l of i.lifts) out.push(`- ${cleanLabel(l.name)}: ${cleanLabel(l.note, 200)} Best: ${cleanLabel(l.best, 60)}.${i.isPro && l.options.length ? ` Plateau options: ${l.options.map((o) => cleanLabel(o, 90)).join('; ')}.` : ''}`);
+  }
+  if (i.isPro && i.muscleNotes?.length) out.push(`Weekly volume worth attention: ${i.muscleNotes.map((n) => cleanLabel(n, 200)).join(' ')}`);
+  if (i.scheduleNote) out.push(`Schedule: ${cleanLabel(i.scheduleNote, 240)}`);
 
   if (i.isPro && i.weeklyHardSets.length) {
     out.push(`Hard sets per muscle, last 7 days: ${i.weeklyHardSets.slice(0, 10).map((m) => `${cleanLabel(m.muscle, 24)} ${m.hardSets}`).join(', ')}.`);

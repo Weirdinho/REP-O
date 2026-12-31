@@ -95,6 +95,7 @@ function Gate() {
           <Stack.Screen name="video/[id]" />
           <Stack.Screen name="progress" />
           <Stack.Screen name="progress/muscle-map" />
+          <Stack.Screen name="progress/strength" />
           <Stack.Screen name="training/recommendations" />
           <Stack.Screen name="training/readiness" />
           <Stack.Screen name="training/weekly-review" />

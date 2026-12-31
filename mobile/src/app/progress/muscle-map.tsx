@@ -14,8 +14,12 @@ import { TrendLineChart } from '@/components/Charts';
 import { AnatomyInfoCard, AnatomyMap, IntensityLegend } from '@/components/anatomy/AnatomyMap';
 import { nearestView, SHORT_LABELS, type BodyView, type FineMuscleId } from '@shared/data/anatomy/body';
 import { FINE_MUSCLE_BY_ID, FINE_MUSCLE_IDS } from '@shared/data/anatomy/muscles';
+import { VolumeCheck, GroupContext } from '@/components/insights/VolumeCheck';
+import { useTrainingInsights } from '@/components/insights/useTrainingInsights';
+import { groupOfMuscle } from '@shared/utils/muscleVolume';
+import type { TrainingInsightsResponse } from '@shared/utils/insightsClient';
 import {
-  buildMapQuery, customRangeError, formatSets, hasTrainingData, intensityRecord, lastTrainedText, muscleTableRows, rankMuscles, sessionsKey,
+  RANGE_PRESETS, exercisesTargeting, buildMapQuery, customRangeError, formatSets, hasTrainingData, intensityRecord, lastTrainedText, muscleTableRows, rankMuscles, sessionsKey,
   setsLabel as effectiveSetsLabel, shiftYmd as shiftYmdRaw, todayYmd, trainedMuscleIds, periodLabel,
   type MapPeriod, type MuscleDetailResponse, type MuscleMapResponse as MuscleMapOverview,
 } from '@shared/utils/muscleMapClient';
@@ -147,7 +151,11 @@ const MuscleSheet: React.FC<{
   onClose: () => void;
   onUpgrade: () => void;
   onOpenExercise: (id: string) => void;
-}> = ({ id, overview, query, isPro, onClose, onUpgrade, onOpenExercise }) => {
+  training: TrainingInsightsResponse | null;
+}> = ({ id, overview, query, isPro, onClose, onUpgrade, onOpenExercise, training }) => {
+  const { exercises } = useApp();
+  const targeting = useMemo(() => (id ? exercisesTargeting(exercises, id, { limit: 8 }) : []), [exercises, id]);
+  const group = id ? training?.muscles.items.find((x) => x.muscle === groupOfMuscle(id)) : undefined;
   const t = useTheme();
   const [detail, setDetail] = useState<MuscleDetailResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -170,6 +178,7 @@ const MuscleSheet: React.FC<{
   const stat = id ? overview?.muscles[id] : undefined;
   const a = detail?.analytics;
   const trend = useMemo(() => (a?.weeklyTrend ?? []).map((w) => ({ label: w.weekStart.slice(5), value: w.effectiveSets })), [a]);
+  const history = (a?.topExercises ?? []).flatMap((e) => training?.strength.lifts.find((l) => l.exerciseId === e.id && l.points.length > 1) ?? []).slice(0, 3);
   const showLock = !isPro || locked;
   return (
     <Sheet visible={!!id} onClose={onClose} title={id ? SHORT_LABELS[id] : undefined}>
@@ -189,6 +198,8 @@ const MuscleSheet: React.FC<{
           ) : (
             <Text v="small" tone="muted">No counted sets for this muscle in the selected period.</Text>
           )}
+
+          {group && training ? <GroupContext m={group} weeks={training.muscles.weeks} /> : null}
 
           {showLock ? (
             <ProLock
@@ -237,6 +248,20 @@ const MuscleSheet: React.FC<{
                   ))}
                 </View>
               )}
+              {history.length > 0 && (
+                <View style={{ gap: 8 }}>
+                  <Text v="heading">Performance on these exercises</Text>
+                  {history.map((l) => (
+                    <View key={l.exerciseId} style={{ gap: 2 }}>
+                      <Row style={{ justifyContent: 'space-between', gap: 8 }}>
+                        <Text v="bodyStrong" style={{ flex: 1 }} numberOfLines={2}>{l.name}</Text>
+                        <Text v="mono" style={{ fontSize: 13 }}>{l.points[0].value} → {l.current} {l.unit}</Text>
+                      </Row>
+                      <Text v="small" tone="muted">{l.note}</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
               {a.recentSessions.length > 0 && (
                 <View style={{ gap: 8 }}>
                   <Text v="heading">Previous sessions</Text>
@@ -254,6 +279,18 @@ const MuscleSheet: React.FC<{
                 </View>
               )}
             </>
+          ) : null}
+
+          {targeting.length > 0 ? (
+            <View>
+              <Text v="heading">Exercises that train it</Text>
+              {targeting.map(({ exercise, role }) => (
+                <Pressable key={exercise.id} onPress={() => { onClose(); onOpenExercise(exercise.id); }} accessibilityRole="button" style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderBottomColor: t.border }}>
+                  <Text v="body" style={{ flex: 1 }} numberOfLines={2}>{exercise.name}</Text>
+                  <Text v="caption" tone="muted">{ROLE_NAME[role]}</Text>
+                </Pressable>
+              ))}
+            </View>
           ) : null}
 
           <AnatomyInfoCard muscle={id} />
@@ -302,6 +339,8 @@ export default function MuscleMapScreen() {
   const refreshKey = useMemo(() => sessionsKey(sessions), [sessions]);
   useFocusEffect(useCallback(() => { void load(); }, [load, refreshKey, pending]));
 
+  const training = useTrainingInsights(`${refreshKey}:${user?.planTier}`);
+
   const applyCustom = () => {
     const f = fromText.trim();
     const to = toText.trim();
@@ -347,6 +386,11 @@ export default function MuscleMapScreen() {
       {period === 'custom' && isPro ? (
         <Card style={{ gap: 12 }}>
           <Text v="heading">Custom range</Text>
+          <Row style={{ gap: 8 }}>
+            {RANGE_PRESETS.map((p) => (
+              <Button key={p.days} title={p.label} small variant="secondary" style={{ flex: 1 }} onPress={() => { const from = shiftYmd(today, 1 - p.days); setFromText(from); setToText(today); setRangeError(null); setApplied({ from, to: today }); }} />
+            ))}
+          </Row>
           <DateField label="From" value={fromText} onChange={setFromText} />
           <DateField label="To" value={toText} onChange={setToText} error={rangeError} />
           <Button title="Show this range" onPress={applyCustom} loading={loading} />
@@ -485,6 +529,8 @@ export default function MuscleMapScreen() {
             </>
           ) : null}
 
+          <VolumeCheck state={training} onOpenExercise={openExercise} />
+
           {data ? (
             <Card>
               <Pressable onPress={() => { tap(); setShowMethod((v) => !v); }} accessibilityRole="button" accessibilityState={{ expanded: showMethod }} accessibilityLabel="How this is calculated" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -505,7 +551,7 @@ export default function MuscleMapScreen() {
         </>
       )}
 
-      <MuscleSheet id={selected} overview={data} query={query} isPro={!!isPro} onClose={() => setSelected(null)} onUpgrade={openUpgrade} onOpenExercise={openExercise} />
+      <MuscleSheet id={selected} overview={data} query={query} isPro={!!isPro} onClose={() => setSelected(null)} onUpgrade={openUpgrade} onOpenExercise={openExercise} training={training.data} />
     </Screen>
   );
 }

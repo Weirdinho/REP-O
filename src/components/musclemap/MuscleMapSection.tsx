@@ -5,6 +5,7 @@ import { AnatomyMap, IntensityLegend } from '../anatomy/AnatomyMap';
 import { FINE_MUSCLE_BY_ID, type FineMuscleId } from '../../data/anatomy/muscles.ts';
 import { SHORT_LABELS, heatColour, nearestView, viewsForMuscle, type BodyView } from '../../data/anatomy/body.ts';
 import {
+  RANGE_PRESETS,
   customRangeError,
   formatSets,
   hasTrainingData,
@@ -25,6 +26,9 @@ import {
 import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED } from '../nutrition/ui';
 import { MuscleDetailPanel } from './MuscleDetailPanel';
 import { useMuscleMap } from './useMuscleMap';
+import { VolumeCheck } from '../insights/VolumeCheck';
+import type { useTrainingInsights } from '../insights/useTrainingInsights';
+import { groupOfMuscle } from '../../utils/muscleVolume.ts';
 
 const PERIODS: { id: MapPeriod; label: string }[] = [
   { id: 'week', label: 'Week' },
@@ -72,8 +76,8 @@ function RankList({ title, items, empty, onPick, selected }: { title: string; it
 }
 
 /** Training volume body map: heatmap of your completed sets per muscle, with detail on tap. */
-export function MuscleMapSection() {
-  const { user, sessions, setConsumerTab, openExerciseDetail } = useApp();
+export function MuscleMapSection({ training }: { training?: ReturnType<typeof useTrainingInsights> }) {
+  const { user, sessions, exercises, setConsumerTab, openExerciseDetail } = useApp();
   const [period, setPeriod] = useState<MapPeriod>('week');
   const today = todayYmd();
   const [draftFrom, setDraftFrom] = useState(() => shiftYmd(today, -89));
@@ -169,6 +173,11 @@ export function MuscleMapSection() {
 
       {period === 'custom' && planPro && (
         <div className={`${CARD} p-4`}>
+          <div role="group" aria-label="Quick ranges" className="mb-3 flex flex-wrap gap-2">
+            {RANGE_PRESETS.map((p) => (
+              <button key={p.days} type="button" aria-pressed={draftTo === today && draftFrom === shiftYmd(today, 1 - p.days)} onClick={() => { setDraftTo(today); setDraftFrom(shiftYmd(today, 1 - p.days)); }} className={`${BTN_GHOST} aria-pressed:border-[#6f9f34] aria-pressed:bg-[#B7F36B]/20`}>{p.label}</button>
+            ))}
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-xs font-medium">
               <span>From</span>
@@ -285,6 +294,10 @@ export function MuscleMapSection() {
                   onUpgrade={upgrade}
                   onClose={() => setSelected(null)}
                   onOpenExercise={openExerciseDetail}
+                  exercises={exercises}
+                  group={training?.data?.muscles.items.find((x) => x.muscle === groupOfMuscle(selected))}
+                  groupWeeks={training?.data?.muscles.weeks ?? 0}
+                  lifts={training?.data?.strength.lifts}
                 />
               ) : (
                 <div className={`${CARD} p-4 text-sm ${MUTED}`}>
@@ -299,6 +312,8 @@ export function MuscleMapSection() {
               )}
             </div>
           </div>
+
+          {training && <VolumeCheck {...training} onUpgrade={upgrade} onOpenExercise={openExerciseDetail} />}
 
           {trained && ranking.untrained.length > 0 && (
             <div className={`${CARD} p-4`}>
