@@ -5,36 +5,12 @@ A fitness platform: public website, authenticated web app, and a native iOS/Andr
 - **Train**: 237-exercise library with animated Front/Side stick-figure demos and muscle highlighting, workout plans (including supersets), active-workout tracking (rest timer, set types, previous performance, PRs), history and a training calendar.
 - **Understand**: weekly/monthly summaries, consistency vs your weekly target, body-weight and goal tracking, and (Pro) muscle-group balance, per-exercise strength progression and a monthly report. Everything is computed from the member's own logs.
 - **Coach**: an AI coach (Gemini) that knows the member's profile, equipment, recent training, consistency and body-weight goal, and recommends exercises from the real library.
-- **Eat**: calorie/macro/water tracking with Nigerian and international foods, goals from Mifflin-St Jeor and trends (free); barcode scanning, saved meals, copy day and pantry matching (Pro).
+- **Eat**: calorie/macro/water tracking with Nigerian and international foods, goals from Mifflin-St Jeor and trends (free); saved meals, copy day and pantry matching (Pro).
 - **Learn**: supplement and performance-drug education with references.
 
 ## Free vs Pro (enforced on the server)
 
-| | Free | Pro |
-|---|---|---|
-| Workout logging, rest timer, PRs, history, calendar | Unlimited | Unlimited |
-| Exercise library, filters, alternatives, animated demos | Full | Full |
-| Saved workout plans | 3 | Unlimited |
-| Analytics: weekly/monthly summary, consistency, body weight and goal | Yes | Yes |
-| Analytics: muscle balance, exercise progression, monthly report | - | Yes |
-| AI coach | General coaching grounded in training data | + nutrition-aware coaching |
-| Basic food, calorie, macro and water tracking (goals, search, custom foods, log, summary, water) | Yes | Yes |
-| Circuit workouts (builder, rounds, rests, active mode, templates = saved plans) | Yes (counts toward the saved-plan limit) | Unlimited |
-| Cardio: 12 activities, timer/GPS/manual logging, history, summary, goals | Yes | Yes |
-| Cardio analytics (trends, pace/speed progression) | - | Yes |
-| Barcode scanning flow (saves scans), scan history/frequent | - | Yes |
-| Saved meals / templates, copy yesterday or day | - | Yes |
-| Meal ideas: browse, search, favourites, preferences, fitted to remaining calories/macros, logging a meal | Yes (3 ideas at a time) | Yes (up to 8 at a time) |
-| Meal ideas matched to your pantry | - | Yes |
-| Notification centre, preferences, deep links | Yes | Yes |
-| Badges, official challenges, joining by code, leaderboard (opt-in) | Yes | Yes |
-| Creating custom/private challenges | - | Yes |
-| Next-session weight/rep recommendations | Yes | Yes |
-| Stalled-lift, deload, substitution advice, AI explanation, weekly hard sets | - | Yes |
-| Readiness check-in + guidance | Yes | Yes |
-| Per-muscle recovery breakdown + history | - | Yes |
-| Training volume body map: week/month overview per muscle | Yes | Yes |
-| Body map custom date ranges and per-muscle detail (trend, top exercises, sessions, frequency) | - | Yes |
+The full list, with every limit, is `src/data/planFeatures.ts`; the apps and the pricing page show it as is. How it is enforced: `docs/PLANS_AND_ENTITLEMENTS.md`.
 
 **Adaptive training.** Next-session targets use double progression and are computed by pure, tested code (`src/utils/progressionEngine.ts`): build reps inside the rep range (default 8-12; heavy compound barbell lifts 5-8) at one weight, and add one equipment step (barbell/machine/cable 2.5 kg, dumbbell 2 kg; bodyweight = reps only) only when every working set reached the top of the range at RPE 9 or lower (or RIR 1+, or no RPE logged). Missing the bottom of the range once repeats the weight, twice in a row reduces about 7.5%, a gap of 14+ days restarts at about 95% (90% after 28 days), and the weight is never raised just because time passed. A lift is "stalled" after 3 sessions with no new best; a deload is only suggested when the log shows high effort (RPE 9+) on those sessions, or 6+ weeks of continuous loading with a falling estimated 1RM, and the reason lists the numbers. Weekly hard sets count logged sets (RPE 7+ or RIR 3 or less; sets with no RPE/RIR are counted and flagged) at 1 per primary and 0.5 per secondary muscle group; this is a set count, not a measure of muscle activation. Readiness (`src/utils/recoveryEngine.ts`) only uses logged training plus an optional self-reported check-in (soreness 0-3 per muscle group, fatigue 1-5, sleep hours); it is guidance, not a measurement of recovery or medical advice. The optional Pro AI explanation only rephrases the engine's output (numbers cannot change) and falls back to the deterministic reasons. API: `docs/feature-api.md` section 7.
 
@@ -96,7 +72,7 @@ mobile/                   Expo app; imports shared code from ../src via the @sha
 
 ### Main API routes (all under `/api`)
 
-`auth/*` sign-up, sign-in, Google, verification, reset - `exercises` - `plans` - `workouts` (sets support `type` normal/warmup/drop/failure/restpause, `rpe`, `rir`, `tempo`, `actualRestSec`; exercises support `supersetGroup`; `workouts/previous`) - `training/recommendations*` and `recovery/*` (adaptive training) - `progress`, `progress/insights`, `progress/exercise/:id` (Pro), `progress/measurement` - `ai/*` coach and plan generation (rate limited) - `nutrition/*` (free: goals, foods, custom foods, log, summary, water; Pro: `log/copy`, `meals*`, `scans*`) - `food/barcode/:code` (lookup, cached) - `meals/*` (recommendations, catalogue, favourites, preferences, log) - `cardio/*` (sessions, summary, goals, analytics [Pro]) - `notifications/*` (list, unread-count, read, preferences, `stream` SSE) - `challenges/*`, `badges`, `leaderboard/*` - `subscriptions/*` and payment webhooks - `admin/*` (passcode + role) - `public/config` (pricing and real catalogue sizes).
+`auth/*` sign-up, sign-in, Google, verification, reset - `exercises` - `plans` - `workouts` (sets support `type` normal/warmup/drop/failure/restpause, `rpe`, `rir`, `tempo`, `actualRestSec`; exercises support `supersetGroup`; `workouts/previous`) - `training/recommendations*` and `recovery/*` (adaptive training) - `progress`, `progress/insights`, `progress/exercise/:id` (Pro), `progress/measurement` - `ai/*` coach and plan generation (rate limited) - `nutrition/*` (free: goals, foods, custom foods, log, summary, water; Pro: `log/copy`, `meals*`) - `food/recognize` (meal and label photos) - `meals/*` (recommendations, catalogue, favourites, preferences, log) - `cardio/*` (sessions, summary, goals, analytics [Pro]) - `notifications/*` (list, unread-count, read, preferences, `stream` SSE) - `challenges/*`, `badges`, `leaderboard/*` - `subscriptions/*` and payment webhooks - `admin/*` (passcode + role) - `public/config` (pricing and real catalogue sizes).
 
 ### Privacy, export and deletion
 
@@ -109,7 +85,7 @@ mobile/                   Expo app; imports shared code from ../src via the @sha
 - `WorkoutSession` sets: optional `type`, `rpe`; exercises: optional `supersetGroup`. `WorkoutPlan` exercises: optional `supersetGroup`.
 - `User.profile.targetWeightKg` (optional).
 - New collection `waterlogs` (`userId`+`date` unique index).
-- New collections: `cardiosessions`, `cardiogoals`, `productcaches` (shared cache of lookups), `scannedproducts` (per user), `mealpreferences`, `mealfavorites`, `mealshowns` (rotation memory), `notifications`, `notificationprefs`, `challenges`, `challengeparticipants`, `userbadges`, `leaderboardprofiles`, `friends` (see `src/server/models` for indexes; dedupe via unique keys such as `userId+externalId` and notification `dedupeKey`).
+- New collections: `cardiosessions`, `cardiogoals`, `mealpreferences`, `mealfavorites`, `mealshowns` (rotation memory), `notifications`, `notificationprefs`, `challenges`, `challengeparticipants`, `userbadges`, `leaderboardprofiles`, `friends` (see `src/server/models` for indexes; dedupe via unique keys such as `userId+externalId` and notification `dedupeKey`).
 - `WorkoutPlan`/`WorkoutSession`: optional `kind` (`strength` default or `circuit`) and `circuit` config; logged sets may carry `round`, `durationSec`, `distanceM`. Existing documents keep working unchanged.
 - Nutrition collections from the earlier release (`foodentries`, `customfoods`, `savedmeals`, `nutritiongoals`).
 
@@ -125,15 +101,15 @@ Paystack (NGN) and Stripe (USD) create one-period Pro passes that the server ver
 | Google Gemini API | AI coach and plans | Free tier with rate limits; paid beyond it. Per-user hourly limits are applied in `src/server/routes/ai.ts` |
 | Resend or any SMTP | Transactional email | Resend has a small free tier; Gmail/other SMTP also works |
 | Paystack / Stripe | Payments | Per-transaction fees, no monthly fee |
-| Open Food Facts | Barcode product data | Free, no key. Data is ODbL: attribute it (done in the product sheet), cache lookups (done), set `OPENFOODFACTS_URL` only to override the host. Coverage of African products is patchy: the app asks for manual entry when data is missing |
+| Open Food Facts | Products matched by name from a label photo | Free, no key. Data is ODbL: attribute it (done in the product sheet), set `OPENFOODFACTS_URL` only to override the host. Coverage of African products is patchy: the app asks for manual entry when data is missing |
 | Expo EAS | Building the mobile apps | Free tier with queue limits; Apple Developer Program is $99/year, Google Play $25 once |
 
-Food data: a curated catalogue (212 foods, 91 Nigerian), custom foods, and Open Food Facts for barcodes. Meal ideas come from a built-in catalogue of 68 meals (46 Nigerian/West African) whose macros are computed from the food catalogue and shown as estimates.
+Food data: a curated catalogue (212 foods, 91 Nigerian), custom foods, and Open Food Facts matches for label photos. Meal ideas come from a built-in catalogue of 68 meals (46 Nigerian/West African) whose macros are computed from the food catalogue and shown as estimates.
 
 ### Notifications, permissions and limitations
 
 - Notifications are in-app: the web receives them live over Server-Sent Events, the mobile app refreshes every 60 s while open. There is **no** remote or background push yet (would need `expo-notifications` plus APNs/FCM credentials). Reminders are generated lazily when the app is opened.
-- Camera (barcode scan) and location (cardio GPS, foreground only, only distance/elevation are stored, no route) permissions are requested only when the person taps the feature, with a manual alternative.
+- Camera (meal and label photos) and location (cardio GPS, foreground only, only distance/elevation are stored, no route) permissions are requested only when the person taps the feature, with a manual alternative.
 - Cardio calories are MET-based estimates; manual cardio entries are labelled unverified and do not count toward challenges or leaderboards. No heart-rate or step data is collected, so there are no step challenges.
 - Leaderboards rank consistency points only (qualifying workouts, active days, streak), never weight lifted or calories, and are opt-in.
 - Meal catalogue allergen/diet tags are derived from ingredients: always check labels.

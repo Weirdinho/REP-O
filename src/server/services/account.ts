@@ -118,7 +118,6 @@ export const NOT_PLAIN_USER_DATA = [
   'ContentVideo', // admin content
   'ContentProject', // admin content
   'Setting', // site settings
-  'ProductCache', // public product lookups, no user reference
   'RecognitionCache', // extracted text of a photo keyed by an image hash: no image, no user reference, expires in a day
 ] as const;
 

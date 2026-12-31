@@ -3,7 +3,7 @@ import { AlertTriangle, Camera, Check, Image as ImageIcon, Keyboard, PackageSear
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
 import { MEAL_LABELS } from '../../types/nutrition';
-import type { BarcodeProduct, MealType } from '../../types/nutrition';
+import type { FoodProduct, MealType } from '../../types/nutrition';
 import { batchItemFromMeal, totalsFor, type MealItem, type MealRecognitionResponse, type PackageRecognitionResponse } from '../../utils/recognition';
 import type { LogResult } from './FoodSheets';
 import { BTN_GHOST, BTN_PRIMARY, CARD, INPUT, MUTED, Spinner, errMsg, fmt } from './ui';
@@ -31,11 +31,12 @@ export async function photoToBase64(file: File): Promise<string> {
 }
 
 const TIPS: Record<'package' | 'meal', string[]> = {
-  package: ['Fill the frame with the nutrition label, or the front of the pack.', 'Good light, no glare, hold still until it is sharp.', 'A photo of the barcode digits also works.'],
+  package: ['Fill the frame with the nutrition label, or the front of the pack.', 'Good light, no glare, hold still until it is sharp.'],
   meal: ['Photograph from above or at a slight angle.', 'Keep the whole plate in the frame in good light.', 'Foods that are separate on the plate are recognised separately.'],
 };
 
-const Capture: React.FC<{ mode: 'package' | 'meal'; busy: boolean; error: string | null; onFile: (f: File) => void }> = ({ mode, busy, error, onFile }) => {
+const Capture: React.FC<{ mode: 'package' | 'meal'; busy: boolean; error: string | null; more: boolean; onFile: (f: File) => void }> = ({ mode, busy, error, more, onFile }) => {
+  const { openPro } = useApp();
   const cam = useRef<HTMLInputElement>(null);
   const gal = useRef<HTMLInputElement>(null);
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -57,6 +58,7 @@ const Capture: React.FC<{ mode: 'package' | 'meal'; busy: boolean; error: string
         </div>
       )}
       {error && <p className="text-sm text-red-500" role="alert">{error}</p>}
+      {error && more && <button type="button" onClick={() => openPro('food_photos')} className={`${BTN_GHOST} w-full`}>See the photo limits on Free and Pro</button>}
       <p className={`text-[11px] ${MUTED}`}>The photo is sent securely for analysis and is not saved by REPWISE.</p>
     </div>
   );
@@ -68,6 +70,9 @@ async function recognise<T>(mode: 'package' | 'meal', file: File): Promise<T> {
   return apiRequest<T>('/api/food/recognize', { method: 'POST', body: JSON.stringify({ mode, image }) });
 }
 
+/** A Free member used today's photos: Pro has a higher daily limit, so it is worth saying so here. */
+const overLimit = (e: unknown) => (e as { data?: { gate?: string } }).data?.gate === 'food_photos';
+
 const failMessage = (e: unknown) => {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return 'You appear to be offline. Reconnect and try again, or search for the food instead.';
   return errMsg(e, 'Could not analyse that photo. Try again, or search for the food instead.');
@@ -75,13 +80,13 @@ const failMessage = (e: unknown) => {
 
 /* ───────────── Package photo → product ───────────── */
 export const PackagePhotoFlow: React.FC<{
-  barcode?: string;
-  onProduct: (p: BarcodeProduct) => void;
+  onProduct: (p: FoodProduct) => void;
   onSearch: () => void;
   onManual: () => void;
-}> = ({ barcode, onProduct, onSearch, onManual }) => {
+}> = ({ onProduct, onSearch, onManual }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
   const [res, setRes] = useState<PackageRecognitionResponse | null>(null);
 
   const run = async (file: File) => {
@@ -90,22 +95,22 @@ export const PackagePhotoFlow: React.FC<{
     try {
       const r = await recognise<PackageRecognitionResponse>('package', file);
       setRes(r);
-      if (r.match) onProduct(barcode && !r.match.barcode ? { ...r.match, barcode } : r.match);
     } catch (e) {
       setError(failMessage(e));
+      setMore(overLimit(e));
     } finally {
       setBusy(false);
     }
   };
 
-  if (!res || res.match) {
+  if (!res) {
     return (
       <div className="space-y-4">
         <div className="space-y-1">
-          <h3 className="font-display text-xl font-bold">Photograph the package</h3>
-          <p className={`text-sm ${MUTED}`}>We read the name and nutrition label from the photo and match it against the food databases.</p>
+          <h3 className="font-display text-xl font-bold">Photograph the food label</h3>
+          <p className={`text-sm ${MUTED}`}>We read the name and nutrition label from the photo and look for the same product in Open Food Facts.</p>
         </div>
-        <Capture mode="package" busy={busy} error={error} onFile={run} />
+        <Capture mode="package" busy={busy} error={error} more={more} onFile={run} />
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={onSearch} className={BTN_GHOST}><Search className="h-4 w-4" /> Search foods</button>
           <button type="button" onClick={onManual} className={BTN_GHOST}><Keyboard className="h-4 w-4" /> Enter by hand</button>
@@ -126,7 +131,7 @@ export const PackagePhotoFlow: React.FC<{
           <p className={`text-xs font-semibold uppercase tracking-wide ${MUTED}`}>Matching products in the database</p>
           <ul className="space-y-2">
             {res.candidates.map((c) => (
-              <li key={c.barcode}>
+              <li key={c.id ?? c.name}>
                 <button type="button" onClick={() => onProduct(c)} className={`${CARD} w-full p-3 text-left min-h-[48px]`}>
                   <span className="block text-sm font-semibold">{c.name}</span>
                   <span className={`block text-xs ${MUTED}`}>{[c.brand, `${fmt(c.per100g.kcal, 0)} kcal per 100 g`].filter(Boolean).join(' · ')}</span>
@@ -138,7 +143,7 @@ export const PackagePhotoFlow: React.FC<{
         </div>
       )}
       {draft && (
-        <button type="button" onClick={() => onProduct(barcode ? { ...draft, barcode } : draft)} className={`${BTN_PRIMARY} w-full`}>
+        <button type="button" onClick={() => onProduct(draft)} className={`${BTN_PRIMARY} w-full`}>
           <Check className="h-4 w-4" /> Use what the label says{draft.missing.length ? ' (fill in the rest)' : ''}
         </button>
       )}
@@ -165,6 +170,7 @@ export const MealPhotoFlow: React.FC<{
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
   const [res, setRes] = useState<MealRecognitionResponse | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
 
@@ -181,6 +187,7 @@ export const MealPhotoFlow: React.FC<{
       setRows(r.items.map((i, n) => ({ ...i, key: n, gramsText: String(Math.round(i.grams)) })));
     } catch (e) {
       setError(failMessage(e));
+      setMore(overLimit(e));
     } finally {
       setBusy(false);
     }
@@ -213,7 +220,7 @@ export const MealPhotoFlow: React.FC<{
           <h3 className="font-display text-xl font-bold">Photo of your meal</h3>
           <p className={`text-sm ${MUTED}`}>We suggest what is on the plate and roughly how much. You check and adjust everything before it is logged.</p>
         </div>
-        <Capture mode="meal" busy={busy} error={error} onFile={run} />
+        <Capture mode="meal" busy={busy} error={error} more={more} onFile={run} />
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={onSearch} className={BTN_GHOST}><Search className="h-4 w-4" /> Search foods</button>
           <button type="button" onClick={onBack} className={BTN_GHOST}>Back</button>

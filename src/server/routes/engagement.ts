@@ -29,7 +29,7 @@ notificationsRouter.delete('/:id', deleteNotification);
 export const challengesRouter = Router();
 challengesRouter.use(requireUser);
 challengesRouter.get('/', listChallenges);
-challengesRouter.post('/', requirePro('Custom challenges'), createChallenge);
+challengesRouter.post('/', requirePro('custom_challenges'), createChallenge);
 challengesRouter.get('/recommended', getRecommended);
 challengesRouter.post('/join-by-code', joinByCode);
 challengesRouter.get('/:id', getChallenge);

@@ -1,3 +1,4 @@
+import type { PlanFeatureId } from '../data/planFeatures';
 import { useMemo, useState } from 'react';
 import { Check, ListPlus } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -8,7 +9,7 @@ import { BTN_GHOST, MUTED, errMsg } from './nutrition/ui';
 
 /** Under a coach reply that holds a workout: saves it as one of the person's own plans. */
 export function SaveCoachPlan({ content }: { content: string }) {
-  const { exercises, setPlans, setConsumerTab, notify } = useApp();
+  const { exercises, setPlans, setConsumerTab, notify, openPro } = useApp();
   const draft = useMemo(() => planFromReply(content, exercises), [content, exercises]);
   const [state, setState] = useState<'idle' | 'busy' | 'saved'>('idle');
   if (!draft) return null;
@@ -18,7 +19,7 @@ export function SaveCoachPlan({ content }: { content: string }) {
       const { plan } = await apiRequest<{ plan: WorkoutPlan }>('/api/plans', { method: 'POST', body: JSON.stringify({ title: draft.title, exercises: draft.exercises, scheduledDays: [], source: 'ai' }) });
       setPlans((p) => [plan, ...p.filter((x) => x.id !== plan.id)]);
       setState('saved');
-    } catch (e) { setState('idle'); notify(errMsg(e, 'Could not save this workout.'), 'error'); }
+    } catch (e) { setState('idle'); notify(errMsg(e, 'Could not save this workout.'), 'error'); const gate = (e as { data?: { gate?: PlanFeatureId } }).data?.gate; if (gate) openPro(gate); }
   };
   return (
     <div className="mt-3 border-t border-black/8 pt-3 dark:border-white/8">

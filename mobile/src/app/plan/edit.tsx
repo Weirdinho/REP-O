@@ -7,6 +7,7 @@ import type { PlannedExercise, WorkoutPlan } from '@shared/types/repwise';
 import { Button, Card, Chip, ChipRow, EmptyState, ErrorBanner, Field, Header, ListRow, Screen, Segmented, Sheet, Text } from '@/components/ui';
 import { PlanExerciseRows } from '@/components/planEditor';
 import { CircuitForm } from '@/components/circuit/CircuitForm';
+import { gateOf, openPro } from '@/lib/pro';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -109,9 +110,8 @@ export default function EditPlanScreen() {
       router.back();
     } catch (err) {
       setError(errorMessage(err, 'Could not save plan.'));
-      if (err instanceof ApiError && (err.data.upgradeRequired || err.message.toLowerCase().includes('upgrade'))) {
-        router.replace('/subscription');
-      }
+      const gate = gateOf(err);
+      if (gate) openPro(gate); // the edits stay on this screen
     } finally {
       setSaving(false);
     }

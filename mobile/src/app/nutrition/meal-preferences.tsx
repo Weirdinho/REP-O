@@ -10,6 +10,7 @@ import { mealStore } from '@/components/nutrition/mealStore';
 import { addTags } from '@shared/utils/mealClient.ts';
 import { ALLERGENS, DIET_OPTIONS } from '@shared/types/meals';
 import type { Allergen, DietTag, MealPreferences } from '@shared/types/meals';
+import { openPro } from '@/lib/pro';
 
 const toggle = <T extends string>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -103,7 +104,7 @@ export default function MealPreferencesScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Badge label="Pro" />
                 <Text v="small" tone="muted" style={{ flex: 1 }}>Pantry matching is part of Pro.</Text>
-                <Button title="Upgrade" small variant="secondary" onPress={() => router.push('/subscription')} />
+                <Button title="See more" small variant="secondary" onPress={() => openPro('pantry')} />
               </View>
             ) : null}
             <TagEditor

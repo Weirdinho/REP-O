@@ -1,6 +1,6 @@
 import type { DietTag, Meal } from '../../types/meals';
 import type { Macros, MealType } from '../../types/nutrition';
-import { defaultMealForHour } from '../../utils/barcodeClient';
+import { defaultMealForHour } from '../../utils/nutritionMath';
 
 export const REGION_LABELS: Record<Meal['region'], string> = {
   nigerian: 'Nigerian',

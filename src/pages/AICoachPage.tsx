@@ -13,7 +13,7 @@ import type { SuggestionsResponse } from '../utils/insightsClient';
 const FALLBACK_PROMPTS = ['How do I squat with clean depth?', 'How much protein do I need for my goal?', 'How can I stay consistent in a busy week?'];
 
 export const AICoachPage: React.FC = () => {
-  const { user, notify, setConsumerTab } = useApp();
+  const { user, notify, openPro } = useApp();
   const [nutritionAware, setNutritionAware] = useState(user?.planTier === 'pro');
   const [configured, setConfigured] = useState(true);
   const [conversations, setConversations] = useState<AIConversation[]>([]);
@@ -30,6 +30,7 @@ export const AICoachPage: React.FC = () => {
   }, []);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [limited, setLimited] = useState(false);
   const [loading, setLoading] = useState(true);
   // Live reply state: what the athlete just sent and the reply as it arrives.
   const [pendingUser, setPendingUser] = useState<string | null>(null);
@@ -126,6 +127,7 @@ export const AICoachPage: React.FC = () => {
 
     if (!result.ok && !finished) {
       const f = result.failure;
+      setLimited(f.status === 429);
       if (f.kind === 'unsupported' && !f.partial) {
         // The connection does not allow live streaming (for example a buffering proxy): use the single-response endpoint.
         try {
@@ -358,6 +360,7 @@ export const AICoachPage: React.FC = () => {
             {error && (
               <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-400">
                 {error}
+                {limited && !nutritionAware && <button type="button" onClick={() => openPro('coach_training')} className="mt-1 block min-h-[44px] font-semibold underline underline-offset-4">What Pro adds to the coach</button>}
               </div>
             )}
           </div>
@@ -400,7 +403,7 @@ export const AICoachPage: React.FC = () => {
           {!nutritionAware && !loading && (
             <p className="px-4 pb-3 text-[11px] text-[#5A635C] dark:text-[#929B94]">
               Coach can't see your nutrition log on the Free plan — general nutrition advice is still available.{' '}
-              <button type="button" onClick={() => setConsumerTab('pricing')} className="font-semibold underline hover:text-[#111412] dark:hover:text-[#F4F6F2]">
+              <button type="button" onClick={() => openPro('coach_nutrition')} className="font-semibold underline hover:text-[#111412] dark:hover:text-[#F4F6F2]">
                 Learn more
               </button>
             </p>

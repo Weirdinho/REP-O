@@ -35,7 +35,7 @@ adaptiveRouter.get('/training/insights', requireUser, getTrainingInsights);
 adaptiveRouter.get('/training/weekly-review', requireUser, explainLimit, getWeeklyReview);
 
 adaptiveRouter.get('/training/programme', requireUser, getProgramme);
-adaptiveRouter.post('/training/programme', requireUser, requirePro('Multi-week programmes'), createProgramme);
+adaptiveRouter.post('/training/programme', requireUser, requirePro('programmes'), createProgramme);
 adaptiveRouter.delete('/training/programme', requireUser, endProgramme);
 
 adaptiveRouter.post('/recovery/checkin', requireUser, saveCheckIn);
@@ -43,4 +43,4 @@ adaptiveRouter.get('/today', requireUser, getToday);
 adaptiveRouter.put('/today/layout', requireUser, updateLayout);
 adaptiveRouter.get('/recovery/readiness', requireUser, getReadiness);
 adaptiveRouter.get('/recovery/overview', requireUser, getRecoveryOverview);
-adaptiveRouter.get('/recovery/history', requireUser, requirePro('Recovery history'), getRecoveryHistory);
+adaptiveRouter.get('/recovery/history', requireUser, requirePro('recovery_history'), getRecoveryHistory);

@@ -8,19 +8,11 @@ const macros = {
   fatG: { type: Number, required: true, min: 0, max: 100 },
 };
 
-/** Shared lookup cache of Open Food Facts responses (public product data, no user information). */
-const productCacheSchema = new mongoose.Schema(
-  {
-    _id: { type: String }, // canonical barcode
-    found: { type: Boolean, required: true },
-    product: { type: mongoose.Schema.Types.Mixed },
-    fetchedAt: { type: Date, default: Date.now, expires: 14 * 86_400 },
-  },
-  { versionKey: false },
-);
-export const ProductCacheModel = mongoose.model('ProductCache', productCacheSchema);
-
-/** A product one person scanned and saved. */
+/**
+ * Packaged products people saved with the barcode scanner, which was removed in December 2026. Nothing writes here any more and no screen
+ * reads it. The records are kept because they belong to those people: each one also exists as a custom food (`customFoodId`), which is
+ * how they still find and log it, and this copy stays part of the data export and account deletion.
+ */
 const scannedProductSchema = new mongoose.Schema(
   {
     _id: idField('scan'),
@@ -48,28 +40,3 @@ scannedProductSchema.index({ userId: 1, barcode: 1 }, { unique: true });
 scannedProductSchema.index({ userId: 1, lastScannedAt: -1 });
 export const ScannedProductModel = mongoose.model('ScannedProduct', scannedProductSchema);
 
-/**
- * Result of a photo recognition, keyed by a hash of the image bytes so the same photo is never paid for twice.
- * Holds the extracted text/numbers only, never the image, and no user reference. Expires after a day.
- */
-const recognitionCacheSchema = new mongoose.Schema(
-  {
-    _id: { type: String }, // sha256 of mode + image bytes
-    result: { type: mongoose.Schema.Types.Mixed, required: true },
-    createdAt: { type: Date, default: Date.now, expires: 86_400 },
-  },
-  { versionKey: false },
-);
-export const RecognitionCacheModel = mongoose.model('RecognitionCache', recognitionCacheSchema);
-
-/** Photo recognitions used per person per day (cost control). */
-const recognitionUsageSchema = new mongoose.Schema(
-  {
-    _id: { type: String }, // `${userId}:${YYYY-MM-DD}`
-    userId: { type: String, required: true, index: true },
-    count: { type: Number, default: 0 },
-    expiresAt: { type: Date, expires: 0 },
-  },
-  { versionKey: false },
-);
-export const RecognitionUsageModel = mongoose.model('RecognitionUsage', recognitionUsageSchema);

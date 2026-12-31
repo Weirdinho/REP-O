@@ -115,6 +115,7 @@ function Gate() {
           <Stack.Screen name="training/weekly-review" />
           <Stack.Screen name="coach" />
           <Stack.Screen name="subscription" />
+          <Stack.Screen name="pro" options={{ presentation: 'modal' }} />
           <Stack.Screen name="account" />
           <Stack.Screen name="privacy-data" />
           <Stack.Screen name="notifications" />

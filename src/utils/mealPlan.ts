@@ -3,8 +3,6 @@ import type { Meal } from '../types/meals.ts';
 import type { Macros, MealType, NutritionGoals } from '../types/nutrition.ts';
 import { sumMacros } from './nutritionMath.ts';
 
-/** How far ahead each plan can go, today included. */
-export const PLAN_DAYS = { free: 3, pro: 14 } as const;
 export const MAX_PER_SLOT = 4;
 
 export interface PlannedMeal extends Macros {

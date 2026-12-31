@@ -11,6 +11,7 @@ import { useTrainingInsights } from '@/components/insights/useTrainingInsights';
 import { STATUS_LABEL, askAboutLift, milestoneText } from '@shared/utils/insightsClient';
 import type { LiftTrend } from '@shared/utils/strengthTrends';
 import { sessionsKey, shortDay } from '@shared/utils/muscleMapClient';
+import { openPro } from '@/lib/pro';
 
 const openExercise = (id: string) => router.push(`/exercise/${id}`);
 
@@ -75,7 +76,7 @@ export default function StrengthScreen() {
             <Card style={{ gap: 10 }}>
               <Text v="heading">See every lift, and catch a plateau early</Text>
               <Text v="small" tone="muted">{data.strength.total > lifts.length ? `You have ${data.strength.total} lifts with history. ` : ''}Pro adds the full history of each lift, your next milestone, and what to change when progress stops.</Text>
-              <Button title="See Pro" icon="lock-closed" onPress={() => router.push('/subscription')} />
+              <Button title="See what Pro adds" icon="lock-closed" onPress={() => openPro('strength_history')} />
             </Card>
           ) : null}
         </>

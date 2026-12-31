@@ -9,5 +9,5 @@ cardioRouter.get('/', listCardio);
 cardioRouter.get('/summary', getCardioSummary);
 cardioRouter.get('/goals', getCardioGoals);
 cardioRouter.put('/goals', saveCardioGoals);
-cardioRouter.get('/analytics', requirePro('Advanced cardio analytics'), getCardioAnalytics);
+cardioRouter.get('/analytics', requirePro('cardio_analytics'), getCardioAnalytics);
 cardioRouter.delete('/:id', deleteCardio);

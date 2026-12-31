@@ -12,6 +12,7 @@ import {
 import type { CircuitIntensity, Exercise, WorkoutPlan } from '@shared/types/repwise';
 import { fonts, useTheme } from '@/theme';
 import { Button, Card, Chip, ChipRow, ErrorBanner, Field, Icon, IconButton, ListRow, Segmented, Sheet, Text, success } from '@/components/ui';
+import { openPro } from '@/lib/pro';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MODE_OPTIONS = [
@@ -181,7 +182,7 @@ export const CircuitForm: React.FC<{ existing?: WorkoutPlan; header: React.React
             <Text v="bodyStrong" style={{ flex: 1 }}>Free plan limit reached</Text>
           </View>
           <Text v="small" tone="muted">{upgradePrompt}</Text>
-          <Button title="Upgrade to Pro" icon="arrow-forward" onPress={() => router.push('/subscription')} />
+          <Button title="See what Pro adds" icon="arrow-forward" onPress={() => openPro('saved_plans')} />
         </Card>
       ) : null}
       <ErrorBanner message={error} />

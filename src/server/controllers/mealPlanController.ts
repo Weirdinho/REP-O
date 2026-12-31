@@ -1,6 +1,6 @@
 import { SEED_MEALS, SEED_MEALS_BY_ID } from '../../data/meals.ts';
 import { MEAL_TYPES, type Macros, type MealType } from '../../types/nutrition.ts';
-import { MAX_PER_SLOT, PLAN_DAYS, dayOf, expectedTotals, shoppingList, type MealPlanResponse, type PlannedMeal } from '../../utils/mealPlan.ts';
+import { MAX_PER_SLOT, dayOf, expectedTotals, shoppingList, type MealPlanResponse, type PlannedMeal } from '../../utils/mealPlan.ts';
 import { recommendMeals } from '../../utils/mealRecommender.ts';
 import { sumMacros } from '../../utils/nutritionMath.ts';
 import { isYmd, addDays, dayDiff } from '../../utils/tz.ts';
@@ -8,13 +8,14 @@ import type { AuthedRequest } from '../auth.ts';
 import { FoodEntryModel, MealFavoriteModel, MealPlanModel, NutritionGoalModel, SavedMealModel, toPlain } from '../models/index.ts';
 import { localToday } from '../services/adaptiveTraining.ts';
 import { afterNutritionLog } from '../services/engagement.ts';
+import { planLimits, proRequired } from '../services/entitlements.ts';
 import { HttpError, numberInRange, oneOf, route, text } from '../utils/http.ts';
 import { sampleExpiry } from './helpers.ts';
 import { goalFrom, loadPrefs } from './mealController.ts';
 import { dayLog } from './nutritionController.ts';
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
-const maxDays = (isPro: boolean) => (isPro ? PLAN_DAYS.pro : PLAN_DAYS.free);
+const maxDays = (isPro: boolean) => (isPro ? planLimits.mealPlanDays.pro : planLimits.mealPlanDays.free);
 const isDate = isYmd;
 const scale = (m: Macros, k: number): Macros => ({ kcal: Math.round(m.kcal * k), proteinG: round1(m.proteinG * k), carbsG: round1(m.carbsG * k), fatG: round1(m.fatG * k) });
 
@@ -31,7 +32,7 @@ async function plannable(req: AuthedRequest, value: unknown): Promise<string> {
   const ahead = dayDiff(today, date);
   if (ahead < 0) throw new HttpError(400, 'You can only plan today or later.');
   if (ahead >= maxDays(isPro)) {
-    if (!isPro && ahead < PLAN_DAYS.pro) throw new HttpError(403, `The free plan covers ${PLAN_DAYS.free} days ahead. REPWISE Pro plans two weeks.`, { upgradeRequired: true, code: 'PRO_REQUIRED', feature: 'Two-week meal plan' });
+    if (!isPro && ahead < maxDays(true)) throw proRequired('meal_plan', `The free plan covers ${maxDays(false)} days ahead. REPWISE Pro plans ${maxDays(true)} days.`);
     throw new HttpError(400, `You can plan up to ${maxDays(isPro)} days ahead.`);
   }
   return date;
@@ -71,7 +72,7 @@ export const addPlannedMeal = route(async (req: AuthedRequest, res) => {
   const servings = numberInRange(b.servings ?? 1, 0.25, 10, 'Servings');
   let item: { source: 'recipe' | 'saved'; refId: string; name: string; per: Macros };
   if (b.savedMealId) {
-    if (user.planTier !== 'pro') throw new HttpError(403, 'Saved meals are part of REPWISE Pro.', { upgradeRequired: true, code: 'PRO_REQUIRED', feature: 'Saved meals' });
+    if (user.planTier !== 'pro') throw proRequired('saved_meals');
     const saved: any = await SavedMealModel.findOne({ _id: text(b.savedMealId, 80), userId: user.id }).lean();
     if (!saved) throw new HttpError(404, 'Saved meal not found.');
     item = { source: 'saved', refId: String(saved._id), name: saved.name, per: sumMacros(saved.items) };

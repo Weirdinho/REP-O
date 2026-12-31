@@ -11,6 +11,7 @@ import {
 import type { PlannedExercise, User, WorkoutPlan } from '@shared/types/repwise';
 import { Button, Card, Chip, ChipRow, ErrorBanner, Field, Header, ListRow, Screen, Sheet, Text } from '@/components/ui';
 import { normalizeSupersets, PlanExerciseRows } from '@/components/planEditor';
+import { gateOf, openPro } from '@/lib/pro';
 
 const toggle = <T,>(xs: T[], x: T) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x]);
 const Group: React.FC<{ title: string; hint?: string; children: React.ReactNode }> = ({ title, hint, children }) => (
@@ -86,7 +87,8 @@ export default function GeneratorScreen() {
       if (all || !left.length) router.back(); else { setResult({ ...result, sessions: left }); setActive(0); }
     } catch (err) {
       notify(errorMessage(err, 'Could not save this workout.'), 'error');
-      if (err instanceof ApiError && err.data.upgradeRequired) router.replace('/subscription');
+      const gate = gateOf(err);
+      if (gate) openPro(gate);
     } finally { setBusy(null); }
   };
 

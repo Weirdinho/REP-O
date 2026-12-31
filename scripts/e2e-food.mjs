@@ -1,7 +1,6 @@
-// End-to-end checks for barcode lookup, photo-recognition guards and batch food logging against a running server.
-// Usage: BASE=http://127.0.0.1:3055 MOCK=http://127.0.0.1:3999 node scripts/e2e-food.mjs  (throwaway DB; mock Open Food Facts on MOCK)
+// End-to-end checks for photo-recognition guards and batch food logging against a running server.
+// Usage: BASE=http://127.0.0.1:3055 node scripts/e2e-food.mjs  (throwaway DB)
 const BASE = (process.env.BASE ?? 'http://127.0.0.1:3055') + '/api';
-const MOCK = process.env.MOCK;
 let pass = 0, fail = 0;
 const ok = (c, m, extra) => { if (c) pass++; else { fail++; console.log('FAIL', m, extra !== undefined ? JSON.stringify(extra).slice(0, 300) : ''); } };
 function client() {
@@ -20,21 +19,8 @@ const pw = 'Passw0rd123';
 let r = await a.call('POST', '/auth/signup', { name: 'Food Tester', email: `food${sfx}@t.com`, password: pw, confirmPassword: pw }); ok(r.s === 201, 'signup', r.j);
 const today = new Date().toISOString().slice(0, 10);
 
-// barcode lookup (free account)
-r = await anon.call('GET', '/food/barcode/3017620422003'); ok(r.s === 401, 'lookup needs sign-in');
-r = await a.call('GET', '/food/barcode/3017620422003');
-ok(r.s === 200 && r.j.found && r.j.product.name === 'Hazelnut spread', 'found product, free account', r.j);
-ok(['openfoodfacts', 'cache'].includes(r.j.product.source) && /Open Food Facts/.test(r.j.product.sourceName) && r.j.product.provenance === 'database' && r.j.product.category === 'Spreads' && r.j.product.extras.saturatedFatG === 10.6, 'source, provenance, category and extras present', r.j.product);
-ok(r.j.product.quality === 'complete' && r.j.product.servingGrams === 15, 'quality and serving', r.j.product);
-if (MOCK) {
-  const h0 = Number(await (await fetch(MOCK + '/__hits')).text());
-  r = await a.call('GET', '/food/barcode/3017620422003'); ok(r.s === 200 && r.j.found, 'second lookup ok');
-  const h1 = Number(await (await fetch(MOCK + '/__hits')).text());
-  ok(h1 === h0, 'second lookup served from our cache, no upstream call', { h0, h1 });
-}
-r = await a.call('GET', '/food/barcode/4006381333931'); ok(r.s === 200 && r.j.found === false, 'unknown barcode is a clean not-found, not an error', r.j);
-r = await a.call('GET', '/food/barcode/5449000000996'); ok(r.s === 200 && r.j.found && r.j.product.quality === 'insufficient' && r.j.product.missing.join() === 'proteinG,carbsG,fatG', 'thin record is flagged with exactly the missing macros, none invented', r.j);
-r = await a.call('GET', '/food/barcode/1234567890123'); ok(r.s === 400, 'bad check digit rejected', r.s);
+// the barcode scanner is gone: its routes no longer exist, for free or Pro
+for (const [m, p] of [['GET', '/food/barcode/3017620422003'], ['GET', '/nutrition/scans'], ['POST', '/nutrition/scans'], ['DELETE', '/nutrition/scans/3017620422003']]) { r = await a.call(m, p, m === 'POST' ? {} : undefined); ok(r.s === 404, `${m} ${p} is gone`, r.s); }
 
 // recognition guards (Gemini is not configured in the test server, validation runs before that)
 const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300, 1)]).toString('base64');

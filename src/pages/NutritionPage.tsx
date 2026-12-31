@@ -13,7 +13,7 @@ import { TrendsTab } from '../components/nutrition/TrendsTab';
 import { GoalsTab } from '../components/nutrition/GoalsTab';
 import { PlanTab, PlannedToday } from '../components/nutrition/PlanTab';
 import { MealIdeas } from '../components/nutrition/MealIdeas';
-import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, MUTED, MacroLine, ProBadge, ProUpgradeSheet, Spinner, errMsg, fmt } from '../components/nutrition/ui';
+import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, MUTED, MacroLine, ProBadge, Spinner, errMsg, fmt } from '../components/nutrition/ui';
 
 type Tab = 'today' | 'plan' | 'ideas' | 'trends' | 'goals';
 const TABS: { id: Tab; label: string }[] = [
@@ -24,7 +24,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'goals', label: 'Goals' },
 ];
 
-type SheetState = { kind: 'pro'; feature: string; text: string } | { kind: 'add'; meal: MealType } | { kind: 'edit'; entry: FoodEntry } | { kind: 'save'; meal: MealType } | null;
+type SheetState = { kind: 'add'; meal: MealType } | { kind: 'edit'; entry: FoodEntry } | { kind: 'save'; meal: MealType } | null;
 
 function prettyDate(date: string): string {
   const today = todayLocal();
@@ -35,11 +35,9 @@ function prettyDate(date: string): string {
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
-const COPY_PRO = { feature: 'Copy yesterday', text: 'Copy a whole day or a single meal from yesterday in one tap with Pro.' };
-const SAVE_PRO = { feature: 'Saved meals', text: 'Save a meal as a template and re-log it in one tap with Pro.' };
 
 const TodayTab: React.FC<{ onGoals: () => void; isPro: boolean }> = ({ onGoals, isPro }) => {
-  const { notify } = useApp();
+  const { notify, openPro } = useApp();
   const [date, setDate] = useState(todayLocal());
   const [log, setLog] = useState<NutritionDayLog | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +62,7 @@ const TodayTab: React.FC<{ onGoals: () => void; isPro: boolean }> = ({ onGoals, 
   const apply = (r: LogResult) => setLog((p) => (p ? { ...p, entries: r.entries, totals: r.totals } : p));
 
   const copy = async (meal?: MealType) => {
-    if (!isPro) return setSheet({ kind: 'pro', ...COPY_PRO });
+    if (!isPro) return openPro('copy_day');
     setCopying(true);
     try {
       const r = await apiRequest<LogResult>('/api/nutrition/log/copy', {
@@ -221,7 +219,7 @@ const TodayTab: React.FC<{ onGoals: () => void; isPro: boolean }> = ({ onGoals, 
                   )}
                   <div className="mt-2 flex flex-wrap gap-2">
                     {items.length > 0 ? (
-                      <button type="button" onClick={() => setSheet(isPro ? { kind: 'save', meal } : { kind: 'pro', ...SAVE_PRO })} className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold hover:underline">
+                      <button type="button" onClick={() => (isPro ? setSheet({ kind: 'save', meal }) : openPro('saved_meals'))} className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold hover:underline">
                         <BookmarkPlus className="h-3.5 w-3.5" /> Save as meal {!isPro && <ProBadge />}
                       </button>
                     ) : (
@@ -242,7 +240,6 @@ const TodayTab: React.FC<{ onGoals: () => void; isPro: boolean }> = ({ onGoals, 
 
       {sheet?.kind === 'add' && <AddFoodSheet date={date} meal={sheet.meal} onClose={() => setSheet(null)} onLogged={apply} />}
       {sheet?.kind === 'edit' && <EditEntrySheet entry={sheet.entry} onClose={() => setSheet(null)} onChanged={apply} />}
-      {sheet?.kind === 'pro' && <ProUpgradeSheet feature={sheet.feature} text={sheet.text} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'save' && <SaveMealSheet date={date} meal={sheet.meal} onClose={() => setSheet(null)} />}
     </div>
   );

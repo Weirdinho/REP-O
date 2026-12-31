@@ -2,8 +2,7 @@
  * Validation of what a vision model read from a photo. The model is untrusted: every number is range-checked, per-serving
  * values are converted to per 100 g only when the serving weight was read, and nothing is filled in when it was not seen.
  */
-import type { BarcodeProduct, Food, Macros, ProductExtras } from '../types/nutrition.ts';
-import { normalizeBarcode } from './barcode.ts';
+import type { FoodProduct, Food, Macros, ProductExtras } from '../types/nutrition.ts';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const numOrNull = (v: unknown, min: number, max: number): number | null => {
@@ -23,8 +22,6 @@ export interface LabelRead {
   legible: boolean;
   name?: string;
   brand?: string;
-  /** A valid EAN/UPC if one was printed and read correctly (check digit verified). */
-  barcode?: string;
   servingText?: string;
   servingGrams?: number;
   /** Per 100 g (or 100 ml) after conversion; each field is undefined when it was not read. */
@@ -90,16 +87,12 @@ export function parseLabelRead(raw: unknown): LabelRead {
   const ex = (k: keyof ProductExtras, v: number | undefined, max: number) => { const c = conv(v); if (c !== undefined && c <= max) extras[k] = k === 'sodiumMg' ? Math.round(c) : c; };
   ex('fiberG', values.fiberG, 100); ex('sugarG', values.sugarG, 100); ex('saturatedFatG', values.saturatedFatG, 100); ex('saltG', values.saltG, 100); ex('sodiumMg', values.sodiumMg, 40_000);
 
-  const barcodeDigits = typeof o.barcodeDigits === 'string' ? o.barcodeDigits : '';
-  const bc = barcodeDigits ? normalizeBarcode(barcodeDigits) : null;
-  if (barcodeDigits && !bc) warnings.push('A barcode number was seen but did not pass its check digit, so it was ignored.');
   if (!legible) warnings.push('The photo was hard to read. Try again with better light, hold the camera steady and fill the frame with the label.');
 
   return {
     legible,
     ...(str(o.name, 120) ? { name: str(o.name, 120) } : {}),
     ...(str(o.brand, 60) ? { brand: str(o.brand, 60) } : {}),
-    ...(bc ? { barcode: bc.code } : {}),
     ...(str(o.servingSizeText, 40) ? { servingText: str(o.servingSizeText, 40) } : {}),
     ...(servingGrams ? { servingGrams } : {}),
     per100g,
@@ -183,10 +176,9 @@ export interface RecognitionAllowance { used: number; limit: number }
 export interface PackageRecognitionResponse {
   mode: 'package';
   legible: boolean;
-  match?: BarcodeProduct;
-  candidates: BarcodeProduct[];
+  candidates: FoodProduct[];
   label: LabelRead;
-  draft?: BarcodeProduct;
+  draft?: FoodProduct;
   cached: boolean;
   allowance: RecognitionAllowance;
 }

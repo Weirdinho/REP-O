@@ -5,10 +5,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import { useTheme } from '@/theme';
-import { isProRequired } from '@/components/nutritionLocked';
 import { Badge, Button, Card, Chip, ChipRow, ErrorBanner, Field, Header, Screen, Segmented, Text, success } from '@/components/ui';
 import { CopyCode, CountNote, METRICS, MUSCLES, addDaysYmd, isRealDay, num, todayLocal } from '@/components/community/common';
 import type { Challenge, ChallengeMetric } from '@shared/types/engagement';
+import { gateOf, openPro } from '@/lib/pro';
 
 const Locked: React.FC = () => {
   const t = useTheme();
@@ -22,7 +22,7 @@ const Locked: React.FC = () => {
           <Badge label="Pro" tone="muted" />
         </View>
         <Text v="small" tone="muted">Host your own challenge with a custom goal, dates and a private invite code. Joining official and public challenges stays free.</Text>
-        <Button title="Upgrade to Pro" icon="sparkles" onPress={() => router.push('/subscription')} />
+        <Button title="See what Pro adds" icon="sparkles" onPress={() => openPro('custom_challenges')} />
       </Card>
     </Screen>
   );
@@ -65,7 +65,7 @@ export default function CreateChallengeScreen() {
       if (res.challenge.visibility === 'private' && res.challenge.inviteCode) setCreated(res.challenge);
       else router.replace({ pathname: '/community/challenge/[id]', params: { id: res.challenge.id } });
     } catch (e) {
-      if (isProRequired(e)) { setForcedLock(true); void refreshUser().catch(() => {}); return; }
+      if (gateOf(e)) { setForcedLock(true); void refreshUser().catch(() => {}); return; }
       setError(errorMessage(e, 'Could not create the challenge.'));
     } finally { setBusy(false); }
   };

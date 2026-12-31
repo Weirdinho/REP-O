@@ -101,7 +101,7 @@ export function MuscleDetailPanel({ muscle, stat, weights, isPro, query, refresh
             </div>
           </div>
           <button type="button" onClick={onUpgrade} className={BTN_PRIMARY}>
-            Upgrade to Pro
+            See what Pro adds
           </button>
         </div>
       ) : detail.error && !a ? (

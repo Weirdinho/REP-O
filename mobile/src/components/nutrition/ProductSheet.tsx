@@ -1,17 +1,15 @@
-/** Sheet for a scanned product: serving/quantity, live macros, required label inputs, then save + log. */
-import React, { useMemo, useRef, useState } from 'react';
+/** Sheet for a packaged product: serving/quantity, live macros, required label inputs, then log. */
+import React, { useMemo, useState } from 'react';
 import { Image, View } from 'react-native';
 import { api, errorMessage } from '@/lib/api';
 import { fonts, radius, useTheme } from '@/theme';
 import { Button, Chip, ChipRow, ErrorBanner, Field, Icon, Sheet, Text, success } from '@/components/ui';
 import { QuantityStepper, dayLabel } from '@/components/nutritionUi';
-import { useProFeature, useProLock } from '@/components/nutritionLocked';
-import { isSafeImageUrl, scanSaveBody } from '@shared/utils/barcodeClient.ts';
 import {
-  PRODUCT_MACRO_FIELDS, checkProductValues, extraRows, initialValues, previewMacros, productEdited, productServings,
+  PRODUCT_MACRO_FIELDS, checkProductValues, extraRows, initialValues, isSafeImageUrl, previewMacros, productEdited, productServings,
 } from '@shared/utils/productForm.ts';
 import { MEAL_LABELS, MEAL_TYPES } from '@shared/types/nutrition';
-import type { BarcodeProduct, MacroKey, MealType, ScannedProductRecord } from '@shared/types/nutrition';
+import type { FoodProduct, MacroKey, MealType } from '@shared/types/nutrition';
 
 /** Product photo with a plain placeholder when there is none or it fails to load. */
 export const ProductThumb: React.FC<{ url?: string; size?: number; name: string }> = ({ url, size = 64, name }) => {
@@ -29,20 +27,14 @@ export const ProductThumb: React.FC<{ url?: string; size?: number; name: string 
 };
 
 export const ProductSheet: React.FC<{
-  product: BarcodeProduct;
-  /** Set for a product from the person's scan history: it is already saved, so logging uses it directly. */
-  record?: ScannedProductRecord;
+  product: FoodProduct;
   date: string;
   meal: MealType;
   onClose: () => void;
   /** Called after a successful log. */
   onLogged: (macros: ReturnType<typeof previewMacros>, name: string) => void;
-  /** Called after "Save without logging". */
-  onSaved?: (name: string) => void;
-}> = ({ product, record, date, meal: initialMeal, onClose, onLogged, onSaved }) => {
+}> = ({ product, date, meal: initialMeal, onClose, onLogged }) => {
   const t = useTheme();
-  const lock = useProLock();
-  const { isPro } = useProFeature();
   const [name, setName] = useState(product.name);
   const [values, setValues] = useState<Record<MacroKey, string>>(() => initialValues(product));
   const [editing, setEditing] = useState(false);
@@ -50,77 +42,44 @@ export const ProductSheet: React.FC<{
   const [idx, setIdx] = useState(0);
   const [qty, setQty] = useState(1);
   const [meal, setMeal] = useState<MealType>(initialMeal);
-  const [busy, setBusy] = useState<'log' | 'save' | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const saved = useRef<{ key: string; record: ScannedProductRecord } | null>(null);
 
   const servings = useMemo(() => productServings(product), [product]);
   const serving = servings[Math.min(idx, servings.length - 1)];
-  const nameNeeded = !record && (product.name === 'Unnamed product' || product.warnings.some((w) => /no name/i.test(w)));
+  const nameNeeded = (product.name === 'Unnamed product' || product.warnings.some((w) => /no name/i.test(w)));
   const check = checkProductValues(name, values);
-  const edited = !record && productEdited(product, name, values);
+  const edited = productEdited(product, name, values);
   const totalGrams = serving.grams * qty;
   const macros = previewMacros(check.per100g, totalGrams);
   const extras = extraRows(product.extras, totalGrams);
-  const fixed = (k: MacroKey) => !!record || (!editing && !product.missing.includes(k));
+  const fixed = (k: MacroKey) => !editing && !product.missing.includes(k);
   const editable = PRODUCT_MACRO_FIELDS.filter((f) => !fixed(f.key));
   const prov = edited ? 'manual' : product.provenance;
   const provText = { database: 'From a product database', label: 'Read from the label · check it', estimated: 'Estimate', manual: 'Entered by you' }[prov ?? 'database'];
-  const source = edited ? 'Values corrected by you.' : product.sourceName ? `${product.sourceName}. Check the label.` : product.source === 'manual' ? 'Entered by you. Check the label.' : 'Product database. Check the label.';
-  const canSave = !record && isPro && !!product.barcode;
+  const source = edited ? 'Values corrected by you.' : product.sourceName ? `${product.sourceName}. Check the label.` : product.source === 'manual' ? 'Check it against the label.' : 'Product database. Check the label.';
 
-  const ensureSaved = async (): Promise<ScannedProductRecord> => {
-    if (record) return record;
-    const effective: BarcodeProduct = {
-      ...product, name: name.trim(), per100g: { kcal: check.per100g.kcal, proteinG: check.per100g.proteinG, carbsG: check.per100g.carbsG, fatG: check.per100g.fatG },
-      missing: [], quality: edited ? 'complete' : product.quality, warnings: [],
-    };
-    const body = scanSaveBody(effective, edited);
-    const key = JSON.stringify(body);
-    if (saved.current?.key === key) return saved.current.record;
-    const r = await api<{ record: ScannedProductRecord }>('/api/nutrition/scans', { method: 'POST', body });
-    saved.current = { key, record: r.record };
-    return r.record;
-  };
-
-  const submit = async (mode: 'log' | 'save') => {
+  const submit = async () => {
     setTried(true);
     setError(null);
-    if (!record && check.problem) return;
-    setBusy(mode);
+    if (check.problem) return;
+    setBusy(true);
     try {
-      if (mode === 'log' && !record && !canSave) {
-        // Logging never needs the Pro product library: the reviewed values go straight into the day's log.
-        const bn = name.trim();
-        await api('/api/nutrition/log/batch', {
-          method: 'POST',
-          body: { date, meal, items: [{ name: (product.brand ? `${bn} (${product.brand})` : bn).slice(0, 80), grams: totalGrams, per100g: check.per100g, servingLabel: qty === 1 ? serving.label : `${qty} × ${serving.label}` }] },
-        });
-        success();
-        onLogged(macros, bn);
-        return;
-      }
-      const rec = await ensureSaved();
-      if (mode === 'save') {
-        success();
-        onSaved?.(rec.product.name);
-        return;
-      }
-      await api('/api/nutrition/log', {
+      const n = name.trim();
+      await api('/api/nutrition/log/batch', {
         method: 'POST',
-        body: { date, meal, foodId: rec.food.id, quantity: qty, servingGrams: serving.grams, servingLabel: serving.label },
+        body: { date, meal, items: [{ name: (product.brand ? `${n} (${product.brand})` : n).slice(0, 80), grams: totalGrams, per100g: check.per100g, servingLabel: qty === 1 ? serving.label : `${qty} × ${serving.label}` }] },
       });
       success();
-      onLogged(macros, rec.product.name);
+      onLogged(macros, n);
     } catch (err) {
-      if (lock(err)) return;
       setError(errorMessage(err, 'Could not add this product.'));
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
-  const showProblem = tried && !record && check.problem;
+  const showProblem = tried && check.problem;
   return (
     <Sheet visible onClose={onClose} title={nameNeeded ? 'Name this product' : product.name}>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -131,13 +90,12 @@ export const ProductSheet: React.FC<{
             Serving: {product.servingLabel}{product.servingAssumed ? ' (serving size assumed)' : ''}
           </Text>
           {product.category ? <Text v="caption" tone="muted">{product.category}</Text> : null}
-          {product.barcode ? <Text v="caption" tone="muted" style={{ fontFamily: fonts.mono }}>{product.barcode}</Text> : null}
         </View>
       </View>
 
       <ErrorBanner message={error} />
 
-      {product.warnings.length > 0 && !record ? (
+      {product.warnings.length > 0 ? (
         <View accessibilityRole="alert" style={{ gap: 6, padding: 12, borderRadius: radius.md, borderWidth: 1, borderColor: t.border, backgroundColor: t.surfaceAlt }}>
           {product.warnings.map((w) => (
             <View key={w} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
@@ -219,13 +177,12 @@ export const ProductSheet: React.FC<{
         {MEAL_TYPES.map((m) => <Chip key={m} label={MEAL_LABELS[m]} selected={meal === m} onPress={() => setMeal(m)} />)}
       </ChipRow>
 
-      {!record && product.missing.length === 0 ? (
+      {product.missing.length === 0 ? (
         <Button title={editing ? 'Done correcting values' : 'This looks wrong? Correct the values'} variant="ghost" small onPress={() => setEditing((v) => !v)} />
       ) : null}
 
       {showProblem ? <Text v="small" tone="danger" accessibilityRole="alert">{check.problem}</Text> : null}
-      <Button title={`Add to ${MEAL_LABELS[meal]}`} icon="add" onPress={() => void submit('log')} loading={busy === 'log'} disabled={busy !== null} />
-      {canSave ? <Button title="Save without logging" variant="secondary" onPress={() => void submit('save')} loading={busy === 'save'} disabled={busy !== null} /> : null}
+      <Button title={`Add to ${MEAL_LABELS[meal]}`} icon="add" onPress={() => void submit()} loading={busy} disabled={busy} />
     </Sheet>
   );
 };

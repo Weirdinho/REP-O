@@ -48,8 +48,9 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "REPWISE uses the camera to scan food barcodes and, when you choose, to photograph a package or meal so it can fill in nutrition information. Photos are not saved.",
-          "recordAudioAndroid": false
+          "cameraPermission": "REPWISE uses the camera only when you choose to photograph a meal or a food label, to fill in its nutrition information. Photos are not saved.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
         }
       ],
       [

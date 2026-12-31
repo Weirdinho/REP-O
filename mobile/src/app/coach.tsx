@@ -11,6 +11,7 @@ import { RichResponse, type ViewHandle } from '@/components/RichResponse';
 import { SaveCoachPlan } from '@/components/SaveCoachPlan';
 import type { SuggestionsResponse } from '@shared/utils/insightsClient';
 import { streamCoachReply } from '@/lib/coachStream';
+import { openPro } from '@/lib/pro';
 
 /** Shown only while the personal questions load or if they cannot be loaded. */
 const FALLBACK = ['How do I squat with clean depth?', 'How much protein do I need for my goal?', 'How can I stay consistent in a busy week?'];
@@ -300,7 +301,7 @@ export default function CoachScreen() {
         {!nutritionAware && (
           <Text v="caption" tone="muted" style={{ paddingTop: 8 }}>
             Coach can’t see your nutrition log on the Free plan — general nutrition advice is still available.{' '}
-            <Text v="caption" tone="accent" onPress={() => router.push('/subscription')} accessibilityRole="link">Learn more</Text>
+            <Text v="caption" tone="accent" onPress={() => openPro('coach_nutrition')} accessibilityRole="link">Learn more</Text>
           </Text>
         )}
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 10), borderTopWidth: 1, borderTopColor: t.border }}>

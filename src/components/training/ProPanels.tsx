@@ -2,6 +2,7 @@ import { wt } from '../../utils/units';
 import React from 'react';
 import { ArrowDownRight, Lock, Sparkles } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { LOCKED_KEY_FEATURE } from '../../data/planFeatures';
 import { RichResponse } from '../RichResponse';
 import { BTN_GHOST, BTN_PRIMARY, CARD, MUTED } from '../nutrition/ui';
 import type { RecommendationsPayload } from '../../utils/trainingClient';
@@ -12,7 +13,7 @@ const LOCK_LABELS: Record<string, string> = {
 };
 
 export const LockedProPanel: React.FC<{ locked: string[] }> = ({ locked }) => {
-  const { setConsumerTab } = useApp();
+  const { openPro } = useApp();
   return (
     <div className={`${CARD} p-5 space-y-3`}>
       <div className="flex items-center gap-2">
@@ -22,7 +23,7 @@ export const LockedProPanel: React.FC<{ locked: string[] }> = ({ locked }) => {
       <ul className={`grid gap-1.5 text-sm sm:grid-cols-2 ${MUTED}`}>
         {locked.map((k) => <li key={k} className="flex items-center gap-2"><Lock className="h-3 w-3 shrink-0" aria-hidden="true" />{LOCK_LABELS[k] ?? k}</li>)}
       </ul>
-      <button type="button" onClick={() => setConsumerTab('pricing')} className={BTN_PRIMARY}>Upgrade to Pro</button>
+      <button type="button" onClick={() => openPro(LOCKED_KEY_FEATURE[locked[0]] ?? 'stalled_lifts')} className={BTN_PRIMARY}>See what Pro adds</button>
     </div>
   );
 };

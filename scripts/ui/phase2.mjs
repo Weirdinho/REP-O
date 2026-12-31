@@ -27,7 +27,7 @@ for (const [name, vp, scheme] of [['phone', { width: 390, height: 844 }, 'dark']
   await open();
   // Free
   await seg('Strength').click(); await pg.getByRole('heading', { name: 'Strength', exact: true }).waitFor(); await pg.waitForTimeout(500);
-  ok(await pg.getByText('Plateau', { exact: true }).count() === 0 && await pg.getByRole('button', { name: /See Pro/ }).isVisible(), `${name} free sees lifts, no plateau, and what Pro adds`); await pg.screenshot({ path: `${OUT}strength-free-${name}.png`, fullPage: true });
+  ok(await pg.getByText('Plateau', { exact: true }).count() === 0 && await pg.getByRole('button', { name: /See what Pro adds/ }).isVisible(), `${name} free sees lifts, no plateau, and what Pro adds`); await pg.screenshot({ path: `${OUT}strength-free-${name}.png`, fullPage: true });
   await seg('Body map').click(); await pg.getByRole('heading', { name: 'Weekly sets by muscle' }).waitFor({ timeout: 10000 }); ok(await pg.getByText('Could use more').count() === 0, `${name} free volume check has no flags`);
   // Pro
   const now = Date.now(); const wh = await ctx.request.post(BASE + '/api/webhooks/revenuecat', { headers: { ...H, Authorization: `Bearer ${SECRET}` }, data: { api_version: '1.0', event: { id: `ui-${uid}`, type: 'INITIAL_PURCHASE', app_user_id: uid, product_id: 'repwise_pro_annual', store: 'PLAY_STORE', environment: 'SANDBOX', period_type: 'TRIAL', entitlement_ids: ['pro'], event_timestamp_ms: now, purchased_at_ms: now - 1000, expiration_at_ms: now + 6048e5 } } }); ok(wh.ok(), `${name} account is Pro`);

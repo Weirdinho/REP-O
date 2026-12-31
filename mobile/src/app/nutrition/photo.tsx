@@ -10,11 +10,11 @@ import { PhotoCapture } from '@/components/nutrition/PhotoCapture';
 import { ProductSheet } from '@/components/nutrition/ProductSheet';
 import { ManualProductForm } from '@/components/nutrition/ManualProductForm';
 import { mealStore } from '@/components/nutrition/mealStore';
-import { defaultMealForHour } from '@shared/utils/barcodeClient.ts';
 import { batchItemFromMeal, totalsFor, type MealItem, type MealRecognitionResponse, type PackageRecognitionResponse } from '@shared/utils/recognition.ts';
-import { todayLocal } from '@shared/utils/nutritionMath';
+import { defaultMealForHour, todayLocal } from '@shared/utils/nutritionMath';
 import { MEAL_LABELS, MEAL_TYPES } from '@shared/types/nutrition';
-import type { BarcodeProduct, Macros, MealType } from '@shared/types/nutrition';
+import type { FoodProduct, Macros, MealType } from '@shared/types/nutrition';
+import { gateOf, openPro } from '@/lib/pro';
 
 const isMeal = (m: unknown): m is MealType => typeof m === 'string' && (MEAL_TYPES as string[]).includes(m);
 const failText = (e: unknown) => (e instanceof ApiError && e.network
@@ -26,19 +26,19 @@ interface Row extends MealItem { key: number; gramsText: string }
 export default function PhotoScreen() {
   const t = useTheme();
   const { notify } = useApp();
-  const p = useLocalSearchParams<{ date?: string; meal?: string; mode?: string; barcode?: string }>();
+  const p = useLocalSearchParams<{ date?: string; meal?: string; mode?: string }>();
   const mode: 'package' | 'meal' = p.mode === 'package' ? 'package' : 'meal';
-  const barcode = typeof p.barcode === 'string' && /^\d{8,14}$/.test(p.barcode) ? p.barcode : '';
   const date = typeof p.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? p.date : todayLocal();
   const meal: MealType = isMeal(p.meal) ? p.meal : defaultMealForHour(new Date().getHours());
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [limited, setLimited] = useState(false);
   const [pkg, setPkg] = useState<PackageRecognitionResponse | null>(null);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [disclaimer, setDisclaimer] = useState('');
   const [warnings, setWarnings] = useState<string[]>([]);
-  const [product, setProduct] = useState<BarcodeProduct | null>(null);
+  const [product, setProduct] = useState<FoodProduct | null>(null);
   const [manual, setManual] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -48,7 +48,6 @@ export default function PhotoScreen() {
     try {
       if (mode === 'package') {
         const r = await api<PackageRecognitionResponse>('/api/food/recognize', { method: 'POST', body: { mode, image } });
-        if (r.match) { setProduct(barcode && !r.match.barcode ? { ...r.match, barcode } : r.match); return; }
         setPkg(r);
       } else {
         const r = await api<MealRecognitionResponse>('/api/food/recognize', { method: 'POST', body: { mode, image } });
@@ -59,6 +58,7 @@ export default function PhotoScreen() {
       }
     } catch (e) {
       setError(failText(e));
+      setLimited(gateOf(e) === 'food_photos');
     } finally {
       setBusy(false);
     }
@@ -94,20 +94,20 @@ export default function PhotoScreen() {
 
   return (
     <Screen keyboard edges={['top', 'bottom']}>
-      <Header title={mode === 'package' ? 'Photograph the package' : 'Photo of your meal'} subtitle={`${MEAL_LABELS[meal]} · ${dayLabel(date)}`} onBack={() => router.back()} />
+      <Header title={mode === 'package' ? 'Photo of a food label' : 'Photo of your meal'} subtitle={`${MEAL_LABELS[meal]} · ${dayLabel(date)}`} onBack={() => router.back()} />
 
       {manual ? (
-        <ManualProductForm barcode={barcode} title="Enter this product by hand" intro="Enter the nutrition information from the label." onProduct={(pr) => { setManual(false); setProduct(pr); }} />
+        <ManualProductForm onProduct={(pr) => { setManual(false); setProduct(pr); }} />
       ) : mode === 'package' && pkg ? (
         <Card>
           <Text v="heading">{pkg.legible ? 'Check what we found' : 'That photo was hard to read'}</Text>
           {pkg.label.warnings.map((w) => <Text key={w} v="small" tone="soft">{w}</Text>)}
           {pkg.candidates.length > 0 ? <Text v="caption" tone="soft">Matching products in the database. Pick one only if it is the same product and size.</Text> : null}
           {pkg.candidates.map((c) => (
-            <Button key={c.barcode} title={`${c.name}${c.brand ? ` · ${c.brand}` : ''}`} variant="secondary" onPress={() => setProduct(c)} />
+            <Button key={c.id ?? c.name} title={`${c.name}${c.brand ? ` · ${c.brand}` : ''}`} variant="secondary" onPress={() => setProduct(c)} />
           ))}
           {pkg.draft && (pkg.draft.quality !== 'insufficient' || pkg.draft.name !== 'Unnamed product') ? (
-            <Button title={`Use what the label says${pkg.draft.missing.length ? ' (fill in the rest)' : ''}`} icon="checkmark" onPress={() => setProduct(barcode ? { ...pkg.draft!, barcode } : pkg.draft!)} />
+            <Button title={`Use what the label says${pkg.draft.missing.length ? ' (fill in the rest)' : ''}`} icon="checkmark" onPress={() => setProduct(pkg.draft!)} />
           ) : null}
           <Button title="Take another photo" icon="refresh" variant="ghost" onPress={() => setPkg(null)} />
           {alternatives}
@@ -151,13 +151,13 @@ export default function PhotoScreen() {
       ) : (
         <>
           <PhotoCapture mode={mode} busy={busy} onPhoto={(b) => void analyse(b)} />
-          {error ? <Card><Text v="small" tone="danger" accessibilityRole="alert">{error}</Text>{alternatives}</Card> : alternatives}
+          {error ? <Card><Text v="small" tone="danger" accessibilityRole="alert">{error}</Text>{limited ? <Button title="See the photo limits on Free and Pro" icon="camera-outline" variant="secondary" onPress={() => openPro('food_photos')} /> : null}{alternatives}</Card> : alternatives}
         </>
       )}
 
       {product ? (
         <ProductSheet
-          key={product.barcode || product.name}
+          key={product.id ?? product.name}
           product={product}
           date={date}
           meal={meal}

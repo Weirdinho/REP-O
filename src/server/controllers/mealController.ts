@@ -9,6 +9,7 @@ import { sumMacros } from '../../utils/nutritionMath.ts';
 import { dayDiff } from '../../utils/tz.ts';
 import type { AuthedRequest } from '../auth.ts';
 import { FoodEntryModel, MealFavoriteModel, MealPreferenceModel, MealShownModel, NutritionGoalModel } from '../models/index.ts';
+import { planLimits } from '../services/entitlements.ts';
 import { HttpError, numberInRange, oneOf, route, text } from '../utils/http.ts';
 import { entryOut, validDate } from './nutritionController.ts';
 
@@ -98,7 +99,7 @@ export const getRecommendations = route(async (req: AuthedRequest, res) => {
   const isPro = user.planTier === 'pro';
   const mealType = oneOf(req.query.mealType ?? 'lunch', MEAL_TYPES, 'meal type');
   const date = validDate(req.query.date);
-  const limit = Math.min(isPro ? 8 : 3, Math.max(1, Number(req.query.limit) || 3));
+  const limit = Math.min(isPro ? planLimits.mealIdeas.pro : planLimits.mealIdeas.free, Math.max(1, Number(req.query.limit) || planLimits.mealIdeas.free));
   const exclude = new Set(String(req.query.exclude ?? '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 60));
 
   const [prefs, favorites, goalsDoc, shown] = await Promise.all([

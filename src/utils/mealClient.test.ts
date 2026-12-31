@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addTags, browsePath, recommendationPath, scaleMacros, slotFor, subtractLogged } from './mealClient.ts';
 import { checkProductValues, extraRows, initialValues, parseLabelNumber, previewMacros, productEdited, productServings } from './productForm.ts';
-import type { BarcodeProduct } from '../types/nutrition.ts';
+import type { FoodProduct } from '../types/nutrition.ts';
 
-const product = (over: Partial<BarcodeProduct> = {}): BarcodeProduct => ({
-  barcode: '3017620422003', name: 'Spread', servingLabel: '15 g', servingGrams: 15, servingAssumed: false,
+const product = (over: Partial<FoodProduct> = {}): FoodProduct => ({
+  id: '3017620422003', name: 'Spread', servingLabel: '15 g', servingGrams: 15, servingAssumed: false,
   per100g: { kcal: 539, proteinG: 6.3, carbsG: 57.5, fatG: 30.9 }, missing: [], extras: {}, quality: 'complete', warnings: [], source: 'openfoodfacts', ...over,
 });
 

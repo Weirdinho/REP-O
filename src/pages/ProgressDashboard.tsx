@@ -42,7 +42,7 @@ export const ProgressDashboard: React.FC = () => {
     setMeasurements,
     openExerciseDetail,
     notify,
-    setConsumerTab,
+    setConsumerTab, openPro,
     tabIntent,
     clearTabIntent,
   } = useApp();
@@ -175,9 +175,9 @@ export const ProgressDashboard: React.FC = () => {
       </div>
 
       {section === 'strength' ? (
-        <StrengthSection {...training} onUpgrade={() => setConsumerTab('pricing')} onAsk={(q) => { setCoachAsk(q); setConsumerTab('coach'); }} onOpenExercise={openExerciseDetail} onStart={() => setConsumerTab('workouts')} />
+        <StrengthSection {...training} onUpgrade={() => openPro('strength_history')} onAsk={(q) => { setCoachAsk(q); setConsumerTab('coach'); }} onOpenExercise={openExerciseDetail} onStart={() => setConsumerTab('workouts')} />
       ) : section === 'recovery' ? (
-        <RecoverySection refreshKey={sessionsKey(sessions)} onUpgrade={() => setConsumerTab('pricing')} />
+        <RecoverySection refreshKey={sessionsKey(sessions)} onUpgrade={() => openPro('muscle_recovery')} />
       ) : section === 'bodymap' ? (
         <MuscleMapSection training={training} />
       ) : section === 'review' ? (

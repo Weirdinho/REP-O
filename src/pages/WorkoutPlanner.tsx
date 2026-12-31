@@ -15,7 +15,7 @@ export const WorkoutPlanner: React.FC = () => {
     setPlans,
     startWorkoutPlan,
     openExerciseDetail,
-    setConsumerTab,
+    openPro,
     openTab,
     notify,
   } = useApp();
@@ -151,10 +151,10 @@ export const WorkoutPlanner: React.FC = () => {
               <p className="text-sm">{listUpgrade}</p>
               <button
                 type="button"
-                onClick={() => setConsumerTab('pricing')}
+                onClick={() => openPro('saved_plans')}
                 className="min-h-[44px] rounded-xl bg-[#B7F36B] px-4 text-sm font-semibold text-[#0B0D0C]"
               >
-                See REPWISE Pro
+                See what Pro adds
               </button>
             </div>
           )}

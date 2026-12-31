@@ -24,7 +24,10 @@ export const recognizeFood = route(async (req: AuthedRequest, res) => {
 
   const allowance = await takeAllowance(user.id, user.planTier === 'pro', today());
   if (!allowance.ok) {
-    throw new HttpError(429, `You have used today's ${allowance.limit} photo recognitions. Search for the food or enter it by hand, or try again tomorrow.`, { code: 'RECOGNITION_LIMIT', limit: allowance.limit });
+    const free = user.planTier !== 'pro';
+    throw new HttpError(429, `You have used today's ${allowance.limit} photos. Search for the food or enter it by hand, or try again tomorrow.`, {
+      code: 'RECOGNITION_LIMIT', limit: allowance.limit, ...(free ? { upgradeRequired: true, gate: 'food_photos' } : {}),
+    });
   }
   try {
     const out = mode === 'package' ? await recognisePackage(image, mimeType) : await recogniseMeal(image, mimeType);

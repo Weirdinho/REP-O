@@ -48,7 +48,7 @@ async function sharedHit(key: string, windowMs: number): Promise<Hit> {
   return { count: Number(row?.count) || 1, resetAt: new Date(row?.expiresAt ?? fresh).getTime() };
 }
 
-export function rateLimit(max: number, windowMs: number, keyOf: (req: Request) => string = () => '') {
+export function rateLimit(max: number, windowMs: number, keyOf: (req: Request) => string = () => '', answer?: (minutes: number) => { error: string; code?: string }) {
   const id = ++limiterSeq;
   const local = new Map<string, Hit>();
   setInterval(() => {
@@ -60,8 +60,9 @@ export function rateLimit(max: number, windowMs: number, keyOf: (req: Request) =
     const key = `${id}|${req.ip}|${keyOf(req)}`;
     const decide = (entry: Hit) => {
       if (entry.count > max) {
-        res.setHeader('Retry-After', Math.max(1, Math.ceil((entry.resetAt - Date.now()) / 1000)));
-        res.status(429).json({ error: 'Too many attempts. Please wait a few minutes and try again.' });
+        const seconds = Math.max(1, Math.ceil((entry.resetAt - Date.now()) / 1000));
+        res.setHeader('Retry-After', seconds);
+        res.status(429).json(answer?.(Math.ceil(seconds / 60)) ?? { error: 'Too many attempts. Please wait a few minutes and try again.' });
         return;
       }
       next();

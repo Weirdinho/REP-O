@@ -1,25 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hasValidCheckDigit, normalizeBarcode, normalizeOffProduct, upcEToUpcA } from './barcode.ts';
-
-test('check digits: valid EAN-13, EAN-8 and UPC-A are accepted, typos rejected', () => {
-  assert.equal(normalizeBarcode('3017620422003')?.format, 'EAN-13'); // Nutella
-  assert.equal(normalizeBarcode('5449000000996')?.format, 'EAN-13'); // Coca-Cola
-  assert.equal(normalizeBarcode('96385074')?.format, 'EAN-8');
-  assert.deepEqual(normalizeBarcode('036000291452'), { code: '0036000291452', format: 'UPC-A' });
-  assert.equal(normalizeBarcode('3017620422004'), null);
-  assert.equal(normalizeBarcode('12345'), null);
-  assert.equal(normalizeBarcode('abc'), null);
-  assert.equal(normalizeBarcode(' 3017 6204 22003 ')?.code, '3017620422003');
-});
-
-test('UPC-E expands to UPC-A and is canonicalised to 13 digits', () => {
-  assert.equal(upcEToUpcA('01234565'), '012345000065');
-  assert.equal(hasValidCheckDigit('012345000065'), true);
-  // This code is valid both ways: the scanner's reported format decides.
-  assert.equal(normalizeBarcode('01234565')?.format, 'EAN-8');
-  assert.deepEqual(normalizeBarcode('01234565', 'upc_e'), { code: '0012345000065', format: 'UPC-E' });
-});
+import { normalizeOffProduct } from './foodProduct.ts';
+import { buildManualProduct, type ManualForm } from './productForm.ts';
+import { defaultMealForHour } from './nutritionMath.ts';
 
 const complete = {
   status: 1,
@@ -68,4 +51,21 @@ test('inconsistent and impossible records are flagged', () => {
 test('unknown products return null', () => {
   assert.equal(normalizeOffProduct({ status: 0 }, '3017620422003'), null);
   assert.equal(normalizeOffProduct(null, '3017620422003'), null);
+});
+
+const form = (o: Partial<ManualForm> = {}): ManualForm => ({ name: 'Oat bar', brand: '', servingLabel: '1 bar (40 g)', servingGrams: '40', basis: 'perServing', kcal: '160', proteinG: '4', carbsG: '24', fatG: '5', ...o });
+
+test('buildManualProduct converts per-serving to per-100 g and never defaults blanks', () => {
+  const r = buildManualProduct(form());
+  assert.ok(r.ok);
+  if (r.ok) assert.deepEqual([r.product.per100g, r.product.source], [{ kcal: 400, proteinG: 10, carbsG: 60, fatG: 12.5 }, 'manual']);
+  const blank = buildManualProduct(form({ proteinG: '' }));
+  assert.equal(blank.ok, false);
+  if (!blank.ok) assert.match(blank.errors.proteinG!, /required/);
+  assert.equal(buildManualProduct(form({ basis: 'per100g', kcal: '1000' })).ok, false);
+  assert.equal(buildManualProduct(form({ basis: 'per100g', proteinG: '50', carbsG: '50', fatG: '20' })).ok, false);
+});
+
+test('defaultMealForHour', () => {
+  assert.deepEqual([8, 13, 19, 2].map(defaultMealForHour), ['breakfast', 'lunch', 'dinner', 'snack']);
 });

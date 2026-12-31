@@ -26,14 +26,13 @@ import {
   updateWater,
 } from '../controllers/nutritionController.ts';
 import { addPlannedMeal, deletePlannedMeal, fillPlanDay, getMealPlan, logPlannedMeal, updatePlannedMeal } from '../controllers/mealPlanController.ts';
-import { deleteScan, listScans, saveScan } from '../controllers/barcodeController.ts';
 import { requirePro, requireUser } from '../middleware/auth.ts';
 
 export const nutritionRouter = Router();
 // Basic food, calorie, macro and water tracking is free. Pro adds convenience and depth:
-// saved-meal templates, copying days, long-range summaries and the scanned-product library.
+// saved-meal templates and copying days.
 nutritionRouter.use(requireUser);
-const proNutrition = requirePro('Advanced nutrition tools');
+const savedMeals = requirePro('saved_meals');
 
 nutritionRouter.get('/goals', getNutritionGoals);
 nutritionRouter.put('/goals', saveNutritionGoals);
@@ -51,19 +50,19 @@ nutritionRouter.delete('/foods/:id', deleteCustomFood);
 nutritionRouter.get('/log', getNutritionLog);
 nutritionRouter.post('/log', addNutritionEntry);
 nutritionRouter.post('/log/batch', addNutritionBatch);
-nutritionRouter.post('/log/copy', proNutrition, copyNutritionEntries);
+nutritionRouter.post('/log/copy', requirePro('copy_day'), copyNutritionEntries);
 nutritionRouter.put('/log/:id', updateNutritionEntry);
 nutritionRouter.delete('/log/:id', deleteNutritionEntry);
 
-nutritionRouter.get('/meals', proNutrition, getSavedMeals);
-nutritionRouter.post('/meals', proNutrition, createSavedMeal);
-nutritionRouter.delete('/meals/:id', proNutrition, deleteSavedMeal);
-nutritionRouter.post('/meals/:id/log', proNutrition, logSavedMeal);
+nutritionRouter.get('/meals', savedMeals, getSavedMeals);
+nutritionRouter.post('/meals', savedMeals, createSavedMeal);
+nutritionRouter.delete('/meals/:id', savedMeals, deleteSavedMeal);
+nutritionRouter.post('/meals/:id/log', savedMeals, logSavedMeal);
 
 // Planning ahead. Free covers three days; two weeks, filling a day and the shopping list are Pro (checked in the controller).
 nutritionRouter.get('/plan', getMealPlan);
 nutritionRouter.post('/plan', addPlannedMeal);
-nutritionRouter.post('/plan/fill', proNutrition, fillPlanDay);
+nutritionRouter.post('/plan/fill', requirePro('meal_plan_fill'), fillPlanDay);
 nutritionRouter.put('/plan/:id', updatePlannedMeal);
 nutritionRouter.delete('/plan/:id', deletePlannedMeal);
 nutritionRouter.post('/plan/:id/log', logPlannedMeal);
@@ -72,7 +71,3 @@ nutritionRouter.get('/summary', getNutritionSummary);
 
 nutritionRouter.get('/water', getWater);
 nutritionRouter.put('/water', updateWater);
-
-nutritionRouter.get('/scans', proNutrition, listScans);
-nutritionRouter.post('/scans', proNutrition, saveScan);
-nutritionRouter.delete('/scans/:barcode', proNutrition, deleteScan);

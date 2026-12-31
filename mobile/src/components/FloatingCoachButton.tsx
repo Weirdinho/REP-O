@@ -38,7 +38,8 @@ function isHiddenOn(path: string): boolean {
     path === '/coach' ||
     path.startsWith('/workout') ||
     path === '/cardio/session' ||
-    path === '/nutrition/scan' ||
+    path === '/nutrition/photo' ||
+    path === '/pro' ||
     path === '/onboarding' ||
     path.startsWith('/(auth)') ||
     path === '/login' ||

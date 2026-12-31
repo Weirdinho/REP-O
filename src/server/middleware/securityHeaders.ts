@@ -32,8 +32,8 @@ export function securityHeaders(opts: { production: boolean; cspMode?: string })
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('X-Frame-Options', 'DENY');
-    // Camera (barcode and food photos) and location (GPS cardio) stay available to this site only.
-    res.setHeader('Permissions-Policy', 'camera=(self), geolocation=(self), microphone=(), payment=(), usb=(), interest-cohort=()');
+    // Location (GPS cardio) stays available to this site only. Food photos use the phone's own camera app, so no page needs camera access.
+    res.setHeader('Permissions-Policy', 'camera=(), geolocation=(self), microphone=(), payment=(), usb=(), interest-cohort=()');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     if (opts.production && (req.secure || req.headers['x-forwarded-proto'] === 'https')) {
       res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');

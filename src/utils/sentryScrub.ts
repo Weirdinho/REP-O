@@ -6,7 +6,7 @@
  * Only the opaque user id is kept. Anything that looks like an email, JWT or bearer token is masked.
  */
 
-const SENSITIVE_KEY = /pass(word)?|secret|token|authorization|cookie|api[-_]?key|jwt|session|csrf|otp|email|phone|address|birth|dob|weight|height|calorie|note|message|prompt|content|body|image|photo|barcode|payload|receipt/i;
+const SENSITIVE_KEY = /pass(word)?|secret|token|authorization|cookie|api[-_]?key|jwt|session|csrf|otp|email|phone|address|birth|dob|weight|height|calorie|note|message|prompt|content|body|image|photo|payload|receipt/i;
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const JWT = /eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}/g;
 const BEARER = /Bearer\s+[A-Za-z0-9._~+/=-]{8,}/gi;

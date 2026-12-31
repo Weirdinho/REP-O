@@ -6,41 +6,19 @@ import * as Linking from 'expo-linking';
 import { identifyPurchaser, loadStorePackages, purchase, restore, storePurchasesAvailable, type StorePackage } from '@/lib/purchases';
 import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
-import { useTheme } from '@/theme';
+import { fonts, useTheme } from '@/theme';
 import { Badge, Button, Card, Divider, Header, Icon, Screen, Segmented, Text } from '@/components/ui';
 import type { PaymentRecord, User } from '@shared/types/repwise';
 import type { Entitlement } from '@shared/types/billing';
+import { PLAN_TAGLINE, findPlanFeature, type PlanFeatureId } from '@shared/data/planFeatures';
+import { BILLED_THROUGH, planStatus } from '@shared/utils/planStatus';
+import { AccessMark, PlanComparison } from '@/components/plans/PlanComparison';
 
-const Feature: React.FC<{ label: string }> = ({ label }) => {
-  const t = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      <Icon name="checkmark" size={16} color={t.accentText} />
-      <Text v="small" tone="soft" style={{ flex: 1 }}>{label}</Text>
-    </View>
-  );
-};
-
-const STATE_COPY = (e: Entitlement | null, until: string | null): { label: string; tone: 'accent' | 'muted' | 'danger'; line: string | null } => {
-  if (!e || !e.active) {
-    if (e?.status === 'refunded') return { label: 'Refunded', tone: 'muted', line: 'Your purchase was refunded, so Pro access ended.' };
-    if (e?.status === 'expired') return { label: 'Expired', tone: 'muted', line: until ? `Your Pro access ended on ${until}.` : 'Your Pro access has ended.' };
-    return { label: 'Free', tone: 'muted', line: null };
-  }
-  switch (e.status) {
-    case 'trial': return { label: 'Free trial', tone: 'accent', line: until ? `Trial ends ${until}${e.willRenew ? ' and then renews' : ''}.` : null };
-    case 'cancelled': return { label: 'Ends soon', tone: 'danger', line: until ? `Renewal is off. You keep Pro until ${until}.` : null };
-    case 'billing_issue': return { label: 'Payment problem', tone: 'danger', line: 'The store could not charge your payment method. Update it in your store account to keep Pro.' };
-    case 'grace': return { label: 'Payment problem', tone: 'danger', line: 'Your payment did not go through. Pro stays on briefly while the store retries.' };
-    default: return { label: 'Active', tone: 'accent', line: until ? `${e.willRenew ? 'Renews' : 'Access until'} ${until}.` : 'Pro is on for your account.' };
-  }
-};
-
-const SOURCE_LABEL: Record<string, string> = { app_store: 'Apple App Store', play_store: 'Google Play', web: 'REPWISE website', trial: 'Built-in trial', granted: 'Granted by REPWISE', none: '' };
+const HIGHLIGHTS: PlanFeatureId[] = ['coach_nutrition', 'stalled_lifts', 'strength_history', 'saved_plans', 'food_photos'];
 
 export default function SubscriptionScreen() {
   const t = useTheme();
-  const { user, setUser, notify, refreshUser } = useApp();
+  const { user, setUser, notify, refreshUser, planLimits } = useApp();
   const native = Platform.OS === 'ios' || Platform.OS === 'android';
   const [entitlement, setEntitlement] = useState<Entitlement | null>(null);
   const [payments, setPayments] = useState<PaymentRecord[] | null>(null);
@@ -52,7 +30,7 @@ export default function SubscriptionScreen() {
 
   const isPro = entitlement ? entitlement.active : user?.planTier === 'pro';
   const until = entitlement?.until ? new Date(entitlement.until).toLocaleDateString() : user?.proUntil ? new Date(user.proUntil).toLocaleDateString() : null;
-  const state = STATE_COPY(entitlement, until);
+  const state = planStatus(entitlement, until);
   const storeSource = entitlement?.source === 'app_store' || entitlement?.source === 'play_store';
   const canBuy = storePurchasesAvailable();
 
@@ -133,8 +111,8 @@ export default function SubscriptionScreen() {
           <Text v="title" style={{ flex: 1 }}>{isPro ? 'REPWISE Pro' : 'REPWISE Free'}</Text>
           <Badge label={state.label} tone={state.tone} />
         </View>
-        {state.line ? <Text v="small" tone="soft">{state.line}</Text> : null}
-        {isPro && entitlement && SOURCE_LABEL[entitlement.source] ? <Text v="caption" tone="muted">Billed through {SOURCE_LABEL[entitlement.source]}{entitlement.sandbox ? ' (test purchase)' : ''}</Text> : null}
+        <Text v="small" tone="soft">{state.line ?? PLAN_TAGLINE[isPro ? 'pro' : 'free']}</Text>
+        {isPro && entitlement && BILLED_THROUGH[entitlement.source] ? <Text v="caption" tone="muted">{storeSource || entitlement.source === 'web' ? 'Billed through ' : ''}{BILLED_THROUGH[entitlement.source]}{entitlement.sandbox ? ' (test purchase)' : ''}</Text> : null}
         {loadError ? <Text v="small" style={{ color: t.danger }}>Could not load your latest subscription details. Pull down to retry.</Text> : null}
       </Card>
 
@@ -144,27 +122,12 @@ export default function SubscriptionScreen() {
         </Card>
       ) : null}
 
-      <Card>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text v="heading">Free</Text>
-          {!isPro && <Badge label="Current plan" tone="muted" />}
-        </View>
-        <Feature label="Core exercise library" />
-        <Feature label="Up to 3 saved plans" />
-        <Feature label="Workout logging & weight log" />
-        <Feature label="Basic food, calorie, macro and water tracking" />
-      </Card>
-
-      <Card style={{ borderColor: t.accent }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text v="heading">REPWISE Pro</Text>
-          {isPro && <Badge label="Current plan" />}
-        </View>
-        <Feature label="Unlimited AI workout routines" />
-        <Feature label="Full exercise breakdowns & Pro drills" />
-        <Feature label="REPWISE AI Coach & deeper analytics" />
-        <Feature label="Barcode scanning & saved meals/templates" />
-        <Feature label="Copy a day, pantry matching & longer meal ideas" />
+      <Card style={{ borderColor: t.accent, borderWidth: 2 }}>
+        <Text v="heading">{isPro ? 'Your Pro plan includes' : 'Pro'}</Text>
+        {!isPro ? <Text v="small" tone="soft">{PLAN_TAGLINE.pro}</Text> : null}
+        {HIGHLIGHTS.map((id) => findPlanFeature(id, planLimits)?.feature).map((f) => f ? (
+          <View key={f.id} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}><AccessMark access="full" /><Text v="small" tone="muted" style={{ flex: 1 }}><Text v="small" style={{ fontFamily: fonts.bodyBold }}>{f.name}. </Text>{f.pro.text}</Text></View>
+        ) : null)}
 
         {showBuy ? (
           <>
@@ -212,8 +175,11 @@ export default function SubscriptionScreen() {
         ) : null}
       </Card>
 
+      <Text v="title" accessibilityRole="header">Everything in Free and Pro</Text>
+      <PlanComparison />
+
       <Card>
-        <Text v="heading">Payment History</Text>
+        <Text v="heading">Payment history</Text>
         {payments === null ? (
           <Text v="small" tone="muted">Loading…</Text>
         ) : payments.length === 0 ? (

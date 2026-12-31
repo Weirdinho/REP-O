@@ -5,11 +5,11 @@
 export const FAQ_ITEMS: Array<{ q: string; a: string }> = [
   {
     q: 'Is REPWISE really free to start?',
-    a: 'Yes. The free plan includes unlimited workout logging with a rest timer, personal-record detection and history, the full exercise library, up to 3 saved workout plans, the AI coach with general advice, and basic analytics (weekly and monthly summaries, consistency, body-weight and goal tracking, measurements and a calendar). No card is needed to sign up.',
+    a: 'Yes. The free plan includes unlimited workout logging with a rest timer, personal-record detection and history, the workout generator, animated exercise demos, next-session targets, up to 3 saved workout plans, the AI coach, food, calorie, macro and water tracking, and basic analytics (weekly and monthly summaries, consistency, body-weight and goal tracking, measurements and a calendar). No card is needed to sign up.',
   },
   {
     q: 'What do I get with Pro?',
-    a: 'Pro removes the 3-plan limit, adds advanced analytics (muscle distribution, per-exercise progression and a monthly report), adds scan history, a higher daily photo-recognition limit, saved meals, copy-day, pantry-matched and longer meal ideas (basic calorie, macro and water tracking, barcode scanning and photo recognition with a daily limit, with the Nigerian and West African food database is free), and makes the AI coach nutrition-aware by letting it read your own food log.',
+    a: 'Pro removes the 3-plan limit, shows stalled lifts and what to change, and adds multi-week programmes, full strength history, muscle detail and recovery, cardio analytics and a monthly report. For food it adds saved meals, copying a day, pantry matching, a two-week meal plan with a shopping list and more meal and label photos a day. The AI coach can also read your own food log. The pricing table lists every difference.',
   },
   {
     q: 'Is there a free trial, and how do I cancel?',

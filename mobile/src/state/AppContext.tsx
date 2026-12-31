@@ -39,6 +39,7 @@ export type BootState = 'loading' | 'ready' | 'offline';
 
 export { DEFAULT_PRICING } from '@shared/data/pricing';
 import { DEFAULT_PRICING } from '@shared/data/pricing';
+import { DEFAULT_PLAN_LIMITS, type PlanLimits } from '@shared/data/planFeatures';
 
 const DEFAULT_INTEGRATIONS: PlatformSettings['integrations'] = {
   geminiConfigured: false,
@@ -77,6 +78,8 @@ interface AppContextValue {
   favoriteVideoIds: string[];
   setFavoriteVideoIds: React.Dispatch<React.SetStateAction<string[]>>;
   pricing: PricingConfig;
+  /** The Free and Pro limits the server enforces. */
+  planLimits: PlanLimits;
   integrations: PlatformSettings['integrations'];
   featuredPlan: WorkoutPlan | null;
   /** Plan being trained right now (set while the active-workout screen is open). */
@@ -114,6 +117,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [videos, setVideos] = useState<ContentVideo[]>([]);
   const [favoriteVideoIds, setFavoriteVideoIds] = useState<string[]>([]);
   const [pricing, setPricing] = useState<PricingConfig>(DEFAULT_PRICING);
+  const [planLimits, setPlanLimits] = useState<PlanLimits>(DEFAULT_PLAN_LIMITS);
   const [integrations, setIntegrations] = useState(DEFAULT_INTEGRATIONS);
   const [featuredPlan, setFeaturedPlan] = useState<WorkoutPlan | null>(null);
   const [activePlan, setActivePlan] = useState<WorkoutPlan | null>(null);
@@ -134,13 +138,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const refreshPublic = useCallback(async () => {
     const [cfg, ex, content] = await Promise.all([
-      api<{ pricing: PricingConfig; integrations: PlatformSettings['integrations']; featuredPlan: WorkoutPlan | null }>(
+      api<{ pricing: PricingConfig; planLimits?: PlanLimits; integrations: PlatformSettings['integrations']; featuredPlan: WorkoutPlan | null }>(
         '/api/public/config',
       ),
       api<{ exercises: Exercise[] }>('/api/exercises'),
       api<{ videos: ContentVideo[]; favoriteIds: string[] }>('/api/content'),
     ]);
     setPricing(cfg.pricing);
+    if (cfg.planLimits) setPlanLimits(cfg.planLimits);
     setIntegrations(cfg.integrations);
     setFeaturedPlan(cfg.featuredPlan);
     setExercises(ex.exercises);
@@ -372,6 +377,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       favoriteVideoIds,
       setFavoriteVideoIds,
       pricing,
+      planLimits,
       integrations,
       featuredPlan,
       activePlan,
@@ -384,7 +390,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }),
     [
       boot, retryBoot, theme, themeChoice, setThemeChoice, toggleTheme, user, signIn, signOut, exercises, plans, sessions, personalRecords,
-      measurements, videos, favoriteVideoIds, pricing, integrations, featuredPlan, activePlan, toasts, notify,
+      measurements, videos, favoriteVideoIds, pricing, planLimits, integrations, featuredPlan, activePlan, toasts, notify,
       refreshPublic, refreshUserData, refreshUser,
     ],
   );

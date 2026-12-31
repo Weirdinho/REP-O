@@ -74,7 +74,7 @@ export function VolumeCheck({ data, error, loading, retry, onUpgrade, onOpenExer
           {!isPro && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-black/10 p-3 dark:border-white/10">
               <p className="flex min-w-0 flex-1 basis-56 items-start gap-2 text-xs leading-relaxed"><Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />Pro shows which muscles need more or less, how each one has changed over 12 weeks, and exercises to add.</p>
-              <button type="button" onClick={onUpgrade} className={BTN_GHOST}>See Pro</button>
+              <button type="button" onClick={onUpgrade} className={BTN_GHOST}>See what Pro adds</button>
             </div>
           )}
           <button type="button" aria-expanded={method} onClick={() => setMethod((v) => !v)} className={`mt-2 min-h-[44px] text-xs font-semibold underline underline-offset-2 ${MUTED}`}>Where these levels come from</button>

@@ -2,6 +2,7 @@ import { ModalSheet } from '../ModalSheet';
 import React, { useEffect } from 'react';
 import { Loader2, Lock } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { findPlanFeature, type PlanFeatureId } from '../../data/planFeatures';
 
 export const CARD = 'rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917]';
 export const MUTED = 'text-[#5A635C] dark:text-[#929B94]';
@@ -128,25 +129,17 @@ export const ProBadge: React.FC<{ className?: string }> = ({ className = '' }) =
   </span>
 );
 
-/** Inline upgrade prompt for a Pro-only feature. Basic tracking stays free. */
-export const ProPrompt: React.FC<{ feature: string; text: string }> = ({ feature, text }) => {
-  const { setConsumerTab } = useApp();
+/** Inline note for a Pro-only feature. The button explains it in a sheet, so nothing on this screen is lost. */
+export const ProPrompt: React.FC<{ feature: PlanFeatureId }> = ({ feature }) => {
+  const { openPro, planLimits } = useApp();
+  const f = findPlanFeature(feature, planLimits)?.feature;
+  if (!f) return null;
   return (
     <div className={`${CARD} space-y-3 p-5 text-center`} role="note">
       <ProBadge />
-      <p className="font-display text-base font-bold">{feature}</p>
-      <p className={`text-sm ${MUTED}`}>{text}</p>
-      <button type="button" onClick={() => setConsumerTab('pricing')} className={BTN_PRIMARY}>
-        Upgrade to Pro
-      </button>
+      <p className="font-display text-base font-bold">{f.name}</p>
+      <p className={`text-sm ${MUTED}`}>{f.why}</p>
+      <button type="button" onClick={() => openPro(feature)} className={BTN_PRIMARY}>See what Pro adds</button>
     </div>
   );
 };
-
-/** Sheet shown when a Free user taps a Pro-only action. */
-export const ProUpgradeSheet: React.FC<{ feature: string; text: string; onClose: () => void }> = ({ feature, text, onClose }) => (
-  <Sheet title={feature} onClose={onClose}>
-    <ProPrompt feature={feature} text={text} />
-    <p className={`mt-3 text-center text-xs ${MUTED}`}>Food, calorie, macro and water tracking stay free.</p>
-  </Sheet>
-);

@@ -9,9 +9,9 @@ import { fonts, radius, useTheme } from '@/theme';
 import { useApp } from '@/state/AppContext';
 import { Badge, Button, Card, Chip, ChipRow, ErrorBanner, Icon, Loading, ProgressBar, Segmented, Text } from '@/components/ui';
 import { TrendLineChart } from '@/components/Charts';
-import { isProRequired } from '@/components/nutritionLocked';
 import type { AdvancedInsights, BasicInsights, PeriodTotals } from '@shared/utils/insights';
 import type { WorkoutSession } from '@shared/types/repwise';
+import { gateOf, openPro } from '@/lib/pro';
 
 /** Sessions in the last 30 days by type (a superset session is a strength session that used supersets). */
 type WorkoutMix = { strength: number; circuit: number; superset: number; cardio: number };
@@ -208,7 +208,7 @@ const AdvancedLocked: React.FC = () => {
         ))}
         <Block h={60} />
       </View>
-      <Button title="Upgrade to Pro" icon="arrow-forward" onPress={() => router.push('/subscription')} />
+      <Button title="See what Pro adds" icon="arrow-forward" onPress={() => openPro('advanced_analytics')} />
     </Card>
   );
 };
@@ -230,7 +230,7 @@ const Progression: React.FC<{ trained: AdvancedInsights['trainedExercises']; onL
       .then((r) => live && setPoints(r.points))
       .catch((e) => {
         if (!live) return;
-        if (isProRequired(e)) onLocked();
+        if (gateOf(e)) onLocked();
         else setErr(errorMessage(e, 'Could not load progression.'));
       });
     return () => { live = false; };

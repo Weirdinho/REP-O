@@ -6,7 +6,7 @@ import { dayVerdict, expectedTotals, grams, type MealPlanResponse, type PlanDay,
 import { shiftDate, todayLocal } from '../../utils/nutritionMath';
 import type { Meal } from '../../types/meals';
 import { MEAL_LABELS, MEAL_TYPES, type FoodEntry, type Macros, type MealType, type SavedMeal } from '../../types/nutrition';
-import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED, ProUpgradeSheet, Sheet, Spinner, errMsg, fmt } from './ui';
+import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED, Sheet, Spinner, errMsg, fmt } from './ui';
 
 const dayName = (date: string, today: string) => {
   if (date === today) return 'Today';
@@ -58,7 +58,7 @@ function Picker({ meal, label, isPro, onPick, onClose }: { meal: MealType; label
 
 /** Plan meals ahead, see what each day adds up to, and turn the plan into a shopping list. */
 export function PlanTab({ onGoals }: { onGoals: () => void }) {
-  const { notify, user } = useApp();
+  const { notify, user, openPro } = useApp();
   const [data, setData] = useState<MealPlanResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
@@ -67,7 +67,6 @@ export function PlanTab({ onGoals }: { onGoals: () => void }) {
   const [showAll, setShowAll] = useState(false);
   const [shop, setShop] = useState(false);
   const [got, setGot] = useState<string[]>([]);
-  const [pro, setPro] = useState<string | null>(null);
   const today = todayLocal();
   useEffect(() => {
     let gone = false;
@@ -116,7 +115,7 @@ export function PlanTab({ onGoals }: { onGoals: () => void }) {
           })}
         </div>
         {open && <div role="group" aria-label="Add a meal" className="mt-3 flex flex-wrap gap-2">{MEAL_TYPES.filter((slot) => !d.meals.some((m) => m.meal === slot)).map((slot) => <button key={slot} type="button" onClick={() => setAdding({ date: d.date, meal: slot })} aria-label={`Plan ${MEAL_LABELS[slot].toLowerCase()} for ${name}`} className={BTN_GHOST}><Plus className="h-4 w-4" aria-hidden="true" />{MEAL_LABELS[slot]}</button>)}</div>}
-        {open && <button type="button" disabled={busy !== null} onClick={() => (isPro ? void send(`fill${d.date}`, '/fill', 'POST', { date: d.date }, `${name} is planned. Swap anything you like.`) : setPro('Fill a day'))} className="mt-1 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold underline-offset-2 hover:underline disabled:opacity-50">{isPro ? <Wand2 className="h-4 w-4" aria-hidden="true" /> : <Lock className="h-3.5 w-3.5" aria-hidden="true" />}{busy === `fill${d.date}` ? 'Planning…' : 'Fill the empty meals'}</button>}
+        {open && <button type="button" disabled={busy !== null} onClick={() => (isPro ? void send(`fill${d.date}`, '/fill', 'POST', { date: d.date }, `${name} is planned. Swap anything you like.`) : openPro('meal_plan_fill'))} className="mt-1 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold underline-offset-2 hover:underline disabled:opacity-50">{isPro ? <Wand2 className="h-4 w-4" aria-hidden="true" /> : <Lock className="h-3.5 w-3.5" aria-hidden="true" />}{busy === `fill${d.date}` ? 'Planning…' : 'Fill the empty meals'}</button>}
       </section>
     );
   };
@@ -137,10 +136,9 @@ export function PlanTab({ onGoals }: { onGoals: () => void }) {
       )}
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">{days.map(Day)}</div>
       {data.days.length > days.length && <button type="button" onClick={() => setShowAll(true)} className={BTN_GHOST}>Show next week</button>}
-      {!isPro && <div className={`${CARD} space-y-3 p-5`}><p className="text-sm font-semibold">Plan two weeks instead of three days</p><p className={`text-sm ${MUTED}`}>Pro also fills a day to match your goals, and lists everything you need to cook or buy.</p><button type="button" onClick={() => setPro('Meal planning')} className={BTN_PRIMARY}>See Pro</button></div>}
+      {!isPro && <div className={`${CARD} space-y-3 p-5`}><p className="text-sm font-semibold">Plan two weeks instead of three days</p><p className={`text-sm ${MUTED}`}>Pro also fills a day to match your goals, and lists everything you need to cook or buy.</p><button type="button" onClick={() => openPro('meal_plan')} className={BTN_PRIMARY}>See what Pro adds</button></div>}
       {error && <p role="status" className={`text-xs ${MUTED}`}>Could not refresh your plan.</p>}
       {adding && <Picker meal={adding.meal} isPro={isPro} label={`${MEAL_LABELS[adding.meal]}, ${dayName(adding.date, today)}`} onClose={() => setAdding(null)} onPick={(b) => send('add', '', 'POST', { ...adding, ...b })} />}
-      {pro && <ProUpgradeSheet feature={pro} text="Plan two weeks ahead, let REPWISE fill a day to match your goals, and get one list of what to cook or buy." onClose={() => setPro(null)} />}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { costSymbol, scaleMacros } from '@shared/utils/mealClient.ts';
 import { MEAL_LABELS } from '@shared/types/nutrition';
 import type { MealType } from '@shared/types/nutrition';
 import type { DietTag, Meal, MealRecommendationResponse } from '@shared/types/meals';
+import { openPro } from '@/lib/pro';
 
 export const REGION_LABELS: Record<Meal['region'], string> = { nigerian: 'Nigerian', west_african: 'West African', african: 'African', international: 'International' };
 export const DIET_LABELS: Record<DietTag, string> = { vegetarian: 'Vegetarian', vegan: 'Vegan', pescatarian: 'Pescatarian', halal: 'Halal', high_protein: 'High protein', budget: 'Budget', quick: 'Quick' };
@@ -176,7 +177,7 @@ export const AllowanceHeader: React.FC<{ resp: MealRecommendationResponse }> = (
   <View style={{ gap: 8 }}>
     <AllowanceCard resp={resp} />
     {resp.pantryMatching ? null : (
-      <Pressable onPress={() => router.push('/subscription')} accessibilityRole="link" accessibilityLabel="Upgrade to Pro for pantry matching and more ideas">
+      <Pressable onPress={() => openPro('meal_ideas')} accessibilityRole="link" accessibilityLabel="Upgrade to Pro for pantry matching and more ideas">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Badge label="Pro" />
           <Text v="small" tone="muted" style={{ flex: 1 }}>Match ideas to your pantry and see up to 8 at a time.</Text>

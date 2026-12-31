@@ -65,7 +65,7 @@ const AnalyticsLocked: React.FC = () => (
 );
 
 export const CardioAnalyticsSection: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
-  const { user, setConsumerTab } = useApp();
+  const { user, openPro } = useApp();
   const isPro = user?.planTier === 'pro';
   const [data, setData] = useState<CardioAnalytics | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -101,7 +101,7 @@ export const CardioAnalyticsSection: React.FC<{ refreshKey: number }> = ({ refre
           <p className={`text-xs font-medium ${MUTED}`}>REPWISE Pro</p>
           <h2 id="cardio-adv-heading" className="font-display text-xl font-bold">Advanced cardio analytics</h2>
         </div>
-        {locked && <button type="button" onClick={() => setConsumerTab('pricing')} className={BTN_PRIMARY}>Upgrade to Pro</button>}
+        {locked && <button type="button" onClick={() => openPro('cardio_analytics')} className={BTN_PRIMARY}>See what Pro adds</button>}
       </div>
       {locked ? (
         <AnalyticsLocked />

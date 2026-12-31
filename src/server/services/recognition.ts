@@ -1,18 +1,17 @@
 import { createHash } from 'node:crypto';
-import type { BarcodeProduct } from '../../types/nutrition.ts';
+import type { FoodProduct } from '../../types/nutrition.ts';
 import { SEED_FOODS, searchFoods } from '../../data/foods.ts';
-import { buildProduct } from '../../utils/barcode.ts';
+import { buildProduct } from '../../utils/foodProduct.ts';
 import { MEAL_DISCLAIMER, parseLabelRead, parseMealRead, type LabelRead, type MealItem } from '../../utils/recognition.ts';
 import { GeminiType as T, generateVisionJson } from '../gemini.ts';
 import { RecognitionCacheModel, RecognitionUsageModel } from '../models/index.ts';
-import { lookupProduct, searchOffByName } from './productLookup.ts';
+import { planLimits } from './entitlements.ts';
+import { searchOffByName } from './productSearch.ts';
 
 export type VisionFn = typeof generateVisionJson;
 
 export const MAX_BASE64_CHARS = 1_500_000; // about 1.1 MB of image; the apps downscale to well under this
-const DAILY_FREE = Number(process.env.RECOGNITION_DAILY_FREE) || 3;
-const DAILY_PRO = Number(process.env.RECOGNITION_DAILY_PRO) || 40;
-export const dailyLimit = (isPro: boolean) => (isPro ? DAILY_PRO : DAILY_FREE);
+export const dailyLimit = (isPro: boolean) => (isPro ? planLimits.foodPhotosPerDay.pro : planLimits.foodPhotosPerDay.free);
 
 /** Checks the bytes really are a JPEG, PNG or WebP, whatever the client claimed. */
 export function sniffImage(base64: string): 'image/jpeg' | 'image/png' | 'image/webp' | null {
@@ -29,16 +28,15 @@ const PACKAGE_SCHEMA = {
   type: T.OBJECT,
   properties: {
     legible: { type: T.BOOLEAN }, name: { type: T.STRING, nullable: true }, brand: { type: T.STRING, nullable: true },
-    barcodeDigits: { type: T.STRING, nullable: true }, servingSizeText: { type: T.STRING, nullable: true }, servingGrams: NUM,
+    servingSizeText: { type: T.STRING, nullable: true }, servingGrams: NUM,
     basis: { type: T.STRING, enum: ['per100g', 'perServing', 'unknown'] },
     kcal: NUM, proteinG: NUM, carbsG: NUM, fatG: NUM, fiberG: NUM, sugarG: NUM, saturatedFatG: NUM, saltG: NUM, sodiumMg: NUM,
     ingredients: { type: T.STRING, nullable: true }, notes: { type: T.STRING, nullable: true },
   },
   required: ['legible', 'basis'],
 };
-const PACKAGE_PROMPT = `Read this photo of a food package (front, nutrition facts panel, ingredients, or barcode). Return only what is actually printed and legible.
+const PACKAGE_PROMPT = `Read this photo of a food package (front, nutrition facts panel or ingredients). Return only what is actually printed and legible.
 - name and brand: as printed on the pack.
-- barcodeDigits: the digits printed under a barcode, only if every digit is clearly readable.
 - Nutrition panel: copy the numbers exactly. basis is "per100g" if the column is per 100 g or 100 ml, "perServing" if per serving, otherwise "unknown". servingGrams is the serving weight in grams (or ml) if printed.
 - energy in kcal (convert from kJ only if kcal is not printed: kJ / 4.184). sodiumMg in milligrams, saltG in grams.
 - Use null for anything not visible. NEVER guess or fill in typical values. If the photo is blurry or the label is not visible set legible to false.`;
@@ -94,14 +92,12 @@ export async function refundAllowance(userId: string, today: string): Promise<vo
 export interface PackageResult {
   mode: 'package';
   legible: boolean;
-  /** A database record found from a printed barcode number. */
-  match?: BarcodeProduct;
   /** Database records whose name looks like the package (never auto-selected: the person chooses). */
-  candidates: BarcodeProduct[];
+  candidates: FoodProduct[];
   /** Nutrition read from the label itself, for the person to confirm. */
   label: LabelRead;
   /** A product draft built from the label values, ready for the person to review; absent if nothing usable was read. */
-  draft?: BarcodeProduct;
+  draft?: FoodProduct;
 }
 
 const imageKey = (mode: string, base64: string) => createHash('sha256').update(mode).update(base64).digest('hex');
@@ -113,17 +109,12 @@ export async function recognisePackage(base64: string, mimeType: string, vision:
   });
   const label = value;
   const result: PackageResult = { mode: 'package', legible: label.legible, candidates: [], label };
-  if (label.barcode) {
-    const o = await lookupProduct(label.barcode).catch(() => null);
-    if (o?.product) result.match = o.product;
-  }
-  if (!result.match && label.name) {
+  if (label.name) {
     result.candidates = await searchOffByName(`${label.brand ?? ''} ${label.name}`.trim(), 3).catch(() => []);
   }
   const p = label.per100g;
   if (label.name || Object.keys(p).length) {
     result.draft = buildProduct({
-      barcode: label.barcode ?? '',
       name: label.name, brand: label.brand,
       kcal: p.kcal, proteinG: p.proteinG, carbsG: p.carbsG, fatG: p.fatG,
       servingG: label.servingGrams, servingText: label.servingText,

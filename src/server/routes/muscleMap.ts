@@ -6,4 +6,4 @@ import { requirePro, requireUser } from '../middleware/auth.ts';
 export const muscleMapRouter = Router();
 
 muscleMapRouter.get('/', requireUser, getMuscleMap);
-muscleMapRouter.get('/:muscle', requireUser, requirePro('Muscle detail analytics'), getMuscleDetail);
+muscleMapRouter.get('/:muscle', requireUser, requirePro('muscle_detail'), getMuscleDetail);

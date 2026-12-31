@@ -1,4 +1,5 @@
 /** Loads one person's logs, runs the Phase 2 engines and applies the plan rules. Everything here is calculated, nothing is generated. */
+import { planLimits } from './entitlements.ts';
 import { resolveExerciseMuscles } from '../../data/anatomy/resolve.ts';
 import type { Exercise, User } from '../../types/repwise.ts';
 import { canDoAtHome } from '../../utils/workoutGen/metadata.ts';
@@ -14,7 +15,7 @@ import { computeProgression, loadTrainingContext, localToday, substitutionsFor, 
 import { userTimezone } from './notifications.ts';
 
 export const PRO_LOCKED_INSIGHTS = ['volume_flags', 'muscle_trends', 'exercise_ideas', 'strength_history', 'plateaus', 'milestones'] as const;
-export const FREE_LIFTS = 3;
+export const FREE_LIFTS = planLimits.strengthLifts;
 export const INSIGHT_METHOD =
   'Sets are counted the same way as on the muscle map: a completed working set counts fully for main muscles and half for assisting ones, averaged over up to four weeks. ' +
   'The levels (under 5, 5 to 9, 10 or more sets a week) are the ones compared in a 2016 review of volume and muscle growth by Schoenfeld and colleagues; above 20 is the high-volume group in a 2022 review by Baz-Valle and colleagues. ' +

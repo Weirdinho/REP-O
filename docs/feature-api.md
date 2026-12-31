@@ -1,4 +1,4 @@
-# Feature API contract (circuits, cardio, barcode, meals, notifications, community)
+# Feature API contract (circuits, cardio, meals, notifications, community)
 
 All endpoints are under `/api`, JSON, cookie or `Authorization: Bearer` auth, and mutations need the
 `X-Requested-With: REPWISE-App` header (the existing web `apiRequest` and mobile client already send it).
@@ -24,12 +24,8 @@ Errors: `{ error: string, ... }` with a 4xx/5xx status. Pro-only endpoints answe
 - `GET/PUT /cardio/goals` (FREE) `{ goals: CardioGoals }`
 - `GET /cardio/analytics` (PRO, feature "Advanced cardio analytics") -> `CardioAnalytics`
 
-## 3. Barcode scanning (lookup FREE; saving, history and logging are PRO with the rest of food logging)
-- `GET /food/barcode/:code` (auth, rate limited) -> `BarcodeLookupResponse`. Accepts EAN-13, EAN-8, UPC-A, UPC-E (checksum validated; UPC-E is expanded to UPC-A); 400 for invalid codes; 503 when Open Food Facts cannot be reached (client should offer manual entry). Responses are cached on the server.
-- `POST /nutrition/scans` (PRO) body = `BarcodeProduct`-like `{ barcode, name, brand?, servingLabel, servingGrams, per100g, extras?, source }` (manual entry uses source 'manual') -> `{ record: ScannedProductRecord }`; creates/updates the saved product and a matching custom food, increments scanCount.
-- `GET /nutrition/scans?sort=recent|frequent` (PRO) -> `{ scans: ScannedProductRecord[] }`
-- `DELETE /nutrition/scans/:barcode` (PRO)
-- To log: `POST /nutrition/log { date, meal, foodId: record.food.id, quantity, servingLabel?, servingGrams? }` (existing endpoint).
+## 3. Barcode scanning
+Removed in December 2026, see `FOOD_PHOTOS.md`.
 
 ## 4. Meal recommendations (browse and goal-based ideas FREE; personalisation to the remaining allowance, pantry, replace and logging PRO)
 - `GET /meals/recommendations?mealType=breakfast|lunch|dinner|snack&date=YYYY-MM-DD&exclude=id,id&limit=3` (auth) -> `MealRecommendationResponse`.

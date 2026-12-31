@@ -1,6 +1,8 @@
 /** Route guards for athletes and administrators. */
 
 import type { NextFunction, Response } from 'express';
+import type { PlanFeatureId } from '../../data/planFeatures.ts';
+import { proRequired } from '../services/entitlements.ts';
 import {
   USER_COOKIE_NAME,
   extractToken,
@@ -44,15 +46,8 @@ export function requireFullAdmin(req: AuthedRequest, _res: Response, next: NextF
  * Gate for REPWISE Pro features. Runs after requireUser. Pro status comes from the account
  * record on the server (loadSessionUser downgrades expired subscriptions), never from the client.
  */
-export function requirePro(feature: string) {
+export function requirePro(gate: PlanFeatureId) {
   return (req: AuthedRequest, _res: Response, next: NextFunction): void => {
-    if (req.authUser?.planTier === 'pro') return next();
-    next(
-      new HttpError(403, `${feature} is part of REPWISE Pro. Upgrade to unlock it.`, {
-        upgradeRequired: true,
-        code: 'PRO_REQUIRED',
-        feature,
-      }),
-    );
+    next(req.authUser?.planTier === 'pro' ? undefined : proRequired(gate));
   };
 }

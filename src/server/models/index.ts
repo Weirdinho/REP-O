@@ -13,7 +13,8 @@ import { BillingEventModel, PaymentModel, StoreSubscriptionModel } from './Payme
 import { SettingModel } from './Setting.ts';
 import { CardioGoalModel, CardioSessionModel } from './Cardio.ts';
 import { ExercisePrefsModel, MealFavoriteModel, MealPlanModel, MealPreferenceModel, MealShownModel } from './Meals.ts';
-import { ProductCacheModel, RecognitionCacheModel, RecognitionUsageModel, ScannedProductModel } from './Barcode.ts';
+import { RecognitionCacheModel, RecognitionUsageModel } from './FoodPhoto.ts';
+import { ScannedProductModel } from './LegacyProduct.ts';
 import { ProgrammeModel, RecoveryLogModel, ShareLinkModel, TrainingRecommendationModel, WorkoutFeedbackModel } from './Adaptive.ts';
 import { ChallengeModel, ChallengeParticipantModel, FriendModel, LeaderboardProfileModel, NotificationModel, NotificationPrefModel, PushDeliveryModel, PushDeviceModel, UserBadgeModel, UserProgressModel, XpEventModel, AdminAuditModel, DuelModel, MobilitySessionModel } from './Engagement.ts';
 import { CustomFoodModel, FoodEntryModel, NutritionGoalModel, SavedMealModel, WaterLogModel } from './Nutrition.ts';
@@ -34,7 +35,8 @@ export * from './Setting.ts';
 export * from './Nutrition.ts';
 export * from './Cardio.ts';
 export * from './Meals.ts';
-export * from './Barcode.ts';
+export * from './FoodPhoto.ts';
+export * from './LegacyProduct.ts';
 export * from './Engagement.ts';
 export * from './Adaptive.ts';
 export * from './shared.ts';
@@ -66,7 +68,6 @@ export const ALL_MODELS: Array<{ init: () => Promise<unknown> }> = [
   ExercisePrefsModel,
   MealFavoriteModel, MealPlanModel,
   MealShownModel,
-  ProductCacheModel,
   ScannedProductModel,
   NotificationModel,
   NotificationPrefModel,

@@ -112,6 +112,8 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:3058/api/health && break; sleep 1; done
           node scripts/e2e-security.mjs http://127.0.0.1:3058 || (tail -50 server4.log; exit 1)
           node scripts/e2e-generator.mjs http://127.0.0.1:3058 || (tail -50 server4.log; exit 1)
+          node scripts/e2e-entitlements.mjs http://127.0.0.1:3058 || (tail -50 server4.log; exit 1)
+          BASE=http://127.0.0.1:3058 node scripts/e2e-food.mjs || (tail -50 server4.log; exit 1)
       - name: Dependency audit (production dependencies, high severity and above)
         run: npm audit --omit=dev --audit-level=high
         continue-on-error: true
@@ -155,7 +157,7 @@ jobs:
       - name: Screens, popups, offline use and accessibility
         # Every script signs up its own people, and the server allows 20 sign-ups an hour from one address (counted in the database), so each gets a fresh one.
         run: |
-          for s in launch installed-app sheets a11y phase5 phase4 logout generator; do
+          for s in launch plans installed-app sheets a11y phase5 phase4 logout generator; do
             echo "== $s"
             export MONGODB_DB="repwise_ci_browser_$(echo $s | tr - _)"; export MONGODB_URI="mongodb://127.0.0.1:27017/$MONGODB_DB" MONGO="mongodb://127.0.0.1:27017/$MONGODB_DB"
             node server.ts > server.log 2>&1 & pid=$!

@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { router } from 'expo-router';
 import { Button, Card, ErrorBanner, Icon, Row, Text, tap } from '@/components/ui';
 import { useTheme } from '@/theme';
 import { BAND_LABEL, DIRECTION_LABEL, FLAG_LABEL, LOAD_LABEL, VOLUME_SCALE, sortMuscles, volumeWidth, type InsightMuscle } from '@shared/utils/insightsClient';
 import type { TrainingInsightsState } from './useTrainingInsights';
+import { openPro } from '@/lib/pro';
 
 const WARN = '#E0A526';
 const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
@@ -82,7 +82,7 @@ export const VolumeCheck: React.FC<{ state: TrainingInsightsState; onOpenExercis
           {!isPro ? (
             <View style={{ gap: 8 }}>
               <Text v="small" tone="muted">Pro shows which muscles need more or less, how each one has changed over 12 weeks, and exercises to add.</Text>
-              <Button title="See Pro" small variant="secondary" icon="lock-closed" onPress={() => router.push('/subscription')} />
+              <Button title="See what Pro adds" small variant="secondary" icon="lock-closed" onPress={() => openPro('volume_check')} />
             </View>
           ) : null}
           <Pressable onPress={() => { tap(); setMethod((v) => !v); }} accessibilityRole="button" accessibilityState={{ expanded: method }} style={{ minHeight: 44, justifyContent: 'center' }}>

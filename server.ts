@@ -18,6 +18,7 @@ import { config, isProduction } from './src/server/config.ts';
 import { connectDatabase } from './src/server/db.ts';
 import { errorHandler } from './src/server/middleware/errorHandler.ts';
 import { HttpError, route } from './src/server/utils/http.ts';
+import { planLimits } from './src/server/services/entitlements.ts';
 import { DEFAULT_TAGLINE, getPricingConfig, getSetting, listTemplatePlans } from './src/server/repository.ts';
 import { SEED_FOODS } from './src/data/foods.ts';
 import { ExerciseModel } from './src/server/models/index.ts';
@@ -99,6 +100,8 @@ app.get(
       featuredPlan: templates[0] ?? null,
       /** Real catalogue sizes, shown on the marketing site. */
       stats: { exercises: exerciseCount, foods: SEED_FOODS.length },
+      /** The limits this server enforces, shown in every plan comparison. */
+      planLimits,
     });
   })
 );

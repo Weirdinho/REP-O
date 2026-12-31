@@ -63,7 +63,7 @@ export default function ReadinessScreen() {
               </Card>
             </>
           ) : (
-            <ProLockedPanel title="Per-muscle breakdown" items={['Days since each muscle was trained and its recent hard sets', 'Load level per muscle from your log', 'Suggested muscle groups for today']} />
+            <ProLockedPanel feature="readiness_detail" title="Per-muscle breakdown" items={['Days since each muscle was trained and its recent hard sets', 'Load level per muscle from your log', 'Suggested muscle groups for today']} />
           )}
         </>
       ) : null}

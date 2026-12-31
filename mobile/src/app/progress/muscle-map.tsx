@@ -24,6 +24,7 @@ import {
   setsLabel as effectiveSetsLabel, shiftYmd as shiftYmdRaw, todayYmd, trainedMuscleIds, periodLabel,
   type MapPeriod, type MuscleDetailResponse, type MuscleMapResponse as MuscleMapOverview,
 } from '@shared/utils/muscleMapClient';
+import { openPro } from '@/lib/pro';
 
 /** Step a YYYY-MM-DD field; unparseable text is left alone. */
 function shiftYmd(v: string, days: number): string {
@@ -126,7 +127,7 @@ const ProLock: React.FC<{ title: string; body: string; onUpgrade: () => void }> 
         <Badge label="Pro" />
       </Row>
       <Text v="small" tone="muted">{body}</Text>
-      <Button title="Upgrade to Pro" icon="arrow-forward" small onPress={onUpgrade} />
+      <Button title="See what Pro adds" icon="arrow-forward" small onPress={onUpgrade} />
     </View>
   );
 };
@@ -350,7 +351,8 @@ export default function MuscleMapScreen() {
     if (!err) setApplied({ from: f, to });
   };
 
-  const openUpgrade = useCallback(() => { setSelected(null); router.push('/subscription'); }, []);
+  const openDetailPro = useCallback(() => { setSelected(null); openPro('muscle_detail'); }, []);
+  const openRangePro = useCallback(() => openPro('muscle_map_range'), []);
   const openExercise = useCallback((id: string) => router.push(`/exercise/${id}`), []);
 
   const intensity = useMemo(() => intensityRecord(data), [data]);
@@ -400,11 +402,11 @@ export default function MuscleMapScreen() {
 
       {customLocked ? (
         <Card>
-          <ProLock title="Custom date ranges" body="Pick any start and end date up to a year. Week and Month stay free." onUpgrade={openUpgrade} />
+          <ProLock title="Custom date ranges" body="Pick any start and end date up to a year. Week and Month stay free." onUpgrade={openRangePro} />
         </Card>
       ) : locked ? (
         <Card>
-          <ProLock title="Custom date ranges" body="Your plan does not include custom ranges. Week and Month stay free." onUpgrade={openUpgrade} />
+          <ProLock title="Custom date ranges" body="Your plan does not include custom ranges. Week and Month stay free." onUpgrade={openRangePro} />
         </Card>
       ) : (
         <>
@@ -552,7 +554,7 @@ export default function MuscleMapScreen() {
         </>
       )}
 
-      <MuscleSheet id={selected} overview={data} query={query} isPro={!!isPro} onClose={() => setSelected(null)} onUpgrade={openUpgrade} onOpenExercise={openExercise} training={training.data} />
+      <MuscleSheet id={selected} overview={data} query={query} isPro={!!isPro} onClose={() => setSelected(null)} onUpgrade={openDetailPro} onOpenExercise={openExercise} training={training.data} />
     </Screen>
   );
 }

@@ -12,6 +12,7 @@ import { findAlternatives } from '@shared/utils/alternatives';
 import { canDoAtHome } from '@shared/utils/workoutGen/metadata';
 import { userEquipmentTags } from '@shared/utils/exerciseFilters';
 import type { Exercise } from '@shared/types/repwise';
+import { openPro } from '@/lib/pro';
 
 const Dots: React.FC<{ items: string[]; color: string }> = ({ items, color }) => (
   <View style={{ gap: 10 }}>
@@ -160,7 +161,7 @@ export default function ExerciseDetail() {
       </View>
 
       {lockedPro ? (
-        <Button title="Unlock Pro Breakdown" icon="lock-closed" onPress={() => router.push('/subscription')} />
+        <Button title="Pro exercise: see what it needs" icon="lock-closed" onPress={() => openPro('pro_exercises')} />
       ) : (
         <Button title="Train This Exercise" icon="add" onPress={() => train(ex)} />
       )}

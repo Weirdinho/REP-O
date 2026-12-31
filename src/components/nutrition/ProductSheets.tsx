@@ -1,24 +1,14 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowLeft, Camera, Check, Keyboard, PackageSearch, Plus, RefreshCw, ScanLine, Search, Info } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { AlertTriangle, ArrowLeft, Info, Plus } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
 import { macrosForPortion, todayLocal } from '../../utils/nutritionMath';
-import {
-  buildManualProduct,
-  describeLookupError,
-  isSafeImageUrl,
-  scanSaveBody,
-  type LookupProblem,
-  type ManualErrors,
-  type ManualForm,
-} from '../../utils/barcodeClient';
-import type { NormalizedBarcode } from '../../utils/barcode';
+import { buildManualProduct, isSafeImageUrl, type ManualErrors, type ManualForm } from '../../utils/productForm';
 import { MEAL_LABELS, MEAL_TYPES } from '../../types/nutrition';
-import type { BarcodeLookupResponse, BarcodeProduct, MacroKey, MealType, ScannedProductRecord } from '../../types/nutrition';
+import type { FoodProduct, MacroKey, MealType } from '../../types/nutrition';
 import type { LogResult } from './FoodSheets';
-import { ManualBarcodeEntry, ScannerView } from './BarcodeScanner';
 import { PackagePhotoFlow } from './PhotoRecognition';
-import { BTN_GHOST, BTN_PRIMARY, CARD, Field, INPUT, MUTED, QuantityStepper, Spinner, errMsg, fmt } from './ui';
+import { BTN_GHOST, BTN_PRIMARY, Field, INPUT, MUTED, QuantityStepper, errMsg, fmt } from './ui';
 
 const MACRO_FIELDS: Array<{ key: MacroKey; label: string; unit: string; max: number }> = [
   { key: 'kcal', label: 'Calories', unit: 'kcal', max: 900 },
@@ -54,30 +44,27 @@ function prettyLogDate(date: string): string {
   return date === todayLocal() ? 'today' : date;
 }
 
-const PROVENANCE_LABEL: Record<NonNullable<BarcodeProduct['provenance']>, { text: string; tone: string }> = {
+const PROVENANCE_LABEL: Record<NonNullable<FoodProduct['provenance']>, { text: string; tone: string }> = {
   database: { text: 'From a product database', tone: 'bg-sky-500/15 text-sky-700 dark:text-sky-300' },
   label: { text: 'Read from the label · check it', tone: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
   estimated: { text: 'Estimate', tone: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
   manual: { text: 'Entered by you', tone: 'bg-black/8 dark:bg-white/10' },
 };
-export const ProvenanceBadge: React.FC<{ value?: BarcodeProduct['provenance'] }> = ({ value }) => {
+const ProvenanceBadge: React.FC<{ value?: FoodProduct['provenance'] }> = ({ value }) => {
   if (!value) return null;
   const p = PROVENANCE_LABEL[value];
   return <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${p.tone}`}>{p.text}</span>;
 };
 
 /* ───────────── Product panel ───────────── */
-export const ProductPanel: React.FC<{
-  product: BarcodeProduct;
-  /** Set when the product comes from the person's scan history. */
-  fromHistory?: boolean;
+const ProductPanel: React.FC<{
+  product: FoodProduct;
   date: string;
   meal: MealType;
   onBack: () => void;
   onLogged: (r: LogResult, name: string) => void;
-}> = ({ product, fromHistory = false, date, meal: initialMeal, onBack, onLogged }) => {
-  const { notify, user } = useApp();
-  const isPro = user?.planTier === 'pro';
+}> = ({ product, date, meal: initialMeal, onBack, onLogged }) => {
+  const { notify } = useApp();
   const [name, setName] = useState(product.name);
   const [values, setValues] = useState<Record<MacroKey, string>>(() => {
     const o = {} as Record<MacroKey, string>;
@@ -90,8 +77,7 @@ export const ProductPanel: React.FC<{
   const [idx, setIdx] = useState(0);
   const [qty, setQty] = useState(1);
   const [meal, setMeal] = useState<MealType>(initialMeal);
-  const [busy, setBusy] = useState<'log' | 'save' | null>(null);
-  const savedRef = useRef<{ key: string; record: ScannedProductRecord } | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const servings = useMemo(() => {
     const list = [{ label: product.servingLabel, grams: product.servingGrams }];
@@ -134,59 +120,25 @@ export const ProductPanel: React.FC<{
   if (extras.saltG !== undefined) extraRows.push(['Salt', `${fmt(scaleExtra(extras.saltG)!, 1)} g`]);
   else if (extras.sodiumMg !== undefined) extraRows.push(['Sodium', `${fmt(Math.round((extras.sodiumMg * totalGrams) / 100))} mg`]);
 
-  const effective = (): BarcodeProduct => ({
-    ...product,
-    name: name.trim(),
-    per100g: { kcal: per100g.kcal, proteinG: per100g.proteinG, carbsG: per100g.carbsG, fatG: per100g.fatG },
-    missing: [],
-    quality: edited ? 'complete' : product.quality,
-    warnings: [],
-  });
-
-  const ensureSaved = async (): Promise<ScannedProductRecord> => {
-    const body = scanSaveBody(effective(), edited);
-    const key = JSON.stringify(body);
-    if (savedRef.current?.key === key) return savedRef.current.record;
-    const r = await apiRequest<{ record: ScannedProductRecord }>('/api/nutrition/scans', { method: 'POST', body: JSON.stringify(body) });
-    savedRef.current = { key, record: r.record };
-    return r.record;
-  };
-
-  const submit = async (mode: 'log' | 'save') => {
+  const submit = async () => {
     setTried(true);
     if (problem) return;
-    setBusy(mode);
+    setBusy(true);
     try {
-      if (mode === 'log' && !(isPro && product.barcode)) {
-        // Logging never needs the Pro scan library: the reviewed values go straight into the day's log.
-        const eff = effective();
-        const r = await apiRequest<LogResult>('/api/nutrition/log/batch', {
-          method: 'POST',
-          body: JSON.stringify({
-            date,
-            meal,
-            items: [{ name: eff.brand ? `${eff.name} (${eff.brand})`.slice(0, 80) : eff.name, grams: totalGrams, per100g: eff.per100g, servingLabel: qty === 1 ? serving.label : `${qty} × ${serving.label}` }],
-          }),
-        });
-        onLogged(r, eff.name);
-        return;
-      }
-      const record = await ensureSaved();
-      if (mode === 'save') {
-        notify(`${record.product.name} saved to your scanned products`, 'success');
-        onBack();
-        return;
-      }
-      const r = await apiRequest<LogResult>('/api/nutrition/log', {
+      const n = name.trim();
+      const r = await apiRequest<LogResult>('/api/nutrition/log/batch', {
         method: 'POST',
-        body: JSON.stringify({ date, meal, foodId: record.food.id, servingLabel: serving.label, servingGrams: serving.grams, quantity: qty }),
+        body: JSON.stringify({
+          date,
+          meal,
+          items: [{ name: (product.brand ? `${n} (${product.brand})` : n).slice(0, 80), grams: totalGrams, per100g, servingLabel: qty === 1 ? serving.label : `${qty} × ${serving.label}` }],
+        }),
       });
-      onLogged(r, record.product.name);
+      onLogged(r, n);
     } catch (e) {
-      const status = (e as { status?: number }).status;
-      notify(status === 403 ? 'Saving and logging products is part of REPWISE Pro.' : errMsg(e, 'Could not add this product.'), 'error');
+      notify(errMsg(e, 'Could not add this product.'), 'error');
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
@@ -203,7 +155,7 @@ export const ProductPanel: React.FC<{
 
   return (
     <div className="space-y-5">
-      <BackButton onClick={onBack}>{fromHistory ? 'Back to scanned products' : 'Scan another'}</BackButton>
+      <BackButton onClick={onBack}>Back</BackButton>
 
       <div className="flex items-start gap-3">
         {isSafeImageUrl(product.imageUrl) && imgOk && (
@@ -223,7 +175,6 @@ export const ProductPanel: React.FC<{
           <p className={`mt-0.5 text-xs ${MUTED}`}>
             Serving: {product.servingLabel}
             {product.servingAssumed ? ' (serving size assumed 100 g)' : ''}
-            {product.barcode && <span className="font-mono-tabular"> · {product.barcode}</span>}
           </p>
         </div>
       </div>
@@ -349,7 +300,7 @@ export const ProductPanel: React.FC<{
         </p>
       </div>
 
-      {!fromHistory && product.missing.length === 0 && (
+      {product.missing.length === 0 && (
         <button type="button" onClick={() => setEditing((v) => !v)} aria-pressed={editing} className={`${BTN_GHOST} w-full`}>
           {editing ? 'Done correcting values' : 'This looks wrong? Correct the values'}
         </button>
@@ -360,30 +311,19 @@ export const ProductPanel: React.FC<{
           {problem}
         </p>
       )}
-      <div className="space-y-2">
-        <button type="button" onClick={() => void submit('log')} disabled={busy !== null} className={`${BTN_PRIMARY} w-full`}>
-          <Plus className="h-4 w-4" /> {busy === 'log' ? 'Adding…' : `Add to ${MEAL_LABELS[meal]} (${prettyLogDate(date)})`}
-        </button>
-        {!fromHistory && isPro && product.barcode && (
-          <button type="button" onClick={() => void submit('save')} disabled={busy !== null} className={`${BTN_GHOST} w-full`}>
-            {busy === 'save' ? 'Saving…' : 'Save without logging'}
-          </button>
-        )}
-      </div>
+      <button type="button" onClick={() => void submit()} disabled={busy} className={`${BTN_PRIMARY} w-full`}>
+        <Plus className="h-4 w-4" /> {busy ? 'Adding…' : `Add to ${MEAL_LABELS[meal]} (${prettyLogDate(date)})`}
+      </button>
     </div>
   );
 };
 
-/* ───────────── Manual product form (unknown product) ───────────── */
-export const ManualProductForm: React.FC<{
-  barcode: string;
-  intro: string;
-  title?: string;
+/* ───────────── Type the label in by hand ───────────── */
+const ManualProductForm: React.FC<{
   onBack: () => void;
-  onProduct: (p: BarcodeProduct) => void;
-}> = ({ barcode, intro, title = 'We don’t have this product yet', onBack, onProduct }) => {
+  onProduct: (p: FoodProduct) => void;
+}> = ({ onBack, onProduct }) => {
   const [f, setF] = useState<ManualForm>({
-    barcode,
     name: '',
     brand: '',
     servingLabel: '1 serving',
@@ -420,11 +360,10 @@ export const ManualProductForm: React.FC<{
         } else setErrors(r.errors);
       }}
     >
-      <BackButton onClick={onBack}>Scan another</BackButton>
+      <BackButton onClick={onBack}>Back</BackButton>
       <div className="space-y-1">
-        <h3 className="font-display text-xl font-bold">{title}</h3>
-        <p className={`text-sm ${MUTED}`}>{intro}</p>
-        {barcode && <p className={`font-mono-tabular text-xs ${MUTED}`}>Barcode {barcode}</p>}
+        <h3 className="font-display text-xl font-bold">Enter this product by hand</h3>
+        <p className={`text-sm ${MUTED}`}>Enter the nutrition information from the label.</p>
       </div>
       <Field label="Product name" htmlFor="mp-name" error={errors.name}>
         <input id="mp-name" data-autofocus value={f.name} onChange={set('name')} maxLength={120} className={INPUT} />
@@ -477,171 +416,25 @@ export const ManualProductForm: React.FC<{
   );
 };
 
-/* ───────────── Flow: scan → look up → product ───────────── */
-type Step =
-  | { id: 'scan' }
-  | { id: 'manual-code' }
-  | { id: 'lookup'; code: string; format: string }
-  | { id: 'product'; product: BarcodeProduct }
-  | { id: 'new'; barcode: string; intro: string; title?: string }
-  | { id: 'notfound'; barcode: string; insufficient: boolean }
-  | { id: 'photo'; barcode?: string }
-  | { id: 'logged' }
-  | { id: 'error'; code: string; format: string; problem: LookupProblem };
+/* ───────────── Flow: photograph the label → check it → add it ───────────── */
+type Step = { id: 'photo' } | { id: 'manual' } | { id: 'product'; product: FoodProduct };
 
-export const BarcodeFlow: React.FC<{
+export const LabelPhotoFlow: React.FC<{
   date: string;
   meal: MealType;
   onExit: () => void;
   onLogged: (r: LogResult, name: string) => void;
 }> = ({ date, meal, onExit, onLogged }) => {
-  const [step, setStep] = useState<Step>({ id: 'scan' });
-  const [nonce, setNonce] = useState(0);
-  const [added, setAdded] = useState<string[]>([]);
+  const [step, setStep] = useState<Step>({ id: 'photo' });
+  const toProduct = (product: FoodProduct) => setStep({ id: 'product', product });
+  const restart = () => setStep({ id: 'photo' });
 
-  useEffect(() => {
-    if (step.id !== 'lookup') return;
-    let cancelled = false;
-    const fmtQ = step.format === 'UPC-E' ? '?format=UPC-E' : '';
-    apiRequest<BarcodeLookupResponse>(`/api/food/barcode/${encodeURIComponent(step.code)}${fmtQ}`)
-      .then((r) => {
-        if (cancelled) return;
-        if (r.found && r.product) setStep({ id: 'product', product: r.product });
-        else setStep({ id: 'notfound', barcode: r.barcode || step.code, insufficient: r.reason === 'insufficient' });
-      })
-      .catch((e) => {
-        if (cancelled) return;
-        setStep({ id: 'error', code: step.code, format: step.format, problem: describeLookupError(e, typeof navigator === 'undefined' ? true : navigator.onLine) });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [step, nonce]);
-
-  const toCode = (c: NormalizedBarcode) => setStep({ id: 'lookup', code: c.code, format: c.format });
-
-  switch (step.id) {
-    case 'scan':
-      return (
-        <div className="space-y-3">
-          <BackButton onClick={onExit}>Back to food search</BackButton>
-          <ScannerView onCode={toCode} onManual={() => setStep({ id: 'manual-code' })} />
-          <button type="button" onClick={() => setStep({ id: 'photo' })} className={`${BTN_GHOST} w-full`}><Camera className="h-4 w-4" /> Barcode will not scan? Photograph the package</button>
-        </div>
-      );
-    case 'manual-code':
-      return (
-        <div className="space-y-3">
-          <BackButton onClick={onExit}>Back to food search</BackButton>
-          <ManualBarcodeEntry onSubmit={toCode} onBack={() => setStep({ id: 'scan' })} />
-        </div>
-      );
-    case 'lookup':
-      return (
-        <div aria-busy="true">
-          <Spinner label={`Looking up ${step.code}…`} />
-        </div>
-      );
-    case 'product':
-      return (
-        <ProductPanel
-          product={step.product}
-          date={date}
-          meal={meal}
-          onBack={() => setStep({ id: 'scan' })}
-          onLogged={(r, name) => {
-            onLogged(r, name);
-            setAdded((a) => [...a, name]);
-            setStep({ id: 'logged' });
-          }}
-        />
-      );
-    case 'logged':
-      return (
-        <div className="space-y-4" role="status">
-          <div className={`${CARD} space-y-2 p-5 text-center`}>
-            <Check className="mx-auto h-7 w-7 text-[#B7F36B]" aria-hidden="true" />
-            <p className="text-sm font-semibold">{added[added.length - 1]} added to {MEAL_LABELS[meal]}</p>
-            {added.length > 1 && <p className={`text-xs ${MUTED}`}>This session: {added.join(', ')}</p>}
-          </div>
-          <button type="button" onClick={() => setStep({ id: 'scan' })} className={`${BTN_PRIMARY} w-full`}><ScanLine className="h-4 w-4" /> Scan next product</button>
-          <button type="button" onClick={onExit} className={`${BTN_GHOST} w-full`}>Done ({added.length} added)</button>
-        </div>
-      );
-    case 'notfound':
-      return (
-        <div className="space-y-4">
-          <BackButton onClick={() => setStep({ id: 'scan' })}>Scan another</BackButton>
-          <div className={`${CARD} space-y-3 p-5`}>
-            <PackageSearch className="h-7 w-7 text-[#929B94]" aria-hidden="true" />
-            <h3 className="font-display text-lg font-bold">{step.insufficient ? 'This barcode has almost no nutrition data' : 'We could not find this product'}</h3>
-            <p className={`text-sm ${MUTED}`}>
-              {step.insufficient ? 'The databases know the barcode but not its nutrition.' : 'The product databases we check do not have this barcode yet.'} Pick another way to add it. Barcode <span className="font-mono-tabular">{step.barcode}</span>.
-            </p>
-            <div className="flex flex-col gap-2">
-              <button type="button" className={BTN_PRIMARY} onClick={() => setStep({ id: 'photo', barcode: step.barcode })}><Camera className="h-4 w-4" /> Photograph the package</button>
-              <button type="button" className={BTN_GHOST} onClick={onExit}><Search className="h-4 w-4" /> Search foods</button>
-              <button type="button" className={BTN_GHOST} onClick={() => setStep({ id: 'new', barcode: step.barcode, title: 'Enter this product by hand', intro: 'Enter the nutrition information from the label.' })}><Keyboard className="h-4 w-4" /> Enter by hand</button>
-            </div>
-          </div>
-        </div>
-      );
-    case 'photo':
-      return (
-        <div className="space-y-3">
-          <BackButton onClick={() => setStep(step.barcode ? { id: 'notfound', barcode: step.barcode, insufficient: false } : { id: 'scan' })}>Back</BackButton>
-          <PackagePhotoFlow
-            barcode={step.barcode}
-            onProduct={(product) => setStep({ id: 'product', product })}
-            onSearch={onExit}
-            onManual={() => setStep({ id: 'new', barcode: step.barcode ?? '', title: 'Enter this product by hand', intro: 'Enter the nutrition information from the label.' })}
-          />
-        </div>
-      );
-    case 'new':
-      return (
-        <ManualProductForm
-          barcode={step.barcode}
-          intro={step.intro}
-          title={step.title}
-          onBack={() => setStep({ id: 'scan' })}
-          onProduct={(product) => setStep({ id: 'product', product })}
-        />
-      );
-    case 'error':
-      return (
-        <div className="space-y-4">
-          <BackButton onClick={() => setStep({ id: 'scan' })}>Scan another</BackButton>
-          <div className={`${CARD} space-y-3 p-5 text-center`} role="alert">
-            <PackageSearch className="mx-auto h-7 w-7 text-[#929B94]" aria-hidden="true" />
-            <p className="text-sm font-semibold">{step.problem.message}</p>
-            <div className="flex flex-col gap-2">
-              {step.problem.kind !== 'invalid' && step.problem.kind !== 'pro' && (
-                <button type="button" onClick={() => { setStep({ id: 'lookup', code: step.code, format: step.format }); setNonce((n) => n + 1); }} className={BTN_GHOST}>
-                  <RefreshCw className="h-4 w-4" /> Try again
-                </button>
-              )}
-              {step.problem.offerManual && (
-                <button
-                  type="button"
-                  className={BTN_PRIMARY}
-                  onClick={() => setStep({ id: 'new', barcode: step.code, title: 'Enter this product by hand', intro: 'Enter the nutrition information from the label. It is saved to your own products.' })}
-                >
-                  <Keyboard className="h-4 w-4" /> Enter nutrition by hand
-                </button>
-              )}
-              <button type="button" onClick={() => setStep({ id: 'photo', barcode: step.code })} className={BTN_GHOST}>
-                <Camera className="h-4 w-4" /> Photograph the package
-              </button>
-              <button type="button" onClick={onExit} className={BTN_GHOST}>
-                <Search className="h-4 w-4" /> Search foods
-              </button>
-              <button type="button" onClick={() => setStep({ id: 'manual-code' })} className={BTN_GHOST}>
-                <ScanLine className="h-4 w-4" /> Enter a different barcode
-              </button>
-            </div>
-          </div>
-        </div>
-      );
-  }
+  if (step.id === 'product') return <ProductPanel product={step.product} date={date} meal={meal} onBack={restart} onLogged={onLogged} />;
+  if (step.id === 'manual') return <ManualProductForm onBack={restart} onProduct={toProduct} />;
+  return (
+    <div className="space-y-3">
+      <BackButton onClick={onExit}>Back to food search</BackButton>
+      <PackagePhotoFlow onProduct={toProduct} onSearch={onExit} onManual={() => setStep({ id: 'manual' })} />
+    </div>
+  );
 };

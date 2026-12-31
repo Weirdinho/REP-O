@@ -1,7 +1,6 @@
 /** Advanced cardio analytics (Pro). Free accounts see a locked preview; a 403 PRO_REQUIRED also locks it. */
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { router } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import { activityInfo, formatPace } from '@shared/utils/cardioMath';
@@ -9,8 +8,8 @@ import type { CardioActivity, CardioAnalytics } from '@shared/types/cardio';
 import { fonts, radius, useTheme } from '@/theme';
 import { Badge, Button, Card, Chip, ChipRow, ErrorBanner, Icon, Loading, ProgressBar, Text } from '@/components/ui';
 import { TrendLineChart } from '@/components/Charts';
-import { isProRequired } from '@/components/nutritionLocked';
 import { fmtMinutes } from './shared';
+import { gateOf, openPro } from '@/lib/pro';
 
 const Locked: React.FC = () => {
   const t = useTheme();
@@ -36,7 +35,7 @@ const Locked: React.FC = () => {
         ))}
         <View style={{ height: 56, borderRadius: 6, backgroundColor: t.surface }} />
       </View>
-      <Button title="Upgrade to Pro" icon="arrow-forward" onPress={() => router.push('/subscription')} />
+      <Button title="See what Pro adds" icon="arrow-forward" onPress={() => openPro('cardio_analytics')} />
     </Card>
   );
 };
@@ -58,7 +57,7 @@ export const AnalyticsSection: React.FC<{ refreshKey: number }> = ({ refreshKey 
       .then((r) => { if (!off) { setData(r); setLockedByServer(false); } })
       .catch((e) => {
         if (off) return;
-        if (isProRequired(e)) setLockedByServer(true);
+        if (gateOf(e)) setLockedByServer(true);
         else setError(errorMessage(e, 'Could not load your cardio analytics.'));
       });
     return () => { off = true; };

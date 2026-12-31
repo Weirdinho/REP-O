@@ -77,7 +77,7 @@ function RankList({ title, items, empty, onPick, selected }: { title: string; it
 
 /** Training volume body map: heatmap of your completed sets per muscle, with detail on tap. */
 export function MuscleMapSection({ training }: { training?: ReturnType<typeof useTrainingInsights> }) {
-  const { user, sessions, exercises, setConsumerTab, openExerciseDetail } = useApp();
+  const { user, sessions, exercises, setConsumerTab, openPro, openExerciseDetail } = useApp();
   const [period, setPeriod] = useState<MapPeriod>('week');
   const today = todayYmd();
   const [draftFrom, setDraftFrom] = useState(() => shiftYmd(today, -89));
@@ -131,7 +131,6 @@ export function MuscleMapSection({ training }: { training?: ReturnType<typeof us
   const selectedStat = selected && data ? data.muscles[selected] : null;
   const detailQuery: MapQuery = query ?? { period: 'week' };
 
-  const upgrade = () => setConsumerTab('pricing');
   const showFirstLoad = loading && !data && !customLocked;
   const refetching = loading && !!data;
 
@@ -202,8 +201,8 @@ export function MuscleMapSection({ training }: { training?: ReturnType<typeof us
           <h3 className="font-display text-lg font-bold">Custom date ranges are part of Pro</h3>
           <p className={`mx-auto max-w-md text-sm ${MUTED}`}>Pick any start and end date (up to a year) to see how your training volume spread across muscles. Week and Month stay free.</p>
           <div className="flex flex-wrap justify-center gap-2">
-            <button type="button" onClick={upgrade} className={BTN_PRIMARY}>
-              Upgrade to Pro
+            <button type="button" onClick={() => openPro('muscle_map_range')} className={BTN_PRIMARY}>
+              See what Pro adds
             </button>
             <button type="button" onClick={() => setPeriod('week')} className={BTN_GHOST}>
               Back to Week
@@ -291,7 +290,7 @@ export function MuscleMapSection({ training }: { training?: ReturnType<typeof us
                   isPro={isPro}
                   query={detailQuery}
                   refreshKey={refreshKey}
-                  onUpgrade={upgrade}
+                  onUpgrade={() => openPro('muscle_detail')}
                   onClose={() => setSelected(null)}
                   onOpenExercise={openExerciseDetail}
                   exercises={exercises}
@@ -313,7 +312,7 @@ export function MuscleMapSection({ training }: { training?: ReturnType<typeof us
             </div>
           </div>
 
-          {training && <VolumeCheck {...training} onUpgrade={upgrade} onOpenExercise={openExerciseDetail} />}
+          {training && <VolumeCheck {...training} onUpgrade={() => openPro('volume_check')} onOpenExercise={openExerciseDetail} />}
 
           {trained && ranking.untrained.length > 0 && (
             <div className={`${CARD} p-4`}>

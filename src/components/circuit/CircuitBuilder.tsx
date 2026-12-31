@@ -44,7 +44,7 @@ export const CircuitBuilder: React.FC<{
   initial?: WorkoutPlan | null;
   onDone: (plan: WorkoutPlan | null) => void;
 }> = ({ initial, onDone }) => {
-  const { user, plans, setPlans, notify, setConsumerTab } = useApp();
+  const { user, plans, setPlans, notify, openPro } = useApp();
   const editing = !!initial;
 
   const [title, setTitle] = useState(initial?.title ?? '');
@@ -431,10 +431,10 @@ export const CircuitBuilder: React.FC<{
           <p className="text-sm">{upgradePrompt}</p>
           <button
             type="button"
-            onClick={() => setConsumerTab('pricing')}
+            onClick={() => openPro('saved_plans')}
             className="min-h-[44px] rounded-xl bg-[#B7F36B] px-4 text-sm font-semibold text-[#0B0D0C]"
           >
-            See REPWISE Pro
+            See what Pro adds
           </button>
         </div>
       )}

@@ -4,6 +4,7 @@ import type {
   Food,
   FoodEntry,
   Macros,
+  MealType,
   NutritionGoals,
   NutritionObjective,
   OilLevel,
@@ -163,4 +164,13 @@ export function shiftDate(date: string, days: number): string {
   const [y, m, d] = date.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d + days));
   return dt.toISOString().slice(0, 10);
+}
+
+/** Default meal slot by local time of day. */
+export function defaultMealForHour(hour: number): MealType {
+  if (hour >= 4 && hour < 11) return 'breakfast';
+  if (hour >= 11 && hour < 15) return 'lunch';
+  if (hour >= 15 && hour < 17) return 'snack';
+  if (hour >= 17 && hour < 22) return 'dinner';
+  return 'snack';
 }

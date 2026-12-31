@@ -1,14 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, BookmarkPlus, Camera, Check, Plus, ScanLine, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, BookmarkPlus, Camera, Check, Plus, ScanText, Search, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
 import { adjustForOil, macrosForPortion } from '../../utils/nutritionMath';
 import { MEAL_LABELS, MEAL_TYPES } from '../../types/nutrition';
-import type { Food, FoodEntry, Macros, MealType, OilLevel, SavedMeal, ScannedProductRecord } from '../../types/nutrition';
-import { BarcodeFlow, ProductPanel } from './ScannedProductSheet';
+import type { Food, FoodEntry, Macros, MealType, OilLevel, SavedMeal } from '../../types/nutrition';
+import { LabelPhotoFlow } from './ProductSheets';
 import { MealPhotoFlow } from './PhotoRecognition';
 import { OilChoice } from './OilChoice';
-import { ScanHistory } from './ScanHistory';
 import { BTN_GHOST, BTN_PRIMARY, Field, INPUT, MUTED, MacroLine, ProBadge, ProPrompt, QuantityStepper, Sheet, Spinner, errMsg, fmt } from './ui';
 
 export interface LogResult {
@@ -223,7 +222,7 @@ const CustomFoodForm: React.FC<{ onCreated: (f: Food) => void; onCancel: () => v
 };
 
 /* ───────────── Add food sheet ───────────── */
-type AddTab = 'search' | 'saved' | 'scanned';
+type AddTab = 'search' | 'saved';
 
 export const AddFoodSheet: React.FC<{
   date: string;
@@ -247,9 +246,8 @@ export const AddFoodSheet: React.FC<{
   const [savedError, setSavedError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
-  const [scanning, setScanning] = useState(false);
+  const [labelPhoto, setLabelPhoto] = useState(false);
   const [mealPhoto, setMealPhoto] = useState(false);
-  const [historyItem, setHistoryItem] = useState<ScannedProductRecord | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -333,12 +331,10 @@ export const AddFoodSheet: React.FC<{
     notify(`${f.name} added to ${MEAL_LABELS[meal]}`, 'success');
   };
 
-  const handleScanLogged = (r: LogResult, name: string) => {
+  const handleProductLogged = (r: LogResult, name: string) => {
     onLogged(r);
     setAddedCount((c) => c + 1);
-    // Scanning stays open so several products can be added in one go; BarcodeFlow offers "Scan next" and "Done".
-    setHistoryItem(null);
-    setTab('search');
+    setLabelPhoto(false);
     notify(`${name} added to ${MEAL_LABELS[meal]}`, 'success');
   };
 
@@ -377,13 +373,13 @@ export const AddFoodSheet: React.FC<{
     </li>
   );
 
-  const title = mealPhoto ? 'Photo of your meal' : scanning ? 'Scan barcode' : historyItem ? 'Scanned product' : `Add to ${MEAL_LABELS[meal]}`;
+  const title = mealPhoto ? 'Photo of your meal' : labelPhoto ? 'Photo of a food label' : `Add to ${MEAL_LABELS[meal]}`;
   return (
     <Sheet
       title={title}
       onClose={onClose}
       footer={
-        addedCount > 0 && !selected && !creating && !scanning && !mealPhoto && !historyItem ? (
+        addedCount > 0 && !selected && !creating && !labelPhoto && !mealPhoto ? (
           <button type="button" onClick={onClose} className={`${BTN_PRIMARY} w-full`}>
             <Check className="h-4 w-4" /> Done ({addedCount} added)
           </button>
@@ -405,10 +401,8 @@ export const AddFoodSheet: React.FC<{
             notify(`${n} item${n === 1 ? '' : 's'} added to ${MEAL_LABELS[meal]}`, 'success');
           }}
         />
-      ) : scanning ? (
-        <BarcodeFlow date={date} meal={meal} onExit={() => setScanning(false)} onLogged={handleScanLogged} />
-      ) : historyItem ? (
-        <ProductPanel product={historyItem.product} fromHistory date={date} meal={meal} onBack={() => setHistoryItem(null)} onLogged={handleScanLogged} />
+      ) : labelPhoto ? (
+        <LabelPhotoFlow date={date} meal={meal} onExit={() => setLabelPhoto(false)} onLogged={handleProductLogged} />
       ) : creating ? (
         <CustomFoodForm
           onCancel={() => setCreating(false)}
@@ -420,8 +414,8 @@ export const AddFoodSheet: React.FC<{
         />
       ) : (
         <div className="space-y-4">
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/5 dark:bg-white/5 p-1" role="tablist" aria-label="Food source">
-            {(['search', 'saved', 'scanned'] as AddTab[]).map((t) => (
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-black/5 dark:bg-white/5 p-1" role="tablist" aria-label="Food source">
+            {(['search', 'saved'] as AddTab[]).map((t) => (
               <button
                 key={t}
                 type="button"
@@ -434,7 +428,7 @@ export const AddFoodSheet: React.FC<{
                   tab === t ? 'bg-[#B7F36B] text-[#0B0D0C]' : 'text-[#5A635C] dark:text-[#929B94]'
                 }`}
               >
-                {t === 'search' ? 'Search' : t === 'saved' ? 'Saved meals' : 'Scanned'}
+                {t === 'search' ? 'Search' : 'Saved meals'}
                 {t !== 'search' && !isPro && <ProBadge />}
               </button>
             ))}
@@ -458,11 +452,11 @@ export const AddFoodSheet: React.FC<{
               </div>
 
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => setScanning(true)} className={BTN_GHOST}>
-                  <ScanLine className="h-4 w-4 text-[#B7F36B]" /> Scan barcode
-                </button>
                 <button type="button" onClick={() => setMealPhoto(true)} className={BTN_GHOST}>
-                  <Camera className="h-4 w-4 text-[#B7F36B]" /> Food photo
+                  <Camera className="h-4 w-4 text-[#B7F36B]" /> Meal photo
+                </button>
+                <button type="button" onClick={() => setLabelPhoto(true)} className={BTN_GHOST}>
+                  <ScanText className="h-4 w-4 text-[#B7F36B]" /> Label photo
                 </button>
               </div>
 
@@ -502,13 +496,7 @@ export const AddFoodSheet: React.FC<{
               </button>
             </>
           ) : !isPro ? (
-            tab === 'scanned' ? (
-              <ProPrompt feature="Scan history" text="Your scanned-product history is part of Pro. Scanning barcodes and photos to log food is free." />
-            ) : (
-              <ProPrompt feature="Saved meals" text="Save meals as templates and re-log them in one tap with Pro. Logging foods one by one stays free." />
-            )
-          ) : tab === 'scanned' ? (
-            <ScanHistory onOpen={setHistoryItem} onScan={() => setScanning(true)} />
+            <ProPrompt feature="saved_meals" />
           ) : savedError ? (
             <div className="space-y-2 py-4 text-center" role="alert">
               <p className="text-sm">{savedError}</p>

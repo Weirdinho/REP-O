@@ -1,14 +1,13 @@
-/** Form for a barcode the database does not know (or could not be reached): the person types the label values in. */
+/** The person types the values from a food label in by hand. */
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { fonts } from '@/theme';
 import { Button, Card, Field, Segmented, Text } from '@/components/ui';
-import { buildManualProduct, type ManualErrors, type ManualForm } from '@shared/utils/barcodeClient.ts';
-import type { BarcodeProduct, MacroKey } from '@shared/types/nutrition';
+import { buildManualProduct, type ManualErrors, type ManualForm } from '@shared/utils/productForm.ts';
+import type { FoodProduct, MacroKey } from '@shared/types/nutrition';
 
-export const ManualProductForm: React.FC<{ barcode: string; title: string; intro: string; onProduct: (p: BarcodeProduct) => void }> = ({ barcode, title, intro, onProduct }) => {
+export const ManualProductForm: React.FC<{ onProduct: (p: FoodProduct) => void }> = ({ onProduct }) => {
   const [f, setF] = useState<ManualForm>({
-    barcode, name: '', brand: '', servingLabel: '1 serving', servingGrams: '100', basis: 'per100g', kcal: '', proteinG: '', carbsG: '', fatG: '',
+    name: '', brand: '', servingLabel: '1 serving', servingGrams: '100', basis: 'per100g', kcal: '', proteinG: '', carbsG: '', fatG: '',
   });
   const [errors, setErrors] = useState<ManualErrors>({});
   const set = (k: keyof ManualForm) => (v: string) => {
@@ -27,9 +26,8 @@ export const ManualProductForm: React.FC<{ barcode: string; title: string; intro
   };
   return (
     <Card>
-      <Text v="heading">{title}</Text>
-      <Text v="small" tone="muted">{intro}</Text>
-      {barcode ? <Text v="caption" tone="muted" style={{ fontFamily: fonts.mono }}>Barcode {barcode}</Text> : null}
+      <Text v="heading">Enter this product by hand</Text>
+      <Text v="small" tone="muted">Enter the nutrition information from the label.</Text>
       <Field label="Product name" value={f.name} onChangeText={set('name')} maxLength={120} error={errors.name} />
       <Field label="Brand (optional)" value={f.brand} onChangeText={set('brand')} maxLength={60} />
       <View style={{ flexDirection: 'row', gap: 10 }}>

@@ -143,7 +143,7 @@ export interface NutritionSummary {
   insights: NutritionInsight[];
 }
 
-// ---------- BARCODE SCANNING ----------
+// ---------- PACKAGED PRODUCTS (food-label photo, manual entry) ----------
 export type MacroKey = 'kcal' | 'proteinG' | 'carbsG' | 'fatG';
 
 export interface ProductExtras {
@@ -154,9 +154,10 @@ export interface ProductExtras {
   sodiumMg?: number;
 }
 
-/** A packaged product as returned by a barcode lookup. Values are per 100 g (or 100 ml). */
-export interface BarcodeProduct {
-  barcode: string;
+/** A packaged product read from a label photo, found by name or typed in. Values are per 100 g (or 100 ml). */
+export interface FoodProduct {
+  /** The record's id in the database it came from. */
+  id?: string;
   name: string;
   brand?: string;
   imageUrl?: string;
@@ -171,8 +172,7 @@ export interface BarcodeProduct {
   /** complete = all four macros present and consistent; partial = something missing or inconsistent; insufficient = unusable. */
   quality: 'complete' | 'partial' | 'insufficient';
   warnings: string[];
-  /** Where the record came from. 'cache' only appears on responses served from our shared cache; see sourceName for the origin. */
-  source: 'openfoodfacts' | 'usda' | 'label' | 'estimate' | 'manual' | 'cache';
+  source: 'openfoodfacts' | 'label' | 'manual';
   /** Human-readable origin, shown in the UI. */
   sourceName?: string;
   /** Food category when the source has one. */
@@ -184,21 +184,3 @@ export interface BarcodeProduct {
   provenance?: 'database' | 'label' | 'estimated' | 'manual';
 }
 
-export interface BarcodeLookupResponse {
-  barcode: string;
-  found: boolean;
-  product?: BarcodeProduct;
-  /** Set when found is false. */
-  reason?: 'not_found' | 'insufficient';
-  /** Whether the server also searches USDA FoodData Central (needs USDA_API_KEY). */
-  usdaConfigured?: boolean;
-}
-
-/** A product the person scanned and saved. Its `food` can be logged with POST /nutrition/log (foodId = food.id). */
-export interface ScannedProductRecord {
-  barcode: string;
-  product: BarcodeProduct;
-  food: Food;
-  scanCount: number;
-  lastScannedAt: string;
-}

@@ -10,6 +10,7 @@ import { Badge, Button, Card, ChipRow, Chip, EmptyState, ErrorBanner, Field, Loa
 import { DuelsPanel } from './DuelsPanel';
 import { CATEGORY_LABEL, CountNote, DIFFICULTY_LABEL, PERIOD_LABEL, fmtRange, num, timeLeftLabel, type RefreshRef } from './common';
 import type { Challenge, ChallengeDifficulty, RecommendedChallenge } from '@shared/types/engagement';
+import { openPro } from '@/lib/pro';
 
 type View_ = 'foryou' | 'friends' | 'browse' | 'upcoming' | 'completed';
 type Kind = 'all' | 'day' | 'week' | 'month' | 'strength' | 'consistency' | 'event';
@@ -191,7 +192,7 @@ export const ChallengesTab: React.FC<{ refreshRef: RefreshRef; focusFriends?: nu
               <Text v="small" tone="muted">Joining official and public challenges is free. Hosting your own with a custom goal and invite code needs REPWISE Pro.</Text>
             </View>
           </View>
-          <Button title="Upgrade to Pro" small variant="secondary" onPress={() => router.push('/subscription')} />
+          <Button title="See what Pro adds" small variant="secondary" onPress={() => openPro('custom_challenges')} />
         </Card>
       )}
 

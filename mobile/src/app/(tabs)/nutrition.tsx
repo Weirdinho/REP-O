@@ -23,7 +23,7 @@ type MutationRes = { entries: FoodEntry[]; totals: Macros };
 export default function NutritionScreen() {
   const t = useTheme();
   const lock = useProLock();
-  const { isPro, gate, prompt } = useProFeature();
+  const { isPro, gate } = useProFeature();
   const { notify } = useApp();
   const [date, setDate] = useState(todayLocal());
   const [log, setLog] = useState<NutritionDayLog | null>(null);
@@ -81,8 +81,8 @@ export default function NutritionScreen() {
       <DateNav date={date} onChange={changeDate} />
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button title="Scan barcode" icon="barcode-outline" variant="secondary" small style={{ flex: 1 }} onPress={() => router.push({ pathname: '/nutrition/scan', params: { date } })} />
-        <Button title="Food photo" icon="camera-outline" variant="secondary" small style={{ flex: 1 }} onPress={() => router.push({ pathname: '/nutrition/photo', params: { date, mode: 'meal' } })} />
+        <Button title="Meal photo" icon="camera-outline" variant="secondary" small style={{ flex: 1 }} onPress={() => router.push({ pathname: '/nutrition/photo', params: { date, mode: 'meal' } })} />
+        <Button title="Label photo" icon="document-text-outline" variant="secondary" small style={{ flex: 1 }} onPress={() => router.push({ pathname: '/nutrition/photo', params: { date, mode: 'package' } })} />
       </View>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button title="Meal plan" icon="calendar-outline" variant="secondary" small style={{ flex: 1 }} onPress={() => router.push('/nutrition/plan')} />
@@ -175,10 +175,10 @@ export default function NutritionScreen() {
 
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <ProMark show={!isPro} style={{ flex: 1 }}>
-              <Button title="Copy from…" icon="copy-outline" variant="secondary" small onPress={() => { if (gate('Copy a day is Pro', 'Repeat yesterday, or the same day last week, in one tap.')) setCopyOpen(true); }} />
+              <Button title="Copy from…" icon="copy-outline" variant="secondary" small onPress={() => { if (gate('copy_day')) setCopyOpen(true); }} />
             </ProMark>
             <ProMark show={!isPro} style={{ flex: 1 }}>
-              <Button title="Save as meal" icon="bookmark-outline" variant="secondary" small disabled={log.entries.length === 0} onPress={() => { if (gate('Saved meals are Pro', 'Save meals you eat often as templates and log them again in one tap.')) setSaveOpen(true); }} />
+              <Button title="Save as meal" icon="bookmark-outline" variant="secondary" small disabled={log.entries.length === 0} onPress={() => { if (gate('saved_meals')) setSaveOpen(true); }} />
             </ProMark>
           </View>
 
@@ -200,8 +200,6 @@ export default function NutritionScreen() {
           <Ionicons name="chevron-forward" size={18} color={t.muted} />
         </View>
       </Card>
-
-      {prompt}
       <EditEntrySheet
         entry={editing}
         onClose={() => setEditing(null)}

@@ -88,7 +88,7 @@ const Check: React.FC<{ checked: boolean; label: string; onChange: () => void }>
 );
 
 export const MealPreferencesSheet: React.FC<{ isPro: boolean; onClose: () => void; onSaved: (p: MealPreferences) => void }> = ({ isPro, onClose, onSaved }) => {
-  const { notify, setConsumerTab } = useApp();
+  const { notify, openPro } = useApp();
   const [prefs, setPrefs] = useState<MealPreferences | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -187,8 +187,8 @@ export const MealPreferencesSheet: React.FC<{ isPro: boolean; onClose: () => voi
                 Pantry matching <ProBadge />
               </p>
               <p className={`text-xs ${MUTED}`}>Tell us what is in your kitchen and Pro ranks ideas that use it higher. Everything else here is free.</p>
-              <button type="button" onClick={() => setConsumerTab('pricing')} className={BTN_GHOST}>
-                Upgrade to Pro
+              <button type="button" onClick={() => openPro('pantry')} className={BTN_GHOST}>
+                See what Pro adds
               </button>
             </div>
           )}

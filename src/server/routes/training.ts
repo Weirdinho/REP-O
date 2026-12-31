@@ -43,4 +43,4 @@ trainingRouter.get('/progress', requireUser, getProgress);
 trainingRouter.post('/progress/measurement', requireUser, saveMeasurement);
 trainingRouter.get('/progress/activity', requireUser, getActivity);
 trainingRouter.get('/progress/insights', requireUser, getInsights);
-trainingRouter.get('/progress/exercise/:exerciseId', requireUser, requirePro('Exercise progression analytics'), getExerciseProgress);
+trainingRouter.get('/progress/exercise/:exerciseId', requireUser, requirePro('advanced_analytics'), getExerciseProgress);

@@ -2,6 +2,7 @@ import type { Response } from 'express';
 import type { AuthedRequest } from '../auth.ts';
 import { ExerciseModel, WorkoutSessionModel } from '../models/index.ts';
 import { userTimezone } from '../services/notifications.ts';
+import { proRequired } from '../services/entitlements.ts';
 import { HttpError, route } from '../utils/http.ts';
 import { FINE_MUSCLES, FINE_MUSCLE_BY_ID, type FineMuscleId } from '../../data/anatomy/muscles.ts';
 import { resolveExerciseMuscles } from '../../data/anatomy/resolve.ts';
@@ -21,11 +22,6 @@ async function timezoneFor(req: AuthedRequest): Promise<string> {
   return (await userTimezone(req.authUser!.id).catch(() => 'UTC')) || 'UTC';
 }
 
-function requireProFor(req: AuthedRequest, feature: string): void {
-  if (req.authUser?.planTier === 'pro') return;
-  throw new HttpError(403, `${feature} is part of REPWISE Pro. Upgrade to unlock it.`, { upgradeRequired: true, code: 'PRO_REQUIRED', feature });
-}
-
 function parseRange(req: AuthedRequest, tz: string): { from: string; to: string; period: Period } {
   const raw = req.query.period;
   const period = (raw === undefined || raw === '' ? 'week' : raw) as string;
@@ -35,7 +31,7 @@ function parseRange(req: AuthedRequest, tz: string): { from: string; to: string;
   const today = localDate(Date.now(), tz);
   if (period === 'week') return { from: addDays(today, -6), to: today, period };
   if (period === 'month') return { from: addDays(today, -29), to: today, period };
-  requireProFor(req, 'Custom date ranges for the muscle map');
+  if (req.authUser?.planTier !== 'pro') throw proRequired('muscle_map_range');
   const from = typeof req.query.from === 'string' ? req.query.from : '';
   const to = typeof req.query.to === 'string' ? req.query.to : '';
   if (!YMD.test(from) || !YMD.test(to) || addDays(from, 0) !== from || addDays(to, 0) !== to) {

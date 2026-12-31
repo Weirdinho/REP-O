@@ -2,13 +2,13 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Heart, Search, SlidersHorizontal, Target, UtensilsCrossed } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
-import { defaultMealForHour } from '../../utils/barcodeClient';
+import { defaultMealForHour } from '../../utils/nutritionMath';
 import { todayLocal } from '../../utils/nutritionMath';
 import { DIET_OPTIONS } from '../../types/meals';
 import type { DietTag, Meal, MealPreferences, MealRecommendation, MealRecommendationResponse } from '../../types/meals';
 import { MEAL_LABELS, MEAL_TYPES } from '../../types/nutrition';
 import type { MealType } from '../../types/nutrition';
-import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED, ProBadge, ProUpgradeSheet, Spinner, errMsg, fmt } from './ui';
+import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED, ProBadge, Spinner, errMsg, fmt } from './ui';
 import { MealCard } from './MealCard';
 import { MealDetailSheet } from './MealDetailSheet';
 import { MealPreferencesSheet } from './MealPreferencesSheet';
@@ -30,7 +30,7 @@ interface Detail {
 
 /** Meal ideas: recommendations fitted to remaining calories/macros (free), a searchable catalogue and favourites. Pro adds pantry matching and longer idea lists. */
 export const MealIdeas: React.FC<{ isPro: boolean; onGoals?: () => void }> = ({ isPro, onGoals }) => {
-  const { notify, setConsumerTab } = useApp();
+  const { notify, openPro } = useApp();
   const date = todayLocal();
   const [view, setView] = useState<View>('ideas');
   const [mealType, setMealType] = useState<MealType>(() => defaultMealForHour(new Date().getHours()));
@@ -49,7 +49,6 @@ export const MealIdeas: React.FC<{ isPro: boolean; onGoals?: () => void }> = ({ 
   const [detail, setDetail] = useState<Detail | null>(null);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [prefsVersion, setPrefsVersion] = useState(0);
-  const [proLog, setProLog] = useState(false);
 
   // Meals saved as favourites earlier, so hearts are right in every view.
   useEffect(() => {
@@ -62,7 +61,7 @@ export const MealIdeas: React.FC<{ isPro: boolean; onGoals?: () => void }> = ({ 
     };
   }, []);
 
-  const upgrade = () => setConsumerTab('pricing');
+  const upgrade = () => openPro('meal_ideas');
   const maxPer = isPro ? 8 : 3;
 
   const query = (mt: MealType, limit: number, exclude: string[]) =>
@@ -161,11 +160,7 @@ export const MealIdeas: React.FC<{ isPro: boolean; onGoals?: () => void }> = ({ 
       );
       setDetail(null);
     } catch (e) {
-      // Logging is free, but if the server still answers PRO_REQUIRED show a plain upgrade prompt instead of a raw error.
-      if ((e as { status?: number; data?: { code?: string } }).status === 403 && (e as { data?: { code?: string } }).data?.code === 'PRO_REQUIRED') {
-        setDetail(null);
-        setProLog(true);
-      } else notify(errMsg(e, 'Could not log this meal.'), 'error');
+      notify(errMsg(e, 'Could not log this meal.'), 'error');
     } finally {
       setLoggingId(null);
     }
@@ -279,7 +274,6 @@ export const MealIdeas: React.FC<{ isPro: boolean; onGoals?: () => void }> = ({ 
           onClose={() => setDetail(null)}
         />
       )}
-      {proLog && <ProUpgradeSheet feature="Log this meal" text="Logging this meal needs Pro on your account right now. Upgrade to log it in one tap." onClose={() => setProLog(false)} />}
       {prefsOpen && <MealPreferencesSheet isPro={isPro} onClose={() => setPrefsOpen(false)} onSaved={onPrefsSaved} />}
     </div>
   );
@@ -312,7 +306,7 @@ const IdeaCount: React.FC<{ isPro: boolean; maxPer: number; pantry: boolean; onU
           </span>
         </p>
         <button type="button" onClick={onUpgrade} className={BTN_GHOST}>
-          Upgrade to Pro
+          See what Pro adds
         </button>
       </>
     )}

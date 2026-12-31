@@ -109,7 +109,7 @@ const CheckInSheet: React.FC<{ initial: CheckInDraft; hadCheckIn: boolean; onClo
 
 /** Home card: readiness guidance from the training log + today's self-reported check-in. */
 export const ReadinessCard: React.FC<{ onChanged?: () => void; checkInOnly?: boolean }> = ({ onChanged, checkInOnly }) => {
-  const { user, setConsumerTab, sessions } = useApp();
+  const { user, openPro, sessions } = useApp();
   const [data, setData] = useState<ReadinessPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -198,7 +198,7 @@ export const ReadinessCard: React.FC<{ onChanged?: () => void; checkInOnly?: boo
             </div>
           )}
           {data.plan === 'free' && data.proLocked.length > 0 && !insufficient && (
-            <button type="button" onClick={() => setConsumerTab('pricing')} className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold hover:underline">
+            <button type="button" onClick={() => openPro('readiness_detail')} className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold hover:underline">
               <Lock className="h-3 w-3" aria-hidden="true" /> Pro adds a per-muscle load list and muscle suggestions
             </button>
           )}

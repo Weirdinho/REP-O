@@ -115,7 +115,7 @@ export default function WeeklyReviewScreen() {
               <Button title={data.explanation ? 'Refresh explanation' : 'Explain with AI'} icon="sparkles" variant="secondary" small loading={explaining} onPress={explain} />
             </Card>
           ) : null}
-          {data.plan === 'free' ? <ProLockedPanel title="Plain-language AI summary" items={['Your weekly review reworded by AI, using only the numbers above']} /> : null}
+          {data.plan === 'free' ? <ProLockedPanel feature="ai_summaries" title="Plain-language AI summary" items={['Your weekly review reworded by AI, using only the numbers above']} /> : null}
           <Text v="small" tone="muted">{r.method}</Text>
         </>
       ) : null}

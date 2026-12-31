@@ -3,13 +3,14 @@ import type { AuthedRequest } from '../auth.ts';
 import { ExerciseModel, WorkoutPlanModel, toPlain } from '../models/index.ts';
 import { EXPERIENCE_LEVELS, FITNESS_GOALS, LOCATIONS, SPLITS } from '../models/shared.ts';
 import { listExercises, listUserPlans } from '../repository.ts';
+import { planLimits, proRequired } from '../services/entitlements.ts';
 import { HttpError, numberInRange, route, text } from '../utils/http.ts';
 import { estimateSession, ROLE_ORDER } from '../../utils/workoutGen/index.ts';
 import { checkGeneratedPlan } from '../services/workoutGenerator.ts';
 import { sampleExpiry } from './helpers.ts';
 
 // ---------- WORKOUT PLANS ----------
-const FREE_PLAN_LIMIT = 3;
+const FREE_PLAN_LIMIT = planLimits.savedPlans;
 
 const lines = (v: unknown, max: number): string[] => (Array.isArray(v) ? v.map((x) => text(x, 500)).filter(Boolean).slice(0, max) : []);
 /** Re-checks a generated plan against its settings and keeps only the explanation text; the length is calculated here, not trusted. */
@@ -24,7 +25,7 @@ async function cleanGeneration(body: any, user: User, ids: string[], isNew: bool
 }
 
 /** Validates client-submitted plan fields and takes exercise names from the catalogue. */
-async function planFields(body: any, user: User, isNew = true): Promise<Partial<WorkoutPlan>> {
+async function planFields(body: any, user: User, isNew = true, keep: ReadonlySet<string> = new Set()): Promise<Partial<WorkoutPlan>> {
   const title = text(body?.title, 120);
   const items = Array.isArray(body?.exercises) ? body.exercises : [];
   if (!title || items.length === 0 || items.length > 30) {
@@ -43,9 +44,12 @@ async function planFields(body: any, user: User, isNew = true): Promise<Partial<
     };
   }
   const catalog = await ExerciseModel.find({ _id: { $in: items.map((e: any) => text(e?.exerciseId, 120)) } })
-    .select('name muscleGroup secondaryMuscles')
+    .select('name muscleGroup secondaryMuscles isPro')
     .lean();
   const byId = new Map(catalog.map((e) => [String(e._id), e]));
+  // Exercises already in the plan stay: nobody loses part of a plan they own when Pro ends or an exercise becomes Pro.
+  const locked = user.planTier === 'pro' ? undefined : catalog.find((e) => e.isPro && !keep.has(String(e._id)));
+  if (locked) throw proRequired('pro_exercises', `${locked.name} is a Pro exercise. Choose an alternative, or use it with REPWISE Pro.`);
 
   const generation = body?.generation?.input ? await cleanGeneration(body, user, items.map((e: any) => text(e?.exerciseId, 120)), isNew) : undefined;
 
@@ -101,13 +105,7 @@ export const createPlan = route(async (req: AuthedRequest, res) => {
   const fields = await planFields(req.body, user);
   const count = await WorkoutPlanModel.countDocuments({ userId: user.id });
   if (user.planTier === 'free' && count >= FREE_PLAN_LIMIT) {
-    throw new HttpError(
-      403,
-      'Free plan is limited to 3 saved workout plans. Upgrade to REPWISE Pro for unlimited plans.',
-      {
-        upgradeRequired: true,
-      },
-    );
+    throw proRequired('saved_plans', `The free plan keeps up to ${FREE_PLAN_LIMIT} saved workouts. Delete one, or save as many as you like with REPWISE Pro.`);
   }
   const plan = await WorkoutPlanModel.create({ ...fields, userId: user.id, expiresAt: await sampleExpiry(user) });
   res.status(201).json({ plan: toPlain(plan) });
@@ -120,7 +118,7 @@ export const createPlans = route(async (req: AuthedRequest, res) => {
   const fields = await Promise.all(list.map((b: unknown) => planFields(b, user)));
   const count = await WorkoutPlanModel.countDocuments({ userId: user.id });
   if (user.planTier === 'free' && count + fields.length > FREE_PLAN_LIMIT) {
-    throw new HttpError(403, `Free plan is limited to ${FREE_PLAN_LIMIT} saved workout plans and you have ${count}. Save one workout, delete an old plan, or upgrade to REPWISE Pro.`, { upgradeRequired: true });
+    throw proRequired('saved_plans', `The free plan keeps up to ${FREE_PLAN_LIMIT} saved workouts and you have ${count}. Save one workout, delete an old one, or save them all with REPWISE Pro.`);
   }
   const expiresAt = await sampleExpiry(user), now = Date.now();
   // Listed newest first, so the first session of the split gets the latest time and stays on top.
@@ -133,10 +131,11 @@ export const updatePlan = route(async (req: AuthedRequest, res) => {
   const existing = await WorkoutPlanModel.findOne({ _id: String(req.params.id), userId: user.id });
   if (!existing) throw new HttpError(404, 'Workout plan not found.');
   const body = { ...toPlain<any>(existing), ...req.body };
-  const fields = await planFields(body, user, false).catch((err) => {
+  const keep = new Set(existing.exercises.map((e: any) => String(e.exerciseId)));
+  const fields = await planFields(body, user, false, keep).catch((err) => {
     // The person may add anything to their own plan; it just stops being described as generated for that setup.
     if (!(err instanceof HttpError) || err.status !== 422) throw err;
-    return planFields({ ...body, generation: undefined }, user, false);
+    return planFields({ ...body, generation: undefined }, user, false, keep);
   });
   existing.set({ ...fields, generation: fields.generation });
   await existing.save();

@@ -12,7 +12,7 @@ import { PortionPreview, QuantityStepper, fmtNum, macroLine } from '@/components
 import { adjustForOil, macrosForPortion, todayLocal } from '@shared/utils/nutritionMath';
 import { MEAL_LABELS, MEAL_TYPES } from '@shared/types/nutrition';
 import type { Food, FoodEntry, Macros, MealType, OilLevel, SavedMeal } from '@shared/types/nutrition';
-import { ProMark, useProFeature, useProLock } from '@/components/nutritionLocked';
+import { useProFeature, useProLock } from '@/components/nutritionLocked';
 import { OilChoice } from '@/components/nutrition/OilChoice';
 import { mealStore } from '@/components/nutrition/mealStore';
 
@@ -25,7 +25,7 @@ const num = (s: string) => Number(s.replace(',', '.'));
 
 export default function AddFoodScreen() {
   const lock = useProLock();
-  const { isPro, gate, prompt } = useProFeature();
+  const { isPro, gate } = useProFeature();
   const t = useTheme();
   const { notify } = useApp();
   const params = useLocalSearchParams<{ date?: string; meal?: string }>();
@@ -54,7 +54,7 @@ export default function AddFoodScreen() {
   const [added, setAdded] = useState({ count: 0, kcal: 0 });
   const logCursor = useRef(mealStore.logCount());
 
-  // Products added on the barcode screens count towards this session's "items added".
+  // Food added from the photo screens counts towards this session's "items added".
   useFocusEffect(useCallback(() => {
     const fresh = mealStore.logsSince(logCursor.current);
     logCursor.current = mealStore.logCount();
@@ -230,37 +230,27 @@ export default function AddFoodScreen() {
         options={[{ value: 'foods', label: 'Foods' }, { value: 'meals', label: isPro ? 'Saved meals' : 'Saved meals · Pro' }]}
         value={tab}
         onChange={(v) => {
-          if (v === 'meals' && !gate('Saved meals are Pro', 'Save meals you eat often as templates and log them again in one tap.')) return;
+          if (v === 'meals' && !gate('saved_meals')) return;
           setTab(v as 'foods' | 'meals');
         }}
       />
 
       {tab === 'foods' ? (
         <>
-          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-            <View style={{ flex: 1 }}>
-              <Field
-                value={query}
-                onChangeText={setQuery}
-                placeholder="Search foods, e.g. jollof, egg, rice…"
-                autoFocus
-                autoCorrect={false}
-                autoCapitalize="none"
-                returnKeyType="search"
-                clearButtonMode="while-editing"
-                accessibilityLabel="Search foods"
-              />
-            </View>
-            <ProMark show={!isPro}>
-            <Pressable
-              onPress={() => { tap(); if (gate('Barcode scanning is Pro', 'Scan packaged foods, save them to your product library and add them to your log in a tap.')) router.push({ pathname: '/nutrition/scan', params: { date, meal } }); }}
-              accessibilityRole="button"
-              accessibilityLabel="Scan barcode"
-              style={({ pressed }) => ({ width: 50, height: 50, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surface, borderWidth: 1, borderColor: t.border, opacity: pressed ? 0.6 : 1 })}
-            >
-              <Ionicons name="barcode-outline" size={24} color={t.accentText} />
-            </Pressable>
-            </ProMark>
+          <Field
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search foods, e.g. jollof, egg, rice…"
+            autoFocus
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+            accessibilityLabel="Search foods"
+          />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button title="Meal photo" icon="camera-outline" variant="secondary" small style={{ flex: 1 }} onPress={() => router.push({ pathname: '/nutrition/photo', params: { date, meal, mode: 'meal' } })} />
+            <Button title="Label photo" icon="document-text-outline" variant="secondary" small style={{ flex: 1 }} onPress={() => router.push({ pathname: '/nutrition/photo', params: { date, meal, mode: 'package' } })} />
           </View>
           <ErrorBanner message={error} onRetry={() => loadFoods(debounced)} />
 
@@ -321,8 +311,6 @@ export default function AddFoodScreen() {
           )}
         </>
       )}
-
-      {prompt}
       <PortionSheet
         food={selected}
         meal={meal}

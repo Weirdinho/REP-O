@@ -532,7 +532,7 @@ const MonthlyReport: React.FC<{ report: AdvancedInsights['report'] }> = ({ repor
 };
 
 export const AdvancedAnalytics: React.FC<{ plan: 'free' | 'pro'; advanced: AdvancedInsights | null }> = ({ plan, advanced }) => {
-  const { setConsumerTab } = useApp();
+  const { setConsumerTab, openPro } = useApp();
   const locked = plan === 'free' || !advanced;
   return (
     <section className="space-y-4" aria-labelledby="adv-heading">
@@ -542,8 +542,8 @@ export const AdvancedAnalytics: React.FC<{ plan: 'free' | 'pro'; advanced: Advan
           <h2 id="adv-heading" className="font-display text-xl font-bold">Advanced analytics</h2>
         </div>
         {locked && (
-          <button type="button" onClick={() => setConsumerTab('pricing')} className={BTN_PRIMARY}>
-            Upgrade to Pro
+          <button type="button" onClick={() => openPro('advanced_analytics')} className={BTN_PRIMARY}>
+            See what Pro adds
           </button>
         )}
       </div>

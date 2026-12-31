@@ -2,6 +2,7 @@ import React from 'react';
 import { AppProvider, isReturning, useApp } from './context/AppContext';
 import { dismissSplash, isAppEntry, isMobileApp } from './utils/launch';
 import { AppShell } from './components/AppShell';
+import { ProSheet } from './components/plans/ProSheet';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { legalSlugFromPath } from './utils/legalPath';
 
@@ -162,6 +163,7 @@ const RootRouter: React.FC = () => {
       )}
       <Arrived />
       </React.Suspense>
+      <ProSheet />
     </AppShell>
   );
 };

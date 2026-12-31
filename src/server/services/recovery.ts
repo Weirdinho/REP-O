@@ -1,4 +1,5 @@
 /** GET /recovery/overview: joins saved workouts and check-ins, then applies the plan rules. */
+import { planLimits } from './entitlements.ts';
 import type { User } from '../../types/repwise.ts';
 import { effectiveRpe, hardSetStatus, isCountableSet } from '../../utils/progressionEngine.ts';
 import { muscleLoadFromSessions, readinessFromSessions } from '../../utils/recoveryEngine.ts';
@@ -14,7 +15,7 @@ export const RECOVERY_METHOD =
   'Muscle recovery is an estimate: it assumes about 1 day after a few hard sets, 2 days after a normal session and 3 days after a big or very hard one, in line with the common advice to leave 48 to 72 hours between hard sessions for a muscle. ' +
   'People recover at different speeds, so trust how you feel over this page. It is not a medical assessment.';
 const HISTORY_DAYS = 84;
-const FREE_DAYS = 7;
+const FREE_DAYS = planLimits.recoveryDays;
 
 export async function recoveryOverview(user: User, isPro: boolean) {
   const [ctx, today, tz] = await Promise.all([loadTrainingContext(user.id), localToday(user.id), userTimezone(user.id)]);

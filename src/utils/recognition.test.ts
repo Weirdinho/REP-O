@@ -24,15 +24,12 @@ test('label: per-serving values are converted only when the serving weight was r
   assert.equal(parseLabelRead({ legible: true, basis: 'unknown', kcal: 100 }).needsCheck, true);
 });
 
-test('label: impossible numbers and bad barcodes are dropped, text is sanitised', () => {
-  const r = parseLabelRead({ legible: true, basis: 'per100g', kcal: 99999, proteinG: -3, carbsG: 'abc', fatG: 5, name: '<b>Bad</b>\nname', barcodeDigits: '1234567890123' });
+test('label: impossible numbers are dropped, text is sanitised', () => {
+  const r = parseLabelRead({ legible: true, basis: 'per100g', kcal: 99999, proteinG: -3, carbsG: 'abc', fatG: 5, name: '<b>Bad</b>\nname' });
   assert.equal(r.per100g.kcal, undefined);
   assert.equal(r.per100g.proteinG, undefined);
   assert.equal(r.per100g.carbsG, undefined);
   assert.equal(r.name, 'b Bad /b name');
-  assert.equal(r.barcode, undefined);
-  assert.ok(r.warnings.some((w) => /check digit/.test(w)));
-  assert.equal(parseLabelRead({ barcodeDigits: '3017620422003', basis: 'unknown' }).barcode, '3017620422003');
 });
 
 test('label: an unreadable photo says so', () => {

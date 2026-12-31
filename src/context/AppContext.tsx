@@ -16,6 +16,7 @@ import type {
   WorkoutSession,
 } from '../types/repwise';
 import { DEFAULT_PRICING } from '../data/pricing';
+import { DEFAULT_PLAN_LIMITS, type PlanFeatureId, type PlanLimits } from '../data/planFeatures';
 
 export type ConsumerTab =
   | 'home'
@@ -131,6 +132,12 @@ interface AppContextValue {
   favoriteVideoIds: string[];
   setFavoriteVideoIds: React.Dispatch<React.SetStateAction<string[]>>;
   pricing: PricingConfig;
+  /** The Free and Pro limits the server enforces. */
+  planLimits: PlanLimits;
+  /** Explains a Pro feature in a sheet over the current screen. Call it from a tap only. */
+  openPro: (feature: PlanFeatureId) => void;
+  closePro: () => void;
+  proFeature: PlanFeatureId | null;
   integrations: PlatformSettings['integrations'];
   activeWorkoutPlan: WorkoutPlan | null;
   startWorkoutPlan: (plan: WorkoutPlan) => void;
@@ -200,6 +207,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [videos, setVideos] = useState<ContentVideo[]>([]);
   const [favoriteVideoIds, setFavoriteVideoIds] = useState<string[]>([]);
   const [pricing, setPricing] = useState<PricingConfig>(DEFAULT_PRICING);
+  const [planLimits, setPlanLimits] = useState<PlanLimits>(DEFAULT_PLAN_LIMITS);
+  const [proFeature, setProFeature] = useState<PlanFeatureId | null>(null);
+  const openPro = useCallback((f: PlanFeatureId) => setProFeature(f), []);
+  const closePro = useCallback(() => setProFeature(null), []);
   const [integrations, setIntegrations] = useState<PlatformSettings['integrations']>({
     geminiConfigured: false,
     stripeConfigured: false,
@@ -254,6 +265,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const [cfg, exRes, contentRes] = await Promise.all([
         apiRequest<{
           pricing: PricingConfig;
+          planLimits?: PlanLimits;
           integrations: PlatformSettings['integrations'];
           featuredPlan: WorkoutPlan | null;
         }>('/api/public/config'),
@@ -261,6 +273,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         apiRequest<{ videos: ContentVideo[]; favoriteIds: string[] }>('/api/content'),
       ]);
       setPricing(cfg.pricing);
+      if (cfg.planLimits) setPlanLimits(cfg.planLimits);
       setIntegrations(cfg.integrations);
       setExercises(exRes.exercises);
       setVideos(contentRes.videos);
@@ -330,6 +343,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSelectedVideoId(null);
     workoutInProgress.current = false;
     setTab('home');
+    setProFeature(null);
     setReturning(false);
     try {
       window.history.replaceState(null, '', '/app');
@@ -582,6 +596,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         favoriteVideoIds,
         setFavoriteVideoIds,
         pricing,
+        planLimits,
+        openPro,
+        closePro,
+        proFeature,
         integrations,
         activeWorkoutPlan,
         startWorkoutPlan,

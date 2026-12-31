@@ -88,7 +88,7 @@ export const ChallengeCard: React.FC<{ c: Challenge; busy: boolean; reason?: str
 };
 
 export const ChallengesTab: React.FC<{ openId: string | null }> = ({ openId }) => {
-  const { user, setConsumerTab } = useApp();
+  const { user, openPro } = useApp();
   const isPro = user?.planTier === 'pro';
   const isDuelLink = Boolean(openId?.startsWith('duel-'));
   const [view, setView] = useState<View>(isDuelLink ? 'friends' : 'foryou');
@@ -237,7 +237,7 @@ export const ChallengesTab: React.FC<{ openId: string | null }> = ({ openId }) =
                   <p className={`text-xs ${MUTED}`}>Joining official and public challenges is free. Hosting your own with a custom goal and invite code needs REPWISE Pro.</p>
                 </div>
               </div>
-              <button type="button" onClick={() => setConsumerTab('pricing')} className={BTN_GHOST}>Upgrade to Pro</button>
+              <button type="button" onClick={() => openPro('custom_challenges')} className={BTN_GHOST}>See what Pro adds</button>
             </div>
           )}
 

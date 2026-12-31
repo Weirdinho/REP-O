@@ -39,7 +39,7 @@ export const ExerciseLibrary: React.FC = () => {
     selectedExerciseId,
     openExerciseDetail,
     user,
-    setConsumerTab,
+    openPro,
     startWorkoutPlan,
     notify,
   } = useApp();
@@ -200,11 +200,11 @@ export const ExerciseLibrary: React.FC = () => {
             {lockedPro ? (
               <button
                 type="button"
-                onClick={() => setConsumerTab('pricing')}
+                onClick={() => openPro('pro_exercises')}
                 className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#B7F36B] px-4 text-xs font-semibold text-[#0B0D0C]"
               >
                 <Lock className="h-3.5 w-3.5" />
-                <span>Unlock Pro Breakdown</span>
+                <span>Pro exercise</span>
               </button>
             ) : (
               <button

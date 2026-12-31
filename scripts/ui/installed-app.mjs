@@ -56,7 +56,7 @@ for (const P of PROFILES) {
     return { top: r.top, height: r.height, opaque: !alpha || Number(alpha[1] ?? alpha[2]) === 1, blur: s.backdropFilter ?? s.webkitBackdropFilter ?? 'none', barCovered: i.top ? h.contains(atBar) || atBar?.classList.contains('status-strip') : true, firstControl: Math.min(...items.map((x) => x.top)), navBottom: shown ? innerHeight - nav.bottom : 0, navControls: shown ? innerHeight - Math.max(...[...document.querySelectorAll('nav[aria-label="Mobile bottom navigation"] button')].map((x) => x.getBoundingClientRect().bottom)) : 99, wide: document.documentElement.scrollWidth <= innerWidth };
   }, I); };
   for (const y of [0, 500]) { const t = await top(y); ok(near(t.top, 0) && t.opaque && t.blur === 'none' && t.barCovered && t.firstControl >= I.top && near(t.navBottom, 0) && t.navControls >= I.bottom && t.wide, `${P.name}: header ${y ? 'after scrolling' : 'at rest'} is sharp, solid and below the status bar`, t); }
-  await clear('home, scrolled'); await pg.screenshot({ path: `${OUT}${P.name.replace(/\W+/g, '-')}-scrolled.png` });
+  if (I.top > 0) await clear('home, scrolled'); /* without a status bar, content simply scrolls off the top */ await pg.screenshot({ path: `${OUT}${P.name.replace(/\W+/g, '-')}-scrolled.png` });
   const phone = (await pg.evaluate(() => innerWidth)) < 1024;
   if (phone) ok(near(await pg.evaluate(() => document.querySelector('header').getBoundingClientRect().height), 52 + I.top), `${P.name}: the header grows by the status bar only`);
   await pg.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })); await pg.waitForTimeout(250);

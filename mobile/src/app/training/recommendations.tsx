@@ -81,7 +81,7 @@ export default function RecommendationsScreen() {
           )}
 
           {!isPro ? (
-            <ProLockedPanel title="Deeper training analysis" items={LOCKED_ITEMS} />
+            <ProLockedPanel title="Deeper training analysis" items={LOCKED_ITEMS} feature="stalled_lifts" />
           ) : (
             <>
               {data.deloadAdvice && data.deloadAdvice.length > 0 ? (

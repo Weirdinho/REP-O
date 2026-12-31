@@ -11,7 +11,7 @@ import { MealCard, type MealCardProps } from '@/components/nutrition/mealUi';
 import { AllowanceHeader } from '@/components/nutrition/mealUi';
 import { mealStore } from '@/components/nutrition/mealStore';
 import { browsePath, recommendationPath, scaleMacros, slotFor, subtractLogged } from '@shared/utils/mealClient.ts';
-import { defaultMealForHour } from '@shared/utils/barcodeClient.ts';
+import { defaultMealForHour } from '@shared/utils/nutritionMath';
 import { todayLocal } from '@shared/utils/nutritionMath';
 import { DIET_OPTIONS } from '@shared/types/meals';
 import type { DietTag, Meal, MealRecommendation, MealRecommendationResponse } from '@shared/types/meals';

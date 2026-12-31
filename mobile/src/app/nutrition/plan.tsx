@@ -11,6 +11,7 @@ import { dayVerdict, expectedTotals, grams, type MealPlanResponse, type PlanDay,
 import { shiftDate, todayLocal } from '@shared/utils/nutritionMath';
 import type { Meal } from '@shared/types/meals';
 import { MEAL_LABELS, MEAL_TYPES, type MealType, type SavedMeal } from '@shared/types/nutrition';
+import { openPro } from '@/lib/pro';
 
 const dayName = (date: string, today: string) => {
   if (date === today) return 'Today';
@@ -110,7 +111,7 @@ export default function MealPlanScreen() {
         {open.length ? (
           <>
             <ChipRow wrap>{open.map((s) => <Chip key={s} icon="add" label={MEAL_LABELS[s]} onPress={() => setSlot({ date: d.date, meal: s })} />)}</ChipRow>
-            <Button title="Fill the empty meals" small variant="ghost" icon={isPro ? 'color-wand-outline' : 'lock-closed'} loading={busy === `fill${d.date}`} disabled={busy !== null} onPress={() => (isPro ? void send(`fill${d.date}`, '/fill', 'POST', { date: d.date }, `${name} is planned. Swap anything you like.`) : router.push('/subscription'))} />
+            <Button title="Fill the empty meals" small variant="ghost" icon={isPro ? 'color-wand-outline' : 'lock-closed'} loading={busy === `fill${d.date}`} disabled={busy !== null} onPress={() => (isPro ? void send(`fill${d.date}`, '/fill', 'POST', { date: d.date }, `${name} is planned. Swap anything you like.`) : openPro('meal_plan_fill'))} />
           </>
         ) : null}
       </Card>
@@ -143,7 +144,7 @@ export default function MealPlanScreen() {
           ) : null}
           {days.map(day)}
           {data.days.length > days.length ? <Button title="Show next week" variant="secondary" onPress={() => setShowAll(true)} /> : null}
-          {!isPro ? <Card><Text v="heading">Plan two weeks instead of three days</Text><Text v="small" tone="muted">Pro also fills a day to match your goals, and lists everything you need to cook or buy.</Text><Button title="See Pro" icon="lock-closed" onPress={() => router.push('/subscription')} /></Card> : null}
+          {!isPro ? <Card><Text v="heading">Plan two weeks instead of three days</Text><Text v="small" tone="muted">Pro also fills a day to match your goals, and lists everything you need to cook or buy.</Text><Button title="See what Pro adds" icon="lock-closed" onPress={() => openPro('meal_plan')} /></Card> : null}
         </>
       )}
       <Picker slot={slot} isPro={!!isPro} title={slot ? `${MEAL_LABELS[slot.meal]}, ${dayName(slot.date, today)}` : ''} onClose={() => setSlot(null)} onPick={(b) => send('add', '', 'POST', { ...slot, ...b })} />

@@ -96,7 +96,7 @@ export function RecoverySection({ refreshKey, onUpgrade }: { refreshKey: string;
         <div className={`${CARD} space-y-3 p-5`}>
           <p className="flex items-start gap-2 text-sm font-semibold"><Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />See when each muscle is ready again</p>
           <p className={`text-sm ${MUTED}`}>Pro adds a recovery map of your body and 12 weeks of training, tiredness and sleep.</p>
-          <button type="button" onClick={onUpgrade} className={BTN_PRIMARY}>See Pro <ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
+          <button type="button" onClick={onUpgrade} className={BTN_PRIMARY}>See what Pro adds <ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
         </div>
       )}
       <div className={`${CARD} overflow-x-auto p-5`}>

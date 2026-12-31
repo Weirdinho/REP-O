@@ -1,7 +1,7 @@
 /** Pure helpers for the meal-ideas screens (shared by the mobile app and tests). */
 import type { Meal } from '../types/meals.ts';
 import type { Macros, MealType } from '../types/nutrition.ts';
-import { defaultMealForHour } from './barcodeClient.ts';
+import { defaultMealForHour } from './nutritionMath.ts';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 

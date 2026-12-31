@@ -11,9 +11,10 @@ import { ResumeWorkoutCard } from '@/components/ResumeWorkoutCard';
 import { SyncStatusPill } from '@/components/SyncStatus';
 import { estimatePlanSeconds, formatEstimate, stationFromPlanned, targetLabel } from '@shared/utils/circuitLogic';
 import { buildDuplicateBody } from '@shared/utils/planDuplicate';
+import { openPro } from '@/lib/pro';
 
 export default function PlansScreen() {
-  const { plans, setPlans, user, notify, refreshUserData } = useApp();
+  const { plans, setPlans, user, notify, refreshUserData, planLimits } = useApp();
   const [openId, setOpenId] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<WorkoutPlan | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -34,12 +35,11 @@ export default function PlansScreen() {
     }
   };
 
-  // Free accounts are capped at 3 saved plans (the server enforces it; this just sends them to upgrade sooner).
-  const atFreeLimit = user?.planTier === 'free' && plans.length >= 3;
+  // Free accounts have a limit on saved plans (the server enforces it; this explains it before any work is lost).
+  const atFreeLimit = user?.planTier === 'free' && plans.length >= planLimits.savedPlans;
   const guardLimit = () => {
     if (!atFreeLimit) return false;
-    notify('Free plan is limited to 3 saved workout plans. Upgrade to REPWISE Pro for unlimited plans.', 'error');
-    router.push('/subscription');
+    openPro('saved_plans');
     return true;
   };
   const create = (path: '/plan/edit' | '/plan/ai') => {
