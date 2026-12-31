@@ -153,10 +153,11 @@ jobs:
       # Installed for this job only; the app does not depend on them.
       - run: npm install --no-save playwright@1 axe-core@4 && npx playwright install --with-deps chromium webkit
       - name: Screens, popups, offline use and accessibility
-        # Every script signs up its own people, and the server allows 20 sign-ups an hour from one address, so each gets a fresh server.
+        # Every script signs up its own people, and the server allows 20 sign-ups an hour from one address (counted in the database), so each gets a fresh one.
         run: |
           for s in installed-app sheets a11y phase5 phase4 logout generator; do
             echo "== $s"
+            export MONGODB_DB="repwise_ci_browser_$(echo $s | tr - _)"; export MONGODB_URI="mongodb://127.0.0.1:27017/$MONGODB_DB" MONGO="mongodb://127.0.0.1:27017/$MONGODB_DB"
             node server.ts > server.log 2>&1 & pid=$!
             for i in $(seq 1 30); do curl -sf http://127.0.0.1:3059/api/health > /dev/null && break; sleep 1; done
             node scripts/ui/$s.mjs || { tail -50 server.log; exit 1; }
