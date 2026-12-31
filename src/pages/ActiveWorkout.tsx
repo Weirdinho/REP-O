@@ -1,5 +1,5 @@
 import { plannedRest } from '../utils/preferences';
-import { emptyBarKg, fromW, localizeResponse, maxW, nudgeW, planW, stepW, toW, vol, wUnit, wt } from '../utils/units';
+import { fromW, localizeResponse, maxW, nudgeW, planW, startWeightKg, stepW, toW, vol, wUnit, wt } from '../utils/units';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calculator,
@@ -51,6 +51,7 @@ import { announceBadges } from '../utils/badgeToast';
 import type { BadgeUnlock } from '../types/engagement.ts';
 import { calculateSessionMetrics } from '../utils/fitnessMath';
 import { findAlternatives } from '../utils/alternatives';
+import { homeCheck } from '../utils/workoutGen/metadata';
 import { DEFAULT_FILTERS, filterExercises, userEquipmentTags } from '../utils/exerciseFilters';
 import {
   MAX_EXERCISE_NOTE,
@@ -203,7 +204,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       const parsedReps = clampNumber(Number.parseInt(pe.reps, 10) || 10, 1, MAX_REPS, true);
       const prevFirst = previousMap.get(pe.exerciseId)?.sets.find((s) => s.type !== 'warmup');
       const defaultWeight =
-        (pe.suggestedWeightKg === undefined ? undefined : planW(pe.suggestedWeightKg)) ?? prevFirst?.weightKg ?? (cat?.equipment === 'Bodyweight' ? 0 : emptyBarKg());
+        (pe.suggestedWeightKg === undefined ? undefined : planW(pe.suggestedWeightKg)) ?? prevFirst?.weightKg ?? startWeightKg(cat?.equipment);
       return {
         key: newKey(),
         restSec: plannedRest(user?.profile.workoutPrefs, pe.restSec) || 90,
@@ -591,7 +592,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
   const sessionDefaults = (cat: Exercise) => {
     const prevFirst = previousMap.get(cat.id)?.sets.find((s) => s.type !== 'warmup');
     const reps = clampNumber(Number.parseInt(cat.recommendedReps, 10) || 10, 1, MAX_REPS, true);
-    const weight = prevFirst?.weightKg ?? (cat.equipment === 'Bodyweight' ? 0 : emptyBarKg());
+    const weight = prevFirst?.weightKg ?? startWeightKg(cat.equipment);
     return { reps, weight };
   };
 
@@ -983,8 +984,9 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
     else segments.push({ group: ex.supersetGroup, items: [i] });
   });
 
+  const plannedNow = plan.exercises.find((e) => e.exerciseId === currentLogged.exerciseId);
   const alternatives = currentCatalog
-    ? findAlternatives(currentCatalog, availableCatalog, { owned: ownedEquipment, limit: 8 })
+    ? findAlternatives(currentCatalog, availableCatalog, { owned: ownedEquipment, canDo: homeCheck(plan, user?.profile), limit: 8 })
     : [];
 
   return (
@@ -1132,6 +1134,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                   Exercise {safeIndex + 1} of {loggedExercises.length} · {currentLogged.muscleGroup}
                 </p>
                 <h2 className="font-display text-xl sm:text-2xl font-bold break-words">{currentLogged.exerciseName}</h2>
+                {plannedNow && <p className="mt-0.5 text-sm text-[#5A635C] dark:text-[#929B94]"><span className="font-semibold">Plan: {plannedNow.sets} × {plannedNow.reps}.</span>{plannedNow.notes ? ` ${plannedNow.notes}` : ''}</p>}
                 {inSuperset && (
                   <p className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-[#B7F36B]/20 px-2 py-0.5 text-[11px] font-bold text-[#3d6b0f] dark:text-[#B7F36B]">
                     <Link2 className="h-3 w-3" aria-hidden="true" />

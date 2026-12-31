@@ -1,4 +1,4 @@
-import { emptyBarKg, fromW, localizeResponse, nudgeW, planW, stepW, toW, vol, wUnit, wt } from '@shared/utils/units';
+import { fromW, localizeResponse, nudgeW, planW, startWeightKg, stepW, toW, vol, wUnit, wt } from '@shared/utils/units';
 import { plannedRest } from '@shared/utils/preferences';
 import { PushPrompt } from '@/components/PushPrompt';
 import { FeedbackCard } from '@/components/workout/FeedbackCard';
@@ -23,6 +23,7 @@ import { clearDraft, createDraftWriter, loadDraft, saveDraft } from '@/lib/worko
 import { queueStorage, submittingNow, useSyncStatus } from '@/lib/syncQueue';
 import type { SavedWorkoutResult } from '@/lib/syncQueue';
 import { findAlternatives } from '@shared/utils/alternatives';
+import { homeCheck } from '@shared/utils/workoutGen/metadata';
 import { DEFAULT_FILTERS, filterExercises, userEquipmentTags } from '@shared/utils/exerciseFilters';
 import { announceBadges } from '@shared/utils/badgeToast';
 import { syncRunner } from '@shared/utils/syncQueue';
@@ -208,7 +209,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
       : normalizeGroups(plan.exercises.map((pe) => {
           const cat = exercises.find((e) => e.id === pe.exerciseId);
           const reps = Number.parseInt(pe.reps, 10) || 10;
-          const weight = (pe.suggestedWeightKg === undefined ? undefined : planW(pe.suggestedWeightKg)) ?? lastWeight(sessions, pe.exerciseId) ?? (cat?.equipment === 'Bodyweight' ? 0 : emptyBarKg());
+          const weight = (pe.suggestedWeightKg === undefined ? undefined : planW(pe.suggestedWeightKg)) ?? lastWeight(sessions, pe.exerciseId) ?? startWeightKg(cat?.equipment);
           return {
             key: newKey(),
             restSec: plannedRest(user?.profile.workoutPrefs, pe.restSec) ?? 90,
@@ -552,7 +553,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
       exerciseName: ex.name,
       muscleGroup: ex.muscleGroup,
       sets: Array.from({ length: ex.recommendedSets }, (_, i): DraftSet => ({
-        setNumber: i + 1, type: 'normal', reps: Number.parseInt(ex.recommendedReps, 10) || 10, weightKg: lastWeight(sessions, ex.id) ?? (ex.equipment === 'Bodyweight' ? 0 : emptyBarKg()), completed: false,
+        setNumber: i + 1, type: 'normal', reps: Number.parseInt(ex.recommendedReps, 10) || 10, weightKg: lastWeight(sessions, ex.id) ?? startWeightKg(ex.equipment), completed: false,
       })),
     }]);
     setExIndex(logged.length);
@@ -573,8 +574,9 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
   const alternatives = useMemo(() => {
     if (!swapOpen || !catalog) return [];
     const owned = user?.profile.availableEquipment?.length ? userEquipmentTags(user.profile.availableEquipment) : undefined;
-    return findAlternatives(catalog, exercises, { owned, limit: 8 });
-  }, [swapOpen, catalog, exercises, user?.profile.availableEquipment]);
+    return findAlternatives(catalog, exercises, { owned, canDo: homeCheck(plan, user?.profile), limit: 8 });
+  }, [swapOpen, catalog, exercises, plan, user?.profile]);
+  const plannedNow = plan.exercises.find((e) => e.exerciseId === logged[exIndex]?.exerciseId);
   const addResults = useMemo(
     () => (addOpen ? filterExercises(exercises, { ...DEFAULT_FILTERS, query }).slice(0, 40) : []),
     [addOpen, exercises, query],
@@ -802,6 +804,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
           <View style={{ flex: 1 }}>
             <Text v="small" tone="muted">Exercise {exIndex + 1} of {logged.length} · {cur.muscleGroup}</Text>
             <Text v="title">{cur.exerciseName}</Text>
+            {plannedNow ? <Text v="small" tone="muted">Plan: {plannedNow.sets} × {plannedNow.reps}.{plannedNow.notes ? ` ${plannedNow.notes}` : ''}</Text> : null}
           </View>
           <IconButton name="chevron-back" label="Previous exercise" onPress={() => exIndex > 0 && setExIndex(exIndex - 1)} color={exIndex === 0 ? t.muted : undefined} style={{ width: 44, height: 44 }} />
           <IconButton name="chevron-forward" label="Next exercise" onPress={() => exIndex < logged.length - 1 && setExIndex(exIndex + 1)} color={exIndex >= logged.length - 1 ? t.muted : undefined} style={{ width: 44, height: 44 }} />

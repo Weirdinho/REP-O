@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 import type { Exercise, User, WorkoutPlan, WorkoutSession } from '../../types/repwise.ts';
 import { findAlternatives } from '../../utils/alternatives.ts';
+import { canDoAtHome } from '../../utils/workoutGen/metadata.ts';
 import { userEquipmentTags } from '../../utils/exerciseFilters.ts';
 import {
   buildProgressionPlan,
@@ -193,7 +194,7 @@ export function shapeRecommendation(snap: ProgressionRecommendation, row: Recomm
 
 export function substitutionsFor(ex: Exercise | undefined, exercises: Exercise[], user: User) {
   if (!ex) return [];
-  return findAlternatives(ex, exercises, { owned: userEquipmentTags(user.profile.availableEquipment ?? []), limit: 3 }).map((a) => ({
+  return findAlternatives(ex, exercises, { owned: userEquipmentTags(user.profile.availableEquipment ?? []), canDo: user.profile.location === 'Home' ? canDoAtHome(user.profile.availableEquipment) : undefined, limit: 3 }).map((a) => ({
     exerciseId: a.exercise.id,
     name: a.exercise.name,
     equipment: a.exercise.equipment,

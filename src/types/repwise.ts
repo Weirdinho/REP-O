@@ -36,7 +36,8 @@ export type FitnessGoal =
   | 'Fat loss'
   | 'Strength'
   | 'Endurance'
-  | 'General fitness';
+  | 'General fitness'
+  | 'Athletic performance';
 export type WorkoutLocation = 'Gym' | 'Home' | 'Both';
 export type TrainingSplit =
   | 'Push/Pull/Legs'
@@ -44,7 +45,13 @@ export type TrainingSplit =
   | 'Full Body'
   | 'Bro Split'
   | 'Strength Program'
-  | 'Home Bodyweight';
+  | 'Home Bodyweight'
+  | 'Upper Body'
+  | 'Lower Body'
+  | 'Push'
+  | 'Pull'
+  | 'Legs'
+  | 'Custom';
 
 export type EquipmentProp =
   | 'none'
@@ -204,6 +211,15 @@ export interface PlannedExercise {
   durationSec?: number;
   /** Circuit stations only: distance target in metres (e.g. a 200 m run or a 250 m row). */
   distanceM?: number;
+  /** Set by the workout generator: why it was chosen and how to do it. */
+  why?: string;
+  role?: string;
+  /** Reps to leave in reserve. */
+  rir?: number;
+  /** Seconds down, pause, up (e.g. "3-1-1"). */
+  tempo?: string;
+  /** Household surface it uses, in words. */
+  surface?: string;
 }
 
 export type WorkoutKind = 'strength' | 'circuit';
@@ -232,6 +248,8 @@ export interface WorkoutPlan {
   kind?: WorkoutKind;
   circuit?: CircuitConfig;
   source: 'ai' | 'custom' | 'template';
+  /** Present on plans made by the workout generator. */
+  generation?: import('../utils/workoutGen/generate.ts').GenerationInfo;
   createdAt: string;
 }
 

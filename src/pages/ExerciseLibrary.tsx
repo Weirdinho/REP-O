@@ -1,5 +1,6 @@
 import { EQUIPMENT_FILTERS, equipmentTags, categoryOptions, patternOptions, primaryMuscleOptions, filterExercises, userEquipmentTags } from '../utils/exerciseFilters';
 import { movementPattern } from '../utils/movementPattern';
+import { canDoAtHome } from '../utils/workoutGen/metadata';
 import { findAlternatives } from '../utils/alternatives';
 import { MUSCLES } from '../utils/anatomy';
 import React, { useMemo, useState } from 'react';
@@ -168,6 +169,7 @@ export const ExerciseLibrary: React.FC = () => {
     const related = exercises.filter((e) => activeExercise.relatedIds.includes(e.id));
     const alternatives = findAlternatives(activeExercise, exercises, {
       owned: user?.profile.availableEquipment?.length ? userEquipmentTags(user.profile.availableEquipment) : undefined,
+      canDo: user?.profile.location === 'Home' ? canDoAtHome(user.profile.availableEquipment) : undefined,
       limit: 6,
     });
 

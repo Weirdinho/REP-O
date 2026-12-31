@@ -1,7 +1,8 @@
 import { getActivity } from '../controllers/activityController.ts';
 import { Router } from 'express';
 import { getExercisePrefs, getExercises, markExerciseViewed, setExerciseFavorite, setExerciseRest } from '../controllers/exerciseController.ts';
-import { createPlan, deletePlan, getPlans, updatePlan } from '../controllers/planController.ts';
+import { generateWorkout, getSwapOptions } from '../controllers/generatorController.ts';
+import { createPlan, createPlans, deletePlan, getPlans, updatePlan } from '../controllers/planController.ts';
 import { updateProfile } from '../controllers/profileController.ts';
 import { getExerciseProgress, getInsights, getProgress, saveMeasurement } from '../controllers/progressController.ts';
 import { getPreviousPerformance, getWorkoutFeedback, getWorkouts, getWorkoutSummary, logWorkout, saveWorkoutFeedback } from '../controllers/workoutController.ts';
@@ -20,6 +21,9 @@ trainingRouter.put('/exercises/:id/rest', requireUser, setExerciseRest);
 trainingRouter.put('/profile', requireUser, updateProfile);
 trainingRouter.get('/plans', requireUser, getPlans);
 trainingRouter.post('/plans', requireUser, createPlan);
+trainingRouter.post('/plans/generate', requireUser, generateWorkout);
+trainingRouter.post('/plans/swap-options', requireUser, getSwapOptions);
+trainingRouter.post('/plans/batch', requireUser, createPlans);
 trainingRouter.put('/plans/:id', requireUser, updatePlan);
 trainingRouter.delete('/plans/:id', requireUser, deletePlan);
 

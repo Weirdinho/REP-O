@@ -4,6 +4,7 @@
  * numbers are invented. Safe to run repeatedly and from several instances at once.
  */
 import { SEED_EXERCISES } from '../data/exercises.ts';
+import homeLibrary from '../data/library/home.ts';
 import { DEFAULT_PRICING } from '../data/pricing.ts';
 import { SEED_CONTENT_VIDEOS, SEED_PLANS, SEED_STUDIO_PROJECTS } from '../data/seedData.ts';
 import {
@@ -14,6 +15,8 @@ import {
   WorkoutPlanModel,
 } from './models/index.ts';
 import { DEFAULT_TAGLINE } from './repository.ts';
+
+const HOME_IDS = new Set(homeLibrary.map((e) => e.id));
 
 /** Runs `insert` once per database, so records an administrator deletes stay deleted. */
 async function once(name: string, insert: () => Promise<unknown>): Promise<void> {
@@ -117,6 +120,16 @@ export async function seedDatabase(): Promise<void> {
         strength: 2,
       });
     }
+  });
+
+  // Home training exercises for the workout generator. Only adds what is missing, matched by name.
+  await once('exercise-library-v2-home', async () => {
+    const have = new Set((await ExerciseModel.find({}, { name: 1 }).lean()).map((e: any) => String(e.name).toLowerCase()));
+    const fresh = SEED_EXERCISES.filter((e) => HOME_IDS.has(e.id) && !have.has(e.name.toLowerCase()));
+    if (!fresh.length) return;
+    const last = await ExerciseModel.findOne().sort({ sortOrder: -1 }).lean();
+    let order = (last?.sortOrder ?? 0) + 1;
+    await ExerciseModel.bulkWrite(upsertNew(fresh.map(({ id, ...ex }) => ({ ...ex, _id: id, sortOrder: order++ }))) as any);
   });
 
   await once('templates', () =>

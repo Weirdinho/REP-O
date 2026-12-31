@@ -1,18 +1,9 @@
-import { equipmentTags, userEquipmentTags } from './exerciseFilters.ts';
 import type {
-  Exercise,
-  FitnessExperience,
-  FitnessGoal,
   LoggedExercise,
-  MuscleGroup,
   PersonalRecord,
-  PlannedExercise,
   Point2D,
   PricingConfig,
   StickPose,
-  TrainingSplit,
-  WorkoutLocation,
-  WorkoutPlan,
   WorkoutSession,
 } from '../types/repwise';
 
@@ -189,116 +180,6 @@ export function calculateWorkoutStreak(sessions: WorkoutSession[], referenceDate
     }
   }
   return streak;
-}
-
-export interface PlanBuilderInput {
-  goal: FitnessGoal;
-  experience: FitnessExperience;
-  location: WorkoutLocation;
-  availableEquipment: string[];
-  targetMuscles: MuscleGroup[];
-  durationMin: number;
-  split: TrainingSplit;
-  daysPerWeek: number;
-}
-
-export function buildStructuredPlan(
-  input: PlanBuilderInput,
-  catalog: Exercise[]
-): Omit<WorkoutPlan, 'id' | 'createdAt'> {
-  const targetCount = Math.max(4, Math.min(8, Math.round(input.durationMin / 9)));
-
-  const locationFiltered = catalog.filter((ex) => {
-    if (input.location === 'Home' && ex.location === 'Gym') return false;
-    if (input.location === 'Gym' && ex.location === 'Home') return true;
-    return true;
-  });
-
-  const owned = userEquipmentTags(input.availableEquipment);
-  const equipFiltered = locationFiltered.filter((ex) => {
-    if (input.location === 'Gym') return true;
-    // At home the person needs every kind of equipment the exercise uses.
-    return equipmentTags(ex.equipment).every((t) => owned.has(t));
-  });
-
-  const pool = equipFiltered.length >= 4 ? equipFiltered : locationFiltered.length >= 4 ? locationFiltered : catalog;
-
-  const levels: FitnessExperience[] = ['Beginner', 'Intermediate', 'Advanced'];
-  const rank = (e: Exercise) => levels.indexOf(e.difficulty);
-  const maxLevel = levels.indexOf(input.experience);
-  const prioritized = [...pool]
-    .filter((e) => rank(e) <= maxLevel || pool.length < 12)
-    .sort((a, b) => {
-      const score = (e: Exercise) =>
-        (input.targetMuscles.includes(e.muscleGroup) ? 2 : 0) +
-        (e.exerciseType === 'Compound' ? 1 : 0) +
-        (rank(e) === maxLevel ? 0.5 : 0);
-      return score(b) - score(a);
-    });
-
-  // The library has many variations of each lift: pick a balanced session (at most 2 per muscle group,
-  // never two of the same movement category for the same muscle group).
-  const selected: Exercise[] = [];
-  const perGroup = new Map<string, number>();
-  const seenKinds = new Set<string>();
-  for (const ex of prioritized) {
-    if (selected.length >= targetCount) break;
-    const kind = `${ex.muscleGroup}/${ex.category ?? ex.name}`;
-    if ((perGroup.get(ex.muscleGroup) ?? 0) >= 2 || seenKinds.has(kind)) continue;
-    selected.push(ex);
-    perGroup.set(ex.muscleGroup, (perGroup.get(ex.muscleGroup) ?? 0) + 1);
-    seenKinds.add(kind);
-  }
-  for (const ex of prioritized) {
-    if (selected.length >= targetCount) break;
-    if (!selected.includes(ex)) selected.push(ex);
-  }
-
-  const repScheme =
-    input.goal === 'Strength'
-      ? { sets: 4, reps: '4-6', restSec: 150 }
-      : input.goal === 'Endurance'
-      ? { sets: 3, reps: '15-20', restSec: 45 }
-      : input.goal === 'Fat loss'
-      ? { sets: 3, reps: '12-15', restSec: 60 }
-      : { sets: input.experience === 'Beginner' ? 3 : 4, reps: '8-12', restSec: 90 };
-
-  const exercises: PlannedExercise[] = selected.map((ex) => ({
-    exerciseId: ex.id,
-    exerciseName: ex.name,
-    targetMuscles: [ex.muscleGroup, ...ex.secondaryMuscles.slice(0, 1)],
-    sets: repScheme.sets,
-    reps: repScheme.reps,
-    restSec: repScheme.restSec,
-    suggestedWeightKg:
-      ex.equipment.toLowerCase() === 'bodyweight'
-        ? undefined
-        : input.experience === 'Beginner'
-        ? 15
-        : input.experience === 'Intermediate'
-        ? 35
-        : 55,
-    notes: ex.correctTechnique[0],
-  }));
-
-  const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const step = Math.max(1, Math.floor(7 / Math.max(1, input.daysPerWeek)));
-  const scheduledDays: string[] = [];
-  for (let i = 0; i < dayNames.length && scheduledDays.length < input.daysPerWeek; i += step) {
-    scheduledDays.push(dayNames[i]);
-  }
-
-  return {
-    title: `${input.split} — ${input.goal}`,
-    split: input.split,
-    goal: input.goal,
-    experience: input.experience,
-    location: input.location,
-    durationMin: input.durationMin,
-    scheduledDays,
-    exercises,
-    source: 'custom',
-  };
 }
 
 export function calculateSubscriptionDisplay(

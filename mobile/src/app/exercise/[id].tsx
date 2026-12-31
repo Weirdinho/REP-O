@@ -9,6 +9,7 @@ import { StickFigure } from '@/components/StickFigure';
 import { ExerciseAnatomyPanel } from '@/components/anatomy/ExerciseAnatomyPanel';
 import { movementPattern } from '@shared/utils/movementPattern';
 import { findAlternatives } from '@shared/utils/alternatives';
+import { canDoAtHome } from '@shared/utils/workoutGen/metadata';
 import { userEquipmentTags } from '@shared/utils/exerciseFilters';
 import type { Exercise } from '@shared/types/repwise';
 
@@ -106,7 +107,7 @@ export default function ExerciseDetail() {
   React.useEffect(() => { if (viewedId) markViewed(viewedId); }, [viewedId, markViewed]);
   const equip = user?.profile.availableEquipment;
   const alternatives = useMemo(
-    () => (ex ? findAlternatives(ex, exercises, { owned: equip?.length ? userEquipmentTags(equip) : undefined, limit: 6 }) : []),
+    () => (ex ? findAlternatives(ex, exercises, { owned: equip?.length ? userEquipmentTags(equip) : undefined, canDo: user?.profile.location === 'Home' ? canDoAtHome(equip) : undefined, limit: 6 }) : []),
     [ex, exercises, equip],
   );
 

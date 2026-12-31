@@ -218,7 +218,7 @@ export const OnboardingFlow: React.FC = () => {
               <div className="space-y-2">
                 <span className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">Primary Goal</span>
                 <div className="flex flex-wrap gap-2">
-                  {(['Muscle building', 'Fat loss', 'Strength', 'Endurance', 'General fitness'] as FitnessGoal[]).map(
+                  {(['Muscle building', 'Fat loss', 'Strength', 'Endurance', 'General fitness', 'Athletic performance'] as FitnessGoal[]).map(
                     (g) => (
                       <button
                         key={g}

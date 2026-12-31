@@ -16,7 +16,7 @@ export const MUSCLE_GROUPS = [
   'Full Body',
 ] as const;
 export const EXPERIENCE_LEVELS = ['Beginner', 'Intermediate', 'Advanced'] as const;
-export const FITNESS_GOALS = ['Muscle building', 'Fat loss', 'Strength', 'Endurance', 'General fitness'] as const;
+export const FITNESS_GOALS = ['Muscle building', 'Fat loss', 'Strength', 'Endurance', 'General fitness', 'Athletic performance'] as const;
 export const LOCATIONS = ['Gym', 'Home', 'Both'] as const;
 export const SPLITS = [
   'Push/Pull/Legs',
@@ -25,6 +25,12 @@ export const SPLITS = [
   'Bro Split',
   'Strength Program',
   'Home Bodyweight',
+  'Upper Body',
+  'Lower Body',
+  'Push',
+  'Pull',
+  'Legs',
+  'Custom',
 ] as const;
 export const CONTENT_CATEGORIES = [
   'Exercise tutorials',

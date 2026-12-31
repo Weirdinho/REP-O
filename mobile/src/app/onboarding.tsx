@@ -8,7 +8,7 @@ import type { FitnessExperience, FitnessGoal, MuscleGroup, User, UserProfile, Wo
 
 const ALL_MUSCLES: MuscleGroup[] = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Abs & Core', 'Quadriceps', 'Hamstrings', 'Glutes', 'Calves', 'Full Body'];
 const EQUIPMENT = ['Bodyweight', 'Dumbbells', 'Barbell', 'Kettlebell', 'Pull-Up Bar', 'Bench', 'Resistance Bands', 'Cables & Machines'];
-const GOALS: FitnessGoal[] = ['Muscle building', 'Fat loss', 'Strength', 'Endurance', 'General fitness'];
+const GOALS: FitnessGoal[] = ['Muscle building', 'Fat loss', 'Strength', 'Endurance', 'General fitness', 'Athletic performance'];
 const LEVELS: FitnessExperience[] = ['Beginner', 'Intermediate', 'Advanced'];
 const LOCATIONS: WorkoutLocation[] = ['Gym', 'Home', 'Both'];
 const opts = <T extends string>(l: T[]) => l.map((v) => ({ value: v, label: v }));

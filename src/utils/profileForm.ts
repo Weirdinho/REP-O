@@ -6,7 +6,7 @@
 import { fromW, height, heightInput, lUnit, maxW, parseHeight, toW, wUnit } from './units.ts';
 import type { FitnessExperience, FitnessGoal, User, WorkoutLocation } from '../types/repwise.ts';
 
-export const GOALS: FitnessGoal[] = ['Muscle building', 'Fat loss', 'Strength', 'Endurance', 'General fitness'];
+export const GOALS: FitnessGoal[] = ['Muscle building', 'Fat loss', 'Strength', 'Endurance', 'General fitness', 'Athletic performance'];
 export const EXPERIENCE_LEVELS: FitnessExperience[] = ['Beginner', 'Intermediate', 'Advanced'];
 export const LOCATION_OPTIONS: Array<{ value: WorkoutLocation; label: string }> = [
   { value: 'Both', label: 'Gym & Home' },

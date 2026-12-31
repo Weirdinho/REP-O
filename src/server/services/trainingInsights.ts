@@ -1,7 +1,7 @@
 /** Loads one person's logs, runs the Phase 2 engines and applies the plan rules. Everything here is calculated, nothing is generated. */
 import { resolveExerciseMuscles } from '../../data/anatomy/resolve.ts';
 import type { Exercise, User } from '../../types/repwise.ts';
-import { equipmentTags, userEquipmentTags } from '../../utils/exerciseFilters.ts';
+import { canDoAtHome } from '../../utils/workoutGen/metadata.ts';
 import { buildMuscleInsights, exercisesForGroup, INSIGHT_WEEKS, type MuscleInsight, type MuscleInsightsResult } from '../../utils/muscleInsights.ts';
 import type { ResolveMuscles, VolumeSession } from '../../utils/muscleVolume.ts';
 import { classifyLoad, muscleLoadFromSessions } from '../../utils/recoveryEngine.ts';
@@ -45,8 +45,8 @@ export async function computeTrainingInsights(user: User, isPro: boolean, given?
   };
   const muscles = buildMuscleInsights({ sessions: ctx.sessions as unknown as VolumeSession[], resolveMuscles, today, timezone: tz, focus: user.profile.targetMuscles });
 
-  const owned = userEquipmentTags(user.profile.availableEquipment ?? []);
-  const canDo = (e: Exercise) => user.profile.location !== 'Home' || equipmentTags(e.equipment).every((t) => owned.has(t));
+  const home = canDoAtHome(user.profile.availableEquipment);
+  const canDo = (e: Exercise) => user.profile.location !== 'Home' || home(e);
   const ideas = new Map(muscles.muscles.filter((m) => m.flag === 'under').map((m) => [m.muscle as string, exercisesForGroup(m.muscle, ctx.exercises, { canDo, favorites: prefs?.favorites, isPro })]));
   const loads = new Map(muscleLoadFromSessions(ctx.sessions, ctx.exercises, today).map((m) => [String(m.muscle), classifyLoad(m.recentHardSets, m.avgRpe)]));
 

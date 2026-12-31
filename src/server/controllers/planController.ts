@@ -2,15 +2,29 @@ import type { CircuitConfig, User, WorkoutKind, WorkoutPlan } from '../../types/
 import type { AuthedRequest } from '../auth.ts';
 import { ExerciseModel, WorkoutPlanModel, toPlain } from '../models/index.ts';
 import { EXPERIENCE_LEVELS, FITNESS_GOALS, LOCATIONS, SPLITS } from '../models/shared.ts';
-import { listUserPlans } from '../repository.ts';
+import { listExercises, listUserPlans } from '../repository.ts';
 import { HttpError, numberInRange, route, text } from '../utils/http.ts';
+import { estimateSession, ROLE_ORDER } from '../../utils/workoutGen/index.ts';
+import { checkGeneratedPlan } from '../services/workoutGenerator.ts';
 import { sampleExpiry } from './helpers.ts';
 
 // ---------- WORKOUT PLANS ----------
 const FREE_PLAN_LIMIT = 3;
 
+const lines = (v: unknown, max: number): string[] => (Array.isArray(v) ? v.map((x) => text(x, 500)).filter(Boolean).slice(0, max) : []);
+/** Re-checks a generated plan against its settings and keeps only the explanation text; the length is calculated here, not trusted. */
+async function cleanGeneration(body: any, user: User, ids: string[], isNew: boolean): Promise<WorkoutPlan['generation']> {
+  const g = body.generation, p = await checkGeneratedPlan(user, g.input, ids, isNew);
+  const byId = new Map((await listExercises()).map((e) => [e.id, e]));
+  const estimate = estimateSession({ split: body.split, kind: body.kind, circuit: body.circuit, exercises: body.exercises.map((e: any) => ({ ...e, sets: Number(e.sets) || 1, reps: String(e.reps ?? '10'), restSec: Number(e.restSec) || 0 })) }, byId, { durationMin: p.durationMin, level: p.level, gym: p.environment === 'gym' });
+  return {
+    version: 1, input: { environment: p.environment, equipment: p.equipment, surfaces: p.surfaces, level: p.level, goal: p.goal, focus: p.focus, targetMuscles: p.targetMuscles, durationMin: p.durationMin, daysPerWeek: p.daysPerWeek, lowImpact: p.lowImpact },
+    summary: text(g.summary, 500), highlights: lines(g.highlights, 12), limitations: lines(g.limitations, 8), warmup: lines(g.warmup, 8), cooldown: lines(g.cooldown, 8), progression: text(g.progression, 500), estimate, checks: [],
+  };
+}
+
 /** Validates client-submitted plan fields and takes exercise names from the catalogue. */
-async function planFields(body: any, user: User): Promise<Partial<WorkoutPlan>> {
+async function planFields(body: any, user: User, isNew = true): Promise<Partial<WorkoutPlan>> {
   const title = text(body?.title, 120);
   const items = Array.isArray(body?.exercises) ? body.exercises : [];
   if (!title || items.length === 0 || items.length > 30) {
@@ -33,8 +47,11 @@ async function planFields(body: any, user: User): Promise<Partial<WorkoutPlan>> 
     .lean();
   const byId = new Map(catalog.map((e) => [String(e._id), e]));
 
+  const generation = body?.generation?.input ? await cleanGeneration(body, user, items.map((e: any) => text(e?.exerciseId, 120)), isNew) : undefined;
+
   return {
     title,
+    ...(generation ? { generation } : {}),
     split: SPLITS.includes(body.split) ? body.split : 'Full Body',
     goal: FITNESS_GOALS.includes(body.goal) ? body.goal : user.profile.goal,
     experience: EXPERIENCE_LEVELS.includes(body.experience) ? body.experience : user.profile.experience,
@@ -65,6 +82,10 @@ async function planFields(body: any, user: User): Promise<Partial<WorkoutPlan>> 
         suggestedWeightKg:
           Number(item.suggestedWeightKg) > 0 ? Math.min(1000, Number(item.suggestedWeightKg)) : undefined,
         notes: text(item.notes, 500) || undefined,
+        ...(generation ? {
+          why: text(item.why, 500) || undefined, role: ROLE_ORDER.includes(item.role) ? item.role : undefined, surface: text(item.surface, 120) || undefined,
+          tempo: /^\d-\d-\d$/.test(String(item.tempo)) ? String(item.tempo) : undefined, rir: Number.isInteger(item.rir) && item.rir >= 0 && item.rir <= 5 ? item.rir : undefined,
+        } : {}),
       };
     }),
     source: ['ai', 'custom', 'template'].includes(body.source) ? body.source : 'custom',
@@ -92,11 +113,32 @@ export const createPlan = route(async (req: AuthedRequest, res) => {
   res.status(201).json({ plan: toPlain(plan) });
 });
 
+/** Saves the sessions of a split together, or none of them. */
+export const createPlans = route(async (req: AuthedRequest, res) => {
+  const user = req.authUser!, list = Array.isArray(req.body?.plans) ? req.body.plans : [];
+  if (list.length < 1 || list.length > 3) throw new HttpError(400, 'Send between 1 and 3 workouts to save.');
+  const fields = await Promise.all(list.map((b: unknown) => planFields(b, user)));
+  const count = await WorkoutPlanModel.countDocuments({ userId: user.id });
+  if (user.planTier === 'free' && count + fields.length > FREE_PLAN_LIMIT) {
+    throw new HttpError(403, `Free plan is limited to ${FREE_PLAN_LIMIT} saved workout plans and you have ${count}. Save one workout, delete an old plan, or upgrade to REPWISE Pro.`, { upgradeRequired: true });
+  }
+  const expiresAt = await sampleExpiry(user), now = Date.now();
+  // Listed newest first, so the first session of the split gets the latest time and stays on top.
+  const saved = await WorkoutPlanModel.insertMany(fields.map((f, i) => ({ ...f, userId: user.id, expiresAt, createdAt: new Date(now - i) })));
+  res.status(201).json({ plans: saved.map((d) => toPlain(d)) });
+});
+
 export const updatePlan = route(async (req: AuthedRequest, res) => {
   const user = req.authUser!;
   const existing = await WorkoutPlanModel.findOne({ _id: String(req.params.id), userId: user.id });
   if (!existing) throw new HttpError(404, 'Workout plan not found.');
-  existing.set(await planFields({ ...toPlain<object>(existing), ...req.body }, user));
+  const body = { ...toPlain<any>(existing), ...req.body };
+  const fields = await planFields(body, user, false).catch((err) => {
+    // The person may add anything to their own plan; it just stops being described as generated for that setup.
+    if (!(err instanceof HttpError) || err.status !== 422) throw err;
+    return planFields({ ...body, generation: undefined }, user, false);
+  });
+  existing.set({ ...fields, generation: fields.generation });
   await existing.save();
   res.json({ plan: toPlain(existing) });
 });

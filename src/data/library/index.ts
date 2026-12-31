@@ -8,8 +8,9 @@ import quads from './quads.ts';
 import posterior from './posterior.ts';
 import core from './core.ts';
 import extras from './extras.ts';
+import home from './home.ts';
 
-const REGIONS: LibraryExercise[][] = [chest, back, shoulders, arms, quads, posterior, core, extras];
+const REGIONS: LibraryExercise[][] = [chest, back, shoulders, arms, quads, posterior, core, extras, home];
 
 /**
  * Merge the authored region files into Exercise records, dropping anything that collides with `existing`

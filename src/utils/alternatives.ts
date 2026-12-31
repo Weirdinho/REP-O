@@ -15,7 +15,7 @@ export interface Alternative {
 export function findAlternatives(
   ex: Exercise,
   all: Exercise[],
-  opts: { owned?: Set<string>; limit?: number } = {},
+  opts: { owned?: Set<string>; canDo?: (e: Exercise) => boolean; limit?: number } = {},
 ): Alternative[] {
   const primary = new Set(ex.muscles?.primary ?? []);
   const myTags = equipmentTags(ex.equipment);
@@ -29,6 +29,8 @@ export function findAlternatives(
     if (!sameGroup && shared < primary.size) continue;
     const tags = equipmentTags(c.equipment);
     const sameEquipment = tags.every((t) => myTags.includes(t));
+    // At home an exercise the person has no equipment for is not a substitute at all.
+    if (opts.canDo && !opts.canDo(c)) continue;
     const canDo = !opts.owned || tags.every((t) => opts.owned!.has(t));
     let score = (sameGroup ? 4 : 0) + shared * 3 + (c.category && c.category === ex.category ? 2 : 0) + (c.exerciseType === ex.exerciseType ? 1 : 0);
     if (ex.relatedIds.includes(c.id)) score += 2;

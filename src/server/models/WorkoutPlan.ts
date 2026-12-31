@@ -21,6 +21,12 @@ const plannedExerciseSchema = subSchema({
   notes: { type: String, maxlength: 500 },
   durationSec: { type: Number, min: 1, max: 3600 },
   distanceM: { type: Number, min: 1, max: 50_000 },
+  /** From the workout generator: the reason and how to do it. */
+  why: { type: String, maxlength: 500 },
+  role: { type: String, enum: ['power', 'main', 'secondary', 'accessory', 'core', 'conditioning'] },
+  rir: { type: Number, min: 0, max: 5 },
+  tempo: { type: String, maxlength: 12 },
+  surface: { type: String, maxlength: 120 },
 });
 
 const workoutPlanSchema = new mongoose.Schema(
@@ -44,6 +50,8 @@ const workoutPlanSchema = new mongoose.Schema(
     /** Validated in planController (rounds, rests, intensity). */
     circuit: { type: mongoose.Schema.Types.Mixed },
     source: { type: String, enum: ['ai', 'custom', 'template'], default: 'custom' },
+    /** Generator settings and explanations (validated in planController). */
+    generation: { type: mongoose.Schema.Types.Mixed },
     createdAt: { type: Date, default: Date.now },
     expiresAt: expiresAtField,
   },

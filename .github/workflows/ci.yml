@@ -111,6 +111,7 @@ jobs:
           node server.ts > server4.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:3058/api/health && break; sleep 1; done
           node scripts/e2e-security.mjs http://127.0.0.1:3058 || (tail -50 server4.log; exit 1)
+          node scripts/e2e-generator.mjs http://127.0.0.1:3058 || (tail -50 server4.log; exit 1)
       - name: Dependency audit (production dependencies, high severity and above)
         run: npm audit --omit=dev --audit-level=high
         continue-on-error: true
@@ -155,7 +156,7 @@ jobs:
         run: |
           node server.ts > server.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:3059/api/health && break; sleep 1; done
-          for s in installed-app a11y phase5 phase4 logout; do echo "== $s"; node scripts/ui/$s.mjs || (tail -50 server.log; exit 1); done
+          for s in installed-app a11y phase5 phase4 logout generator; do echo "== $s"; node scripts/ui/$s.mjs || (tail -50 server.log; exit 1); done
       - name: Keep screenshots of a failed run
         if: failure()
         uses: actions/upload-artifact@v4

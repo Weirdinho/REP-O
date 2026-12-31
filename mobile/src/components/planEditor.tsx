@@ -4,7 +4,7 @@ import React from 'react';
 import { View } from 'react-native';
 import type { PlannedExercise } from '@shared/types/repwise';
 import { Pressable } from 'react-native';
-import { Card, Field, Icon, IconButton, Text, tap } from '@/components/ui';
+import { Button, Card, Field, Icon, IconButton, Text, tap } from '@/components/ui';
 import { useTheme } from '@/theme';
 
 /** Superset groups are runs of ≥2 consecutive exercises sharing a number; renumber runs 1..n, clear singletons. */
@@ -31,7 +31,10 @@ export const PlanExerciseRows: React.FC<{
   exercises: PlannedExercise[];
   onChange: (next: PlannedExercise[]) => void;
   removable?: boolean;
-}> = ({ exercises, onChange, removable }) => {
+  onReplace?: (ex: PlannedExercise) => void;
+  /** What the person needs for the exercise, in words. */
+  needs?: (ex: PlannedExercise) => string;
+}> = ({ exercises, onChange, removable, onReplace, needs }) => {
   const t = useTheme();
   const toggleLink = (idx: number) => {
     const next = exercises.map((e) => ({ ...e }));
@@ -57,7 +60,7 @@ export const PlanExerciseRows: React.FC<{
               {ex.supersetGroup !== undefined ? <Text v="caption" tone="accent">Superset {String.fromCharCode(64 + ((ex.supersetGroup - 1) % 26) + 1)}</Text> : null}
               <Text v="bodyStrong" numberOfLines={2}>{ex.exerciseName}</Text>
               <Text v="small" tone="muted" numberOfLines={1}>
-                {ex.targetMuscles.join(' · ')}
+                {ex.targetMuscles.join(' · ')}{needs ? ` · ${needs(ex)}` : ''}
                 {ex.suggestedWeightKg ? ` · Suggested ${wt(planW(ex.suggestedWeightKg))}` : ''}
               </Text>
             </View>
@@ -65,6 +68,8 @@ export const PlanExerciseRows: React.FC<{
               <IconButton name="trash-outline" label={`Remove ${ex.exerciseName}`} onPress={() => onChange(normalizeSupersets(exercises.filter((_, i) => i !== idx)))} />
             ) : null}
           </View>
+          {ex.notes ? <Text v="small">{ex.notes}</Text> : null}
+          {ex.why ? <Text v="small" tone="muted">Why: {ex.why}</Text> : null}
           {idx > 0 ? (
             <Pressable
               onPress={() => { tap(); toggleLink(idx); }}
@@ -98,6 +103,7 @@ export const PlanExerciseRows: React.FC<{
               />
             </View>
           </View>
+          {onReplace ? <Button title="Replace" small variant="secondary" icon="swap-horizontal" onPress={() => onReplace(ex)} /> : null}
         </Card>
       ))}
     </View>

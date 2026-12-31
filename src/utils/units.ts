@@ -57,6 +57,8 @@ export const nudgeW = (kg: number, steps: number, equipment?: string): number =>
 /** A weight a plan suggests, moved to one that can be loaded: plans are written in kilograms, so 15 kg becomes 35 lb. */
 export const planW = (kg: number): number => (current.weight === 'lb' && kg > 0 && Math.abs(toW(kg) / 2.5 - Math.round(toW(kg) / 2.5)) > 0.02 ? fromW(Math.max(5, Math.round(toW(kg) / 5) * 5)) : kg);
 /** Where an exercise without history starts: an empty Olympic bar. */
+/** Only a barbell has a known empty weight. Dumbbells, bands, chairs and pull-up bars start at 0, so no weight is made up. */
+export const startWeightKg = (equipment: string | undefined): number => (/barbell/i.test(equipment ?? '') ? emptyBarKg() : 0);
 export const emptyBarKg = (): number => (current.weight === 'lb' ? fromW(45) : 20);
 export const maxW = (kg: number): number => Math.floor(current.weight === 'lb' ? kg / KG_PER_LB : kg);
 

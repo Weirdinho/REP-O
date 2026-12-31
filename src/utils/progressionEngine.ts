@@ -141,6 +141,7 @@ export function incrementFor(kind: EquipmentKind, loadedBodyweight = false, unit
 export function goalFromProfile(goal: string | undefined): ProgressionGoal {
   switch (goal) {
     case 'Strength':
+    case 'Athletic performance':
       return 'strength';
     case 'Fat loss':
       return 'fat_loss';
@@ -153,7 +154,7 @@ export function goalFromProfile(goal: string | undefined): ProgressionGoal {
 
 /** Parses "8-12", "10", "8–12 reps" into a range; anything else (e.g. "30s", "AMRAP") gives null. */
 export function parseRepRange(reps: string | undefined | null): RepRange | null {
-  const m = /^\s*(\d{1,3})\s*(?:[-–to]+\s*(\d{1,3}))?\s*(?:reps?)?\s*$/i.exec(String(reps ?? ''));
+  const m = /^\s*(\d{1,3})\s*(?:[-–to]+\s*(\d{1,3}))?\s*(?:reps?)?\s*(?:per (?:side|arm|leg))?\s*$/i.exec(String(reps ?? ''));
   if (!m) return null;
   const a = Number(m[1]);
   const b = m[2] ? Number(m[2]) : a;

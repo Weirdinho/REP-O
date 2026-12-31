@@ -74,7 +74,7 @@ export default function PlansScreen() {
       <ResumeWorkoutCard />
       <SyncStatusPill />
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button title="Build / AI plan" icon="sparkles" onPress={() => create('/plan/ai')} style={{ flex: 1 }} />
+        <Button title="Build a workout" icon="sparkles" onPress={() => create('/plan/ai')} style={{ flex: 1 }} />
         <Button title="Custom plan" icon="add" variant="secondary" onPress={() => create('/plan/edit')} style={{ flex: 1 }} />
       </View>
       <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -115,10 +115,17 @@ export default function PlansScreen() {
                   ) : (
                     <Text v="small" tone="muted">{plan.goal} · {plan.experience} · {plan.location}</Text>
                   )}
+                  {plan.generation ? (
+                    <>
+                      <Text v="small">{plan.generation.summary}</Text>
+                      {plan.generation.limitations.map((l) => <Text key={l} v="small" tone="soft">{l}</Text>)}
+                      <Text v="small" tone="soft">Warm-up ({plan.generation.estimate.warmupMin} min): {plan.generation.warmup.join(' ')}</Text>
+                    </>
+                  ) : null}
                   {plan.exercises.map((ex, i) => (
                     <View key={`${ex.exerciseId}-${i}`} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
                       <View style={{ flex: 1 }}>
-                        <Text v="bodyStrong" onPress={() => router.push(`/exercise/${ex.exerciseId}`)}>0{i + 1}. {ex.exerciseName}</Text>
+                        <Text v="bodyStrong" onPress={() => router.push(`/exercise/${ex.exerciseId}`)}>{i + 1}. {ex.exerciseName}</Text>
                         <Text v="small" tone="muted">{ex.targetMuscles.join(' · ')}{ex.notes ? ` — ${ex.notes}` : ''}</Text>
                       </View>
                       <View style={{ alignItems: 'flex-end' }}>
@@ -133,6 +140,7 @@ export default function PlansScreen() {
                       </View>
                     </View>
                   ))}
+                  {plan.generation ? <Text v="small" tone="soft">Cooldown ({plan.generation.estimate.cooldownMin} min): {plan.generation.cooldown.join(' ')}</Text> : null}
                 </View>
               ) : null}
               <Button title={circuit ? 'Start Circuit' : 'Start Session'} icon="play" onPress={() => router.push(circuit ? `/workout/circuit/${plan.id}` : `/workout/${plan.id}`)} />

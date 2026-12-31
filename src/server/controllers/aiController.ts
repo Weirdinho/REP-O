@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import type { AuthedRequest } from '../auth.ts';
-import { generateAICoachReply, generateAIWorkoutPlan, isGeminiConfigured, streamAICoachReply } from '../gemini.ts';
+import { eligibleExercises, generatorInputFrom } from '../../utils/workoutGen/index.ts';
+import { generateFor, loadGenerator } from '../services/workoutGenerator.ts';
+import { generateAICoachReply, suggestExercises, isGeminiConfigured, streamAICoachReply } from '../gemini.ts';
 import { blockToFence, validateBlock } from '../../utils/coachBlocks.ts';
 
 import { ConversationModel, UserModel, toPlain } from '../models/index.ts';
@@ -88,36 +90,22 @@ const notAvailable = (feature: string) =>
 
 export const generateWorkoutPlan = route(async (req: AuthedRequest, res) => {
   if (!isGeminiConfigured()) {
-    throw new HttpError(503, 'AI plan generation is not available yet. Use "Build Split Routine" instead.', {
-      configured: false,
-    });
+    throw new HttpError(503, 'AI plan generation is not available yet. Use "Build my workout" instead.', { configured: false });
   }
-  const user = req.authUser!;
-  const settings = {
-    split: req.body?.split || 'Upper/Lower',
-    goal: req.body?.goal || user.profile.goal,
-    experience: req.body?.experience || user.profile.experience,
-    location: req.body?.location || user.profile.location,
-    durationMin: Number(req.body?.durationMin) || user.profile.sessionDurationMin,
-  };
-  let generated;
+  const user = req.authUser!, input = generatorInputFrom(req.body, user.profile);
+  const { p, h, catalog } = await loadGenerator(user, input);
+  let picked;
   try {
-    generated = await generateAIWorkoutPlan({
-      ...settings,
-      availableEquipment: req.body?.availableEquipment || user.profile.availableEquipment,
-      targetMuscles: req.body?.targetMuscles || user.profile.targetMuscles,
-      daysPerWeek: Number(req.body?.daysPerWeek) || user.profile.daysPerWeek,
-      catalog: await listExercises(),
-      training: inTheirUnits(user, await coachContext(user, user.planTier === 'pro')),
-    });
+    picked = await suggestExercises({ request: p, offered: eligibleExercises(p, catalog, h), training: inTheirUnits(user, await coachContext(user, user.planTier === 'pro')) });
   } catch (err) {
     console.error(err);
     throw new HttpError(502, 'The AI planner could not create a routine just now. Please try again.');
   }
-  if (generated.exercises.length === 0) {
-    throw new HttpError(502, 'The AI planner returned no usable exercises. Please try again.');
-  }
-  res.json({ configured: true, planDraft: { ...generated, ...settings, source: 'ai' } });
+  if (picked.exerciseIds.length === 0) throw new HttpError(502, 'The AI planner returned no usable exercises. Please try again.');
+  // The model only expresses a preference; the generator applies every rule and the quality check.
+  const result = await generateFor(user, input, picked.exerciseIds);
+  const sessions = result.sessions.map((s, i) => ({ ...s, source: 'ai' as const, ...(i === 0 && result.sessions.length === 1 && picked.title ? { title: picked.title } : {}) }));
+  res.json({ configured: true, planDraft: sessions[0], sessions, notes: result.notes });
 });
 
 export const getConversations = route(async (req: AuthedRequest, res) => {

@@ -1,18 +1,13 @@
-import { equipmentTags, userEquipmentTags } from '../utils/exerciseFilters.ts';
+import type { GeneratorParams } from '../utils/workoutGen/index.ts';
 import { GoogleGenAI, Type } from '@google/genai';
 import type {
   ContentCategory,
   ContentProject,
   ContentScene,
   Exercise,
-  FitnessExperience,
-  FitnessGoal,
   MuscleGroup,
   PersonalRecord,
-  PlannedExercise,
-  TrainingSplit,
   User,
-  WorkoutLocation,
   WorkoutSession,
 } from '../types/repwise.ts';
 
@@ -108,133 +103,41 @@ async function generateFast(ai: GoogleGenAI, request: GenerateRequest) {
   throw lastError;
 }
 
-export async function generateAIWorkoutPlan(params: {
-  goal: FitnessGoal;
-  experience: FitnessExperience;
-  location: WorkoutLocation;
-  availableEquipment: string[];
-  targetMuscles: MuscleGroup[];
-  durationMin: number;
-  split: TrainingSplit;
-  daysPerWeek: number;
-  catalog: Exercise[];
-  /** Facts from the athlete's own logs, built by code (see utils/coachContext.ts). */
-  training?: string;
-}): Promise<{
-  title: string;
-  scheduledDays: string[];
-  exercises: PlannedExercise[];
-}> {
-  const ai = getClient();
-  // The library is large, so only offer exercises this person can actually do (equipment + level).
-  const owned = userEquipmentTags(params.availableEquipment);
-  const levels = ['Beginner', 'Intermediate', 'Advanced'];
-  const maxLevel = levels.indexOf(params.experience);
-  const usable = params.catalog.filter(
-    (e) =>
-      levels.indexOf(e.difficulty) <= maxLevel &&
-      (params.location === 'Gym' || equipmentTags(e.equipment).every((t) => owned.has(t))),
-  );
-  const offered = usable.length >= 12 ? usable : params.catalog;
-  const catalogSummary = offered.map((e) => `${e.id} | ${e.name} | ${e.muscleGroup} | ${e.equipment}`).join('\n');
-
-  const prompt = `Design a tailored single-session workout routine from this exact REPWISE exercise catalog.
-User constraints:
-- Goal: ${params.goal}
-- Experience: ${params.experience}
-- Location: ${params.location}
-- Available equipment: ${params.availableEquipment.join(', ') || 'Bodyweight'}
-- Target muscles: ${params.targetMuscles.join(', ') || 'Balanced'}
-- Duration: ${params.durationMin} minutes
-- Preferred Split: ${params.split}
-- Days per week: ${params.daysPerWeek}
+/**
+ * Asks the model which suitable exercises it would pick for this person. The generator has already removed everything that does not fit
+ * (equipment, level, limitations) and still decides sets, reps, rest, order and length, so an AI plan can never break those rules.
+ */
+export async function suggestExercises(params: { request: GeneratorParams; offered: Exercise[]; training?: string }): Promise<{ title: string; exerciseIds: string[] }> {
+  const ai = getClient(), p = params.request;
+  const catalog = params.offered.map((e) => `${e.id} | ${e.name} | ${e.muscleGroup} | ${e.equipment}`).join('\n');
+  const prompt = `Choose the exercises you would prefer for this person's workout, best first.
+- Goal: ${p.goal}
+- Level: ${p.level}
+- Where: ${p.environment === 'gym' ? 'gym' : p.environment === 'home_none' ? 'home, no equipment' : `home, with ${p.equipment.join(', ')}`}
+- Workout type: ${p.focus}${p.targetMuscles.length ? `; muscles they care about: ${p.targetMuscles.join(', ')}` : ''}
+- Session length: ${p.durationMin} minutes, ${p.daysPerWeek} days a week
 ${params.training ? `\nTraining facts from this person's logs:\n${params.training}\n` : ''}
-Exercise Catalog (exerciseId | exerciseName | muscle group | equipment), one per line:
-${catalogSummary}
+Suitable exercises (exerciseId | name | muscle group | equipment), one per line:
+${catalog}
 
 Rules:
-- Select 4 to 7 exercises strictly using exact exerciseId and exerciseName from the catalog.
-- Never make medical claims or guarantee outcomes.
-- Only set suggestedWeightKg for an exercise that appears in the training facts, using a weight given there. Leave it out otherwise.
-- If the training facts flag discomfort in an area, high recent load or low readiness, choose exercises and set counts that go easy on it.
-- Keep coaching notes concise and actionable.`;
-
+- Return 8 to 15 exerciseId values exactly as written above, covering each movement the workout type needs.
+- Prefer exercises they have progressed on, unless the facts flag discomfort or a stall.
+- Give a short, plain title (at most 6 words). No medical claims or promised results.`;
   const response = await generateFast(ai, {
     model: geminiModel(),
     contents: prompt,
     config: {
-      maxOutputTokens: 1800,
-      systemInstruction:
-        'You are a certified strength & conditioning planner for REPWISE. Output valid JSON matching the schema.',
+      maxOutputTokens: 900,
+      systemInstruction: 'You are a strength and conditioning coach for REPWISE. Output valid JSON matching the schema.',
       responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          title: { type: Type.STRING },
-          scheduledDays: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING },
-          },
-          exercises: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                exerciseId: { type: Type.STRING },
-                exerciseName: { type: Type.STRING },
-                sets: { type: Type.INTEGER },
-                reps: { type: Type.STRING },
-                restSec: { type: Type.INTEGER },
-                suggestedWeightKg: { type: Type.NUMBER },
-                notes: { type: Type.STRING },
-              },
-              required: ['exerciseId', 'exerciseName', 'sets', 'reps', 'restSec'],
-            },
-          },
-        },
-        required: ['title', 'scheduledDays', 'exercises'],
-      },
+      responseSchema: { type: Type.OBJECT, properties: { title: { type: Type.STRING }, exerciseIds: { type: Type.ARRAY, items: { type: Type.STRING } } }, required: ['title', 'exerciseIds'] },
     },
   });
-
-  const parsed = JSON.parse((response.text ?? '{}').trim()) as {
-    title: string;
-    scheduledDays: string[];
-    exercises: Array<{
-      exerciseId: string;
-      exerciseName: string;
-      sets: number;
-      reps: string;
-      restSec: number;
-      suggestedWeightKg?: number;
-      notes?: string;
-    }>;
-  };
-
-  const byId = new Map(params.catalog.map((e) => [e.id, e]));
-  const validExercises: PlannedExercise[] = [];
-  for (const item of parsed.exercises ?? []) {
-    const found = byId.get(item.exerciseId);
-    if (!found) continue;
-    validExercises.push({
-      exerciseId: found.id,
-      exerciseName: found.name,
-      targetMuscles: [found.muscleGroup, ...found.secondaryMuscles.slice(0, 1)],
-      sets: Math.max(2, Math.min(6, Number(item.sets) || 3)),
-      reps: item.reps || found.recommendedReps,
-      restSec: Math.max(30, Math.min(240, Number(item.restSec) || 90)),
-      suggestedWeightKg: item.suggestedWeightKg && item.suggestedWeightKg > 0 ? item.suggestedWeightKg : undefined,
-      notes: item.notes,
-    });
-  }
-
-  return {
-    title: parsed.title || `${params.split} — ${params.goal}`,
-    scheduledDays: parsed.scheduledDays?.length ? parsed.scheduledDays : ['Mon', 'Wed', 'Fri'],
-    exercises: validExercises,
-  };
+  const parsed = JSON.parse((response.text ?? '{}').trim()) as { title?: unknown; exerciseIds?: unknown };
+  const ok = new Set(params.offered.map((e) => e.id));
+  return { title: typeof parsed.title === 'string' ? parsed.title.trim().slice(0, 80) : '', exerciseIds: Array.isArray(parsed.exerciseIds) ? parsed.exerciseIds.filter((x): x is string => typeof x === 'string' && ok.has(x)).slice(0, 20) : [] };
 }
-
 
 const STRUCTURED_RULES =
   ' When you recommend a workout or a list of specific exercises with sets, reps, weights or rest, call the show_workout function with that data instead of writing the exercises out in prose; write a short lead-in sentence and any coaching advice as normal text. Only fill in numbers you are recommending or that come from the athlete\'s real data, and omit fields you are not sure of. Use the exact REPWISE library exercise names.';

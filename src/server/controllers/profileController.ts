@@ -1,11 +1,12 @@
 import { isAvatarId } from '../../data/avatars.ts';
-import { buildStructuredPlan } from '../../utils/fitnessMath.ts';
-import { isRestChoice, normalizeWorkoutPrefs } from '../../utils/preferences.ts';
+import { GeneratorError } from '../../utils/workoutGen/index.ts';
+import { generateFor } from '../services/workoutGenerator.ts';
+import { isAvoidList, isDayList, isRestChoice, normalizeWorkoutPrefs } from '../../utils/preferences.ts';
 import { normalizeUnits } from '../../utils/units.ts';
 import type { AuthedRequest } from '../auth.ts';
 import { BodyMeasurementModel, UserModel, WorkoutPlanModel } from '../models/index.ts';
 import { EXPERIENCE_LEVELS, FITNESS_GOALS, LOCATIONS, MUSCLE_GROUPS } from '../models/shared.ts';
-import { listExercises, serializeUser } from '../repository.ts';
+import { serializeUser } from '../repository.ts';
 import { HttpError, numberInRange, oneOf, route, text } from '../utils/http.ts';
 import { sampleExpiry, today } from './helpers.ts';
 
@@ -57,6 +58,8 @@ export const updateProfile = route(async (req: AuthedRequest, res) => {
   if (has('workoutPrefs')) {
     const w = body.workoutPrefs;
     if (!w || typeof w !== 'object' || (w.autoRest !== undefined && typeof w.autoRest !== 'boolean') || (w.defaultRestSec !== undefined && w.defaultRestSec !== null && !isRestChoice(w.defaultRestSec))) throw new HttpError(400, 'Rest must be between 10 and 900 seconds.');
+    if (w.avoidExerciseIds !== undefined && !isAvoidList(w.avoidExerciseIds)) throw new HttpError(400, 'You can hide up to 100 exercises.');
+    if (w.trainingDays !== undefined && !isDayList(w.trainingDays)) throw new HttpError(400, 'Choose training days from Monday to Sunday.');
     profile.workoutPrefs = normalizeWorkoutPrefs({ ...profile.workoutPrefs, ...w });
   }
   if (has('onboardingCompleted')) profile.onboardingCompleted = Boolean(body.onboardingCompleted);
@@ -69,21 +72,11 @@ export const updateProfile = route(async (req: AuthedRequest, res) => {
 
   // First completion of onboarding: build a starter plan and record the starting weight.
   if (profile.onboardingCompleted && !(await WorkoutPlanModel.exists({ userId: user.id }))) {
-    const starter = buildStructuredPlan(
-      {
-        goal: profile.goal,
-        experience: profile.experience,
-        location: profile.location,
-        availableEquipment: profile.availableEquipment,
-        targetMuscles: profile.targetMuscles,
-        durationMin: profile.sessionDurationMin,
-        split: profile.location === 'Home' ? 'Home Bodyweight' : 'Upper/Lower',
-        daysPerWeek: profile.daysPerWeek,
-      },
-      await listExercises(),
-    );
+    const me = { ...user, profile } as typeof user;
+    // The starter follows every rule of the generator; if a very narrow profile leaves nothing suitable, the person can still build one later.
+    const starter = await generateFor(me, {}).then((r) => r.sessions[0], (err) => { if (err instanceof GeneratorError || err instanceof HttpError) return null; throw err; });
     const expiresAt = await sampleExpiry(user);
-    await WorkoutPlanModel.create({ ...starter, userId: user.id, expiresAt });
+    if (starter) await WorkoutPlanModel.create({ ...starter, generation: { ...starter.generation, checks: [] }, userId: user.id, expiresAt });
     await BodyMeasurementModel.updateOne(
       { userId: user.id, date: today() },
       { $setOnInsert: { _id: `m-${user.id}-start`, weightKg: profile.weightKg, expiresAt } },
