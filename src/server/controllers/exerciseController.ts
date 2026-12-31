@@ -4,7 +4,7 @@ import { HttpError, route } from '../utils/http.ts';
 import type { AuthedRequest } from '../auth.ts';
 import { ExerciseModel, ExercisePrefsModel } from '../models/index.ts';
 import { playableMedia } from '../../utils/exerciseMedia.ts';
-import { pruneToKnown, pushRecent, setFavorite } from '../../utils/exercisePrefs.ts';
+import { MAX_REST_PREFS, isRestPref, pruneToKnown, pushRecent, setFavorite } from '../../utils/exercisePrefs.ts';
 import { exerciseMuscleNote, resolveExerciseMuscles } from '../../data/anatomy/resolve.ts';
 
 export const getExercises = route(async (_req, res: Response) => {
@@ -21,6 +21,9 @@ export const getExercises = route(async (_req, res: Response) => {
   });
 });
 
+type RestRow = { id: string; sec: number };
+const restMap = (rows: RestRow[] | undefined): Record<string, number> => Object.fromEntries((rows ?? []).map((r) => [r.id, r.sec]));
+
 const exerciseId = (v: unknown): string => {
   const id = typeof v === 'string' ? v.trim() : '';
   if (!id || id.length > 80) throw new HttpError(400, 'Choose an exercise.');
@@ -34,11 +37,25 @@ async function knownIds(ids: string[]): Promise<Set<string>> {
 
 /** Favourites and recently viewed exercises for the signed-in person (ids that no longer exist are left out). */
 export const getExercisePrefs = route(async (req: AuthedRequest, res: Response) => {
-  const doc = await ExercisePrefsModel.findById(req.authUser!.id).lean<{ favorites?: string[]; recent?: string[] }>();
+  const doc = await ExercisePrefsModel.findById(req.authUser!.id).lean<{ favorites?: string[]; recent?: string[]; rest?: RestRow[] }>();
   const favorites = doc?.favorites ?? [];
   const recent = doc?.recent ?? [];
   const known = await knownIds([...new Set([...favorites, ...recent])]);
-  res.json({ favorites: pruneToKnown(favorites, known), recent: pruneToKnown(recent, known) });
+  res.json({ favorites: pruneToKnown(favorites, known), recent: pruneToKnown(recent, known), rest: restMap(doc?.rest) });
+});
+
+/** PUT /exercises/:id/rest { restSec } remembers how long this person rests on an exercise; null goes back to the plan's rest. */
+export const setExerciseRest = route(async (req: AuthedRequest, res: Response) => {
+  const id = exerciseId(req.params.id);
+  const sec = req.body?.restSec;
+  if (sec !== null && !isRestPref(sec)) throw new HttpError(400, 'Rest must be a whole number of seconds between 10 and 900.');
+  if (sec !== null && !(await knownIds([id])).has(id)) throw new HttpError(404, 'Exercise not found.');
+  const userId = req.authUser!.id;
+  const doc = await ExercisePrefsModel.findById(userId).lean<{ rest?: RestRow[] }>();
+  const others = (doc?.rest ?? []).filter((r) => r.id !== id);
+  const rest = sec === null ? others : [{ id, sec }, ...others].slice(0, MAX_REST_PREFS);
+  await ExercisePrefsModel.updateOne({ _id: userId }, { $set: { rest, updatedAt: new Date() } }, { upsert: true });
+  res.json({ rest: restMap(rest) });
 });
 
 export const setExerciseFavorite = route(async (req: AuthedRequest, res: Response) => {

@@ -1,9 +1,9 @@
 import { Router } from 'express';
-import { getExercisePrefs, getExercises, markExerciseViewed, setExerciseFavorite } from '../controllers/exerciseController.ts';
+import { getExercisePrefs, getExercises, markExerciseViewed, setExerciseFavorite, setExerciseRest } from '../controllers/exerciseController.ts';
 import { createPlan, deletePlan, getPlans, updatePlan } from '../controllers/planController.ts';
 import { updateProfile } from '../controllers/profileController.ts';
 import { getExerciseProgress, getInsights, getProgress, saveMeasurement } from '../controllers/progressController.ts';
-import { getPreviousPerformance, getWorkoutFeedback, getWorkouts, logWorkout, saveWorkoutFeedback } from '../controllers/workoutController.ts';
+import { getPreviousPerformance, getWorkoutFeedback, getWorkouts, getWorkoutSummary, logWorkout, saveWorkoutFeedback } from '../controllers/workoutController.ts';
 import { createShare, getShare, revokeShare } from '../controllers/shareController.ts';
 import { requirePro, requireUser } from '../middleware/auth.ts';
 
@@ -13,6 +13,7 @@ trainingRouter.get('/exercises', getExercises);
 trainingRouter.get('/exercises/prefs', requireUser, getExercisePrefs);
 trainingRouter.post('/exercises/recent', requireUser, markExerciseViewed);
 trainingRouter.put('/exercises/:id/favorite', requireUser, setExerciseFavorite);
+trainingRouter.put('/exercises/:id/rest', requireUser, setExerciseRest);
 
 // ---------- PROFILE & ONBOARDING ----------
 trainingRouter.put('/profile', requireUser, updateProfile);
@@ -25,6 +26,7 @@ trainingRouter.delete('/plans/:id', requireUser, deletePlan);
 trainingRouter.get('/workouts', requireUser, getWorkouts);
 trainingRouter.post('/workouts', requireUser, logWorkout);
 trainingRouter.get('/workouts/previous', requireUser, getPreviousPerformance);
+trainingRouter.get('/workouts/:id/summary', requireUser, getWorkoutSummary);
 trainingRouter.put('/workouts/:id/feedback', requireUser, saveWorkoutFeedback);
 trainingRouter.get('/workouts/:id/feedback', requireUser, getWorkoutFeedback);
 trainingRouter.post('/workouts/:id/share', requireUser, createShare);

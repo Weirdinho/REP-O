@@ -1,10 +1,11 @@
 import type { LoggedSet, SetType, WorkoutSession } from '../types/repwise.ts';
 
-export const SET_TYPE_ORDER: SetType[] = ['normal', 'warmup', 'drop', 'failure', 'restpause'];
+export const SET_TYPE_ORDER: SetType[] = ['normal', 'warmup', 'drop', 'backoff', 'failure', 'restpause'];
 export const SET_TYPE_LABEL: Record<SetType, string> = {
   normal: 'Normal',
   warmup: 'Warm-up',
   drop: 'Drop',
+  backoff: 'Back-off',
   failure: 'Failure',
   restpause: 'Rest-pause',
 };
@@ -128,3 +129,25 @@ export const TEMPO_PATTERN = /^[0-9Xx]-[0-9Xx]-[0-9Xx]-[0-9Xx]$/;
 export const isValidTempo = (t: string): boolean => TEMPO_PATTERN.test(t.trim());
 /** Keep only characters a tempo can contain while typing (digits, X, dashes), max 7 chars. */
 export const sanitizeTempoInput = (t: string): string => t.replace(/[^0-9xX-]/g, '').toUpperCase().slice(0, 7);
+
+export const SET_TYPE_HINT: Record<SetType, string> = {
+  normal: 'A regular working set. Counts toward volume and records.',
+  warmup: 'Not counted toward volume, set totals or records.',
+  drop: 'Lighter weight straight after a working set, no rest. Counts toward volume.',
+  backoff: 'A lighter set after your heaviest work, with normal rest. Counts toward volume.',
+  failure: 'Taken until you could not finish another rep. Counts toward volume.',
+  restpause: 'A short pause (10-20 s), then more reps with the same weight. Counts toward volume.',
+};
+
+/** Sensible jump for the quick +/- weight buttons: dumbbells move in 2 kg steps, everything else in 2.5 kg. */
+export const weightStep = (equipment: string | undefined): number => (/dumbbell|kettlebell/i.test(equipment ?? '') ? 2 : 2.5);
+export const adjustWeight = (kg: number, delta: number): number => clampNumber(kg + delta, 0, MAX_WEIGHT_KG);
+export const adjustReps = (reps: number, delta: number): number => clampNumber(reps + delta, 0, MAX_REPS, true);
+
+/** The set the person is on: the first one of the exercise that is not done yet (-1 when all are done). */
+export const currentSetIndex = (sets: Array<{ completed: boolean }>): number => sets.findIndex((s) => !s.completed);
+
+export const REST_CHOICES = [30, 45, 60, 90, 120, 150, 180, 240, 300] as const;
+export const MIN_REST_SEC = 10;
+export const MAX_REST_CHOICE_SEC = 900;
+export const MAX_EXERCISE_NOTE = 300;

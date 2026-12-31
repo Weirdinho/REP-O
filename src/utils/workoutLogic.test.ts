@@ -9,7 +9,8 @@ import type { WorkoutSession } from '../types/repwise.ts';
 test('nextSetType cycles', () => {
   assert.equal(nextSetType(undefined), 'warmup');
   assert.equal(nextSetType('warmup'), 'drop');
-  assert.equal(nextSetType('drop'), 'failure');
+  assert.equal(nextSetType('drop'), 'backoff');
+  assert.equal(nextSetType('backoff'), 'failure');
   assert.equal(nextSetType('failure'), 'restpause');
   assert.equal(nextSetType('restpause'), 'normal');
 });

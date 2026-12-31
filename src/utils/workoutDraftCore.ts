@@ -21,6 +21,8 @@ export interface RestState {
   endsAt: number | null;
   /** Remaining ms while paused. */
   frozenMs: number | null;
+  /** Full length of this rest, for the progress ring. */
+  totalSec?: number;
 }
 
 export interface WorkoutDraft {
@@ -51,16 +53,20 @@ export const resumeTimer = (t: TimerState, now: number): TimerState =>
   t.runningSince === null ? { baseSec: t.baseSec, runningSince: now } : t;
 
 export const NO_REST: RestState = { endsAt: null, frozenMs: null };
-export const startRest = (sec: number, now: number): RestState => ({ endsAt: now + Math.max(0, sec) * 1000, frozenMs: null });
+export const startRest = (sec: number, now: number): RestState => ({ endsAt: now + Math.max(0, sec) * 1000, frozenMs: null, totalSec: Math.max(0, sec) });
 export const restLeftMs = (r: RestState, now: number): number =>
   r.frozenMs !== null ? Math.max(0, r.frozenMs) : r.endsAt === null ? 0 : Math.max(0, r.endsAt - now);
 export const restLeftSec = (r: RestState, now: number): number => Math.ceil(restLeftMs(r, now) / 1000);
-export const addRest = (r: RestState, sec: number, now: number): RestState =>
-  r.frozenMs !== null ? { endsAt: null, frozenMs: r.frozenMs + sec * 1000 } : { endsAt: (r.endsAt ?? now) + sec * 1000, frozenMs: null };
+export function addRest(r: RestState, sec: number, now: number): RestState {
+  const left = restLeftMs(r, now) + sec * 1000;
+  if (left <= 0) return NO_REST; // shortened to nothing: the rest is over
+  const totalSec = Math.max(r.totalSec ?? 0, Math.ceil(left / 1000));
+  return r.frozenMs !== null ? { endsAt: null, frozenMs: left, totalSec } : { endsAt: now + left, frozenMs: null, totalSec };
+}
 export const pauseRest = (r: RestState, now: number): RestState =>
-  r.endsAt === null ? r : { endsAt: null, frozenMs: restLeftMs(r, now) };
+  r.endsAt === null ? r : { ...r, endsAt: null, frozenMs: restLeftMs(r, now) };
 export const resumeRest = (r: RestState, now: number): RestState =>
-  r.frozenMs === null ? r : r.frozenMs > 0 ? { endsAt: now + r.frozenMs, frozenMs: null } : NO_REST;
+  r.frozenMs === null ? r : r.frozenMs > 0 ? { ...r, endsAt: now + r.frozenMs, frozenMs: null } : NO_REST;
 
 export const MAX_ACTUAL_REST_SEC = 1800;
 /** Seconds since the previous set was completed, or undefined when unknown / implausible (over 30 min, or the clock went back). */
@@ -119,9 +125,10 @@ export function buildWorkoutBody(args: {
 }): { body: Record<string, unknown>; errors: BuildError[] } {
   const errors: BuildError[] = [];
   const exercises = args.items.map((item, ei) => {
-    const { key: _k, restSec: _r, ...rest } = item;
+    const { key: _k, restSec: _r, note, ...rest } = item;
     return {
       ...rest,
+      ...(note?.trim() ? { note: note.trim().slice(0, 300) } : {}),
       sets: item.sets.map((st, si) => {
         const tempo = normalizeTempo(st.tempo);
         if (!tempo.ok) errors.push({ exerciseIndex: ei, setIndex: si, message: `Tempo on ${item.exerciseName} set ${si + 1} should look like 3-1-1-0.` });
@@ -192,7 +199,7 @@ export function parseDraft(raw: string | null, userId: string): WorkoutDraft | n
       exIndex: Math.min(Math.max(0, Math.floor(d.exIndex ?? 0)), d.items.length - 1),
       notes: typeof d.notes === 'string' ? d.notes : '',
       timer: d.timer && typeof d.timer.baseSec === 'number' ? { baseSec: d.timer.baseSec, runningSince: typeof d.timer.runningSince === 'number' ? d.timer.runningSince : null } : { baseSec: 0, runningSince: null },
-      rest: d.rest && typeof d.rest === 'object' ? { endsAt: typeof d.rest.endsAt === 'number' ? d.rest.endsAt : null, frozenMs: typeof d.rest.frozenMs === 'number' ? d.rest.frozenMs : null } : NO_REST,
+      rest: d.rest && typeof d.rest === 'object' ? { endsAt: typeof d.rest.endsAt === 'number' ? d.rest.endsAt : null, frozenMs: typeof d.rest.frozenMs === 'number' ? d.rest.frozenMs : null, ...(typeof d.rest.totalSec === 'number' ? { totalSec: d.rest.totalSec } : {}) } : NO_REST,
       lastSetDoneAt: typeof d.lastSetDoneAt === 'number' ? d.lastSetDoneAt : null,
       detailsOpen: Array.isArray(d.detailsOpen) ? d.detailsOpen.filter((x) => typeof x === 'string') : [],
     };

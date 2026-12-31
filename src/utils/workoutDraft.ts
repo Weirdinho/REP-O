@@ -35,6 +35,10 @@ export interface DraftTimers {
   lastSetDoneAtMs: number | null;
   /** When the athlete started the next set / skipped rest (end of the measured rest). */
   restEndedAtMs: number | null;
+  /** Set while only the rest countdown is paused (the workout clock keeps running). */
+  restPausedAtMs?: number | null;
+  /** Full length of the current rest, for the progress ring. */
+  restTotalSec?: number | null;
 }
 
 export interface WorkoutDraft {
@@ -82,6 +86,8 @@ export function validateDraft(raw: unknown, userId: string): WorkoutDraft | null
       restEndsAtMs: numOrNull(t.restEndsAtMs),
       lastSetDoneAtMs: numOrNull(t.lastSetDoneAtMs),
       restEndedAtMs: numOrNull(t.restEndedAtMs),
+      restPausedAtMs: numOrNull(t.restPausedAtMs),
+      restTotalSec: numOrNull(t.restTotalSec),
     },
   };
 }
@@ -127,7 +133,7 @@ export function draftProgress(d: WorkoutDraft): { completedSets: number; totalSe
 
 // ---------- timers ----------
 export function newTimers(now: number): DraftTimers {
-  return { startedAtMs: now, pausedAtMs: null, pausedTotalMs: 0, restEndsAtMs: null, lastSetDoneAtMs: null, restEndedAtMs: null };
+  return { startedAtMs: now, pausedAtMs: null, pausedTotalMs: 0, restEndsAtMs: null, lastSetDoneAtMs: null, restEndedAtMs: null, restPausedAtMs: null, restTotalSec: null };
 }
 
 export function elapsedSec(t: DraftTimers, now: number): number {
@@ -135,10 +141,13 @@ export function elapsedSec(t: DraftTimers, now: number): number {
   return Math.max(0, Math.floor((end - t.startedAtMs - t.pausedTotalMs) / 1000));
 }
 
+/** The instant the countdown is measured against: frozen by a workout pause or a rest pause, whichever came first. */
+const restRef = (t: DraftTimers, now: number): number => Math.min(t.pausedAtMs ?? now, t.restPausedAtMs ?? Infinity);
+
 /** Whole seconds of rest left (0 when none). While paused the countdown is frozen. */
 export function restRemainingSec(t: DraftTimers, now: number): number {
   if (t.restEndsAtMs == null) return 0;
-  const ref = t.pausedAtMs ?? now;
+  const ref = restRef(t, now);
   return Math.max(0, Math.ceil((t.restEndsAtMs - ref) / 1000));
 }
 
@@ -154,7 +163,20 @@ export function resumeTimers(t: DraftTimers, now: number): DraftTimers {
     pausedAtMs: null,
     pausedTotalMs: t.pausedTotalMs + gap,
     restEndsAtMs: t.restEndsAtMs != null ? t.restEndsAtMs + gap : null,
+    restPausedAtMs: t.restPausedAtMs != null ? t.restPausedAtMs + gap : null,
   };
+}
+
+/** Pause only the rest countdown; the workout clock keeps running. */
+export function pauseRest(t: DraftTimers, now: number): DraftTimers {
+  if (t.restPausedAtMs != null || restRemainingSec(t, now) <= 0) return t;
+  return { ...t, restPausedAtMs: t.pausedAtMs ?? now };
+}
+
+export function resumeRest(t: DraftTimers, now: number): DraftTimers {
+  if (t.restPausedAtMs == null) return t;
+  const gap = Math.max(0, (t.pausedAtMs ?? now) - t.restPausedAtMs);
+  return { ...t, restPausedAtMs: null, restEndsAtMs: t.restEndsAtMs != null ? t.restEndsAtMs + gap : null };
 }
 
 /**
@@ -168,18 +190,21 @@ export function timersOnResume(t: DraftTimers, savedAt: number, now: number): Dr
 }
 
 export function startRest(t: DraftTimers, now: number, restSec: number): DraftTimers {
-  return { ...t, restEndsAtMs: restSec > 0 ? now + restSec * 1000 : null };
+  return { ...t, restPausedAtMs: null, restTotalSec: restSec > 0 ? restSec : null, restEndsAtMs: restSec > 0 ? now + restSec * 1000 : null };
 }
 
 export function addRest(t: DraftTimers, now: number, sec: number): DraftTimers {
-  const base = t.restEndsAtMs != null && t.restEndsAtMs > (t.pausedAtMs ?? now) ? t.restEndsAtMs : (t.pausedAtMs ?? now);
-  return { ...t, restEndsAtMs: base + sec * 1000 };
+  const ref = restRef(t, now);
+  const base = t.restEndsAtMs != null && t.restEndsAtMs > ref ? t.restEndsAtMs : ref;
+  const end = base + sec * 1000;
+  if (end <= ref) return endRest(t, now); // shortened to nothing: the rest is over
+  return { ...t, restEndsAtMs: end, restTotalSec: Math.max(t.restTotalSec ?? 0, Math.ceil((end - ref) / 1000)) };
 }
 
 /** The athlete starts the next set (focus on its inputs) or skips the rest: the measured rest ends. */
 export function endRest(t: DraftTimers, now: number): DraftTimers {
-  if (t.lastSetDoneAtMs == null) return { ...t, restEndsAtMs: null };
-  return { ...t, restEndsAtMs: null, restEndedAtMs: t.restEndedAtMs ?? now };
+  const cleared = { ...t, restEndsAtMs: null, restPausedAtMs: null, restTotalSec: null };
+  return t.lastSetDoneAtMs == null ? cleared : { ...cleared, restEndedAtMs: t.restEndedAtMs ?? now };
 }
 
 /** Same as endRest but keeps a running countdown (used when only the measurement should stop). */
@@ -210,6 +235,8 @@ export function completeSet(
       lastSetDoneAtMs: now,
       restEndedAtMs: null,
       restEndsAtMs: nextRestSec > 0 ? now + nextRestSec * 1000 : null,
+      restPausedAtMs: null,
+      restTotalSec: nextRestSec > 0 ? nextRestSec : null,
     },
   };
 }

@@ -1,117 +1,33 @@
 import React from 'react';
-import { ArrowRight, Calendar, Clock, Flame, Trophy, Utensils } from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
 import { apiRequest } from '../utils/api';
-import { todayLocal } from '../utils/nutritionMath';
-import type { NutritionDayLog } from '../types/nutrition';
 import { useApp } from '../context/AppContext';
-import { ActivityBarChart, CompletionRing } from '../components/Charts';
 import { MEDIA_ASSETS } from '../data/mediaAssets';
-import { calculateWorkoutStreak } from '../utils/fitnessMath';
 import { avatarFor } from '../utils/avatar';
+import { DEFAULT_LAYOUT, visibleWidgets, type DashboardLayout, type DashboardWidgetId } from '../utils/dashboard';
 import { NextSessionTargetsCard } from '../components/training/NextSessionTargetsCard';
 import { HomeLevelCard } from '../components/community/HomeLevelCard';
 import { ReadinessCard } from '../components/training/ReadinessCard';
 import { TodayHero } from '../components/TodayHero';
+import { SkeletonCard } from '../components/Skeleton';
+import { CustomizeSheet } from '../components/home/CustomizeSheet';
+import { CARD, CoachWidget, NutritionWidget, RecentWidget, RecordsWidget, ScheduleWidget, WaterWidget, WeekWidget } from '../components/home/widgets';
 import type { TodayResponse } from '../types/today';
 
-const TodaysNutritionCard: React.FC = () => {
-  const { setConsumerTab } = useApp();
-  const [log, setLog] = React.useState<NutritionDayLog | null>(null);
+/** True from the width where Home has room for two columns. */
+const useWide = () => {
+  const [wide, setWide] = React.useState(() => window.matchMedia('(min-width: 1024px)').matches);
   React.useEffect(() => {
-    let cancelled = false;
-    apiRequest<NutritionDayLog>(`/api/nutrition/log?date=${todayLocal()}`)
-      .then((r) => !cancelled && setLog(r))
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
+    const m = window.matchMedia('(min-width: 1024px)');
+    const on = () => setWide(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
   }, []);
-  const goals = log?.goals;
-  if (!log || !goals) return null;
-  const left = Math.round(goals.calorieTarget - log.totals.kcal);
-  const pPct = Math.min(100, (log.totals.proteinG / Math.max(1, goals.proteinG)) * 100);
-  return (
-    <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-5 flex flex-wrap items-center gap-x-8 gap-y-4">
-      <Utensils className="h-5 w-5 text-[#B7F36B] shrink-0" />
-      <div>
-        <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Today's nutrition</p>
-        <p className="font-mono-tabular text-2xl font-bold mt-1">
-          {Math.abs(left).toLocaleString()} kcal {left >= 0 ? 'left' : 'over'}
-        </p>
-      </div>
-      <div className="min-w-[160px] flex-1">
-        <div className="flex justify-between text-xs">
-          <span className="font-semibold">Protein</span>
-          <span className="font-mono-tabular text-[#5A635C] dark:text-[#929B94]">
-            {Math.round(log.totals.proteinG)} / {Math.round(goals.proteinG)} g
-          </span>
-        </div>
-        <div className="mt-1.5 h-2 rounded-full bg-black/8 dark:bg-white/10 overflow-hidden" role="progressbar" aria-label="Protein progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pPct)}>
-          <div className="h-full rounded-full bg-[#B7F36B]" style={{ width: `${pPct}%` }} />
-        </div>
-      </div>
-      <button
-        type="button"
-        onClick={() => setConsumerTab('nutrition')}
-        className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#B7F36B] px-4 py-2 text-xs font-semibold text-[#0B0D0C] hover:brightness-95"
-      >
-        Log food <ArrowRight className="h-3.5 w-3.5" />
-      </button>
-    </div>
-  );
+  return wide;
 };
 
-export const HomeDashboard: React.FC = () => {
-  const {
-    user,
-    plans,
-    sessions,
-    personalRecords,
-    exercises,
-    startWorkoutPlan,
-    openExerciseDetail,
-    setConsumerTab,
-  } = useApp();
-
-  // The server decides what to do today (see utils/todayEngine). The local guess below is only used if that call fails.
-  const [today, setToday] = React.useState<TodayResponse | null>(null);
-  const [todayError, setTodayError] = React.useState(false);
-  const [todayTick, setTodayTick] = React.useState(0);
-  React.useEffect(() => {
-    let cancelled = false;
-    setTodayError(false);
-    apiRequest<TodayResponse>('/api/today')
-      .then((r) => !cancelled && setToday(r))
-      .catch(() => !cancelled && setTodayError(true));
-    return () => { cancelled = true; };
-  }, [todayTick, sessions.length, plans.length]);
-
-  const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const todayIndex = (new Date().getDay() + 6) % 7;
-  const scheduledToday = plans.find((p) => p.scheduledDays.includes(dayLabels[todayIndex]));
-  const todaysPlan = scheduledToday ?? plans[0];
-  const streak = calculateWorkoutStreak(sessions);
-  const totalMinutes = Math.round(sessions.reduce((acc, s) => acc + s.durationSec, 0) / 60);
-  const weeklyGoalDays = user?.profile.daysPerWeek ?? 4;
-
-  // Weekly activity distribution (Mon-Sun)
-  const weekStart = new Date();
-  weekStart.setHours(0, 0, 0, 0);
-  weekStart.setDate(weekStart.getDate() - todayIndex);
-  const weeklyData = dayLabels.map((lbl, idx) => {
-    const matching = sessions.filter((s) => {
-      if (new Date(s.completedAt) < weekStart) return false;
-      const d = new Date(s.completedAt).getDay();
-      const normalized = d === 0 ? 6 : d - 1;
-      return normalized === idx;
-    });
-    const mins = Math.round(matching.reduce((acc, s) => acc + s.durationSec, 0) / 60);
-    return { label: lbl, value: mins, highlight: mins > 0 };
-  });
-
-  const activeDaysCount = weeklyData.filter((d) => d.value > 0).length;
-  const dailyCompletionPct = Math.min(100, Math.round((activeDaysCount / Math.max(1, weeklyGoalDays)) * 100));
-
+const DrillsWidget: React.FC = () => {
+  const { user, exercises, openExerciseDetail, setConsumerTab } = useApp();
   // Personalized exercise recommendations matching profile target muscles & location
   const targetSet = new Set(user?.profile.targetMuscles ?? []);
   const recommended = exercises
@@ -121,231 +37,120 @@ export const HomeDashboard: React.FC = () => {
     })
     .slice(0, 4);
 
-  const greetingHour = new Date().getHours();
-  const greeting = greetingHour < 12 ? 'Good morning' : greetingHour < 17 ? 'Good afternoon' : 'Good evening';
 
   return (
-    <div className="space-y-6">
-      {/* Greeting Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <img
-            src={avatarFor(user)}
-            alt={user?.name ?? 'Athlete'}
-            referrerPolicy="no-referrer"
-            className="h-12 w-12 rounded-full object-cover border border-black/10 dark:border-white/15"
-          />
-          <div>
-            <p className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-              {greeting} · {user?.profile.goal ?? 'Training'}
-            </p>
-            <h1 className="font-display text-2xl font-bold tracking-tight">
-              {user?.name ?? 'Athlete'}
-            </h1>
-          </div>
-        </div>
-
+    <section className={CARD} aria-label="Form drills">
+      <div className="flex min-h-[44px] items-center justify-between">
+        <h3 className="font-display text-lg font-bold">Form drills</h3>
+        <button type="button" onClick={() => setConsumerTab('exercises')} className="min-h-[44px] text-sm font-semibold text-[#111412] hover:underline dark:text-[#B7F36B]">Library</button>
       </div>
-
-      <HomeLevelCard />
-
-      {/* Hero Row: Today's Workout Card + Daily Completion Ring */}
-      <div className="grid gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-8 rounded-2xl border border-black/10 dark:border-white/10 bg-[#151917] text-[#F4F6F2] p-6 flex flex-col justify-between gap-6 relative overflow-hidden">
-          <img
-            src={
-              user?.profile.location === 'Home'
-                ? MEDIA_ASSETS.homeMobilityCover
-                : MEDIA_ASSETS.hypertrophyCover
-            }
-            alt=""
-            aria-hidden="true"
-            referrerPolicy="no-referrer"
-            className="absolute inset-0 h-full w-full object-cover opacity-20"
-          />
-          <TodayHero
-            today={today}
-            error={todayError}
-            onRetry={() => setTodayTick((n) => n + 1)}
-            plans={plans}
-            onStart={startWorkoutPlan}
-            onOpenPlanner={() => setConsumerTab('workouts')}
-            onOpenWorkouts={() => setConsumerTab('workouts')}
-          />
-        </div>
-
-        {/* Daily & Weekly Completion Card */}
-        <div className="lg:col-span-4 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-6 flex flex-col justify-between gap-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">Weekly Target</p>
-              <h3 className="font-display text-lg font-bold">
-                {activeDaysCount} of {weeklyGoalDays} sessions
-              </h3>
-            </div>
-            <CompletionRing percent={dailyCompletionPct} />
-          </div>
-
-          {/* Weekly Calendar Strip */}
-          <div className="space-y-2">
-            <div className="flex items-center gap-1.5 text-xs text-[#5A635C] dark:text-[#929B94]">
-              <Calendar className="h-3.5 w-3.5" />
-              <span>This Week's Schedule</span>
-            </div>
-            <div className="grid grid-cols-7 gap-1.5">
-              {dayLabels.map((day, idx) => {
-                const done = weeklyData[idx]?.value > 0;
-                const scheduled = todaysPlan?.scheduledDays.includes(day);
-                return (
-                  <div
-                    key={day}
-                    className={`flex flex-col items-center rounded-xl py-2 text-[11px] font-medium ${
-                      done
-                        ? 'bg-[#B7F36B] text-[#0B0D0C] font-semibold'
-                        : scheduled
-                        ? 'border border-[#B7F36B]/50 text-[#111412] dark:text-[#F4F6F2]'
-                        : 'bg-black/4 dark:bg-white/4 text-[#5A635C] dark:text-[#929B94]'
-                    }`}
-                  >
-                    <span>{day.slice(0, 1)}</span>
-                    <span className="font-mono-tabular text-[10px] mt-0.5">{done ? '✓' : scheduled ? '•' : '–'}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <TodaysNutritionCard />
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <ReadinessCard />
-        <NextSessionTargetsCard />
-      </div>
-
-      {/* 3 Primary Metrics Row */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-4">
-        <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-3 sm:p-5 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Streak</p>
-            <p className="font-mono-tabular text-lg sm:text-2xl font-bold sm:mt-1">{streak} days</p>
-          </div>
-          <Flame className="hidden sm:block h-5 w-5 text-[#B7F36B]" />
-        </div>
-        <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-3 sm:p-5 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Workouts</p>
-            <p className="font-mono-tabular text-lg sm:text-2xl font-bold sm:mt-1">{sessions.length}</p>
-          </div>
-          <Trophy className="hidden sm:block h-5 w-5 text-[#B7F36B]" />
-        </div>
-        <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-3 sm:p-5 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Training time</p>
-            <p className="font-mono-tabular text-lg sm:text-2xl font-bold sm:mt-1">{totalMinutes} min</p>
-          </div>
-          <Clock className="hidden sm:block h-5 w-5 text-[#B7F36B]" />
-        </div>
-      </div>
-
-      {/* Activity Chart & Recent Personal Records */}
-      <div className="grid gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-7 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="font-display text-lg font-bold">Weekly Training Minutes</h3>
-              <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Session duration logged per day</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setConsumerTab('progress')}
-              className="inline-flex min-h-[44px] items-center px-1 text-xs font-semibold text-[#111412] dark:text-[#B7F36B] hover:underline"
-            >
-              Full Progress
+      <ul className="mt-1 divide-y divide-black/8 dark:divide-white/8">
+        {recommended.map((ex) => (
+          <li key={ex.id}>
+            <button type="button" onClick={() => openExerciseDetail(ex.id)} className="flex w-full items-center justify-between gap-3 py-3 text-left hover:opacity-80">
+              <span className="min-w-0"><span className="block truncate text-sm font-semibold">{ex.name}</span><span className="block text-[13px] text-[#5A635C] dark:text-[#929B94]">{ex.muscleGroup}, {ex.difficulty.toLowerCase()}</span></span>
+              <span className="shrink-0 font-mono-tabular text-[13px] text-[#5A635C] dark:text-[#929B94]">{ex.recommendedSets} × {ex.recommendedReps}</span>
             </button>
-          </div>
-          <ActivityBarChart data={weeklyData} unit="m" />
-        </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+};
 
-        <div className="lg:col-span-5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-display text-lg font-bold">Recent Personal Records</h3>
-            <span className="font-mono-tabular text-xs text-[#5A635C] dark:text-[#929B94]">Est. 1RM</span>
-          </div>
-          {personalRecords.length === 0 ? (
-            <p className="text-sm text-[#5A635C] dark:text-[#929B94]">
-              Complete a logged session with weights to record your first personal record.
-            </p>
-          ) : (
-            <div className="divide-y divide-black/8 dark:divide-white/8">
-              {personalRecords.slice(0, 4).map((pr) => (
-                <button
-                  key={pr.exerciseId}
-                  type="button"
-                  onClick={() => openExerciseDetail(pr.exerciseId)}
-                  className="w-full flex items-center justify-between py-3 text-left hover:opacity-80 transition"
-                >
-                  <div className="min-w-0 pr-3">
-                    <p className="text-sm font-semibold truncate">{pr.exerciseName}</p>
-                    <p className="font-mono-tabular text-xs text-[#5A635C] dark:text-[#929B94]">
-                      {pr.weightKg} kg × {pr.reps} reps
-                    </p>
-                  </div>
-                  <span className="font-mono-tabular text-sm font-bold text-[#111412] dark:text-[#B7F36B] shrink-0">
-                    {pr.estimated1RM} kg
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
+/** Cards that only need the /today response; the others load their own data. */
+const FROM_TODAY: DashboardWidgetId[] = ['week', 'coach', 'nutrition', 'water', 'schedule', 'records'];
+
+/** Rough card heights, only used to keep the two desktop columns even while following the person's order. */
+const HEIGHT: Record<DashboardWidgetId, number> = { week: 6, coach: 4, recovery: 8, nutrition: 5, water: 4, schedule: 5, targets: 4, records: 5, recent: 6, level: 3, drills: 7 };
+const twoColumns = (ids: DashboardWidgetId[]): [DashboardWidgetId[], DashboardWidgetId[]] => {
+  const cols: [DashboardWidgetId[], DashboardWidgetId[]] = [[], []];
+  const h = [0, 0];
+  for (const id of ids) { const c = h[0] <= h[1] ? 0 : 1; cols[c].push(id); h[c] += HEIGHT[id]; }
+  return cols;
+};
+
+export const HomeDashboard: React.FC = () => {
+  const { user, plans, sessions, personalRecords, startWorkoutPlan, setConsumerTab, notify } = useApp();
+  const wide = useWide();
+
+  // The server decides what to do today (see utils/todayEngine) and sends the facts the cards below show.
+  const [today, setToday] = React.useState<TodayResponse | null>(null);
+  const [error, setError] = React.useState(false);
+  const [tick, setTick] = React.useState(0);
+  const [layout, setLayout] = React.useState<DashboardLayout | null>(null);
+  const [customize, setCustomize] = React.useState(false);
+  React.useEffect(() => {
+    let cancelled = false;
+    setError(false);
+    apiRequest<TodayResponse>('/api/today')
+      .then((r) => { if (!cancelled) { setToday(r); setLayout(r.layout); } })
+      .catch(() => !cancelled && setError(true));
+    return () => { cancelled = true; };
+  }, [tick, sessions.length, plans.length]);
+
+  const totals = { workouts: sessions.length, minutes: sessions.reduce((a, s) => a + s.durationSec, 0) / 60 };
+  const widget = (id: DashboardWidgetId): React.ReactNode => {
+    if (!today && FROM_TODAY.includes(id)) return error ? null : <SkeletonCard label="Loading" lines={id === 'week' ? 5 : 2} />;
+    switch (id) {
+      case 'week': return <WeekWidget today={today!} totals={totals} />;
+      case 'coach': return <CoachWidget today={today!} />;
+      case 'nutrition': return <NutritionWidget today={today!} />;
+      case 'water': return <WaterWidget today={today!} />;
+      case 'schedule': return <ScheduleWidget today={today!} />;
+      case 'records': return <RecordsWidget today={today!} best={personalRecords} />;
+      case 'recovery': return <ReadinessCard />;
+      case 'targets': return <NextSessionTargetsCard />;
+      case 'recent': return <RecentWidget sessions={sessions} />;
+      case 'level': return <HomeLevelCard />;
+      case 'drills': return <DrillsWidget />;
+    }
+  };
+  const ids = visibleWidgets(layout ?? DEFAULT_LAYOUT);
+  const render = (list: DashboardWidgetId[]) => list.map((id) => <React.Fragment key={id}>{widget(id)}</React.Fragment>);
+
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center gap-3.5">
+        <img src={avatarFor(user)} alt="" referrerPolicy="no-referrer" className="h-12 w-12 rounded-full object-cover" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm text-[#5A635C] dark:text-[#929B94]">{greeting}</p>
+          <h1 className="truncate font-display text-2xl font-bold tracking-tight">{user?.name ?? 'Athlete'}</h1>
         </div>
+        <button type="button" onClick={() => setCustomize(true)} disabled={!layout} aria-label="Customise Home" className="inline-flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-sm font-semibold hover:bg-black/5 disabled:opacity-40 dark:hover:bg-white/10">
+          <SlidersHorizontal className="h-5 w-5" aria-hidden="true" /><span className="hidden sm:inline">Customise</span>
+        </button>
       </div>
 
-      {/* Recommended Exercises */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="font-display text-lg font-bold">Recommended Form Drills</h3>
-            <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
-              Matched to your{' '}
-              {user?.profile.location === 'Both'
-                ? 'gym & home'
-                : (user?.profile.location ?? 'Gym').toLowerCase()}{' '}
-              setup & focus muscles
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setConsumerTab('exercises')}
-            className="inline-flex min-h-[44px] items-center px-1 text-xs font-semibold text-[#111412] dark:text-[#B7F36B] hover:underline"
-          >
-            Browse Library
-          </button>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {recommended.map((ex) => (
-            <button
-              key={ex.id}
-              type="button"
-              onClick={() => openExerciseDetail(ex.id)}
-              className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-4 text-left transition hover:border-[#B7F36B] flex flex-col justify-between gap-3"
-            >
-              <div className="space-y-1">
-                <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
-                  {ex.muscleGroup} · {ex.difficulty}
-                </p>
-                <p className="font-display text-base font-bold leading-snug">{ex.name}</p>
-              </div>
-              <div className="flex items-center justify-between text-xs font-mono-tabular text-[#5A635C] dark:text-[#929B94]">
-                <span>{ex.recommendedSets} × {ex.recommendedReps}</span>
-                <span className="text-[#111412] dark:text-[#B7F36B] font-semibold">View Demo →</span>
-              </div>
-            </button>
-          ))}
-        </div>
+      <div className="relative flex min-h-[230px] flex-col justify-between gap-6 overflow-hidden rounded-2xl bg-[#151917] p-6 text-[#F4F6F2] sm:p-7">
+        <img
+          src={user?.profile.location === 'Home' ? MEDIA_ASSETS.homeMobilityCover : MEDIA_ASSETS.hypertrophyCover}
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 h-full w-full object-cover opacity-20"
+        />
+        <TodayHero
+          today={today}
+          error={error}
+          onRetry={() => setTick((v) => v + 1)}
+          plans={plans}
+          onStart={startWorkoutPlan}
+          onOpenPlanner={() => setConsumerTab('workouts')}
+          onOpenWorkouts={() => setConsumerTab('workouts')}
+        />
       </div>
+
+      {wide ? (
+        <div className="grid grid-cols-2 items-start gap-5">
+          {twoColumns(ids).map((col, i) => <div key={i} className="min-w-0 space-y-5">{render(col)}</div>)}
+        </div>
+      ) : render(ids)}
+
+      {customize && layout && <CustomizeSheet layout={layout} onClose={() => setCustomize(false)} onSaved={(l) => { setLayout(l); notify('Home updated.', 'success'); }} />}
     </div>
   );
 };

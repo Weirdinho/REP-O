@@ -45,7 +45,8 @@ r = await a.call('GET', '/challenges?status=active');
 const active = r.j.challenges;
 ok(r.s === 200 && active.length >= 15, 'many active challenges exist', active?.length);
 const daily = active.filter((c) => c.period === 'day'), weekly = active.filter((c) => c.period === 'week'), monthly = active.filter((c) => c.period === 'month');
-ok(daily.length === 3 && weekly.length >= 8 && monthly.length >= 8, 'daily, weekly and monthly sets', { d: daily.length, w: weekly.length, m: monthly.length });
+// Every other day the third daily challenge is about protein, which stays hidden until a nutrition goal exists.
+ok((daily.length === 3 || daily.length === 2) && weekly.length >= 8 && monthly.length >= 8, 'daily, weekly and monthly sets', { d: daily.length, w: weekly.length, m: monthly.length });
 ok(active.every((c) => c.xp > 0 && ['beginner', 'intermediate', 'advanced'].includes(c.difficulty) && typeof c.daysLeft === 'number' && c.status === 'active' && Array.isArray(c.tags)), 'each has XP, difficulty and time left');
 ok(new Set(active.map((c) => c.difficulty)).size === 3, 'all three difficulty levels are offered');
 ok(!active.some((c) => c.tags.includes('needs-nutrition-goal')), 'protein challenges are hidden until a nutrition goal exists');

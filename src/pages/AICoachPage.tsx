@@ -1,3 +1,4 @@
+import { clearCoachAsk, peekCoachAsk } from '../utils/coachAsk';
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Bot, Plus, Send, Square, Trash2, Utensils } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -24,7 +25,8 @@ export const AICoachPage: React.FC = () => {
   const [configured, setConfigured] = useState(true);
   const [conversations, setConversations] = useState<AIConversation[]>([]);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(peekCoachAsk);
+  useEffect(clearCoachAsk, []);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);

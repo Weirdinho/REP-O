@@ -56,6 +56,8 @@ const userSchema = new mongoose.Schema(
     isSample: { type: Boolean, default: false, index: true },
     expiresAt: expiresAtField,
     profile: { type: profileSchema, required: true },
+    /** The person's own Home layout (widget ids, see utils/dashboard). Empty means the default. */
+    dashboard: { type: subSchema({ order: { type: [String], default: [] }, hidden: { type: [String], default: [] } }), default: undefined },
   },
   { timestamps: true },
 );

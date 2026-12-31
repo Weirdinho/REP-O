@@ -232,7 +232,7 @@ export interface WorkoutPlan {
   createdAt: string;
 }
 
-export type SetType = 'normal' | 'warmup' | 'drop' | 'failure' | 'restpause';
+export type SetType = 'normal' | 'warmup' | 'drop' | 'backoff' | 'failure' | 'restpause';
 /**
  * Every set type the API accepts and stores. `SetType` now includes 'restpause' (web UI chip); this alias is kept for
  * existing imports.
@@ -268,6 +268,8 @@ export interface LoggedExercise {
   exerciseName: string;
   muscleGroup: MuscleGroup;
   sets: LoggedSet[];
+  /** The person's own note on this exercise for this workout (cues, seat height, how it felt). */
+  note?: string;
 }
 
 export interface PersonalRecord {

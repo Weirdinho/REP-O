@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '@/state/AppContext';
 import { api, ApiError, errorMessage } from '@/lib/api';
@@ -29,7 +29,9 @@ export default function CoachScreen() {
   const [nutritionCap, setNutritionCap] = useState<boolean | null>(null);
   const [conversations, setConversations] = useState<AIConversation[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [input, setInput] = useState('');
+  const { ask } = useLocalSearchParams<{ ask?: string }>();
+  // A question handed over from another screen is filled in, never sent by itself.
+  const [input, setInput] = useState(typeof ask === 'string' ? ask : '');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -216,7 +218,7 @@ export default function CoachScreen() {
   );
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior="padding">
       <View style={{ flex: 1, paddingTop: insets.top, paddingHorizontal: 16 }}>
         <Header
           title="REPWISE AI Coach"

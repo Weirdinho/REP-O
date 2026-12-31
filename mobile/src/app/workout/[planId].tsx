@@ -1,8 +1,16 @@
 import { PushPrompt } from '@/components/PushPrompt';
 import { FeedbackCard } from '@/components/workout/FeedbackCard';
 import { ShareWorkout } from '@/components/workout/ShareWorkout';
+import { RestTimer } from '@/components/workout/RestTimer';
+import { WorkoutResults } from '@/components/workout/WorkoutResults';
+import { scheduleRestNotice } from '@/lib/restNotice';
+import { restFor } from '@shared/utils/exercisePrefs';
+import { calculateSessionMetrics } from '@shared/utils/fitnessMath';
+import { buildWorkoutSummary, type WorkoutSummary } from '@shared/utils/workoutSummary';
+import { resolveExerciseMuscles } from '@shared/data/anatomy/resolve';
+import { MAX_EXERCISE_NOTE, REST_CHOICES, SET_TYPE_HINT, SET_TYPE_LABEL, SET_TYPE_ORDER, adjustReps, adjustWeight, currentSetIndex, nextInSuperset, shouldStartRest, weightStep } from '@shared/utils/workoutLogic';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, BackHandler, Pressable, View } from 'react-native';
+import { AccessibilityInfo, Animated, AppState, BackHandler, Pressable, ScrollView, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Haptics from 'expo-haptics';
@@ -37,13 +45,8 @@ const clock = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}
 const num = (v: string) => Math.max(0, Number(v.replace(',', '.')) || 0);
 
 type Item = DraftItem;
-const SET_TYPES: Array<{ value: LoggedSetType; label: string; short: string; hint: string }> = [
-  { value: 'normal', label: 'Normal', short: '', hint: 'A regular working set. Counts toward volume and PRs.' },
-  { value: 'warmup', label: 'Warm-up', short: 'W', hint: 'Not counted toward volume, set totals or personal records.' },
-  { value: 'drop', label: 'Drop set', short: 'D', hint: 'Reduced weight straight after a working set. Counts toward volume.' },
-  { value: 'failure', label: 'Failure', short: 'F', hint: 'Taken to technical failure. Counts toward volume.' },
-  { value: 'restpause', label: 'Rest-pause', short: 'R', hint: 'A short pause (10-20 s), then more reps with the same weight. Counts toward volume.' },
-];
+const SHORT: Record<LoggedSetType, string> = { normal: '', warmup: 'W', drop: 'D', backoff: 'B', failure: 'F', restpause: 'R' };
+const SET_TYPES = SET_TYPE_ORDER.map((value) => ({ value, label: SET_TYPE_LABEL[value], short: SHORT[value], hint: SET_TYPE_HINT[value] }));
 const typeOf = (s: Pick<DraftSet, 'type'>): LoggedSetType => s.type ?? 'normal';
 let keySeq = 0;
 const newKey = () => `ex${Date.now().toString(36)}${++keySeq}`;
@@ -154,7 +157,30 @@ const ToolButton: React.FC<{ icon: React.ComponentProps<typeof Icon>['name']; la
 };
 
 
-interface SavedOffline { clientId: string; title: string; durationSec: number; sets: number; reps: number; volumeKg: number }
+/** First working weight from the most recent workout with this exercise, so nobody restarts from a guess. */
+const lastWeight = (sessions: WorkoutSession[], id: string): number | undefined => {
+  for (const s of sessions) {
+    const w = s.exercises.find((e) => e.exerciseId === id)?.sets.find((x) => x.completed && x.type !== 'warmup');
+    if (w) return w.weightKg;
+  }
+  return undefined;
+};
+
+/** The tick on the finish screen: one quick spring, or still when the phone asks for less motion. */
+const DoneMark: React.FC = () => {
+  const t = useTheme();
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    void AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((still) => (still ? v.setValue(1) : Animated.spring(v, { toValue: 1, speed: 10, bounciness: 14, useNativeDriver: true }).start()));
+  }, [v]);
+  return (
+    <Animated.View accessible accessibilityLabel="Workout complete" style={{ width: 52, height: 52, borderRadius: 26, marginBottom: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: t.accent, transform: [{ scale: v }] }}>
+      <Icon name="checkmark" size={28} color={t.onAccent} />
+    </Animated.View>
+  );
+};
+
+interface SavedOffline { clientId: string; title: string; durationSec: number; sets: number; reps: number; volumeKg: number; session: WorkoutSession }
 
 function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutDraft | null }) {
   useKeepAwake();
@@ -180,7 +206,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
       : normalizeGroups(plan.exercises.map((pe) => {
           const cat = exercises.find((e) => e.id === pe.exerciseId);
           const reps = Number.parseInt(pe.reps, 10) || 10;
-          const weight = pe.suggestedWeightKg ?? (cat?.equipment === 'Bodyweight' ? 0 : 20);
+          const weight = pe.suggestedWeightKg ?? lastWeight(sessions, pe.exerciseId) ?? (cat?.equipment === 'Bodyweight' ? 0 : 20);
           return {
             key: newKey(),
             restSec: pe.restSec ?? 90,
@@ -201,6 +227,15 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
   const [query, setQuery] = useState('');
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [heartbeat, setHeartbeat] = useState(0);
+  const [restSheet, setRestSheet] = useState(false);
+  const [noteOpen, setNoteOpen] = useState<string[]>([]);
+  const [restDone, setRestDone] = useState(false);
+  const [results, setResults] = useState<WorkoutSummary | null>(null);
+  const [resultsError, setResultsError] = useState(false);
+  const [resultsTick, setResultsTick] = useState(0);
+  const restPrefs = useRef<Record<string, number>>({});
+  const restTouched = useRef(new Set<string>());
+  const nextLabel = useRef('');
   const startedAt = useRef(restored?.startedAt ?? Date.now());
   const clientIdRef = useRef<string | undefined>(restored?.clientId);
   const writer = useMemo(() => createDraftWriter(), []);
@@ -235,9 +270,56 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
     if (prevRest.current > 0 && restLeft === 0 && !finished) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
       setRest(NO_REST);
+      setRestDone(true);
     }
     prevRest.current = restLeft;
   }, [restLeft, finished]);
+
+  useEffect(() => {
+    if (!restDone) return;
+    const id = setTimeout(() => setRestDone(false), 8000);
+    return () => clearTimeout(id);
+  }, [restDone]);
+  // Locked phone or another app: the end of the rest arrives as a local notification (only if notifications are allowed).
+  useEffect(() => {
+    void scheduleRestNotice(finished ? null : rest.endsAt, nextLabel.current);
+  }, [rest.endsAt, finished]);
+  useEffect(() => () => { void scheduleRestNotice(null); }, []);
+
+  // The person's own rest per exercise wins over the plan's.
+  useEffect(() => {
+    if (!userId) return;
+    let live = true;
+    api<{ rest?: Record<string, number> }>('/api/exercises/prefs')
+      .then((p) => {
+        if (!live || !p.rest) return;
+        restPrefs.current = p.rest;
+        setLogged((prev) => prev.map((e) => (restTouched.current.has(e.exerciseId) ? e : { ...e, restSec: restFor(p.rest, e.exerciseId, e.restSec) })));
+      })
+      .catch(() => {}); // offline: the plan's rest is used
+    return () => { live = false; };
+  }, [userId]);
+
+  // Finish screen: compare with last time. A workout still waiting to sync is compared on this phone.
+  const doneSession = summary ?? offline?.session ?? null;
+  useEffect(() => {
+    if (!doneSession) return;
+    setResultsError(false);
+    if (doneSession.id.startsWith('local-')) {
+      const byId = new Map(exercises.map((e) => [e.id, e]));
+      setResults(buildWorkoutSummary({
+        session: doneSession, history: sessions, weeklyTarget: user?.profile.daysPerWeek ?? 3,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        resolveMuscles: (id, hint) => resolveExerciseMuscles(byId.get(id) ?? { id, muscleGroup: hint.muscleGroup, secondaryMuscles: [] }),
+      }));
+      return;
+    }
+    let live = true;
+    api<{ summary: WorkoutSummary }>(`/api/workouts/${encodeURIComponent(doneSession.id)}/summary`)
+      .then((x) => { if (live) setResults(x.summary); })
+      .catch(() => { if (live) setResultsError(true); });
+    return () => { live = false; };
+  }, [doneSession?.id, resultsTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- persisted draft ----------
   const latest = useRef<WorkoutDraft | null>(null);
@@ -281,6 +363,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
 
   // ---------- Last performance (server, with the loaded history as an offline fallback) ----------
   const [prevMap, setPrevMap] = useState<Record<string, Array<{ weightKg: number; reps: number }> | null>>({});
+  const [lastNotes, setLastNotes] = useState<Record<string, string>>({});
   const askedPrev = useRef(new Set<string>());
   const idsKey = useMemo(() => Array.from(new Set(logged.map((e) => e.exerciseId))).join(','), [logged]);
   useEffect(() => {
@@ -288,10 +371,11 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
     const want = idsKey.split(',').filter((id) => id && !askedPrev.current.has(id)).slice(0, 40);
     if (!want.length) return;
     want.forEach((id) => askedPrev.current.add(id));
-    api<{ previous: Record<string, { sets: Array<{ weightKg: number; reps: number }> } | null> }>(
+    api<{ previous: Record<string, { sets: Array<{ weightKg: number; reps: number }>; note?: string } | null> }>(
       `/api/workouts/previous?exerciseIds=${encodeURIComponent(want.join(','))}`,
     )
       .then((res) => {
+        setLastNotes((m) => ({ ...m, ...Object.fromEntries(want.flatMap((id) => (res.previous?.[id]?.note ? [[id, res.previous[id]!.note as string]] : []))) }));
         setPrevMap((m) => {
           const n = { ...m };
           for (const id of want) n[id] = res.previous?.[id]?.sets?.map((s) => ({ weightKg: s.weightKg, reps: s.reps })) ?? null;
@@ -373,17 +457,41 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
   const toggle = (si: number) => {
     const was = cur.sets[si].completed;
     const n = Date.now();
+    if (!was && cur.sets[si].reps < 1) {
+      notify('Enter at least 1 rep before ticking the set.', 'error');
+      return;
+    }
     if (!was) {
       const ar = actualRestSince(lastSetDoneAt, n);
       patchSet(si, { completed: true, ...(ar !== undefined ? { actualRestSec: ar } : {}) });
       setLastSetDoneAt(n);
+      setRestDone(false);
       success();
-      // In a superset the rest starts only after the last exercise of the round.
-      if (gi.g === undefined || exIndex === gi.last) setRest(startRest(logged[gi.last].restSec || 90, n));
+      const groups = logged.map((e) => e.supersetGroup);
+      // In a superset the rest starts only after the last exercise of the round, and the next exercise opens by itself.
+      setRest(shouldStartRest(groups, exIndex) ? startRest(cur.restSec || 90, n) : NO_REST);
+      const open = logged.map((e, i) => e.sets.some((x, k) => !x.completed && !(i === exIndex && k === si)));
+      const to = nextInSuperset(groups, open, exIndex);
+      if (to !== null) setExIndex(to);
     } else {
       patchSet(si, { completed: false });
     }
     setNow(n);
+  };
+  const changeRest = (sec: number) => {
+    const { exerciseId: id, exerciseName } = cur;
+    restTouched.current.add(id);
+    restPrefs.current = { ...restPrefs.current, [id]: sec };
+    setLogged((prev) => prev.map((e) => (e.exerciseId === id ? { ...e, restSec: sec } : e)));
+    setRestSheet(false);
+    api(`/api/exercises/${encodeURIComponent(id)}/rest`, { method: 'PUT', body: { restSec: sec } })
+      .then(() => notify(`Rest for ${exerciseName} is now ${clock(sec)}. Remembered for next time.`, 'success'))
+      .catch(() => notify('Rest changed for this workout. It could not be saved for next time (offline?).', 'info'));
+  };
+  const nudge = (si: number, p: Partial<DraftSet>) => { tap(); patchSet(si, p); setRev((x) => x + 1); };
+  const removeSet = (si: number) => {
+    patchCur((e) => ({ ...e, sets: e.sets.filter((_, i) => i !== si).map((x, i) => ({ ...x, setNumber: i + 1 })) }));
+    setRev((x) => x + 1);
   };
   const togglePause = () => {
     const n = Date.now();
@@ -425,7 +533,9 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
       exerciseId: alt.id,
       exerciseName: alt.name,
       muscleGroup: alt.muscleGroup,
-      sets: e.sets.map((s) => ({ ...s, completed: false, rpe: undefined, rir: undefined, tempo: undefined, actualRestSec: undefined, weightKg: bw ? 0 : s.weightKg })),
+      note: undefined,
+      restSec: restFor(restPrefs.current, alt.id, e.restSec),
+      sets: e.sets.map((s) => ({ ...s, completed: false, rpe: undefined, rir: undefined, tempo: undefined, actualRestSec: undefined, weightKg: lastWeight(sessions, alt.id) ?? (bw ? 0 : s.weightKg) })),
     }));
     setRev((r) => r + 1);
     setSwapOpen(false);
@@ -434,12 +544,12 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
   const addExercise = (ex: Exercise) => {
     setLogged((prev) => [...prev, {
       key: newKey(),
-      restSec: ex.recommendedRestSec,
+      restSec: restFor(restPrefs.current, ex.id, ex.recommendedRestSec),
       exerciseId: ex.id,
       exerciseName: ex.name,
       muscleGroup: ex.muscleGroup,
       sets: Array.from({ length: ex.recommendedSets }, (_, i): DraftSet => ({
-        setNumber: i + 1, type: 'normal', reps: Number.parseInt(ex.recommendedReps, 10) || 10, weightKg: ex.equipment === 'Bodyweight' ? 0 : 20, completed: false,
+        setNumber: i + 1, type: 'normal', reps: Number.parseInt(ex.recommendedReps, 10) || 10, weightKg: lastWeight(sessions, ex.id) ?? (ex.equipment === 'Bodyweight' ? 0 : 20), completed: false,
       })),
     }]);
     setExIndex(logged.length);
@@ -519,7 +629,11 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
         writer.close();
         await clearDraft(userId);
         const ls = localSummary(logged);
-        setOffline({ clientId, title: plan.title, durationSec, sets: ls.sets, reps: ls.reps, volumeKg: ls.volumeKg });
+        const done = logged.filter((e) => e.sets.some((x) => x.completed)).map(({ key: _k, restSec: _r, ...e }) => e) as WorkoutSession['exercises'];
+        setOffline({
+          clientId, title: plan.title, durationSec, sets: ls.sets, reps: ls.reps, volumeKg: ls.volumeKg,
+          session: { id: `local-${clientId}`, userId, planId: plan.id, title: plan.title, durationSec, ...calculateSessionMetrics(done), exercises: done, notes, newPRs: [], completedAt: new Date(finishedAt).toISOString() },
+        });
         success();
         notify('Saved offline. It will sync automatically.', 'info');
       } else if (out.status === 'rejected') {
@@ -578,6 +692,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
               </View>
             ))}
           </View>
+          <WorkoutResults summary={results} error={resultsError} onRetry={() => setResultsTick((x) => x + 1)} />
           {!synced ? <SyncStatusPill /> : null}
           {!synced && stillQueued?.status !== 'rejected' ? (
             <Button title={sync.syncing ? 'Syncing…' : 'Try syncing now'} icon="sync" variant="secondary" loading={sync.syncing} onPress={() => void syncRunner.flush(true)} />
@@ -593,9 +708,9 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
       <Screen edges={['top', 'bottom']}>
         <Card style={{ borderColor: t.accent, padding: 20, gap: 16 }}>
           <View>
-            <Text v="caption" tone="accent">Session Complete</Text>
+            <DoneMark />
             <Text v="display">{summary.title}</Text>
-            <Text v="small" tone="muted">Logged and synced to your progress timeline.</Text>
+            <Text v="small" tone="muted">{summary.exercises.length} {summary.exercises.length === 1 ? 'exercise' : 'exercises'} done and saved.</Text>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             {([
@@ -624,6 +739,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
               ))}
             </View>
           ) : null}
+          <WorkoutResults summary={results} error={resultsError} onRetry={() => setResultsTick((x) => x + 1)} />
           {summary.notes ? <Text v="small" tone="muted"><Text v="small" style={{ fontFamily: fonts.bodyBold }}>Notes: </Text>{summary.notes}</Text> : null}
           {summary.id.startsWith('local-') ? null : <FeedbackCard sessionId={summary.id} />}
           {summary.id.startsWith('local-') ? null : <ShareWorkout sessionId={summary.id} />}
@@ -635,13 +751,34 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
     );
   }
 
+  const nowSet = currentSetIndex(cur.sets);
+  const step = weightStep(catalog?.equipment);
+  const lastNote = lastNotes[cur.exerciseId];
+  const showNote = noteOpen.includes(cur.key) || !!cur.note;
+  nextLabel.current = nowSet >= 0
+    ? `Set ${nowSet + 1}: ${cur.sets[nowSet].weightKg > 0 ? `${cur.sets[nowSet].weightKg} kg × ${cur.sets[nowSet].reps}` : `${cur.sets[nowSet].reps} reps`}, ${cur.exerciseName}`
+    : next ? `Next: ${next.exerciseName}` : 'That was the last set';
+
   return (
     <Screen
       keyboard
       edges={['top', 'bottom']}
       contentStyle={{ gap: 14, paddingBottom: 24 }}
       footer={
-        <View style={{ padding: 12 }}>
+        <View style={{ padding: 12, gap: 10 }}>
+          {restLeft > 0 || restDone ? (
+            <RestTimer
+              remaining={restLeft}
+              total={rest.totalSec ?? cur.restSec}
+              paused={rest.frozenMs !== null}
+              finished={restLeft === 0}
+              next={nextLabel.current}
+              onAdd={(sec) => { const n = Date.now(); setNow(n); setRest((x) => addRest(x, sec, n)); }}
+              onTogglePause={() => { const n = Date.now(); setNow(n); if (paused) togglePause(); else setRest((x) => (x.frozenMs !== null ? resumeRest(x, n) : pauseRest(x, n))); }}
+              onSkip={() => { setRestDone(false); setRest(NO_REST); }}
+              onNoticeAllowed={() => void scheduleRestNotice(rest.endsAt, nextLabel.current)}
+            />
+          ) : null}
           <Button title={submitting ? 'Saving...' : 'Finish Workout'} icon="checkmark" loading={submitting} onPress={finish} />
         </View>
       }
@@ -656,20 +793,6 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
       </View>
       <ProgressBar value={pct / 100} />
       <SyncStatusPill />
-
-      {restLeft > 0 ? (
-        <View style={{ backgroundColor: '#151917', borderWidth: 1, borderColor: t.accent, borderRadius: 16, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Icon name="timer-outline" color="#B7F36B" size={24} />
-          <View style={{ flex: 1 }}>
-            <Text v="small" style={{ color: '#929B94' }}>Rest Timer</Text>
-            <Text v="title" style={{ color: '#B7F36B', fontFamily: fonts.mono }}>{clock(restLeft)}</Text>
-          </View>
-          <Button title="+15s" variant="secondary" small onPress={() => setRest((r) => addRest(r, 15, Date.now()))} />
-          <Button title="Skip" icon="play-skip-forward" small onPress={() => setRest(NO_REST)} />
-        </View>
-      ) : null}
-
-      {catalog ? <StickFigure exercise={catalog} maxHeight={240} autoPlay={!paused} /> : null}
 
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -703,7 +826,10 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
           />
         ) : null}
 
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
+          <ToolButton icon="timer-outline" label={`Rest ${clock(cur.restSec || 90)}`} onPress={() => setRestSheet(true)} />
+          <ToolButton icon="document-text-outline" label="Note" onPress={() => setNoteOpen((o) => (o.includes(cur.key) ? o.filter((x) => x !== cur.key) : [...o, cur.key]))} />
+          <ToolButton icon="swap-horizontal" label="Swap exercise" onPress={() => setSwapOpen(true)} />
           {exIndex > 0 ? (
             <ToolButton
               icon="link"
@@ -711,14 +837,18 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
               onPress={toggleLink}
             />
           ) : null}
-          <ToolButton icon="swap-horizontal" label="Swap exercise" onPress={() => setSwapOpen(true)} />
           <ToolButton
             icon="options-outline"
             label={detailsOpen.includes(cur.key) ? 'Hide details' : 'Set details'}
             onPress={() => setDetailsOpen((o) => (o.includes(cur.key) ? o.filter((k) => k !== cur.key) : [...o, cur.key]))}
           />
           <ToolButton icon="trash-outline" label="Remove" danger onPress={() => setConfirmRemove(true)} />
-        </View>
+        </ScrollView>
+
+        {lastNote ? <Text v="small" tone="muted"><Text v="small" style={{ fontFamily: fonts.bodyBold }}>Your note last time: </Text>{lastNote}</Text> : null}
+        {showNote ? (
+          <Field multiline value={cur.note ?? ''} maxLength={MAX_EXERCISE_NOTE} onChangeText={(v) => patchCur((e) => ({ ...e, note: v || undefined }))} accessibilityLabel={`Note for ${cur.exerciseName}`} placeholder="Seat height, grip, how it felt. You will see this next time." style={{ minHeight: 60 }} />
+        ) : null}
 
         <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 4 }}>
           <Text v="caption" tone="muted" style={{ width: 44 }}>Set</Text>
@@ -740,14 +870,14 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
                 style={{
                   flexDirection: 'row', alignItems: 'center', gap: 8, padding: 6, borderRadius: 12, borderWidth: 1,
                   borderStyle: warm ? 'dashed' : 'solid',
-                  borderColor: s.completed ? t.accent : t.border, backgroundColor: s.completed ? 'rgba(183,243,107,0.10)' : 'transparent',
+                  borderColor: s.completed || si === nowSet ? t.accent : t.border, backgroundColor: s.completed ? 'rgba(183,243,107,0.10)' : 'transparent',
                   opacity: warm && !s.completed ? 0.85 : 1,
                 }}
               >
                 <Pressable
                   onPress={() => { tap(); setTypeSheet(si); }}
                   accessibilityRole="button"
-                  accessibilityLabel={`Set ${si + 1}, ${meta.label}. Change set type`}
+                  accessibilityLabel={`Set ${si + 1}, ${meta.label}. Change type or remove`}
                   style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceAlt, borderWidth: 1, borderColor: st === 'normal' ? t.border : t.accent }}
                 >
                   <Text v="bodyStrong" style={{ fontFamily: fonts.mono, color: st === 'normal' ? t.text : t.accentText }}>{label}</Text>
@@ -784,6 +914,20 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
                   <Icon name="checkmark" color={s.completed ? t.onAccent : t.muted} />
                 </Pressable>
               </View>
+              {si === nowSet ? (
+                <View style={{ flexDirection: 'row', gap: 8, paddingTop: 6 }}>
+                  {([
+                    [`− ${step} kg`, { weightKg: adjustWeight(s.weightKg, -step) }, `${step} kilograms less`],
+                    [`+ ${step} kg`, { weightKg: adjustWeight(s.weightKg, step) }, `${step} kilograms more`],
+                    ['− 1 rep', { reps: adjustReps(s.reps, -1) }, 'One rep less'],
+                    ['+ 1 rep', { reps: adjustReps(s.reps, 1) }, 'One rep more'],
+                  ] as Array<[string, Partial<DraftSet>, string]>).map(([label, patch, a11y]) => (
+                    <Pressable key={a11y} onPress={() => nudge(si, patch)} accessibilityRole="button" accessibilityLabel={a11y} style={({ pressed }) => ({ flex: 1, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceAlt, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
+                      <Text v="small" style={{ fontFamily: fonts.mono, fontSize: 12.5 }}>{label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
               {warm ? (
                 <Text v="caption" tone="muted" style={{ paddingHorizontal: 8 }}>Warm-up · not counted toward volume, sets or PRs</Text>
               ) : st !== 'normal' ? (
@@ -871,6 +1015,8 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
         <Button title="Add Set" icon="add" variant="secondary" onPress={() => { tap(); addSet(); }} />
       </Card>
 
+      {catalog ? <StickFigure exercise={catalog} maxHeight={240} autoPlay={!paused} /> : null}
+
       <Field label="Session notes" multiline value={notes} onChangeText={setNotes} placeholder="Form cues, energy level, or weight notes..." style={{ minHeight: 70 }} />
 
       <Card>
@@ -896,6 +1042,21 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
             </Pressable>
           );
         })}
+        {typeSheet !== null && cur.sets.length > 1 ? <Button title="Remove this set" icon="trash-outline" variant="danger" onPress={() => { const si = typeSheet; setTypeSheet(null); removeSet(si); }} /> : null}
+      </Sheet>
+
+      <Sheet visible={restSheet} onClose={() => setRestSheet(false)} title="Rest between sets">
+        <Text v="small" tone="muted">For {cur.exerciseName}. Remembered the next time you do it.</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {REST_CHOICES.map((sec) => {
+            const on = (cur.restSec || 90) === sec;
+            return (
+              <Pressable key={sec} onPress={() => { tap(); changeRest(sec); }} accessibilityRole="radio" accessibilityState={{ selected: on }} style={({ pressed }) => ({ width: '31%', flexGrow: 1, height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.accent : t.surfaceAlt, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
+                <Text v="bodyStrong" style={{ fontFamily: fonts.mono, color: on ? t.onAccent : t.text }}>{clock(sec)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </Sheet>
 
       <PlateSheet

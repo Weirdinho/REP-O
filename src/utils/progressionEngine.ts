@@ -167,7 +167,7 @@ export function defaultRepRange(goal: ProgressionGoal, kind: EquipmentKind, exer
 }
 
 // ---------- set classification (shared with the recovery engine) ----------
-/** Working set: completed, reps logged, and a normal or to-failure set (not warm-up, drop or rest-pause fragments). */
+/** Working set: completed, reps logged, and a normal or to-failure set (not warm-up, drop, back-off or rest-pause work, which is lighter on purpose). */
 export function isWorkingSet(s: HistorySet): boolean {
   if (s.completed === false) return false;
   if (!(s.reps > 0)) return false;
@@ -669,6 +669,8 @@ export interface PreviousPerformance {
   totalReps: number;
   volumeKg: number;
   bestE1RM: number;
+  /** What the person wrote about this exercise that day. */
+  note?: string;
 }
 
 /** Most recent logged working-set summary per exercise (warm-ups excluded from the summary, kept out of `sets`). */
@@ -701,6 +703,7 @@ export function previousPerformance(sessions: WorkoutSession[], exerciseIds: str
         totalReps: pool.reduce((a, x) => a + x.reps, 0),
         volumeKg: Math.round(pool.reduce((a, x) => a + x.weightKg * x.reps, 0)),
         bestE1RM: Math.max(...pool.map((x) => estimateOneRepMax(x.weightKg, x.reps))),
+        ...(s.exercises.find((e) => e.exerciseId === id && e.note)?.note ? { note: s.exercises.find((e) => e.exerciseId === id && e.note)!.note } : {}),
       };
       break;
     }

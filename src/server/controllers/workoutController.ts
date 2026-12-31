@@ -1,13 +1,15 @@
 import type { LoggedExercise } from '../../types/repwise.ts';
 import { calculateSessionMetrics, detectNewPersonalRecords } from '../../utils/fitnessMath.ts';
 import type { AuthedRequest } from '../auth.ts';
-import { WorkoutFeedbackModel, WorkoutSessionModel, toPlain } from '../models/index.ts';
+import { ExerciseModel, WorkoutFeedbackModel, WorkoutSessionModel, toPlain } from '../models/index.ts';
+import { resolveExerciseMuscles } from '../../data/anatomy/resolve.ts';
+import { buildWorkoutSummary } from '../../utils/workoutSummary.ts';
 import { parseFeedback } from '../../utils/feedback.ts';
 import { MUSCLE_GROUPS } from '../models/shared.ts';
 import { DEFAULT_SESSION_PAGE, MAX_SESSIONS, listUserPersonalRecords, listUserSessions } from '../repository.ts';
 import { HttpError, numberInRange, route, text } from '../utils/http.ts';
 import { afterActivity } from '../services/engagement.ts';
-import { seedTimezone } from '../services/notifications.ts';
+import { seedTimezone, userTimezone } from '../services/notifications.ts';
 import { supersedePending } from '../services/adaptiveTraining.ts';
 import { previousPerformance } from '../../utils/progressionEngine.ts';
 import type { WorkoutSession } from '../../types/repwise.ts';
@@ -63,7 +65,7 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
     }
   }
 
-  const SET_TYPES = ['normal', 'warmup', 'drop', 'failure', 'restpause'] as const;
+  const SET_TYPES = ['normal', 'warmup', 'drop', 'backoff', 'failure', 'restpause'] as const;
   const exercises: LoggedExercise[] = items.map((ex: any) => ({
     ...(Number.isInteger(ex?.supersetGroup) && ex.supersetGroup >= 1 && ex.supersetGroup <= 20
       ? { supersetGroup: ex.supersetGroup }
@@ -71,6 +73,7 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
     exerciseId: text(ex?.exerciseId, 120),
     exerciseName: text(ex?.exerciseName, 120),
     muscleGroup: MUSCLE_GROUPS.includes(ex?.muscleGroup) ? ex.muscleGroup : 'Full Body',
+    ...(text(ex?.note, 300) ? { note: text(ex.note, 300) } : {}),
     sets: (Array.isArray(ex?.sets) ? ex.sets.slice(0, 50) : []).map((s: any, i: number) => ({
       setNumber: i + 1,
       reps: numberInRange(s?.reps, 0, 1000, 'Reps'),
@@ -174,6 +177,31 @@ export const getPreviousPerformance = route(async (req: AuthedRequest, res) => {
     .lean();
   const sessions = docs.map((d) => JSON.parse(JSON.stringify(toPlain<WorkoutSession>(d))) as WorkoutSession);
   res.json({ previous: previousPerformance(sessions, ids) });
+});
+
+/** GET /workouts/:id/summary: results against last time, muscles trained and consistency, for one saved workout. */
+export const getWorkoutSummary = route(async (req: AuthedRequest, res) => {
+  const user = req.authUser!;
+  const doc = await WorkoutSessionModel.findOne({ _id: String(req.params.id), userId: user.id }).lean();
+  if (!doc) throw new HttpError(404, 'Workout not found.');
+  const session = JSON.parse(JSON.stringify(toPlain<WorkoutSession>(doc))) as WorkoutSession;
+  const ids = [...new Set(session.exercises.map((e) => e.exerciseId))];
+  // A year before the workout itself, so opening an old workout compares it with what came before it.
+  const [history, library, timezone] = await Promise.all([
+    listUserSessions(user.id, { since: new Date(Date.parse(session.completedAt) - 365 * 86_400_000), before: new Date(session.completedAt), limit: 600 }),
+    ExerciseModel.find({ _id: { $in: ids } }).select({ muscleGroup: 1, secondaryMuscles: 1, muscles: 1 }).lean(),
+    userTimezone(user.id),
+  ]);
+  const byId = new Map(library.map((e: any) => [String(e._id), e]));
+  res.json({
+    summary: buildWorkoutSummary({
+      session, history, timezone, weeklyTarget: user.profile.daysPerWeek ?? 3,
+      resolveMuscles: (id, hint) => {
+        const ex: any = byId.get(id);
+        return resolveExerciseMuscles({ id, muscleGroup: ex?.muscleGroup ?? hint.muscleGroup, secondaryMuscles: ex?.secondaryMuscles ?? [], muscles: ex?.muscles });
+      },
+    }),
+  });
 });
 
 // ---------- POST-WORKOUT FEEDBACK ----------

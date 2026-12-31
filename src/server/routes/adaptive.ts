@@ -10,7 +10,7 @@ import {
   respondToRecommendation,
   saveCheckIn,
 } from '../controllers/adaptiveController.ts';
-import { getToday } from '../controllers/todayController.ts';
+import { getToday, updateLayout } from '../controllers/todayController.ts';
 import { createProgramme, endProgramme, getProgramme } from '../controllers/programmeController.ts';
 import { isGeminiConfigured } from '../gemini.ts';
 import { requirePro, requireUser } from '../middleware/auth.ts';
@@ -37,5 +37,6 @@ adaptiveRouter.delete('/training/programme', requireUser, endProgramme);
 
 adaptiveRouter.post('/recovery/checkin', requireUser, saveCheckIn);
 adaptiveRouter.get('/today', requireUser, getToday);
+adaptiveRouter.put('/today/layout', requireUser, updateLayout);
 adaptiveRouter.get('/recovery/readiness', requireUser, getReadiness);
 adaptiveRouter.get('/recovery/history', requireUser, requirePro('Recovery history'), getRecoveryHistory);

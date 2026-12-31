@@ -184,7 +184,7 @@ function roleMapOf(map: ExerciseMuscleMap): Map<FineMuscleId, MuscleRole> {
 
 export const METHOD_TEXT =
   'Each completed set is counted once. Warm-up sets and sets that were not marked done are left out, and so are timed or ' +
-  'distance-only sets with no reps and no weight (they are not resistance sets). Normal, drop, failure and rest-pause sets all ' +
+  'distance-only sets with no reps and no weight (they are not resistance sets). Normal, drop, back-off, failure and rest-pause sets all ' +
   'count as one set, whether or not an RPE was logged. Sets in circuit workouts count the same way when they have reps or weight. ' +
   'Only workouts finished inside the chosen days are included, using your timezone for day and week boundaries. ' +
   'A set adds its full value to each primary muscle, a smaller share to each secondary muscle and a small share to stabilising ' +

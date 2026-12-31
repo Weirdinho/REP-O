@@ -1,26 +1,15 @@
-import React, { useCallback, useState } from 'react';
+import React from 'react';
 import { View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
-import { api } from '@/lib/api';
+import { router } from 'expo-router';
 import { useApp } from '@/state/AppContext';
 import { useTheme } from '@/theme';
-import { Button, Chip, ChipRow, Text } from '@/components/ui';
+import { Button, Chip, ChipRow, Skeleton, Text } from '@/components/ui';
 import type { TodayResponse } from '@shared/types/today';
 
 /** Top card of Home: one clear answer to "what should I do today?", with reasons. The decision comes from the server. */
-export const TodayHero: React.FC = () => {
+export const TodayHero: React.FC<{ today: TodayResponse | null; error: boolean; onRetry: () => void }> = ({ today, error, onRetry }) => {
   const t = useTheme();
-  const { sessions, plans } = useApp();
-  const [today, setToday] = useState<TodayResponse | null>(null);
-  const [error, setError] = useState(false);
-  const [tick, setTick] = useState(0);
-
-  useFocusEffect(useCallback(() => {
-    let live = true;
-    setError(false);
-    api<TodayResponse>('/api/today').then((r) => { if (live) setToday(r); }).catch(() => { if (live) setError(true); });
-    return () => { live = false; };
-  }, [tick, sessions.length, plans.length]));
+  const { plans } = useApp();
 
   const card = { backgroundColor: '#151917', borderRadius: 16, padding: 20, gap: 14, borderWidth: 1, borderColor: t.border } as const;
 
@@ -32,15 +21,15 @@ export const TodayHero: React.FC = () => {
             <Text v="heading" style={{ color: '#F4F6F2' }}>Could not load today's suggestion</Text>
             <Text v="small" style={{ color: '#C8CFC9' }}>Check your connection. Your plans and history are safe.</Text>
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Button title="Try again" icon="refresh" onPress={() => setTick((n) => n + 1)} style={{ flex: 1 }} />
+              <Button title="Try again" icon="refresh" onPress={onRetry} style={{ flex: 1 }} />
               <Button title="My workouts" variant="secondary" onPress={() => router.navigate('/plans')} />
             </View>
           </>
         ) : (
           <>
-            <View style={{ height: 12, width: 120, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.12)' }} />
-            <View style={{ height: 28, width: 220, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.12)' }} />
-            <Text v="small" style={{ color: '#929B94' }}>Loading today's suggestion…</Text>
+            <Skeleton width={120} height={12} style={{ backgroundColor: 'rgba(255,255,255,0.12)' }} />
+            <Skeleton width={220} height={28} style={{ backgroundColor: 'rgba(255,255,255,0.12)' }} />
+            <Skeleton width="80%" style={{ backgroundColor: 'rgba(255,255,255,0.12)' }} />
           </>
         )}
       </View>

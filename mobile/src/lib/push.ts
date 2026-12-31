@@ -29,7 +29,11 @@ export function configurePushHandling(): void {
   configured = true;
   try {
     Notifications.setNotificationHandler({
-      handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+      handleNotification: async (n) => {
+        // The rest timer is already on screen while the app is open; its notification is only for when it is not.
+        const show = (n.request.content.data as { kind?: string } | undefined)?.kind !== 'rest';
+        return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: false, shouldSetBadge: false };
+      },
     });
     if (Platform.OS === 'android') {
       void Notifications.setNotificationChannelAsync('default', { name: 'REPWISE', importance: Notifications.AndroidImportance.DEFAULT });

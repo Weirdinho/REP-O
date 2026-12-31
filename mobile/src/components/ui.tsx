@@ -3,23 +3,7 @@ import { AvatarArt } from '@/components/AvatarArt';
 import { resolveAvatarId } from '@shared/data/avatars.ts';
 import React, { useEffect, useRef } from 'react';
 import {
-  ActivityIndicator,
-  Animated,
-  Keyboard,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text as RNText,
-  TextInput,
-  View,
-  type StyleProp,
-  type TextInputProps,
-  type TextStyle,
-  type ViewStyle,
+  AccessibilityInfo, ActivityIndicator, Animated, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text as RNText, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -133,8 +117,9 @@ export const Screen: React.FC<{
       {footer}
     </View>
   );
+  // "padding" on both platforms: Android draws edge to edge, so the window does not shrink for the keyboard by itself.
   return keyboard ? (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior="padding">
       {inner}
     </KeyboardAvoidingView>
   ) : (
@@ -358,6 +343,30 @@ export const Divider: React.FC = () => {
   return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: t.border }} />;
 };
 
+/** Placeholder block that breathes. Size it like the content it stands in for so nothing jumps. */
+export const Skeleton: React.FC<{ width?: number | `${number}%`; height?: number; style?: StyleProp<ViewStyle> }> = ({ width = '100%', height = 14, style }) => {
+  const t = useTheme();
+  const v = React.useRef(new Animated.Value(0.5)).current;
+  React.useEffect(() => {
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(v, { toValue: 1, duration: 700, useNativeDriver: true }),
+      Animated.timing(v, { toValue: 0.5, duration: 700, useNativeDriver: true }),
+    ]));
+    let live = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((off) => { if (live && !off) loop.start(); }).catch(() => undefined);
+    return () => { live = false; loop.stop(); };
+  }, [v]);
+  return <Animated.View style={[{ width, height, borderRadius: 8, backgroundColor: t.surfaceAlt, opacity: v }, style]} />;
+};
+export const SkeletonCard: React.FC<{ lines?: number; label?: string }> = ({ lines = 2, label = 'Loading' }) => (
+  <Card>
+    <View accessible accessibilityLabel={label} style={{ gap: 12 }}>
+      <Skeleton width="45%" height={20} />
+      {Array.from({ length: lines }, (_, i) => <Skeleton key={i} width={i === lines - 1 ? '65%' : '100%'} />)}
+    </View>
+  </Card>
+);
+
 export const Loading: React.FC<{ label?: string }> = ({ label }) => {
   const t = useTheme();
   return (
@@ -403,7 +412,7 @@ export const Sheet: React.FC<{ visible: boolean; onClose: () => void; title?: st
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={{ flex: 1, backgroundColor: t.overlay }} onPress={() => { Keyboard.dismiss(); onClose(); }} accessibilityLabel="Close" />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView behavior="padding">
         <View style={{ backgroundColor: t.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: 20, paddingBottom: 20 + insets.bottom, gap: 14, maxHeight: '88%', borderColor: t.border, borderWidth: 1 }}>
           <View style={{ alignItems: 'center' }}><View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: t.border }} /></View>
           {title ? <Text v="title">{title}</Text> : null}

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { idField } from './shared.ts';
+import { idField, subSchema } from './shared.ts';
 
 const DIETS = ['vegetarian', 'vegan', 'pescatarian', 'halal', 'high_protein', 'budget', 'quick'];
 const ALLERGENS = ['gluten', 'dairy', 'egg', 'fish', 'shellfish', 'peanut', 'tree_nut', 'soy', 'sesame'];
@@ -45,6 +45,8 @@ const exercisePrefsSchema = new mongoose.Schema(
     _id: { type: String }, // userId
     favorites: { type: [{ type: String, maxlength: 80 }], default: [] },
     recent: { type: [{ type: String, maxlength: 80 }], default: [] },
+    /** Preferred rest per exercise. An array (not a map) so an exercise id is never used as a field name. */
+    rest: { type: [subSchema({ id: { type: String, maxlength: 80, required: true }, sec: { type: Number, min: 10, max: 900, required: true } })], default: undefined },
     updatedAt: { type: Date, default: Date.now },
   },
   { versionKey: false },

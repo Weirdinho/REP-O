@@ -623,7 +623,7 @@ export async function buildCoachNutritionContext(user: { id: string }): Promise<
 // ---------- water intake ----------
 const waterGoalMl = (weightKg: number) => Math.round(Math.min(5000, Math.max(1500, weightKg * 35)) / 50) * 50;
 
-async function waterDay(user: { id: string; profile: { weightKg: number } }, date: string) {
+export async function waterDay(user: { id: string; profile: { weightKg: number } }, date: string) {
   const doc = await WaterLogModel.findOne({ userId: user.id, date }).lean();
   return { date, ml: doc?.ml ?? 0, goalMl: waterGoalMl(user.profile.weightKg) };
 }

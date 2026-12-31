@@ -6,7 +6,7 @@ const loggedSetSchema = subSchema({
   reps: { type: Number, required: true, min: 0, max: 1000 },
   weightKg: { type: Number, required: true, min: 0, max: 1000 },
   completed: { type: Boolean, default: false },
-  type: { type: String, enum: ['normal', 'warmup', 'drop', 'failure', 'restpause'], default: 'normal' },
+  type: { type: String, enum: ['normal', 'warmup', 'drop', 'backoff', 'failure', 'restpause'], default: 'normal' },
   rpe: { type: Number, min: 1, max: 10 },
   rir: { type: Number, min: 0, max: 10 },
   tempo: { type: String, match: /^[0-9X]-[0-9X]-[0-9X]-[0-9X]$/, maxlength: 7 },
@@ -22,6 +22,7 @@ const loggedExerciseSchema = subSchema({
   exerciseName: { type: String, required: true },
   muscleGroup: { type: String, enum: MUSCLE_GROUPS, default: 'Full Body' },
   sets: [loggedSetSchema],
+  note: { type: String, maxlength: 300 },
 });
 
 const personalRecordSchema = subSchema({

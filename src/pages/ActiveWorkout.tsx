@@ -12,8 +12,9 @@ import {
   Plus,
   Repeat,
   Search,
-  SkipForward,
   Timer,
+  Minus,
+  StickyNote,
   Trash2,
   Trophy,
   X,
@@ -28,12 +29,18 @@ import { SuggestedTarget } from '../components/workout/SuggestedTarget';
 import { apiRequest } from '../utils/api';
 import { FeedbackCard } from '../components/workout/FeedbackCard';
 import { ShareWorkout } from '../components/workout/ShareWorkout';
+import { RestTimer } from '../components/workout/RestTimer';
+import { WorkoutResults } from '../components/workout/WorkoutResults';
+import { announceRestDone, primeRestSound } from '../utils/restAlert';
+import { restFor } from '../utils/exercisePrefs';
+import { buildWorkoutSummary, type WorkoutSummary } from '../utils/workoutSummary';
+import { resolveExerciseMuscles } from '../data/anatomy/resolve';
 import type { ApiError } from '../utils/api';
 import type { PreviousPerformance as ApiPreviousPerformance } from '../utils/progressionEngine';
 import { newClientId, syncRunner } from '../utils/syncQueue';
 import {
   addRest, browserStorage, clearDraft, completeSet, elapsedSec, endRest, loadDraft, markNextSetStarted, newTimers,
-  pauseTimers, restRemainingSec, resumeTimers, saveDraft, timersOnResume, DRAFT_VERSION,
+  pauseRest, pauseTimers, restRemainingSec, resumeRest, resumeTimers, saveDraft, timersOnResume, DRAFT_VERSION,
   type DraftTimers, type WorkoutDraft,
 } from '../utils/workoutDraft';
 import { clearResumeRequest, peekResumeRequest } from '../utils/workoutResume';
@@ -44,14 +51,21 @@ import { calculateSessionMetrics } from '../utils/fitnessMath';
 import { findAlternatives } from '../utils/alternatives';
 import { DEFAULT_FILTERS, filterExercises, userEquipmentTags } from '../utils/exerciseFilters';
 import {
+  MAX_EXERCISE_NOTE,
   MAX_REPS,
   MAX_WEIGHT_KG,
+  REST_CHOICES,
+  SET_TYPE_HINT,
   SET_TYPE_LABEL,
+  SET_TYPE_ORDER,
+  adjustReps,
+  adjustWeight,
+  currentSetIndex,
+  weightStep,
   buildPreviousMap,
   clampNumber,
   isValidTempo,
   nextInSuperset,
-  nextSetType,
   normalizeGroups,
   previousForSet,
   sanitizeTempoInput,
@@ -94,6 +108,7 @@ const SET_CHIP_STYLE: Record<SetType, string> = {
   normal: 'border-black/15 dark:border-white/15',
   warmup: 'border-dashed border-amber-500/70 text-amber-600 dark:text-amber-300 bg-amber-500/10',
   drop: 'border-sky-500/60 text-sky-700 dark:text-sky-300 bg-sky-500/10',
+  backoff: 'border-teal-500/60 text-teal-700 dark:text-teal-300 bg-teal-500/10',
   failure: 'border-red-500/60 text-red-700 dark:text-red-300 bg-red-500/10',
   restpause: 'border-violet-500/60 text-violet-700 dark:text-violet-300 bg-violet-500/10',
 };
@@ -165,6 +180,15 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
   const [prevStatus, setPrevStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [suggestions, setSuggestions] = useState<Map<string, Suggestion>>(new Map());
   const [sugBusy, setSugBusy] = useState(false);
+  const [typeFor, setTypeFor] = useState<number | null>(null);
+  const [restOpen, setRestOpen] = useState(false);
+  const [noteOpen, setNoteOpen] = useState<Record<string, boolean>>({});
+  /** Exercises whose rest was changed in this workout; a late reply from the server must not undo that. */
+  const restTouched = useRef(new Set<string>());
+  const [restDone, setRestDone] = useState(false);
+  const [results, setResults] = useState<WorkoutSummary | null>(null);
+  const [resultsError, setResultsError] = useState(false);
+  const [resultsTick, setResultsTick] = useState(0);
 
   const paused = timers.pausedAtMs != null;
   const elapsed = elapsedSec(timers, nowMs);
@@ -284,6 +308,57 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
     };
   }, []);
 
+  // ---- Remembered rest per exercise (the person's own choice wins over the plan) ----
+  const restPrefs = useRef<Record<string, number>>({});
+  useEffect(() => {
+    let cancelled = false;
+    apiRequest<{ rest?: Record<string, number> }>('/api/exercises/prefs')
+      .then((r) => {
+        if (cancelled || !r.rest) return;
+        restPrefs.current = r.rest;
+        setLoggedExercises((list) => list.map((ex) => (restTouched.current.has(ex.exerciseId) ? ex : { ...ex, restSec: restFor(r.rest, ex.exerciseId, ex.restSec) })));
+      })
+      .catch(() => undefined); // offline: the plan's rest is used
+    return () => { cancelled = true; };
+  }, []);
+
+  // ---- Rest finished: chime, vibration, and a short "go" state ----
+  const prevRest = useRef(restRemaining);
+  const nextLabelRef = useRef('');
+  useEffect(() => {
+    const ended = prevRest.current > 0 && restRemaining === 0 && timers.restEndsAtMs != null;
+    prevRest.current = restRemaining;
+    if (!ended || completedSummary) return;
+    announceRestDone(nextLabelRef.current);
+    setRestDone(true);
+  }, [restRemaining, timers.restEndsAtMs, completedSummary]);
+  useEffect(() => {
+    if (!restDone) return;
+    const id = setTimeout(() => setRestDone(false), 8000);
+    return () => clearTimeout(id);
+  }, [restDone]);
+
+  // ---- Finish screen: compare with last time. A workout still waiting to sync is compared on this device. ----
+  useEffect(() => {
+    if (!completedSummary) return;
+    setResultsError(false);
+    if (completedSummary.id.startsWith('local-')) {
+      const byId = new Map(exercises.map((e) => [e.id, e]));
+      setResults(buildWorkoutSummary({
+        session: completedSummary, history: sessions, weeklyTarget: user?.profile.daysPerWeek ?? 3,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        resolveMuscles: (id, hint) => resolveExerciseMuscles(byId.get(id) ?? { id, muscleGroup: hint.muscleGroup, secondaryMuscles: [] }),
+      }));
+      return;
+    }
+    let cancelled = false;
+    apiRequest<{ summary: WorkoutSummary }>(`/api/workouts/${encodeURIComponent(completedSummary.id)}/summary`)
+      .then((r) => !cancelled && setResults(r.summary))
+      .catch(() => !cancelled && setResultsError(true));
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [completedSummary?.id, resultsTick]);
+
   // A workout finished offline: show the server's numbers (PRs) once it syncs while this screen is open.
   useEffect(() => {
     if (!queuedClientId) return;
@@ -349,6 +424,8 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
     }
     const nowCompleted = !target.completed;
     const tickMs = Date.now();
+    primeRestSound();
+    setRestDone(false);
     // Rest only after the last exercise of a superset round (or immediately for a normal exercise).
     const restSec = nowCompleted && shouldStartRest(groups, safeIndex) ? currentLogged.restSec || 90 : 0;
     // The rest taken BEFORE this set (since the previous completed set) is stored on this set.
@@ -402,6 +479,22 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       ...ex,
       sets: ex.sets.filter((_, i) => i !== setIdx).map((s, i) => ({ ...s, setNumber: i + 1 })),
     }));
+
+  const nudge = (setIdx: number, patch: Partial<LoggedSet>) => {
+    startNextSet();
+    patchSet(setIdx, patch);
+  };
+
+  const changeRest = (sec: number) => {
+    const id = currentLogged.exerciseId;
+    restTouched.current.add(id);
+    restPrefs.current = { ...restPrefs.current, [id]: sec };
+    setLoggedExercises((list) => list.map((ex) => (ex.exerciseId === id ? { ...ex, restSec: sec } : ex)));
+    setRestOpen(false);
+    apiRequest(`/api/exercises/${encodeURIComponent(id)}/rest`, { method: 'PUT', body: JSON.stringify({ restSec: sec }) })
+      .then(() => notify(`Rest for ${currentLogged.exerciseName} is now ${formatClock(sec)}. Remembered for next time.`, 'success'))
+      .catch(() => notify('Rest changed for this workout. It could not be saved for next time (offline?).', 'info'));
+  };
 
   const usePreviousForSet = (setIdx: number) => {
     const p = previousForSet(prev, currentLogged.sets, setIdx);
@@ -508,6 +601,8 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       exerciseId: cat.id,
       exerciseName: cat.name,
       muscleGroup: cat.muscleGroup,
+      note: undefined,
+      restSec: restFor(restPrefs.current, cat.id, ex.restSec),
       // keep the planned number of sets, restart them for the new movement
       sets: makeSets(ex.sets.length, reps, weight),
     }));
@@ -519,7 +614,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
     const { reps, weight } = sessionDefaults(cat);
     const entry: SessionExercise = {
       key: newKey(),
-      restSec: cat.recommendedRestSec || 90,
+      restSec: restFor(restPrefs.current, cat.id, cat.recommendedRestSec),
       exerciseId: cat.id,
       exerciseName: cat.name,
       muscleGroup: cat.muscleGroup,
@@ -593,6 +688,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
           exerciseName: ex.exerciseName,
           muscleGroup: ex.muscleGroup,
           ...(ex.supersetGroup ? { supersetGroup: ex.supersetGroup } : {}),
+          ...(ex.note?.trim() ? { note: ex.note.trim() } : {}),
           sets: ex.sets.map((s, i) => ({
             setNumber: i + 1,
             type: s.type ?? 'normal',
@@ -674,12 +770,12 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       <div className="mx-auto max-w-2xl space-y-6 py-4">
         <div className="rounded-2xl border border-[#B7F36B]/50 bg-white dark:bg-[#151917] p-5 sm:p-7 space-y-6">
           <div className="space-y-1">
-            <p className="text-xs font-semibold text-[#111412] dark:text-[#B7F36B]">Session Complete</p>
+            <p className="repwise-reveal inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#B7F36B] text-[#0B0D0C]"><Check className="h-6 w-6" strokeWidth={3} aria-hidden="true" /><span className="sr-only">Workout complete</span></p>
             <h1 className="font-display text-3xl font-bold">{completedSummary.title}</h1>
             <p className="text-sm text-[#5A635C] dark:text-[#929B94]">
               {queuedClientId
-                ? 'Saved on this device. It will sync to your progress timeline automatically when you are back online.'
-                : 'Logged and synced to your progress timeline.'}
+                ? 'Saved on this device. It will sync automatically when you are back online.'
+                : `${completedSummary.exercises.length} ${completedSummary.exercises.length === 1 ? 'exercise' : 'exercises'} done and saved.`}
             </p>
           </div>
 
@@ -742,6 +838,8 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
           ) : (
             <p className="text-xs text-[#5A635C] dark:text-[#929B94]">No new personal records this session.</p>
           )}
+
+          <WorkoutResults summary={results} error={resultsError} onRetry={() => setResultsTick((n) => n + 1)} />
 
           {!completedSummary.id.startsWith('local-') && <FeedbackCard sessionId={completedSummary.id} />}
           {!completedSummary.id.startsWith('local-') && <ShareWorkout sessionId={completedSummary.id} />}
@@ -862,6 +960,13 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
   const inSuperset = !!currentLogged.supersetGroup;
   const linkedWithNext = inSuperset && nextExercise?.supersetGroup === currentLogged.supersetGroup;
   const rpeOpen = !!showRpe[currentLogged.key];
+  const nowSet = currentSetIndex(currentLogged.sets);
+  const step = weightStep(currentCatalog?.equipment);
+  const lastNote = apiPrev[currentLogged.exerciseId]?.note;
+  const showNote = noteOpen[currentLogged.key] ?? !!currentLogged.note;
+  nextLabelRef.current = nowSet >= 0
+    ? `Set ${nowSet + 1}: ${currentLogged.sets[nowSet].weightKg > 0 ? `${fmtKg(currentLogged.sets[nowSet].weightKg)} kg × ` : ''}${currentLogged.sets[nowSet].reps}${currentLogged.sets[nowSet].weightKg > 0 ? '' : ' reps'}, ${currentLogged.exerciseName}`
+    : nextExercise ? `Next: ${nextExercise.exerciseName}` : 'That was the last set';
   const restHint =
     inSuperset && !shouldStartRest(groups, safeIndex)
       ? `Superset: rest starts after ${
@@ -884,8 +989,8 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
   return (
     <div className="space-y-4 sm:space-y-5">
       {/* Workout Top Control Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] px-3 sm:px-4 py-3">
-        <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center justify-between gap-2 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] px-3 sm:px-4 py-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
           <button
             type="button"
             onClick={requestExit}
@@ -897,7 +1002,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
           <div className="min-w-0">
             <p className="font-display text-sm font-bold truncate">{plan.title}</p>
             <p className="font-mono-tabular text-xs text-[#5A635C] dark:text-[#929B94]">
-              {formatClock(elapsed)} · {completedSetsCount}/{totalSetsCount} sets ({progressPct}%)
+              {formatClock(elapsed)} · {completedSetsCount}/{totalSetsCount} sets
             </p>
           </div>
         </div>
@@ -909,7 +1014,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-black/12 dark:border-white/12 px-3 text-xs font-semibold"
           >
             {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-            <span>{paused ? 'Resume' : 'Pause'}</span>
+            <span className={paused ? '' : 'sr-only sm:not-sr-only'}>{paused ? 'Resume' : 'Pause'}</span>
           </button>
           <button
             type="button"
@@ -935,36 +1040,17 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
         <div className="h-full bg-[#B7F36B] transition-all duration-300" style={{ width: `${progressPct}%` }} />
       </div>
 
-      {/* Rest Timer Banner */}
-      {restRemaining > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#B7F36B]/50 bg-[#151917] px-4 sm:px-5 py-3 text-[#F4F6F2]">
-          <div className="flex items-center gap-2.5">
-            <Timer className="h-5 w-5 text-[#B7F36B]" />
-            <div>
-              <p className="text-xs text-[#929B94]">Rest Timer</p>
-              <p className="font-mono-tabular text-xl font-bold text-[#B7F36B]" role="timer" aria-label="Rest remaining">
-                {formatClock(restRemaining)}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setTimers((t) => addRest(t, Date.now(), 15))}
-              className="min-h-[44px] rounded-lg border border-white/15 px-3.5 font-mono-tabular text-xs font-semibold"
-            >
-              +15s
-            </button>
-            <button
-              type="button"
-              onClick={() => setTimers((t) => endRest(t, Date.now()))}
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-[#B7F36B] px-3.5 text-xs font-semibold text-[#0B0D0C]"
-            >
-              <SkipForward className="h-3.5 w-3.5" />
-              <span>Skip Rest</span>
-            </button>
-          </div>
-        </div>
+      {(restRemaining > 0 || restDone) && (
+        <RestTimer
+          remaining={restRemaining}
+          total={timers.restTotalSec ?? currentLogged.restSec}
+          paused={paused || timers.restPausedAtMs != null}
+          finished={restRemaining === 0}
+          next={nextLabelRef.current}
+          onAdd={(sec) => setTimers((t) => addRest(t, Date.now(), sec))}
+          onTogglePause={() => setTimers((t) => (t.pausedAtMs != null ? resumeTimers(t, Date.now()) : t.restPausedAtMs != null ? resumeRest(t, Date.now()) : pauseRest(t, Date.now())))}
+          onSkip={() => { setRestDone(false); setTimers((t) => endRest(t, Date.now())); }}
+        />
       )}
 
       {/* Exercise strip: jump anywhere, supersets are bracketed */}
@@ -1019,7 +1105,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
 
       {/* Main Execution Split */}
       <div className="grid gap-5 lg:grid-cols-12">
-        <div className="min-w-0 lg:col-span-5">
+        <div className="order-2 min-w-0 lg:order-1 lg:col-span-5">
           {currentCatalog && (
             <div className="space-y-3">
               {/* The figure demonstrates technique; muscles are shown once, by the anatomical panel below. */}
@@ -1037,7 +1123,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
           )}
         </div>
 
-        <div className="min-w-0 lg:col-span-7 space-y-4 sm:space-y-5">
+        <div className="order-1 min-w-0 lg:order-2 lg:col-span-7 space-y-4 sm:space-y-5">
           <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-4 sm:p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -1084,6 +1170,24 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                 <Repeat className="h-3.5 w-3.5" />
                 <span>Swap exercise</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setRestOpen(true)}
+                aria-label={`Rest between sets: ${formatClock(currentLogged.restSec || 90)}. Change`}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-black/12 dark:border-white/12 px-3 text-xs font-semibold"
+              >
+                <Timer className="h-3.5 w-3.5" />
+                <span className="font-mono-tabular">Rest {formatClock(currentLogged.restSec || 90)}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setNoteOpen((m) => ({ ...m, [currentLogged.key]: !showNote }))}
+                aria-expanded={showNote}
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold ${currentLogged.note ? 'border-[#B7F36B] bg-[#B7F36B]/15' : 'border-black/12 dark:border-white/12'}`}
+              >
+                <StickyNote className="h-3.5 w-3.5" />
+                <span>Note</span>
+              </button>
               {nextExercise && (
                 <button
                   type="button"
@@ -1123,6 +1227,27 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
               </button>
             </div>
 
+            {(showNote || lastNote) && (
+              <div className="space-y-2">
+                {lastNote && (
+                  <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
+                    <span className="font-semibold text-[#111412] dark:text-[#F4F6F2]">Your note last time:</span> {lastNote}
+                  </p>
+                )}
+                {showNote && (
+                  <textarea
+                    rows={2}
+                    maxLength={MAX_EXERCISE_NOTE}
+                    value={currentLogged.note ?? ''}
+                    onChange={(e) => { const v = e.target.value; patchCurrent((ex) => ({ ...ex, note: v || undefined })); }}
+                    aria-label={`Note for ${currentLogged.exerciseName}`}
+                    placeholder="Seat height, grip, how it felt. You will see this next time."
+                    className="w-full rounded-xl border border-black/12 dark:border-white/12 bg-transparent p-2.5 text-sm focus:border-[#B7F36B] focus:outline-none"
+                  />
+                )}
+              </div>
+            )}
+
             {restHint && <p className="text-xs text-[#5A635C] dark:text-[#929B94]">{restHint}</p>}
 
             {/* Suggested target from the member's own history (nothing is shown without enough data) */}
@@ -1139,7 +1264,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
 
             {/* Previous performance summary */}
             {prev && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-black/4 dark:bg-white/4 px-3 py-2">
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-black/4 dark:bg-white/4 px-3 py-1.5">
                 <p className="text-xs text-[#5A635C] dark:text-[#929B94] min-w-0">
                   <span className="font-semibold text-[#111412] dark:text-[#F4F6F2]">
                     Last time (
@@ -1156,9 +1281,10 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                 <button
                   type="button"
                   onClick={usePreviousForAll}
-                  className="min-h-[44px] rounded-lg border border-[#B7F36B]/60 px-3 text-xs font-semibold text-[#111412] dark:text-[#B7F36B]"
+                  aria-label="Use last time’s numbers for all open sets"
+                  className="min-h-[44px] shrink-0 rounded-lg px-3 text-xs font-semibold text-[#111412] dark:text-[#B7F36B] hover:underline"
                 >
-                  Use previous for all
+                  Use for all
                 </button>
               </div>
             )}
@@ -1190,9 +1316,12 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                 return (
                   <div
                     key={si}
+                    aria-current={si === nowSet ? 'step' : undefined}
                     className={`rounded-xl border px-2 py-2 transition ${
                       s.completed
                         ? 'border-[#B7F36B]/50 bg-[#B7F36B]/10'
+                        : si === nowSet
+                          ? 'border-[#B7F36B] shadow-[0_0_0_1px_#B7F36B]'
                         : type === 'warmup'
                           ? 'border-dashed border-amber-500/50 bg-amber-500/5'
                           : 'border-black/8 dark:border-white/8'
@@ -1201,8 +1330,8 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                     <div className="grid grid-cols-[3.5rem_1fr_1fr_3rem] items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => patchSet(si, { type: nextSetType(type) })}
-                        aria-label={`Set ${si + 1} type: ${SET_TYPE_LABEL[type]}. Tap to change.`}
+                        onClick={() => setTypeFor(si)}
+                        aria-label={`Set ${si + 1}, ${SET_TYPE_LABEL[type]}. Change type or remove`}
                         className={`flex min-h-[44px] flex-col items-center justify-center rounded-lg border leading-tight ${SET_CHIP_STYLE[type]}`}
                       >
                         <span className="font-mono-tabular text-sm font-bold">{si + 1}</span>
@@ -1237,6 +1366,21 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                         <Check className="h-5 w-5" />
                       </button>
                     </div>
+
+                    {si === nowSet && (
+                      <div className="mt-2 grid grid-cols-4 gap-2" role="group" aria-label={`Quick adjust set ${si + 1}`}>
+                        {([
+                          [`${step} kg`, -1, { weightKg: adjustWeight(s.weightKg, -step) }, `${step} kilograms less`],
+                          [`${step} kg`, 1, { weightKg: adjustWeight(s.weightKg, step) }, `${step} kilograms more`],
+                          ['1 rep', -1, { reps: adjustReps(s.reps, -1) }, 'One rep less'],
+                          ['1 rep', 1, { reps: adjustReps(s.reps, 1) }, 'One rep more'],
+                        ] as Array<[string, number, Partial<LoggedSet>, string]>).map(([label, dir, patch, aria]) => (
+                          <button key={aria} type="button" aria-label={aria} onClick={() => nudge(si, patch)} className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-lg bg-black/5 dark:bg-white/[0.07] font-mono-tabular text-xs font-semibold transition hover:bg-black/10 dark:hover:bg-white/[0.12] active:scale-95">
+                            {dir < 0 ? <Minus className="h-3.5 w-3.5" aria-hidden="true" /> : <Plus className="h-3.5 w-3.5" aria-hidden="true" />}{label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
 
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-1">
                       {p && (
@@ -1349,8 +1493,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
             </div>
 
             <p className="text-[11px] text-[#5A635C] dark:text-[#929B94]">
-              Tap a set's tag to cycle Normal → Warm-up → Drop → Failure → Rest-pause. Warm-up sets don't count toward volume,
-              set totals or personal records.
+              Tap a set's number to change its type or remove it. Warm-up sets don't count toward volume, set totals or personal records.
             </p>
 
             <div className="flex flex-wrap gap-2">
@@ -1421,6 +1564,50 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
             setPlateSet(null);
           }}
         />
+      )}
+
+      {typeFor !== null && currentLogged.sets[typeFor] && (
+        <ModalSheet title={`Set ${typeFor + 1}`} description="Choose what kind of set this is." onClose={() => setTypeFor(null)}>
+          <div className="space-y-2" role="radiogroup" aria-label="Set type">
+            {SET_TYPE_ORDER.map((o) => {
+              const on = (currentLogged.sets[typeFor].type ?? 'normal') === o;
+              return (
+                <button
+                  key={o}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  {...(on ? { 'data-autofocus': '' } : {})}
+                  onClick={() => { patchSet(typeFor, { type: o }); setTypeFor(null); }}
+                  className={`w-full min-h-[52px] rounded-xl px-3.5 py-2 text-left transition ${on ? 'bg-[#B7F36B]/20 shadow-[inset_0_0_0_1.5px_#B7F36B]' : 'bg-black/4 dark:bg-white/[0.05] hover:bg-black/8 dark:hover:bg-white/[0.09]'}`}
+                >
+                  <span className="block text-sm font-bold">{SET_TYPE_LABEL[o]}</span>
+                  <span className="block text-xs text-[#5A635C] dark:text-[#929B94]">{SET_TYPE_HINT[o]}</span>
+                </button>
+              );
+            })}
+          </div>
+          {currentLogged.sets.length > 1 && (
+            <button type="button" onClick={() => { removeSet(typeFor); setTypeFor(null); }} className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-red-600 dark:text-red-300 hover:bg-red-500/10">
+              <Trash2 className="h-4 w-4" aria-hidden="true" /> Remove this set
+            </button>
+          )}
+        </ModalSheet>
+      )}
+
+      {restOpen && (
+        <ModalSheet title="Rest between sets" description={`For ${currentLogged.exerciseName}. Remembered the next time you do it.`} onClose={() => setRestOpen(false)}>
+          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Rest length">
+            {REST_CHOICES.map((sec) => {
+              const on = (currentLogged.restSec || 90) === sec;
+              return (
+                <button key={sec} type="button" role="radio" aria-checked={on} {...(on ? { 'data-autofocus': '' } : {})} onClick={() => changeRest(sec)} className={`min-h-[52px] rounded-xl font-mono-tabular text-base font-bold transition active:scale-95 ${on ? 'bg-[#B7F36B] text-[#0B0D0C]' : 'bg-black/5 dark:bg-white/[0.07] hover:bg-black/10 dark:hover:bg-white/[0.12]'}`}>
+                  {formatClock(sec)}
+                </button>
+              );
+            })}
+          </div>
+        </ModalSheet>
       )}
 
       {/* Swap exercise */}

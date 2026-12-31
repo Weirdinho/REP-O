@@ -4,10 +4,13 @@ import type { User, WorkoutPlan, WorkoutSession } from '../../types/repwise.ts';
 import { sumMacros } from '../../utils/nutritionMath.ts';
 import { weekRule, programmeStatus } from '../../utils/programme.ts';
 import { decideToday, type TodayPlan, type TodayProgramme, type TodaySession } from '../../utils/todayEngine.ts';
-import { localDate, addDays } from '../../utils/tz.ts';
-import { entryOut } from '../controllers/nutritionController.ts';
-import { FoodEntryModel, NutritionGoalModel, ProgrammeModel } from '../models/index.ts';
-import { computeReadiness, loadTrainingContext, localToday, type TrainingContext } from './adaptiveTraining.ts';
+import { localDate, addDays, weekStartYmd } from '../../utils/tz.ts';
+import { entryOut, waterDay } from '../controllers/nutritionController.ts';
+import { CardioSessionModel, FoodEntryModel, MobilitySessionModel, NutritionGoalModel, ProgrammeModel, UserModel } from '../models/index.ts';
+import { normalizeLayout, type DashboardLayout } from '../../utils/dashboard.ts';
+import { coachNote, recentRecords, upcomingPlans, weekDays, type MinutesRow } from '../../utils/todayFacts.ts';
+import { trainingStreak, weeksOnTarget } from '../../utils/workoutSummary.ts';
+import { computeProgression, computeReadiness, loadTrainingContext, localToday, type TrainingContext } from './adaptiveTraining.ts';
 import { buildSummary } from './gamification.ts';
 import { userTimezone } from './notifications.ts';
 
@@ -53,6 +56,27 @@ async function nutritionFor(userId: string, today: string) {
   };
 }
 
+async function loadLayout(userId: string): Promise<DashboardLayout> {
+  const doc = await UserModel.findById(userId).select('dashboard').lean<{ dashboard?: { order?: string[]; hidden?: string[] } }>();
+  return normalizeLayout(doc?.dashboard);
+}
+
+/** Saves the person's Home layout. Only known widget ids are kept. */
+export async function saveLayout(userId: string, raw: { order?: unknown; hidden?: unknown }): Promise<DashboardLayout> {
+  const layout = normalizeLayout(raw);
+  await UserModel.updateOne({ _id: userId }, { $set: { dashboard: layout } }, { runValidators: true });
+  return layout;
+}
+
+async function movementThisWeek(userId: string, today: string): Promise<{ cardio: MinutesRow[]; mobility: MinutesRow[] }> {
+  const date = { $gte: weekStartYmd(today), $lte: today };
+  const [cardio, mobility] = await Promise.all([
+    CardioSessionModel.find({ userId, date }).select('date durationSec').lean<MinutesRow[]>(),
+    MobilitySessionModel.find({ userId, date, status: 'done' }).select('date durationSec').lean<MinutesRow[]>(),
+  ]);
+  return { cardio, mobility };
+}
+
 export async function buildToday(user: User) {
   const today = await localToday(user.id);
   const tz = await userTimezone(user.id);
@@ -67,10 +91,15 @@ export async function buildToday(user: User) {
   });
   const recent = [...ctx.sessions].sort((a, b) => b.completedAt.localeCompare(a.completedAt)).slice(0, 3)
     .map((s) => ({ id: s.id, title: s.title, completedAt: s.completedAt, durationSec: s.durationSec, totalSets: s.totalSets, totalVolumeKg: s.totalVolumeKg }));
-  const [nutrition, summary] = await Promise.all([
+  const [nutrition, summary, water, layout, moved] = await Promise.all([
     nutritionFor(user.id, today).catch(() => null),
     buildSummary(user.id, tz).catch(() => null),
+    waterDay(user, today).then((w) => ({ ml: w.ml, goalMl: w.goalMl })).catch(() => null),
+    loadLayout(user.id),
+    movementThisWeek(user.id, today).catch(() => ({ cardio: [], mobility: [] })),
   ]);
+  const days = ctx.sessions.map((s) => localDate(s.completedAt, tz));
+  const todayPlan = decision.workout ? ctx.plans.find((p) => p.id === decision.workout!.planId) : null;
   return {
     date: today,
     decision,
@@ -79,5 +108,15 @@ export async function buildToday(user: User) {
     recent,
     nutrition,
     milestones: summary ? { level: summary.level, upcoming: summary.upcoming.slice(0, 2) } : null,
+    week: {
+      days: weekDays({ today, tz, sessions: ctx.sessions, plans, ...moved }),
+      streakDays: trainingStreak(days, today),
+      weeksOnTarget: weeksOnTarget(days, today, decision.weekly.target),
+    },
+    schedule: upcomingPlans(plans, today),
+    records: recentRecords(ctx.sessions, today, tz),
+    coach: coachNote(computeProgression(user, ctx, today).recommendations, { todayExerciseIds: todayPlan?.exercises.map((e) => e.exerciseId) ?? [], isPro: user.planTier === 'pro' }),
+    water,
+    layout,
   };
 }
