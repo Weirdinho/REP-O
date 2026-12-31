@@ -1,3 +1,4 @@
+import { isYmd } from '../../utils/tz.ts';
 import { afterNutritionLog } from '../services/engagement.ts';
 import type {
   Food,
@@ -33,7 +34,7 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 
 export function validDate(value: unknown, allowFuture = false): string {
   const d = typeof value === 'string' && value ? value : today();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d))) throw new HttpError(400, 'Please choose a valid date.');
+  if (!isYmd(d)) throw new HttpError(400, 'Please choose a valid date.');
   // Clients send their local date, which can be a day ahead of the server's UTC date.
   if (!allowFuture && d > shiftDate(today(), 1)) throw new HttpError(400, 'You cannot log food for a future date.');
   return d;

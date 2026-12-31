@@ -21,7 +21,7 @@ export function initWebMonitoring(): void {
         tracesSampleRate: Math.min(1, Math.max(0, Number(import.meta.env.VITE_SENTRY_TRACES_SAMPLE_RATE) || 0)),
         beforeSend: (event) => scrubEvent(event as any) as any,
         beforeBreadcrumb: (b) => (b.category === 'console' || b.category === 'ui.input' ? null : b),
-        ignoreErrors: ['ResizeObserver loop', /Failed to fetch/i, /NetworkError/i, /Load failed/i],
+        ignoreErrors: ['ResizeObserver loop', /Failed to fetch/i, /Could not reach REPWISE/, /NetworkError/i, /Load failed/i],
       });
       sentry = S;
     })

@@ -49,8 +49,8 @@ export const RestTimer: React.FC<{
       </div>
       {!finished && (
         <div className="mt-2 flex items-center gap-2">
-          <button type="button" onClick={() => onAdd(-15)} aria-label="15 seconds less" className={`${btn} flex-1`}><Minus className="h-3.5 w-3.5" aria-hidden="true" />15s</button>
-          <button type="button" onClick={() => onAdd(15)} aria-label="15 seconds more" className={`${btn} flex-1`}><Plus className="h-3.5 w-3.5" aria-hidden="true" />15s</button>
+          <button type="button" onClick={() => onAdd(-15)} aria-label="15s less rest" className={`${btn} flex-1`}><Minus className="h-3.5 w-3.5" aria-hidden="true" />15s</button>
+          <button type="button" onClick={() => onAdd(15)} aria-label="15s more rest" className={`${btn} flex-1`}><Plus className="h-3.5 w-3.5" aria-hidden="true" />15s</button>
           {canAsk && (
             <button type="button" onClick={() => void askRestNotice().then(() => setCanAsk(canAskRestNotice()))} className={btn} title="Notify me when rest ends and this tab is in the background">
               <Bell className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Notify me</span><span className="sr-only sm:hidden">Notify me when rest ends</span>

@@ -3,7 +3,7 @@ import { MEAL_TYPES, type Macros, type MealType } from '../../types/nutrition.ts
 import { MAX_PER_SLOT, PLAN_DAYS, dayOf, expectedTotals, shoppingList, type MealPlanResponse, type PlannedMeal } from '../../utils/mealPlan.ts';
 import { recommendMeals } from '../../utils/mealRecommender.ts';
 import { sumMacros } from '../../utils/nutritionMath.ts';
-import { addDays, dayDiff } from '../../utils/tz.ts';
+import { isYmd, addDays, dayDiff } from '../../utils/tz.ts';
 import type { AuthedRequest } from '../auth.ts';
 import { FoodEntryModel, MealFavoriteModel, MealPlanModel, NutritionGoalModel, SavedMealModel, toPlain } from '../models/index.ts';
 import { localToday } from '../services/adaptiveTraining.ts';
@@ -15,7 +15,7 @@ import { dayLog } from './nutritionController.ts';
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const maxDays = (isPro: boolean) => (isPro ? PLAN_DAYS.pro : PLAN_DAYS.free);
-const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && addDays(d, 0) === d;
+const isDate = isYmd;
 const scale = (m: Macros, k: number): Macros => ({ kcal: Math.round(m.kcal * k), proteinG: round1(m.proteinG * k), carbsG: round1(m.carbsG * k), fatG: round1(m.fatG * k) });
 
 const out = (doc: unknown): PlannedMeal => {

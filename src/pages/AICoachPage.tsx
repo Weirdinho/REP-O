@@ -210,11 +210,11 @@ export const AICoachPage: React.FC = () => {
       </div>
 
       {!configured && !loading && (
-        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200 flex items-start gap-2.5">
-          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-400" />
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-700 dark:text-amber-400" />
           <div>
-            <p className="font-semibold text-amber-300">AI Coach Not Available Yet</p>
-            <p className="mt-0.5 text-amber-200/80">
+            <p className="font-semibold text-amber-800 dark:text-amber-300">AI Coach Not Available Yet</p>
+            <p className="mt-0.5 text-amber-900 dark:text-amber-200/80">
               Coaching replies are switched off for now. Your workouts, plans and progress tracking work as usual.
             </p>
           </div>
@@ -356,7 +356,7 @@ export const AICoachPage: React.FC = () => {
             </div>
 
             {error && (
-              <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400">
+              <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-400">
                 {error}
               </div>
             )}

@@ -317,14 +317,13 @@ export const ExplorePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleOpenVideo(video)}
-                  aria-label={`Play ${video.title}`}
                   className="absolute inset-0 flex items-end bg-gradient-to-t from-black/85 via-black/20 to-transparent p-4 text-left"
                 >
                   <div className="space-y-1 text-[#F4F6F2]">
                     <p className="text-[11px] font-medium text-[#B7F36B]">
                       {video.category} · {video.durationSec}s
                     </p>
-                    <h2 className="font-display text-base font-bold leading-snug">{video.title}</h2>
+                    <h2 className="font-display text-base font-bold leading-snug"><span className="sr-only">Play </span>{video.title}</h2>
                     <p className="text-xs text-[#C8CFC9] line-clamp-2">{video.description}</p>
                   </div>
                 </button>

@@ -18,6 +18,19 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+// A tab that was open during a deploy asks for files that are gone. Reload once to get the new version; saved drafts survive a reload.
+window.addEventListener('vite:preloadError', (event) => {
+  const KEY = 'repwise:reloaded-for-update';
+  try {
+    if (Date.now() - Number(sessionStorage.getItem(KEY) ?? 0) < 60_000) return; // still failing: let the error screen explain
+    sessionStorage.setItem(KEY, String(Date.now()));
+  } catch {
+    return;
+  }
+  event.preventDefault();
+  window.location.reload();
+});
+
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
     <App />

@@ -1174,7 +1174,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
               <button
                 type="button"
                 onClick={() => setRestOpen(true)}
-                aria-label={`Rest between sets: ${formatClock(currentLogged.restSec || 90)}. Change`}
+                aria-label={`Rest ${formatClock(currentLogged.restSec || 90)} between sets. Change`}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-black/12 dark:border-white/12 px-3 text-xs font-semibold"
               >
                 <Timer className="h-3.5 w-3.5" />
@@ -1288,7 +1288,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                 <button
                   type="button"
                   onClick={usePreviousForAll}
-                  aria-label="Use last time’s numbers for all open sets"
+                  aria-label="Use for all open sets: last time’s numbers"
                   className="min-h-[44px] shrink-0 rounded-lg px-3 text-xs font-semibold text-[#111412] dark:text-[#B7F36B] hover:underline"
                 >
                   Use for all
@@ -1338,10 +1338,10 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                       <button
                         type="button"
                         onClick={() => setTypeFor(si)}
-                        aria-label={`Set ${si + 1}, ${SET_TYPE_LABEL[type]}. Change type or remove`}
+                        aria-label={`Set ${si + 1} ${SET_TYPE_LABEL[type]}. Change type or remove`}
                         className={`flex min-h-[44px] flex-col items-center justify-center rounded-lg border leading-tight ${SET_CHIP_STYLE[type]}`}
                       >
-                        <span className="font-mono-tabular text-sm font-bold">{si + 1}</span>
+                        <span className="font-mono-tabular text-sm font-bold">{si + 1}</span>{' '}
                         <span className={`font-semibold ${type === 'restpause' ? 'text-[9px]' : 'text-[10px]'}`}>{SET_TYPE_LABEL[type]}</span>
                       </button>
                       <NumField
@@ -1377,10 +1377,10 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                     {si === nowSet && (
                       <div className="mt-2 grid grid-cols-4 gap-2" role="group" aria-label={`Quick adjust set ${si + 1}`}>
                         {([
-                          [`${step} ${wUnit()}`, -1, { weightKg: nudgeW(s.weightKg, -1, currentCatalog?.equipment) }, `${step} ${wUnit() === 'lb' ? 'pounds' : 'kilograms'} less`],
-                          [`${step} ${wUnit()}`, 1, { weightKg: nudgeW(s.weightKg, 1, currentCatalog?.equipment) }, `${step} ${wUnit() === 'lb' ? 'pounds' : 'kilograms'} more`],
-                          ['1 rep', -1, { reps: adjustReps(s.reps, -1) }, 'One rep less'],
-                          ['1 rep', 1, { reps: adjustReps(s.reps, 1) }, 'One rep more'],
+                          [`${step} ${wUnit()}`, -1, { weightKg: nudgeW(s.weightKg, -1, currentCatalog?.equipment) }, `${step} ${wUnit()} less`],
+                          [`${step} ${wUnit()}`, 1, { weightKg: nudgeW(s.weightKg, 1, currentCatalog?.equipment) }, `${step} ${wUnit()} more`],
+                          ['1 rep', -1, { reps: adjustReps(s.reps, -1) }, '1 rep less'],
+                          ['1 rep', 1, { reps: adjustReps(s.reps, 1) }, '1 rep more'],
                         ] as Array<[string, number, Partial<LoggedSet>, string]>).map(([label, dir, patch, aria]) => (
                           <button key={aria} type="button" aria-label={aria} onClick={() => nudge(si, patch)} className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-lg bg-black/5 dark:bg-white/[0.07] font-mono-tabular text-xs font-semibold transition hover:bg-black/10 dark:hover:bg-white/[0.12] active:scale-95">
                             {dir < 0 ? <Minus className="h-3.5 w-3.5" aria-hidden="true" /> : <Plus className="h-3.5 w-3.5" aria-hidden="true" />}{label}
@@ -1394,7 +1394,6 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                         <button
                           type="button"
                           onClick={() => usePreviousForSet(si)}
-                          aria-label={`Use last time for set ${si + 1}: ${wt(p.weightKg)} for ${p.reps} reps`}
                           className="inline-flex min-h-[44px] items-center gap-1.5 text-xs text-[#5A635C] dark:text-[#929B94]"
                         >
                           <span>Last:</span>
@@ -1409,7 +1408,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                       <button
                         type="button"
                         onClick={() => setPlateSet(si)}
-                        aria-label={`Plate calculator for set ${si + 1}`}
+                        aria-label={`Plates for set ${si + 1}`}
                         className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold text-[#5A635C] dark:text-[#929B94]"
                       >
                         <Calculator className="h-3.5 w-3.5" aria-hidden="true" />

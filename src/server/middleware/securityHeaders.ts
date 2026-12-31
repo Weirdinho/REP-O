@@ -1,15 +1,15 @@
 import type { NextFunction, Request, Response } from 'express';
 
 /**
- * Builds the Content-Security-Policy. The site loads its own scripts only; the one external origin is Google Fonts.
+ * Builds the Content-Security-Policy. Scripts, styles and fonts come from this site only.
  * Inline styles are allowed because React sets style attributes. `extraConnect` adds the monitoring ingest host.
  */
 export function buildCsp(extraConnect: string[] = []): string {
   return [
     "default-src 'self'",
     "script-src 'self'",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com data:",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data:",
     "img-src 'self' data: blob: https:",
     `connect-src ${["'self'", ...extraConnect].join(' ')}`,
     "media-src 'self' blob: https:",

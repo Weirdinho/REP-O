@@ -41,7 +41,7 @@ function Year({ days }: { days: CalendarDay[] }) {
     <section className={`${CARD} min-w-0 p-5`} aria-labelledby="yr-h">
       <h2 id="yr-h" className="font-display text-lg font-bold">Your year</h2>
       <p className={`text-sm ${MUTED}`}>{yearLine(days)}</p>
-      <div ref={box} className="mt-4 overflow-x-auto pb-1">
+      <div ref={box} tabIndex={0} role="group" aria-label="Calendar, scrolls sideways" className="mt-4 overflow-x-auto pb-1">
         <svg width={weeks * STEP} height={TOP + 7 * STEP} role="img" aria-label={`Activity calendar. ${yearLine(days)}`} className="block">
           {monthLabels(days).map((m) => <text key={m.week} x={m.week * STEP} y={11} fontSize="11" className="fill-[#5A635C] dark:fill-[#929B94]">{m.label}</text>)}
           {days.map((d, i) => d.future ? null : (

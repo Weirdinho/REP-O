@@ -29,11 +29,11 @@ for (const [name,vp] of [['phone',{width:390,height:844}],['desktop',{width:1280
   await pg.getByRole('button',{name:/Start (Workout|lighter workout)|Do it anyway/}).first().click(); await pg.getByRole('heading',{name:sq.name}).waitFor({timeout:8000}); await pg.waitForTimeout(900);
   ok(await pg.getByText('Heels on small plates').isVisible(),`${name} last time's note is shown`);
   ok(await pg.getByRole('group',{name:'Quick adjust set 1'}).isVisible(),`${name} current set has quick adjust`); await pg.screenshot({path:`${OUT}start-${name}.png`});
-  await pg.getByRole('button',{name:'2.5 kilograms more'}).click(); await pg.getByRole('button',{name:'One rep more'}).click();
+  await pg.getByRole('button',{name:'2.5 kg more'}).click(); await pg.getByRole('button',{name:'1 rep more'}).click();
   await pg.waitForTimeout(150); const qa=[await pg.getByLabel('Set 1 weight in kg').inputValue(),await pg.getByLabel('Set 1 repetitions').inputValue()]; ok(await pg.getByLabel('Set 1 weight in kg').inputValue()==='62.5'&&await pg.getByLabel('Set 1 repetitions').inputValue()==='9',`${name} quick adjust changes weight and reps`,qa);
-  await pg.getByRole('button',{name:/^Set 1, Normal/}).click(); await pg.screenshot({path:`${OUT}type-${name}.png`}); await pg.getByRole('radio',{name:/Back-off/}).click(); ok(await pg.getByRole('button',{name:/^Set 1, Back-off/}).isVisible(),`${name} set type picker`);
-  await pg.getByRole('button',{name:/^Set 1, Back-off/}).click(); await pg.getByRole('radio',{name:/^Normal/}).click();
-  await pg.getByRole('button',{name:/Rest between sets/}).click(); await pg.getByRole('radio',{name:'00:30'}).click(); await pg.waitForTimeout(700); ok((await api('get','/exercises/prefs')).rest[sq.id]===30,`${name} rest remembered on the server`);
+  await pg.getByRole('button',{name:/^Set 1 Normal/}).click(); await pg.screenshot({path:`${OUT}type-${name}.png`}); await pg.getByRole('radio',{name:/Back-off/}).click(); ok(await pg.getByRole('button',{name:/^Set 1 Back-off/}).isVisible(),`${name} set type picker`);
+  await pg.getByRole('button',{name:/^Set 1 Back-off/}).click(); await pg.getByRole('radio',{name:/^Normal/}).click();
+  await pg.getByRole('button',{name:/between sets/}).click(); await pg.getByRole('radio',{name:'00:30'}).click(); await pg.waitForTimeout(700); ok((await api('get','/exercises/prefs')).rest[sq.id]===30,`${name} rest remembered on the server`);
   await pg.getByRole('button',{name:'Note',exact:true}).click().catch(()=>{}); await pg.getByLabel(`Note for ${sq.name}`).fill('Felt strong');
   await pg.getByRole('button',{name:'Mark set 1 complete'}).click(); const T=pg.getByRole('timer'); await T.waitFor(); const sec=async()=>{const [m,s]=(await T.innerText()).split(':').map(Number);return m*60+s;};
   await pg.waitForTimeout(400); await pg.screenshot({path:`${OUT}rest-${name}.png`}); ok(await sec()<=30&&await sec()>=27,`${name} rest starts by itself with the chosen length`,await sec());
@@ -41,7 +41,7 @@ for (const [name,vp] of [['phone',{width:390,height:844}],['desktop',{width:1280
   // crash recovery mid-rest
   await pg.reload(); await pg.waitForTimeout(2500); await esc(); await pg.getByRole('button',{name:/Resume/}).first().click(); await pg.getByRole('heading',{name:sq.name}).waitFor({timeout:8000}); await pg.waitForTimeout(500);
   ok(await pg.getByRole('button',{name:'Mark set 1 incomplete'}).isVisible()&&await pg.getByLabel('Set 1 weight in kg').inputValue()==='62.5'&&await pg.getByLabel(`Note for ${sq.name}`).inputValue()==='Felt strong',`${name} reload keeps sets, weights and note`);
-  await pg.getByRole('button',{name:'15 seconds less'}).click().catch(()=>{}); await pg.waitForTimeout(300);
+  await pg.getByRole('button',{name:'15s less rest'}).click().catch(()=>{}); await pg.waitForTimeout(300);
   if(await pg.getByRole('button',{name:'Skip'}).isVisible().catch(()=>false)){ for(let i=0;i<20&&!(await pg.getByText('Rest is over').isVisible().catch(()=>false));i++) await pg.waitForTimeout(1000); ok(await pg.getByText('Rest is over').isVisible().catch(()=>false),`${name} says when rest is over`); await pg.screenshot({path:`${OUT}restover-${name}.png`}); }
   for (const i of [2,3]) { await pg.getByRole('button',{name:`Mark set ${i} complete`}).click(); await pg.waitForTimeout(150); }
   if (name==='phone') await ctx.setOffline(true);

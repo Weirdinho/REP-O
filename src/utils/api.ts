@@ -69,11 +69,13 @@ export async function apiRequest<T>(
     reqHeaders.set('Authorization', `Bearer ${token}`);
   }
 
-  const res = await fetch(url, {
-    ...rest,
-    headers: reqHeaders,
-    credentials: 'same-origin',
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, { ...rest, headers: reqHeaders, credentials: 'same-origin' });
+  } catch (err) {
+    if ((err as Error)?.name === 'AbortError') throw err;
+    throw new Error('Could not reach REPWISE. Check your connection and try again.'); // browsers say "Failed to fetch" or "Load failed"
+  }
 
   const text = await res.text();
   let json: Record<string, unknown> = {};

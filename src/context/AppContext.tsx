@@ -1,3 +1,5 @@
+import { clearSnapshot, isUnreachable, loadSnapshot, saveAccount, saveLibrary } from '../utils/offlineSnapshot';
+import { idbStore } from '../utils/idbStore';
 import { setUnits } from '../utils/units';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { apiRequest, setMemoryUserToken, trackSignOut } from '../utils/api';
@@ -235,7 +237,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }, 3800);
   }, []);
 
-  const refreshPublic = useCallback(async () => {
+  const refreshPublic = useCallback(async (quiet = false) => {
     try {
       const [cfg, exRes, contentRes] = await Promise.all([
         apiRequest<{
@@ -253,22 +255,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setFavoriteVideoIds(contentRes.favoriteIds);
       setFeaturedPlan(cfg.featuredPlan);
     } catch {
-      notify('Could not reach REPWISE. Check your connection and refresh.', 'error');
+      if (!quiet) notify('Could not reach REPWISE. Check your connection and refresh.', 'error');
     }
   }, [notify]);
 
+  const loaded = useRef(false); // true once the account's data really came from the server
   const refreshUserData = useCallback(async () => {
     try {
       const [plansRes, workoutsRes, progRes, contentRes] = await Promise.all([
         apiRequest<{ plans: WorkoutPlan[] }>('/api/plans'),
         apiRequest<{ sessions: WorkoutSession[]; personalRecords: PersonalRecord[] }>('/api/workouts'),
-        apiRequest<{ measurements: BodyMeasurement[] }>('/api/progress'),
+        apiRequest<{ measurements: BodyMeasurement[] }>('/api/progress?sessions=0'),
         apiRequest<{ videos: ContentVideo[]; favoriteIds: string[] }>('/api/content'),
       ]);
       setPlans(plansRes.plans);
       setSessions(workoutsRes.sessions);
       setPersonalRecords(workoutsRes.personalRecords);
       setMeasurements(progRes.measurements);
+      loaded.current = true;
       setVideos(contentRes.videos);
       setFavoriteVideoIds(contentRes.favoriteIds);
     } catch {
@@ -296,6 +300,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // so the dashboard is never visible while the request is in flight.
     const serverSignOut = apiRequest('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
     trackSignOut(serverSignOut);
+    setStale(false);
+    loaded.current = false;
+    void clearSnapshot(idbStore);
     setMemoryUserToken(null);
     setUser(null);
     setPlans([]);
@@ -317,6 +324,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await serverSignOut;
   }, []);
 
+  // ---- Opening without a connection: keep a copy on this device, and go back to live data as soon as the server answers. ----
+  const [stale, setStale] = useState(false);
+  useEffect(() => { if (exercises.length && !stale) void saveLibrary(idbStore, exercises); }, [exercises, stale]);
+  useEffect(() => {
+    if (!user || !loaded.current || stale) return;
+    const id = setTimeout(() => void saveAccount(idbStore, { user, plans, sessions, personalRecords, measurements }), 1500);
+    return () => clearTimeout(id);
+  }, [user, plans, sessions, personalRecords, measurements, stale]);
+  useEffect(() => {
+    if (!stale) return;
+    let busy = false;
+    const retry = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const me = await apiRequest<{ user: User | null }>('/api/auth/me');
+        if (!me.user) {
+          notify('Your session has ended. Please sign in again.', 'info');
+          await logout();
+          return;
+        }
+        setUser(me.user);
+        await Promise.all([refreshPublic(true), refreshUserData()]);
+        setStale(false);
+        notify('Back online. Everything is up to date.', 'success');
+      } catch {
+        // still offline
+      } finally {
+        busy = false;
+      }
+    };
+    window.addEventListener('online', retry);
+    const id = setInterval(retry, 30_000);
+    return () => { window.removeEventListener('online', retry); clearInterval(id); };
+  }, [stale, notify, logout, refreshPublic, refreshUserData]);
+
   const initialised = useRef(false);
 
   useEffect(() => {
@@ -336,9 +379,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         window.history.replaceState(null, '', window.location.pathname);
       }
 
-      await refreshPublic();
+      // Asked for at the same time, so the slowest answer decides, not the sum of all of them.
+      const meRequest = apiRequest<{ user: User | null }>('/api/auth/me');
+      const publicData = refreshPublic(true);
       try {
-        const me = await apiRequest<{ user: User | null }>('/api/auth/me');
+        const me = await meRequest;
+        if (!me.user) void clearSnapshot(idbStore);
         if (me.user) {
           setUser(me.user);
           try {
@@ -346,7 +392,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           } catch {
             // storage blocked: only a small speed-up is lost
           }
-          await refreshUserData();
+          await Promise.all([publicData, refreshUserData()]);
+        } else {
+          await publicData;
         }
 
         if (window.location.pathname.startsWith('/admin')) {
@@ -389,8 +437,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         } else {
           setView(isAppEntry() ? 'appwelcome' : 'welcome');
         }
-      } catch {
-        // stay on welcome
+      } catch (err) {
+        const saved = isUnreachable(err) && !window.location.pathname.startsWith('/admin') ? await loadSnapshot(idbStore) : null;
+        if (saved) {
+          setExercises(saved.exercises);
+          setPlans(saved.plans);
+          setSessions(saved.sessions);
+          setPersonalRecords(saved.personalRecords);
+          setMeasurements(saved.measurements);
+          setUser(saved.user);
+          setStale(true);
+          setView('consumer');
+          notify('You are offline. This is your data from the last visit; workouts you finish now are saved and sent later.', 'info');
+        } else if (isUnreachable(err)) {
+          notify('Could not reach REPWISE. Check your connection and refresh.', 'error');
+        }
       } finally {
         setLoadingAuth(false);
       }

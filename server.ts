@@ -19,23 +19,10 @@ import { connectDatabase } from './src/server/db.ts';
 import { errorHandler } from './src/server/middleware/errorHandler.ts';
 import { HttpError, route } from './src/server/utils/http.ts';
 import { DEFAULT_TAGLINE, getPricingConfig, getSetting, listTemplatePlans } from './src/server/repository.ts';
-import { adminRouter, studioRouter } from './src/server/routes/admin.ts';
-import { adaptiveRouter } from './src/server/routes/adaptive.ts';
-import { aiRouter } from './src/server/routes/ai.ts';
-import { accountRouter } from './src/server/routes/account.ts';
-import { authRouter } from './src/server/routes/auth.ts';
-import { billingRouter } from './src/server/routes/billing.ts';
-import { contentRouter } from './src/server/routes/content.ts';
-import { cardioRouter } from './src/server/routes/cardio.ts';
-import { badgesRouter, challengesRouter, duelsRouter, gamificationRouter, leaderboardRouter, mobilityRouter, notificationsRouter } from './src/server/routes/engagement.ts';
-import { foodRouter } from './src/server/routes/food.ts';
-import { mealsRouter } from './src/server/routes/meals.ts';
-import { nutritionRouter } from './src/server/routes/nutrition.ts';
-import { trainingRouter } from './src/server/routes/training.ts';
-import { muscleMapRouter } from './src/server/routes/muscleMap.ts';
 import { SEED_FOODS } from './src/data/foods.ts';
 import { ExerciseModel } from './src/server/models/index.ts';
 import { seedDatabase } from './src/server/seed.ts';
+import { API_ROUTES } from './src/server/routes/index.ts';
 import { getPlatformIntegrations } from './src/server/services/integrations.ts';
 
 const app = express();
@@ -116,32 +103,12 @@ app.get(
   })
 );
 
-app.use('/api/auth', authRouter);
-app.use('/api/account', accountRouter);
-app.use('/api/content', contentRouter);
-app.use('/api/admin', adminRouter);
-app.use('/api/ai/studio', studioRouter);
-app.use('/api/ai', aiRouter);
-app.use('/api/nutrition', nutritionRouter);
-app.use('/api/food', foodRouter);
-app.use('/api/meals', mealsRouter);
-app.use('/api/cardio', cardioRouter);
 // Public: opened from the weekly email. The token in the link identifies the person, so no sign-in is needed.
 app.get('/api/notifications/unsubscribe', unsubscribePage);
 // Public: a workout the owner chose to share. Unguessable token, expires, can be revoked; rate limited.
 app.get('/api/share/workout/:token', rateLimit(60, 60_000), viewShared);
 app.post('/api/notifications/unsubscribe', express.urlencoded({ extended: false, limit: '2kb' }), rateLimit(20, 60 * 60_000), route(unsubscribeDo));
-app.use('/api/notifications', notificationsRouter);
-app.use('/api/challenges', challengesRouter);
-app.use('/api/badges', badgesRouter);
-app.use('/api/gamification', gamificationRouter);
-app.use('/api/duels', duelsRouter);
-app.use('/api/mobility', mobilityRouter);
-app.use('/api/leaderboard', leaderboardRouter);
-app.use('/api', billingRouter);
-app.use('/api', adaptiveRouter);
-app.use('/api/progress/muscle-map', muscleMapRouter);
-app.use('/api', trainingRouter);
+for (const [path, router] of API_ROUTES) app.use(path, router);
 app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Unknown API route.')));
 app.use(errorHandler);
 
@@ -163,6 +130,10 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
+    // Built files carry a hash in their name, so browsers may keep them for good. Everything else is checked on each visit.
+    app.use('/assets', express.static(path.join(distDir, 'assets'), { immutable: true, maxAge: '1y', index: false }));
+    // A page from before a deploy can ask for a file that no longer exists. It must get a 404, not the HTML page, so it can reload itself.
+    app.use('/assets', (_req: Request, res: Response) => { res.set('Cache-Control', 'no-store').status(404).type('text').send('Not found'); });
     app.use(express.static(distDir));
     app.get('*', (_req: Request, res: Response) => {
       const indexHtml = path.join(distDir, 'index.html');

@@ -5,7 +5,7 @@ import type { BadgeFamilyProgress, BadgeStatus, Challenge, ChallengeMetric, Chal
 import { badgeStats, challengeFraction, challengeStatus, assignRanks, indexActivity } from '../../utils/engagement.ts';
 import { recommend, type RecCandidate, type RecContext } from '../../utils/recommend.ts';
 import { levelInfo } from '../../utils/xp.ts';
-import { addDays, dayDiff, localDate, localParts } from '../../utils/tz.ts';
+import { isYmd, addDays, dayDiff, localDate, localParts } from '../../utils/tz.ts';
 import type { AuthedRequest } from '../auth.ts';
 import { ChallengeModel, ChallengeParticipantModel, FriendModel, LeaderboardProfileModel, NutritionGoalModel, UserBadgeModel, UserModel, XpEventModel, newId } from '../models/index.ts';
 import { MUSCLE_GROUPS } from '../models/shared.ts';
@@ -243,7 +243,7 @@ export const createChallenge = route(async (req: AuthedRequest, res) => {
   const today = localDate(new Date(), tz);
   const startDate = String(b.startDate ?? today);
   const endDate = String(b.endDate ?? '');
-  const okDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
+  const okDate = isYmd;
   if (!okDate(startDate) || !okDate(endDate)) throw new HttpError(400, 'Choose valid start and end dates.');
   if (startDate < today) throw new HttpError(400, 'A challenge cannot start in the past.');
   if (endDate < startDate) throw new HttpError(400, 'The end date must be on or after the start date.');

@@ -64,10 +64,10 @@ export const DataPrivacyPanel: React.FC = () => {
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/25 p-3">
         <div>
-          <p className="text-sm font-semibold text-red-400">Delete account</p>
+          <p className="text-sm font-semibold text-red-600 dark:text-red-400">Delete account</p>
           <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Permanently removes your account and training, nutrition and profile data.</p>
         </div>
-        <button type="button" className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-red-500/40 px-3.5 text-xs font-semibold text-red-400 hover:bg-red-500/10" onClick={() => setShowDelete(true)}>
+        <button type="button" className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-red-500/40 px-3.5 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10" onClick={() => setShowDelete(true)}>
           <Trash2 className="h-4 w-4" aria-hidden="true" /> Delete my account
         </button>
       </div>
@@ -180,7 +180,7 @@ const DeleteAccountModal: React.FC<{ email: string; onClose: () => void; onDelet
           <input className={`${field} mt-1`} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoCapitalize="characters" autoComplete="off" required />
         </label>
 
-        {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
+        {error && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{error}</p>}
 
         <div className="flex gap-2.5 pt-1">
           <button type="button" onClick={onClose} className="min-h-[44px] flex-1 rounded-xl border border-black/15 text-xs font-semibold dark:border-white/15">Keep my account</button>

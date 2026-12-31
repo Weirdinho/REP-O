@@ -1,3 +1,4 @@
+import { isYmd } from '../../utils/tz.ts';
 import type { BodyMeasurement } from '../../types/repwise.ts';
 import type { AuthedRequest } from '../auth.ts';
 import { BodyMeasurementModel, CardioSessionModel, UserModel, toPlain } from '../models/index.ts';
@@ -11,6 +12,8 @@ export const INSIGHT_WINDOW_DAYS = 100;
 
 export const getProgress = route(async (req: AuthedRequest, res) => {
   const userId = req.authUser!.id;
+  // Clients that already hold the history ask with ?sessions=0 and get the measurements only.
+  if (req.query.sessions === '0') return void res.json({ measurements: await listUserMeasurements(userId) });
   // Sessions are the most recent 100 here; the full, paged history is GET /api/workouts.
   const [measurements, sessions, personalRecords] = await Promise.all([listUserMeasurements(userId), listUserSessions(userId, { limit: 100 }), listUserPersonalRecords(userId)]);
   res.json({ measurements, sessions, personalRecords });
@@ -25,7 +28,7 @@ export const saveMeasurement = route(async (req: AuthedRequest, res) => {
       : numberInRange(body[key], min, max, label);
 
   const date = text(body.date, 10) || today();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || date > today()) {
+  if (!isYmd(date) || date > today()) {
     throw new HttpError(400, 'Please choose a valid date that is not in the future.');
   }
   const fields = Object.fromEntries(

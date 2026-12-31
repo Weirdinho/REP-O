@@ -1,7 +1,7 @@
 /** Gathers one week of a person's real logs and runs the deterministic review. */
 import type { User } from '../../types/repwise.ts';
 import { summariseFeedback } from '../../utils/feedback.ts';
-import { addDays, localParts, weekStartYmd } from '../../utils/tz.ts';
+import { isYmd, addDays, localParts, weekStartYmd } from '../../utils/tz.ts';
 import { buildWeeklyReview, reviewToText } from '../../utils/weeklyReview.ts';
 import type { ReviewSession, WeeklyReview } from '../../utils/weeklyReview.ts';
 import { weeklyHardSets } from '../../utils/progressionEngine.ts';
@@ -24,8 +24,7 @@ export function resolveWeekStart(anyDate: unknown, today: string): string | null
   const thisMonday = weekStartYmd(today);
   if (anyDate === undefined || anyDate === '' || anyDate === 'current') return thisMonday;
   if (anyDate === 'last') return addDays(thisMonday, -7);
-  // The round trip rejects dates that do not exist (2026-02-31), which Date.parse would quietly roll into March.
-  if (typeof anyDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(anyDate) || new Date(`${anyDate}T00:00:00Z`).toISOString().slice(0, 10) !== anyDate) return null;
+  if (!isYmd(anyDate)) return null;
   const monday = weekStartYmd(anyDate);
   if (monday > thisMonday || monday < addDays(thisMonday, -7 * MAX_REVIEW_WEEKS_BACK)) return null;
   return monday;

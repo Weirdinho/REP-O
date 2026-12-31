@@ -70,6 +70,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   return (
     <div className="min-h-screen bg-[#F6F7F4] text-[#111412] dark:bg-[#0B0D0C] dark:text-[#F4F6F2] flex flex-col lg:flex-row">
+      <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-[#B7F36B] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#0B0D0C]">Skip to content</a>
       {/* Desktop Left Sidebar */}
       <aside data-fab-avoid="left" className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-r border-black/8 dark:border-white/8 bg-white dark:bg-[#101311] sticky top-0 h-screen">
         <div className="flex items-center justify-between px-5 py-5 border-b border-black/8 dark:border-white/8">
@@ -100,6 +101,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <button
                 key={item.id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => setConsumerTab(item.id)}
                 className={`w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition whitespace-nowrap ${
                   active
@@ -171,7 +173,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       </header>
 
       {/* Main Content Area */}
-      <main className={`flex-1 min-w-0 ${activeWorkoutPlan ? 'pb-6' : 'pb-20 lg:pb-10'}`}>
+      <main id="content" tabIndex={-1} className={`outline-none flex-1 min-w-0 ${activeWorkoutPlan ? 'pb-6' : 'pb-20 lg:pb-10'}`}>
         <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
           <div className="mb-2 flex justify-end empty:hidden">
             <SyncStatusChip />
@@ -197,7 +199,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   key={item.id}
                   type="button"
                   onClick={() => setConsumerTab(item.id)}
-                  className={`flex flex-col items-center justify-center min-h-[44px] min-w-0 gap-0.5 px-0.5 text-[9px] min-[400px]:text-[10px] tracking-tight font-medium transition ${
+                  className={`flex flex-col items-center justify-center min-h-[44px] min-w-0 gap-0.5 px-0.5 text-[10px] min-[380px]:text-[11px] tracking-tight font-medium transition ${
                     active
                       ? 'text-[#111412] dark:text-[#B7F36B] font-semibold'
                       : 'text-[#5A635C] dark:text-[#929B94]'

@@ -1,3 +1,7 @@
+import crypto from 'node:crypto';
+import zlib from 'node:zlib';
+import { promisify } from 'node:util';
+import type { Exercise } from '../../types/repwise.ts';
 import type { Response } from 'express';
 import { listExercises } from '../repository.ts';
 import { HttpError, route } from '../utils/http.ts';
@@ -7,10 +11,14 @@ import { playableMedia } from '../../utils/exerciseMedia.ts';
 import { MAX_REST_PREFS, isRestPref, pruneToKnown, pushRecent, setFavorite } from '../../utils/exercisePrefs.ts';
 import { exerciseMuscleNote, resolveExerciseMuscles } from '../../data/anatomy/resolve.ts';
 
-export const getExercises = route(async (_req, res: Response) => {
-  const exercises = await listExercises();
+interface PackedLibrary { key: object; etag: string; json: Buffer; gzip: Buffer; br: Buffer }
+let packed: Promise<PackedLibrary> | null = null;
+const gzip = promisify(zlib.gzip), brotli = promisify(zlib.brotliCompress);
+
+/** The response is the same for everyone, so it is built and compressed once per version of the library instead of on every app start. */
+async function pack(exercises: Exercise[]): Promise<PackedLibrary> {
   // Fine-muscle targeting (ids only, so the payload stays small). `basis: 'derived'` means a coarser, less specific mapping.
-  res.json({
+  const json = Buffer.from(JSON.stringify({
     exercises: exercises.map((e) => {
       const { primary, secondary, stabilisers, basis } = resolveExerciseMuscles(e);
       const note = exerciseMuscleNote(e.id);
@@ -18,7 +26,26 @@ export const getExercises = route(async (_req, res: Response) => {
       const { media: _unused, ...rest } = e;
       return { ...rest, ...(media.length ? { media } : {}), anatomy: { primary, secondary, stabilisers, basis, ...(note ? { note } : {}) } };
     }),
-  });
+  }));
+  const [gz, br] = await Promise.all([gzip(json, { level: 9 }), brotli(json, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } })]);
+  return { key: exercises[0] ?? {}, etag: `W/"lib-${crypto.createHash('sha1').update(json).digest('base64url')}"`, json, gzip: gz, br };
+}
+
+export const getExercises = route(async (req, res: Response) => {
+  const exercises = await listExercises();
+  let p = packed ? await packed.catch(() => null) : null;
+  if (!p || p.key !== exercises[0]) {
+    const next = pack(exercises);
+    packed = next;
+    p = await next;
+  }
+  // "no-cache" lets browsers keep a copy but always ask first; the answer is usually an empty 304.
+  res.set({ 'Cache-Control': 'private, no-cache', ETag: p.etag, 'Content-Type': 'application/json; charset=utf-8' });
+  res.vary('Accept-Encoding');
+  if (req.fresh) return void res.status(304).end();
+  const enc = req.acceptsEncodings('br', 'gzip', 'identity');
+  if (enc === 'br' || enc === 'gzip') res.set('Content-Encoding', enc);
+  res.end(enc === 'br' ? p.br : enc === 'gzip' ? p.gzip : p.json);
 });
 
 type RestRow = { id: string; sec: number };

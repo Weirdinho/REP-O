@@ -96,7 +96,25 @@ export function serializeProject(doc: unknown, video?: Record<string, any> | nul
   } as unknown as ContentProject;
 }
 
-export async function listExercises(): Promise<Exercise[]> {
+/**
+ * The library is the same for everyone and changes only when an administrator edits it, but nearly every calculation needs it (over 1 MB with
+ * the animations). It is kept in memory for a minute; other instances see an edit after at most that long. Entries are frozen because they are shared.
+ */
+const EXERCISE_TTL_MS = 60_000;
+let exerciseCache: { at: number; list: Promise<Exercise[]> } | null = null;
+let exerciseRevision = 0;
+export const exercisesChanged = (): void => { exerciseCache = null; exerciseRevision += 1; };
+export function listExercises(): Promise<Exercise[]> {
+  if (!exerciseCache || Date.now() - exerciseCache.at > EXERCISE_TTL_MS) {
+    const revision = exerciseRevision;
+    const list = readExercises().then((xs) => xs.map((x) => Object.freeze(x)));
+    const entry = { at: Date.now(), list };
+    exerciseCache = entry;
+    list.then(() => { if (revision !== exerciseRevision && exerciseCache === entry) exerciseCache = null; }, () => { if (exerciseCache === entry) exerciseCache = null; });
+  }
+  return exerciseCache.list.then((xs) => [...xs]);
+}
+async function readExercises(): Promise<Exercise[]> {
   const docs = await ExerciseModel.find().sort({ sortOrder: 1, name: 1 }).lean();
   return docs.map((d) => {
     const { sortOrder, ...rest } = toPlain<Record<string, any>>(d);

@@ -18,10 +18,14 @@ function fmt(tz: string): Intl.DateTimeFormat {
   return f;
 }
 
+/** Building a formatter is slow and this runs for every date, so names that worked once are remembered. There are only a few hundred. */
+const valid = new Set<string>();
 export function isValidTimezone(tz: unknown): tz is string {
   if (typeof tz !== 'string' || !tz || tz.length > 64) return false;
+  if (valid.has(tz)) return true;
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    if (valid.size < 2000) valid.add(tz);
     return true;
   } catch {
     return false;
@@ -44,6 +48,13 @@ export const localDate = (at: Date | string | number, tz = 'UTC'): string => loc
 
 const DAY = 86_400_000;
 const toUtc = (ymd: string) => Date.parse(`${ymd}T00:00:00Z`);
+
+/** A date that exists, as YYYY-MM-DD. The round trip rejects 2026-02-31, which Date.parse would quietly roll into March. */
+export function isYmd(v: unknown): v is string {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const t = toUtc(v);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === v;
+}
 
 export function addDays(ymd: string, n: number): string {
   return new Date(toUtc(ymd) + n * DAY).toISOString().slice(0, 10);

@@ -2,7 +2,8 @@
  * App-wide state for the REPWISE mobile app. Mirrors the website's AppContext, backed by the
  * same REST API: nothing is stored locally except the sign-in token and display preferences.
  */
-import { useColorScheme } from 'react-native';
+import { AppState, useColorScheme } from 'react-native';
+import { clearSnapshot, isUnreachable, loadSnapshot, saveAccount, saveLibrary, type SnapshotStore } from '@shared/utils/offlineSnapshot';
 import { setUnits } from '@shared/utils/units';
 import { syncPushRegistration, unregisterPush } from '@/lib/push';
 import { identifyPurchaser } from '@/lib/purchases';
@@ -15,7 +16,7 @@ import {
   setUnauthorizedHandler,
   setUserToken,
 } from '@/lib/api';
-import { loadPref, loadToken, saveToken, savePref } from '@/lib/storage';
+import { loadPref, loadToken, saveToken, savePref, loadRaw, removeRaw, saveRawStrict } from '@/lib/storage';
 import type {
   BodyMeasurement,
   ContentVideo,
@@ -91,6 +92,8 @@ interface AppContextValue {
 
 export type ThemeChoice = 'system' | 'dark' | 'light';
 
+const deviceStore: SnapshotStore = { get: loadRaw, set: saveRawStrict, remove: async (k) => void (await removeRaw(k)) };
+
 const Ctx = createContext<AppContextValue | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -150,18 +153,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (user) void syncPushRegistration();
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const loaded = useRef(false); // true once the account's data really came from the server
   const refreshUserData = useCallback(async () => {
     try {
       const [p, w, prog, content] = await Promise.all([
         api<{ plans: WorkoutPlan[] }>('/api/plans'),
         api<{ sessions: WorkoutSession[]; personalRecords: PersonalRecord[] }>('/api/workouts'),
-        api<{ measurements: BodyMeasurement[] }>('/api/progress'),
+        api<{ measurements: BodyMeasurement[] }>('/api/progress?sessions=0'),
         api<{ videos: ContentVideo[]; favoriteIds: string[] }>('/api/content'),
       ]);
       setPlans(p.plans);
       setSessions(w.sessions);
       setPersonalRecords(w.personalRecords);
       setMeasurements(prog.measurements);
+      loaded.current = true;
       setVideos(content.videos);
       setFavoriteVideoIds(content.favoriteIds);
     } catch (err) {
@@ -179,7 +184,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, []);
 
+  const [stale, setStale] = useState(false);
   const clearAccount = useCallback(() => {
+    setStale(false);
+    loaded.current = false;
+    void clearSnapshot(deviceStore);
     setUserToken(null);
     setAdminToken(null);
     setUser(null);
@@ -243,6 +252,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => setUnauthorizedHandler(null);
   }, [clearAccount, notify]);
 
+  // ---- Opening without a connection: keep a copy on this phone, and go back to live data as soon as the server answers. ----
+  useEffect(() => { if (exercises.length && !stale) void saveLibrary(deviceStore, exercises); }, [exercises, stale]);
+  useEffect(() => {
+    if (!user || !loaded.current || stale) return;
+    const id = setTimeout(() => void saveAccount(deviceStore, { user, plans, sessions, personalRecords, measurements }), 1500);
+    return () => clearTimeout(id);
+  }, [user, plans, sessions, personalRecords, measurements, stale]);
+  useEffect(() => {
+    if (!stale) return;
+    let busy = false;
+    const retry = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const me = await api<{ user: User | null }>('/api/auth/me');
+        if (me.user) {
+          setUser(me.user);
+          await Promise.all([refreshPublic(), refreshUserData()]);
+          setStale(false);
+          notify('Back online. Everything is up to date.', 'success');
+        } else {
+          await saveToken(null);
+          clearAccount();
+          notify('Your session has ended. Please sign in again.', 'info');
+        }
+      } catch {
+        // still offline
+      } finally {
+        busy = false;
+      }
+    };
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void retry(); });
+    const id = setInterval(retry, 30_000);
+    return () => { sub.remove(); clearInterval(id); };
+  }, [stale, notify, clearAccount, refreshPublic, refreshUserData]);
+
   const bootRan = useRef(0);
   useEffect(() => {
     if (bootRan.current === bootNonce + 1) return;
@@ -255,26 +300,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         const token = await loadToken();
         if (token) setUserToken(token);
-        await refreshPublic();
+        // Asked for at the same time, so the slowest answer decides, not the sum of all of them.
+        const publicData = refreshPublic();
+        publicData.catch(() => undefined);
         if (token) {
           try {
             const me = await api<{ user: User | null }>('/api/auth/me');
             if (me.user) {
               if (!cancelled) setUser(me.user);
-              await refreshUserData();
+              await Promise.all([publicData, refreshUserData()]);
             } else {
               await saveToken(null);
               setUserToken(null);
             }
           } catch (err) {
-            if (err instanceof ApiError && err.network) throw err;
+            if (isUnreachable(err)) throw err; // no connection, or the server is down: the sign-in stays
             await saveToken(null);
             setUserToken(null);
           }
         }
+        await publicData;
         if (!cancelled) setBoot('ready');
       } catch {
-        if (!cancelled) setBoot('offline');
+        const saved = (await loadToken()) ? await loadSnapshot(deviceStore) : null;
+        if (cancelled) return;
+        if (!saved) return setBoot('offline');
+        setExercises(saved.exercises);
+        setPlans(saved.plans);
+        setSessions(saved.sessions);
+        setPersonalRecords(saved.personalRecords);
+        setMeasurements(saved.measurements);
+        setUser(saved.user);
+        setStale(true);
+        setBoot('ready');
+        notify('You are offline. This is your data from the last visit; workouts you finish now are saved and sent later.', 'info');
       }
     })();
     return () => {

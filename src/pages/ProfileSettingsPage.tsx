@@ -125,7 +125,7 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
       {!user?.emailVerified && (
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs">
-            <MailCheck className="h-4 w-4 text-amber-400" />
+            <MailCheck className="h-4 w-4 text-amber-700 dark:text-amber-400" />
             <span>Your email address has not been verified yet.</span>
           </div>
           <button
@@ -194,7 +194,7 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
             </div>
 
             {billingMessage && (
-              <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-300">
+              <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:text-amber-300">
                 <Info className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{billingMessage}</span>
               </div>
@@ -211,7 +211,7 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
                   )}
                 </div>
                 <p className="font-mono-tabular text-2xl font-bold">
-                  $0<span className="text-xs font-normal text-[#929B94]"> /forever</span>
+                  $0<span className="text-xs font-normal text-[#5A635C] dark:text-[#929B94]"> /forever</span>
                 </p>
                 <ul className="space-y-2.5 text-xs text-[#5A635C] dark:text-[#929B94]">
                   <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#B7F36B]" /> Core stick-figure library</li>
@@ -232,7 +232,7 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
                 </div>
                 <p className="font-mono-tabular text-2xl font-bold text-[#111412] dark:text-[#B7F36B]">
                   {displayPrice.formatted}
-                  <span className="text-xs font-normal text-[#929B94]">
+                  <span className="text-xs font-normal text-[#5A635C] dark:text-[#929B94]">
                     {' '}/{interval === 'yearly' ? 'yr' : 'mo'}
                   </span>
                 </p>
@@ -279,7 +279,7 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
                   <button
                     type="button"
                     onClick={() => setShowCancelConfirm(true)}
-                    className="text-xs text-red-400 hover:underline"
+                    className="text-xs text-red-600 dark:text-red-400 hover:underline"
                   >
                     Cancel Pro Subscription
                   </button>
@@ -358,7 +358,7 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
             <button
               type="button"
               onClick={logout}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-red-500/30 px-4 text-xs font-semibold text-red-400 hover:bg-red-500/10"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-red-500/30 px-4 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10"
             >
               <LogOut className="h-4 w-4" />
               <span>Sign Out</span>

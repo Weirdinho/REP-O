@@ -56,7 +56,6 @@ export const HomeLevelCard: React.FC = () => {
       type="button"
       onClick={() => openTab('community', { section: 'badges' })}
       className="group flex w-full items-center gap-4 rounded-2xl border border-black/10 bg-white p-4 text-left transition hover:border-[#B7F36B]/70 focus-visible:outline-2 focus-visible:outline-[#B7F36B] dark:border-white/10 dark:bg-[#151917]"
-      aria-label={`Level ${level.level}, ${level.title}. ${level.maxed ? 'Top level.' : `${level.nextLevelXp - level.xp} XP to level ${level.level + 1}.`} Open achievements and progression.`}
     >
       <span className={burst ? 'repwise-reveal' : ''}><LevelRing level={level.level} fraction={level.fraction} size={64} /></span>
       <span className="min-w-0 flex-1 space-y-1.5">

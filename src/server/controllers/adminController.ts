@@ -1,3 +1,4 @@
+import { exercisesChanged } from '../repository.ts';
 import type { Request, Response } from 'express';
 import type { Exercise, PlatformSettings } from '../../types/repwise.ts';
 import {
@@ -288,6 +289,7 @@ export const createExercise = route(async (req, res) => {
     highlightZones: body.highlightZones ?? HIGHLIGHT_BY_MUSCLE[muscleGroup],
     sortOrder: -Date.now() / 1e6,
   });
+  exercisesChanged();
   const { sortOrder, ...exercise } = toPlain<Record<string, unknown>>(created);
   res.status(201).json({ exercise });
 });
@@ -297,6 +299,7 @@ export const deleteExercise = route(async (req, res) => {
   const result = await ExerciseModel.deleteOne({ _id: id });
   if (result.deletedCount === 0) throw new HttpError(404, 'Exercise not found.');
   await ExerciseModel.updateMany({ relatedIds: id }, { $pull: { relatedIds: id } });
+  exercisesChanged();
   res.json({ ok: true });
 });
 

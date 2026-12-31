@@ -98,6 +98,19 @@ jobs:
           BASE=http://127.0.0.1:3057 REVENUECAT_WEBHOOK_SECRET=ci-only-webhook-secret-1234567890 node scripts/e2e-phase2.mjs || (cat server3.log; exit 1)
           BASE=http://127.0.0.1:3057 REVENUECAT_WEBHOOK_SECRET=ci-only-webhook-secret-1234567890 node scripts/e2e-phase3.mjs || (cat server3.log; exit 1)
           node scripts/e2e-phase4.mjs http://127.0.0.1:3057 || (cat server3.log; exit 1)
+      - name: Malformed input on every route and access to other people's data (fresh database)
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/repwise_ci_e2e4
+          MONGODB_DB: repwise_ci_e2e4
+          JWT_SECRET: ci-only-secret-not-used-anywhere-else-1234567890
+          PORT: '3058'
+          NODE_ENV: production
+          ADMIN_PASSCODE: ci-admin-passcode-1234
+          REVENUECAT_WEBHOOK_SECRET: ci-only-webhook-secret-1234567890
+        run: |
+          node server.ts > server4.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3058/api/health && break; sleep 1; done
+          node scripts/e2e-security.mjs http://127.0.0.1:3058 || (tail -50 server4.log; exit 1)
       - name: Dependency audit (production dependencies, high severity and above)
         run: npm audit --omit=dev --audit-level=high
         continue-on-error: true
@@ -105,6 +118,50 @@ jobs:
         run: |
           echo "### Web bundle" >> "$GITHUB_STEP_SUMMARY"
           for f in dist/assets/*.js; do printf "%8d bytes (%d gzip) %s\n" "$(wc -c < "$f")" "$(gzip -c "$f" | wc -c)" "$(basename "$f")"; done | sort -n | tail -8 >> "$GITHUB_STEP_SUMMARY"
+
+  browser:
+    name: Browser and accessibility checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      mongo:
+        image: mongo:7
+        ports: ['27017:27017']
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1})'"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017/repwise_ci_browser
+      MONGODB_DB: repwise_ci_browser
+      MONGO: mongodb://127.0.0.1:27017/repwise_ci_browser
+      JWT_SECRET: ci-only-secret-not-used-anywhere-else-1234567890
+      BASE: http://127.0.0.1:3059
+      PORT: '3059'
+      NODE_ENV: production
+      ADMIN_PASSCODE: ci-admin-passcode-1234
+      REVENUECAT_WEBHOOK_SECRET: ci-only-webhook-secret-1234567890
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --include=dev
+      - run: npm run build
+      # Installed for this job only; the app does not depend on them.
+      - run: npm install --no-save playwright@1 axe-core@4 && npx playwright install --with-deps chromium
+      - name: Screens, offline use and accessibility
+        run: |
+          node server.ts > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3059/api/health && break; sleep 1; done
+          for s in a11y phase5 phase4 logout; do echo "== $s"; node scripts/ui/$s.mjs || (tail -50 server.log; exit 1); done
+      - name: Keep screenshots of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-screenshots
+          path: /tmp/repwise-ui-*.png
+          retention-days: 7
 
   mobile:
     name: Mobile type check and bundle

@@ -74,8 +74,8 @@ export const NotificationBell: React.FC<{ className?: string }> = ({ className =
   if (!active) return null;
 
   const count = n.unreadCount;
-  const label = count > 0 ? `Notifications, ${count} unread` : 'Notifications, none unread';
   const badge = count > 9 ? '9+' : String(count);
+  const label = count > 0 ? `Notifications, ${badge} unread` : 'Notifications, none unread';
 
   const onClick = () => {
     if (window.matchMedia('(min-width: 1024px)').matches) {

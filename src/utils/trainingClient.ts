@@ -87,7 +87,7 @@ export const ACTION_LABEL: Record<RecAction, string> = {
 /** Badge colours per action (tailwind classes that work in light and dark). */
 export const ACTION_TONE: Record<RecAction, string> = {
   increase_weight: 'bg-[#B7F36B] text-[#0B0D0C]',
-  increase_reps: 'bg-[#B7F36B]/45 text-[#111412] dark:text-[#F4F6F2]',
+  increase_reps: 'bg-[#B7F36B]/45 text-[#111412] dark:bg-[#B7F36B]/25 dark:text-[#F4F6F2]',
   hold: 'bg-black/8 dark:bg-white/10 text-[#111412] dark:text-[#F4F6F2]',
   repeat: 'bg-black/8 dark:bg-white/10 text-[#111412] dark:text-[#F4F6F2]',
   reduce: 'bg-amber-400/30 text-[#111412] dark:text-amber-200',

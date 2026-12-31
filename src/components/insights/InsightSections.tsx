@@ -88,8 +88,7 @@ const PeriodCard: React.FC<{ title: string; vs: string; cur: PeriodTotals; prev:
         {metrics.map((m) => (
           <div key={m.label} className="min-w-0">
             <dt className={`text-xs ${MUTED}`}>{m.label}</dt>
-            <dd className="font-mono-tabular text-xl font-bold mt-0.5 truncate">{m.show}</dd>
-            <Change cur={m.c} prev={m.p} vs={vs} />
+            <dd className="mt-0.5"><span className="block truncate font-mono-tabular text-xl font-bold">{m.show}</span><Change cur={m.c} prev={m.p} vs={vs} /></dd>
           </div>
         ))}
       </dl>
