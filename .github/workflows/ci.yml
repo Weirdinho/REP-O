@@ -152,11 +152,16 @@ jobs:
       - run: npm run build
       # Installed for this job only; the app does not depend on them.
       - run: npm install --no-save playwright@1 axe-core@4 && npx playwright install --with-deps chromium webkit
-      - name: Screens, offline use and accessibility
+      - name: Screens, popups, offline use and accessibility
+        # Every script signs up its own people, and the server allows 20 sign-ups an hour from one address, so each gets a fresh server.
         run: |
-          node server.ts > server.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3059/api/health && break; sleep 1; done
-          for s in installed-app sheets a11y phase5 phase4 logout generator; do echo "== $s"; node scripts/ui/$s.mjs || (tail -50 server.log; exit 1); done
+          for s in installed-app sheets a11y phase5 phase4 logout generator; do
+            echo "== $s"
+            node server.ts > server.log 2>&1 & pid=$!
+            for i in $(seq 1 30); do curl -sf http://127.0.0.1:3059/api/health > /dev/null && break; sleep 1; done
+            node scripts/ui/$s.mjs || { tail -50 server.log; exit 1; }
+            kill $pid; wait $pid || true
+          done
       - name: Keep screenshots of a failed run
         if: failure()
         uses: actions/upload-artifact@v4
