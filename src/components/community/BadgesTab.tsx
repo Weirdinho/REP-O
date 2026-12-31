@@ -1,3 +1,4 @@
+import { badgeUnit, totalIn } from '../../utils/units';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, Share2 } from 'lucide-react';
 import { apiRequest } from '../../utils/api';
@@ -64,7 +65,7 @@ const BadgeDetail: React.FC<{ status: BadgeStatus; family: BadgeStatus[]; onClos
         </dl>
         {!status.unlocked && !status.missed && (
           <div className="space-y-1.5">
-            <div className="flex justify-between text-xs"><span>Progress</span><span className="font-mono-tabular">{num(status.progress)} / {num(d.target, 0)}</span></div>
+            <div className="flex justify-between text-xs"><span>Progress</span><span className="font-mono-tabular">{num(totalIn(status.progress, badgeUnit(d.stat)))} / {num(totalIn(d.target, badgeUnit(d.stat)), 0)}</span></div>
             <ProgressBar fraction={d.target ? status.progress / d.target : 0} label={`${d.name} progress`} />
           </div>
         )}
@@ -187,7 +188,7 @@ export const BadgesTab: React.FC = () => {
                       <span className={`mt-auto text-[11px] ${MUTED}`}>Event ended</span>
                     ) : (
                       <span className="mt-auto w-full space-y-1">
-                        <span className={`flex justify-between text-[11px] ${MUTED}`}><span>{f ? `Tier ${d.tier} of ${f.tiers}` : 'Locked'}</span><span className="font-mono-tabular">{num(b.progress)} / {num(d.target, 0)}</span></span>
+                        <span className={`flex justify-between text-[11px] ${MUTED}`}><span>{f ? `Tier ${d.tier} of ${f.tiers}` : 'Locked'}</span><span className="font-mono-tabular">{num(totalIn(b.progress, badgeUnit(d.stat)))} / {num(totalIn(d.target, badgeUnit(d.stat)), 0)}</span></span>
                         <ProgressBar fraction={d.target ? b.progress / d.target : 0} label={`${d.name} progress`} />
                       </span>
                     )}

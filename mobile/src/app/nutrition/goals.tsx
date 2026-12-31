@@ -1,3 +1,4 @@
+import { fromW, height as heightText, heightHint, heightInput, lUnit, parseHeight, toW, wUnit, wt } from '@shared/utils/units';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
@@ -43,8 +44,8 @@ export default function GoalsScreen() {
       setExisting(g);
       setSex(g?.sex ?? s.sex ?? 'male');
       setAge(String(g?.age ?? s.age ?? ''));
-      setHeight(String(g?.heightCm ?? s.heightCm ?? ''));
-      setWeight(String(g?.weightKg ?? s.weightKg ?? ''));
+      setHeight(g?.heightCm ?? s.heightCm ? heightInput((g?.heightCm ?? s.heightCm)!) : '');
+      setWeight(g?.weightKg ?? s.weightKg ? String(toW((g?.weightKg ?? s.weightKg)!)) : '');
       if (g) {
         setActivity(g.activity);
         setObjective(g.objective);
@@ -61,7 +62,7 @@ export default function GoalsScreen() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  const a = num(age), h = num(height), w = num(weight);
+  const a = num(age), h = Math.round(parseHeight(height) * 10) / 10, w = fromW(num(weight));
   const bodyOk = a >= 13 && a <= 100 && h >= 100 && h <= 250 && w >= 30 && w <= 300;
   const calc = useMemo(() => (bodyOk ? calculateTargets({ sex, age: a, heightCm: h, weightKg: w, activity, objective }) : null), [bodyOk, sex, a, h, w, activity, objective]);
 
@@ -76,7 +77,7 @@ export default function GoalsScreen() {
   const macroKcal = [mp, mc, mf].every(Number.isFinite) ? Math.round(macroCalories({ proteinG: mp, carbsG: mc, fatG: mf })) : 0;
 
   const save = async () => {
-    if (!bodyOk) return setError('Check your details: age 13–100, height 100–250 cm, weight 30–300 kg.');
+    if (!bodyOk) return setError(`Check your details: age 13–100, height ${heightText(100)} to ${heightText(250)}, weight ${wt(30)} to ${wt(300)}.`);
     const body: Record<string, unknown> = { sex, age: a, heightCm: h, weightKg: w, activity, objective };
     if (manual) {
       if (!(mk >= 800 && mk <= 8000)) return setError('Calories must be between 800 and 8000.');
@@ -111,8 +112,8 @@ export default function GoalsScreen() {
         <Segmented options={[{ value: 'male', label: 'Male' }, { value: 'female', label: 'Female' }]} value={sex} onChange={(v) => setSex(v as Sex)} />
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}><Field label="Age" value={age} onChangeText={setAge} keyboardType="number-pad" maxLength={3} /></View>
-          <View style={{ flex: 1 }}><Field label="Height (cm)" value={height} onChangeText={setHeight} keyboardType="decimal-pad" /></View>
-          <View style={{ flex: 1 }}><Field label="Weight (kg)" value={weight} onChangeText={setWeight} keyboardType="decimal-pad" /></View>
+          <View style={{ flex: 1 }}><Field label={`Height (${lUnit() === 'in' ? 'ft, in' : 'cm'})`} value={height} onChangeText={setHeight} keyboardType={lUnit() === 'in' ? 'default' : 'decimal-pad'} placeholder={heightHint() || undefined} /></View>
+          <View style={{ flex: 1 }}><Field label={`Weight (${wUnit()})`} value={weight} onChangeText={setWeight} keyboardType="decimal-pad" /></View>
         </View>
       </Card>
 

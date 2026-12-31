@@ -1,3 +1,4 @@
+import { toW, wt } from '../../utils/units';
 import React from 'react';
 import type { NutritionSummaryDay } from '../../types/nutrition';
 
@@ -196,11 +197,11 @@ export const WeightCaloriesChart: React.FC<{ days: NutritionSummaryDay[]; height
       {pts.length > 1 && <polyline fill="none" stroke={ACCENT} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" points={pts.map((p) => `${p.x},${p.y}`).join(' ')} />}
       {pts.map((p) => (
         <circle key={p.date} cx={p.x} cy={p.y} r="4" fill="#0B0D0C" stroke={ACCENT} strokeWidth="2.5">
-          <title>{`${p.date}: ${p.w} kg`}</title>
+          <title>{`${p.date}: ${wt(p.w)}`}</title>
         </circle>
       ))}
       <text x={padL - 6} y={padT + 8} textAnchor="end" className="fill-[#5A635C] dark:fill-[#929B94]" fontSize="10">
-        {maxW.toFixed(1)}
+        {toW(maxW)}
       </text>
       <text x={padL - 6} y={padT + plotH} textAnchor="end" className="fill-[#5A635C] dark:fill-[#929B94]" fontSize="10">
         {minW.toFixed(1)}

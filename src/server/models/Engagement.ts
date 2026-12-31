@@ -1,7 +1,8 @@
+import { NOTIFICATION_CATEGORIES } from '../../types/engagement.ts';
 import mongoose from 'mongoose';
 import { expiresAtField, idField } from './shared.ts';
 
-const CATEGORIES = ['workout_reminder', 'scheduled_workout', 'workout_complete', 'personal_record', 'milestone', 'challenge_invite', 'challenge_update', 'challenge_complete', 'badge', 'level_up', 'challenge_new', 'leaderboard', 'winback', 'weekly_review', 'billing', 'security'];
+const CATEGORIES = NOTIFICATION_CATEGORIES.map((c) => c.id);
 
 const notificationSchema = new mongoose.Schema(
   {

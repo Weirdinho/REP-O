@@ -1,4 +1,5 @@
 /** Shared editor rows for a plan's exercises (used by the custom plan editor and the AI/split builder draft). */
+import { planW, wt } from '@shared/utils/units';
 import React from 'react';
 import { View } from 'react-native';
 import type { PlannedExercise } from '@shared/types/repwise';
@@ -57,7 +58,7 @@ export const PlanExerciseRows: React.FC<{
               <Text v="bodyStrong" numberOfLines={2}>{ex.exerciseName}</Text>
               <Text v="small" tone="muted" numberOfLines={1}>
                 {ex.targetMuscles.join(' · ')}
-                {ex.suggestedWeightKg ? ` · Suggested ${ex.suggestedWeightKg} kg` : ''}
+                {ex.suggestedWeightKg ? ` · Suggested ${wt(planW(ex.suggestedWeightKg))}` : ''}
               </Text>
             </View>
             {removable ? (

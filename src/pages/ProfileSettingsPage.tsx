@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { ProfileOverview } from '../components/profile/ProfileOverview';
+import { PreferencesPanel } from '../components/settings/PreferencesPanel';
+import { SecurityPanel } from '../components/settings/SecurityPanel';
 import { DataPrivacyPanel } from '../components/DataPrivacyPanel';
-import { Check, CreditCard, Info, LogOut, MailCheck, Moon, Shield, Sun } from 'lucide-react';
+import { Check, CreditCard, Info, LogOut, MailCheck, Shield } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiRequest } from '../utils/api';
 import { PWAInstallButton } from '../components/PWAInstallButton';
@@ -16,8 +18,6 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
   const {
     user,
     setUser,
-    theme,
-    toggleTheme,
     pricing,
     integrations,
     logout,
@@ -317,22 +317,7 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
         <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-6 space-y-5">
           <h2 className="font-display text-lg font-bold">Settings, notifications & privacy</h2>
 
-          <div className="flex items-center justify-between border-b border-black/8 dark:border-white/8 pb-4">
-            <div>
-              <p className="text-sm font-semibold">Appearance Theme</p>
-              <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
-                Dark-first (#0B0D0C) or Daylight Light mode
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-black/12 dark:border-white/12 px-4 text-xs font-semibold"
-            >
-              {theme === 'dark' ? <Sun className="h-4 w-4 text-[#B7F36B]" /> : <Moon className="h-4 w-4" />}
-              <span>{theme === 'dark' ? 'Switch to Light' : 'Switch to Dark'}</span>
-            </button>
-          </div>
+          <div className="border-b border-black/8 pb-4 dark:border-white/8"><PreferencesPanel /></div>
 
           <div className="flex items-center justify-between border-b border-black/8 dark:border-white/8 pb-4">
             <div>
@@ -345,6 +330,8 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
           </div>
 
           <ProfileEngagementRows />
+
+          <SecurityPanel />
 
           <DataPrivacyPanel />
 

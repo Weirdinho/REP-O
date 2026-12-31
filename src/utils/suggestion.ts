@@ -3,6 +3,7 @@
  * Shows nothing for insufficient data, unanswerable (no id) or already dismissed / superseded rows.
  * Works with both the Free payload and the richer Pro one (only common fields are used).
  */
+import { wt } from './units.ts';
 export interface RecommendationRow {
   recommendationId: string | null;
   status: 'pending' | 'accepted' | 'modified' | 'dismissed' | 'superseded' | 'none' | string;
@@ -50,7 +51,7 @@ export function suggestionView(row: RecommendationRow | null | undefined): Sugge
   const reps = row.targetReps;
   if (weight === null && reps === null) return null;
   const parts: string[] = [];
-  if (weight !== null && weight !== undefined) parts.push(`${fmtKg(weight)} kg`);
+  if (weight !== null && weight !== undefined) parts.push(wt(weight));
   if (reps !== null && reps !== undefined) parts.push(weight !== null && weight !== undefined ? `× ${reps}` : `${reps} reps`);
   return {
     id: row.recommendationId,

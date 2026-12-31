@@ -1,3 +1,4 @@
+import { wtDelta } from '@shared/utils/units';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
@@ -78,7 +79,7 @@ export default function TrendsScreen() {
                 <Text v="small" tone="muted">Log your weight in Progress (two or more weigh-ins in this period) to compare it with your calories.</Text>
               )}
               {data.weightChangeKg !== null ? (
-                <Text v="bodyStrong">Weight change: {data.weightChangeKg > 0 ? '+' : ''}{Math.round(data.weightChangeKg * 10) / 10} kg</Text>
+                <Text v="bodyStrong">Weight change: {wtDelta(Math.round(data.weightChangeKg * 10) / 10)}</Text>
               ) : null}
             </Card>
 
@@ -97,7 +98,7 @@ export default function TrendsScreen() {
 
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Stat label="Workouts" value={String(data.workoutsInRange)} sub="in this period" />
-              <Stat label="Weight Δ" value={data.weightChangeKg === null ? '—' : `${data.weightChangeKg > 0 ? '+' : ''}${Math.round(data.weightChangeKg * 10) / 10}`} sub="kg" />
+              <Stat label="Weight Δ" value={data.weightChangeKg === null ? '—' : wtDelta(Math.round(data.weightChangeKg * 10) / 10)} sub="in this period" />
             </View>
 
             {data.insights.map((i, idx) => (

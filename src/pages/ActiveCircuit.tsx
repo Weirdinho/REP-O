@@ -1,3 +1,4 @@
+import { fromW, toW, vol, wUnit, wt } from '../utils/units';
 import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Check, Pause, Play, Repeat, SkipForward, Timer, Trophy, Volume2, VolumeX, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -106,7 +107,7 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       .filter((r) => r?.status === 'done')
       .pop();
     setReps(String(st.targetReps));
-    setWeight(String(earlier?.weightKg ?? st.weightKg ?? 0));
+    setWeight(String(toW(earlier?.weightKg ?? st.weightKg ?? 0)));
     setDistance(String(st.distanceM));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, round, index]);
@@ -200,7 +201,7 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
             <Stat label="Rounds" value={`${s.circuit?.completedRounds ?? roundsDone} / ${s.circuit?.plannedRounds ?? config.rounds}`} />
             <Stat label="Total time" value={formatClock(s.durationSec)} />
             <Stat label="Stations done" value={String(s.totalSets)} />
-            <Stat label="Volume" value={`${s.totalVolumeKg.toLocaleString()} kg`} />
+            <Stat label="Volume" value={vol(s.totalVolumeKg)} />
           </div>
           {s.newPRs.length > 0 ? (
             <div role="status" className="rounded-xl border border-[#B7F36B]/40 bg-[#B7F36B]/10 p-4 space-y-2">
@@ -212,7 +213,7 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                 <div key={pr.exerciseId} className="flex items-center justify-between gap-3 text-sm">
                   <span className="min-w-0 truncate">{pr.exerciseName}</span>
                   <span className="font-mono-tabular font-bold shrink-0">
-                    {pr.weightKg} kg × {pr.reps}
+                    {wt(pr.weightKg)} × {pr.reps}
                   </span>
                 </div>
               ))}
@@ -501,7 +502,7 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                   </div>
                   <div className="space-y-1">
                     <label htmlFor="cr-weight" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-                      Weight (kg, optional)
+                      Weight ({wUnit()}, optional)
                     </label>
                     <input
                       id="cr-weight"
@@ -542,7 +543,7 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                     dispatch({
                       type: 'done',
                       reps: Number(reps),
-                      weightKg: Number(weight) || 0,
+                      weightKg: fromW(Number(weight) || 0),
                       distanceM: Number(distance),
                     })
                   }

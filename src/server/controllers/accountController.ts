@@ -1,11 +1,13 @@
 import crypto from 'node:crypto';
-import { clearSessionCookie, safeEqual, USER_COOKIE_NAME, verifyPassword } from '../auth.ts';
+import { clearSessionCookie, hashPassword, safeEqual, startUserSession, USER_COOKIE_NAME, verifyPassword } from '../auth.ts';
 import type { AuthedRequest } from '../auth.ts';
 import { isDevelopment } from '../config.ts';
-import { ActionTokenModel, UserModel } from '../models/index.ts';
+import { ActionTokenModel, PushDeviceModel, UserModel } from '../models/index.ts';
 import { CSV_DATASETS, buildCsv, buildUserExport, deleteAccount } from '../services/account.ts';
 import type { CsvDataset } from '../services/account.ts';
 import { isEmailConfigured, sendEmail } from '../services/email.ts';
+import { notify } from '../services/notifications.ts';
+import { passwordProblem } from '../../utils/password.ts';
 import { HttpError, route, text } from '../utils/http.ts';
 
 const hashCode = (code: string) => crypto.createHash('sha256').update(code).digest('hex');
@@ -32,6 +34,40 @@ export const exportData = route(async (req: AuthedRequest, res) => {
     return download(res, `repwise-${dataset}-${stamp()}.csv`, 'text/csv', await buildCsv(userId, dataset));
   }
   throw new HttpError(400, 'Format must be json or csv.');
+});
+
+export const getSecurity = route(async (req: AuthedRequest, res) => {
+  const doc = await UserModel.findById(req.authUser!.id).select('+passwordHash');
+  res.json({ hasPassword: Boolean(doc?.passwordHash), google: Boolean(doc?.googleId), emailVerified: Boolean(doc?.emailVerified) });
+});
+
+/** Ends every session, then starts a new one for this device. Phones other than this one also stop receiving notifications. */
+async function keepOnlyThisSession(req: AuthedRequest, res: any, set: Record<string, unknown> = {}): Promise<string> {
+  const id = req.authUser!.id;
+  const doc = await UserModel.findByIdAndUpdate(id, { ...(Object.keys(set).length ? { $set: set } : {}), $inc: { tokenVersion: 1 } }, { returnDocument: 'after' });
+  await PushDeviceModel.deleteMany({ userId: id, token: { $ne: text(req.body?.pushToken, 300) } });
+  return startUserSession(req, res, doc!);
+}
+
+export const changePassword = route(async (req: AuthedRequest, res) => {
+  const doc = await UserModel.findById(req.authUser!.id).select('+passwordHash');
+  if (!doc?.passwordHash) throw new HttpError(400, 'This account signs in with Google. To add a password, sign out and use "Forgot password?".');
+  if (!verifyPassword(String(req.body?.currentPassword ?? ''), doc.passwordHash)) throw new HttpError(400, 'Your current password is not correct.', { field: 'currentPassword' });
+  const next = String(req.body?.newPassword ?? '');
+  const weak = passwordProblem(next);
+  if (weak) throw new HttpError(400, weak, { field: 'newPassword' });
+  if (verifyPassword(next, doc.passwordHash)) throw new HttpError(400, 'Choose a password that is different from the current one.', { field: 'newPassword' });
+  if (req.body?.confirmNewPassword !== next) throw new HttpError(400, 'Passwords do not match.', { field: 'confirmNewPassword' });
+  const token = await keepOnlyThisSession(req, res, { passwordHash: hashPassword(next) });
+  await notify(req.authUser!.id, {
+    category: 'security', title: 'Your password was changed', body: 'Other devices were signed out. If this was not you, reset your password and contact support.',
+    link: { tab: 'profile' }, dedupeKey: `pwd-change:${Date.now()}`,
+  });
+  res.json({ ok: true, token });
+});
+
+export const signOutOthers = route(async (req: AuthedRequest, res) => {
+  res.json({ ok: true, token: await keepOnlyThisSession(req, res) });
 });
 
 /** How this person can prove who they are before deletion. */

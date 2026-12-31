@@ -16,6 +16,9 @@ export const CATEGORY_ICON: Record<NotificationCategory, IconName> = {
   leaderboard: 'podium-outline',
   winback: 'leaf-outline',
   weekly_review: 'clipboard-outline',
+  consistency: 'checkbox-outline',
+  coach_tip: 'bulb-outline',
+  schedule_update: 'calendar-number-outline',
   billing: 'card-outline',
   security: 'shield-checkmark-outline',
 };

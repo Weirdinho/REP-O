@@ -1,3 +1,4 @@
+import { totalIn, unitName } from '@shared/utils/units';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
@@ -50,7 +51,7 @@ export const ChallengeCard: React.FC<{ c: Challenge; busy: boolean; reason?: str
         </View>
         {c.rewardBadgeName ? <Text v="caption" tone="muted">Earn the “{c.rewardBadgeName}” badge</Text> : null}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Text v="caption">Goal: {num(c.target)} {c.unit}{c.muscleGroup ? ` (${c.muscleGroup})` : ''}</Text>
+          <Text v="caption">Goal: {num(totalIn(c.target, c.unit))} {unitName(c.unit)}{c.muscleGroup ? ` (${c.muscleGroup})` : ''}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Ionicons name="people-outline" size={13} color={t.muted} />
             <Text v="caption" tone="muted">{num(c.participantCount, 0)} joined</Text>
@@ -58,10 +59,10 @@ export const ChallengeCard: React.FC<{ c: Challenge; busy: boolean; reason?: str
         </View>
       </View>
       {c.me ? (
-        <View style={{ gap: 4 }} accessible accessibilityLabel={`Your progress in ${c.name}: ${num(c.me.progress)} of ${num(c.target)} ${c.unit}`}>
+        <View style={{ gap: 4 }} accessible accessibilityLabel={`Your progress in ${c.name}: ${num(totalIn(c.me.progress, c.unit))} of ${num(totalIn(c.target, c.unit))} ${unitName(c.unit)}`}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text v="caption" tone="muted">Your progress</Text>
-            <Text v="caption">{num(c.me.progress)} / {num(c.target)} {c.unit}</Text>
+            <Text v="caption">{num(totalIn(c.me.progress, c.unit))} / {num(totalIn(c.target, c.unit))} {unitName(c.unit)}</Text>
           </View>
           <ProgressBar value={c.me.fraction} />
         </View>

@@ -26,6 +26,7 @@ const Plate: React.FC<{ side: -1 | 1; x: number; height: number; on: boolean }> 
 /** The password rule as a barbell: each requirement met slides a plate onto both sides. The text carries the same information. */
 export function PasswordBarbell({ value }: { value: string }) {
   const checks = passwordChecks(value);
+  const t = useTheme();
   const loaded = checks.filter((c) => c.met).length;
   const before = useRef(loaded);
   useEffect(() => {
@@ -45,7 +46,7 @@ export function PasswordBarbell({ value }: { value: string }) {
       </View>
       <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 }}>
         {checks.map((c) => (
-          <Text key={c.id} v="small" accessibilityLabel={`${c.label}, ${c.met ? 'met' : 'not met yet'}`} style={{ color: c.met ? '#B7F36B' : '#A3ACA5' }}>{c.label}</Text>
+          <Text key={c.id} v="small" accessibilityLabel={`${c.label}, ${c.met ? 'met' : 'not met yet'}`} style={{ color: c.met ? t.accentText : t.muted }}>{c.label}</Text>
         ))}
       </View>
     </View>

@@ -8,10 +8,18 @@ import { advancedInsights, basicInsights } from '../../utils/insights.ts';
 import { lastSessionAt, listExercises, listRecentSessions, listUserConversations, listUserMeasurements, listUserPersonalRecords } from '../repository.ts';
 import { HttpError, route, text } from '../utils/http.ts';
 import { suggestionsFor } from '../services/trainingInsights.ts';
+import { normalizeUnits, weightTextIn } from '../../utils/units.ts';
 import { buildCoachTrainingContext } from '../services/coachContext.ts';
 import { buildCoachNutritionContext } from './nutritionController.ts';
 
 /** The richer, rule-built context. A failure here must never stop the coach from answering. */
+/** The logs are in kilograms; people who train in pounds get every number, and the answer, in pounds. */
+function inTheirUnits(user: any, facts: string): string {
+  const u = normalizeUnits(user.profile?.units);
+  if (u.weight === 'kg' && u.length === 'cm') return facts;
+  return `${weightTextIn(facts, u.weight)}\nUnits: the athlete uses ${u.weight === 'lb' ? 'pounds (lb)' : 'kilograms (kg)'} for weights and ${u.length === 'in' ? 'inches' : 'centimetres'} for body measurements. Write every load in ${u.weight}. A field named weightKg must still hold kilograms.`;
+}
+
 async function coachContext(user: any, isPro: boolean): Promise<string> {
   try {
     return await buildCoachTrainingContext(user, isPro);
@@ -100,7 +108,7 @@ export const generateWorkoutPlan = route(async (req: AuthedRequest, res) => {
       targetMuscles: req.body?.targetMuscles || user.profile.targetMuscles,
       daysPerWeek: Number(req.body?.daysPerWeek) || user.profile.daysPerWeek,
       catalog: await listExercises(),
-      training: await coachContext(user, user.planTier === 'pro'),
+      training: inTheirUnits(user, await coachContext(user, user.planTier === 'pro')),
     });
   } catch (err) {
     console.error(err);
@@ -165,7 +173,7 @@ async function prepareCoachTurn(req: AuthedRequest) {
     nutrition,
     isPro,
     library: libraryDigest(await listExercises()),
-    training: [await trainingDigest(user, sessions, isPro, lastAt), await coachContext(user, isPro)].filter(Boolean).join('\n\n'),
+    training: inTheirUnits(user, [await trainingDigest(user, sessions, isPro, lastAt), await coachContext(user, isPro)].filter(Boolean).join('\n\n')),
   };
   return { user, message, conv, isPro, nutrition, params };
 }

@@ -167,6 +167,9 @@ export interface UserProfile {
   avatarUrl?: string;
   /** Chosen gallery avatar id; when missing, `resolveAvatarId` derives a default from the user id. */
   avatarId?: string;
+  /** What the person sees and types. Everything is stored in kilograms and centimetres. */
+  units?: import('../utils/units.ts').UnitPrefs;
+  workoutPrefs?: import('../utils/preferences.ts').WorkoutPrefs;
 }
 
 export interface User {

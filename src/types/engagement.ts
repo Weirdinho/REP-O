@@ -16,6 +16,9 @@ export type NotificationCategory =
   | 'leaderboard'
   | 'winback'
   | 'weekly_review'
+  | 'consistency'
+  | 'coach_tip'
+  | 'schedule_update'
   | 'billing'
   | 'security';
 
@@ -33,6 +36,9 @@ export const NOTIFICATION_CATEGORIES: Array<{ id: NotificationCategory; label: s
   { id: 'level_up', label: 'Level ups', description: 'When you reach a new level.' },
   { id: 'leaderboard', label: 'Leaderboard changes', description: 'Only big moves: entering the top 3 or top 10.' },
   { id: 'weekly_review', label: 'Weekly training review', description: 'A note at the start of the week when your review of last week is ready.' },
+  { id: 'consistency', label: 'Weekly goal reminders', description: 'Late in the week, only if your goal is still within reach.' },
+  { id: 'coach_tip', label: 'Training suggestions', description: 'When a lift has stopped moving and your logs show a way forward. Pro.' },
+  { id: 'schedule_update', label: 'Schedule suggestions', description: 'When you keep training on other days than your plan says.' },
   { id: 'winback', label: 'Gentle check-ins', description: 'At most two low-key messages if you have been away for a while. Never guilt, never urgency.' },
   { id: 'billing', label: 'Subscription and billing', description: 'Trial ending, renewals and payment notices.', locked: true },
   { id: 'security', label: 'Account and security', description: 'Password changes and other account notices.', locked: true },

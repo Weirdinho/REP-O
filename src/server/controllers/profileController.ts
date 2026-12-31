@@ -1,5 +1,7 @@
 import { isAvatarId } from '../../data/avatars.ts';
 import { buildStructuredPlan } from '../../utils/fitnessMath.ts';
+import { isRestChoice, normalizeWorkoutPrefs } from '../../utils/preferences.ts';
+import { normalizeUnits } from '../../utils/units.ts';
 import type { AuthedRequest } from '../auth.ts';
 import { BodyMeasurementModel, UserModel, WorkoutPlanModel } from '../models/index.ts';
 import { EXPERIENCE_LEVELS, FITNESS_GOALS, LOCATIONS, MUSCLE_GROUPS } from '../models/shared.ts';
@@ -46,6 +48,16 @@ export const updateProfile = route(async (req: AuthedRequest, res) => {
     if (body.avatarId === null || body.avatarId === '') delete profile.avatarId;
     else if (isAvatarId(body.avatarId)) profile.avatarId = body.avatarId;
     else throw new HttpError(400, 'That avatar is not available. Please choose one from the gallery.');
+  }
+  if (has('units')) {
+    const u = body.units;
+    if (!u || typeof u !== 'object' || (u.weight !== undefined && !['kg', 'lb'].includes(u.weight)) || (u.length !== undefined && !['cm', 'in'].includes(u.length))) throw new HttpError(400, 'Units must be kg or lb, and cm or in.');
+    profile.units = normalizeUnits({ ...profile.units, ...u });
+  }
+  if (has('workoutPrefs')) {
+    const w = body.workoutPrefs;
+    if (!w || typeof w !== 'object' || (w.autoRest !== undefined && typeof w.autoRest !== 'boolean') || (w.defaultRestSec !== undefined && w.defaultRestSec !== null && !isRestChoice(w.defaultRestSec))) throw new HttpError(400, 'Rest must be between 10 and 900 seconds.');
+    profile.workoutPrefs = normalizeWorkoutPrefs({ ...profile.workoutPrefs, ...w });
   }
   if (has('onboardingCompleted')) profile.onboardingCompleted = Boolean(body.onboardingCompleted);
 

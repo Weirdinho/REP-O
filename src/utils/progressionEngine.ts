@@ -9,6 +9,7 @@
  * It does not measure muscle activation or physiology. "Hard sets" are a simple count of logged sets (see
  * HARD_SET_METHOD) and the stalled/deload rules only look at logged weight, reps and (if given) RPE/RIR.
  */
+import { KG_PER_LB } from './units.ts';
 import type { Exercise, MuscleGroup, PlannedExercise, SetType, UserProfile, WorkoutPlan, WorkoutSession } from '../types/repwise.ts';
 import { estimateOneRepMax } from './fitnessMath.ts';
 
@@ -59,6 +60,8 @@ export interface ProgressionInput {
   today?: string;
   /** Sessions the person was expected to do recently but skipped. 3 or more stops any increase. */
   missedSessions?: number;
+  /** Plates the person loads: suggestions land on 5 lb steps for pounds. Weights stay in kilograms. */
+  unit?: 'kg' | 'lb';
 }
 
 export interface EvidencePoint {
@@ -130,9 +133,9 @@ export function equipmentKind(equipment: string | undefined): EquipmentKind {
   return 'other';
 }
 
-export function incrementFor(kind: EquipmentKind, loadedBodyweight = false): number | null {
+export function incrementFor(kind: EquipmentKind, loadedBodyweight = false, unit: 'kg' | 'lb' = 'kg'): number | null {
   if (kind === 'bodyweight' && !loadedBodyweight) return null;
-  return INCREMENT_KG[kind];
+  return unit === 'lb' ? 5 * KG_PER_LB : INCREMENT_KG[kind];
 }
 
 export function goalFromProfile(goal: string | undefined): ProgressionGoal {
@@ -277,7 +280,7 @@ export function recommendProgression(input: ProgressionInput): ProgressionRecomm
   const n = ordered.length;
   const last = ordered[n - 1];
   const loaded = ordered.some((s) => s.topWeight > 0);
-  const incKg = incrementFor(kind, loaded);
+  const incKg = incrementFor(kind, loaded, input.unit);
   const unweighted = !loaded;
 
   const base = {
@@ -367,7 +370,7 @@ export function recommendProgression(input: ProgressionInput): ProgressionRecomm
     reasons.push(
       `Weight went up from ${fmtKg(before.topWeight)} kg to ${fmtKg(w)} kg (${ordered[runStart].date}) after ${
         atPrev.length > 1 ? `reps went ${atPrev.map((x) => Math.round(x.meanReps * 10) / 10).join(' → ')} at ${fmtKg(before.topWeight)} kg` : `${repsTxt(before)} reps at ${fmtKg(before.topWeight)} kg`
-      }: that is double progression working as intended. Keep building reps at ${fmtKg(w)} kg before adding more.`,
+      }: that is double progression working as intended.`,
     );
   }
 
@@ -605,18 +608,19 @@ export function historyFor(sessions: WorkoutSession[], exerciseId: string): Hist
   return out;
 }
 
-/** Sessions the person was expected to do in the last 14 days minus the ones logged (never negative). */
+/** Sessions the person was expected to do in the last 14 days minus the ones logged (never negative). Days before their first workout are not counted as missed. */
 export function missedSessionsEstimate(sessions: WorkoutSession[], profile: Pick<UserProfile, 'daysPerWeek'> | undefined, today: string): number {
   const days = profile?.daysPerWeek;
   if (!days || !sessions.length) return 0;
+  const span = Math.min(14, Math.max(...sessions.map((s) => daysBetween(s.completedAt, today))) + 1);
   const done = sessions.filter((s) => s.kind !== 'circuit' && daysBetween(s.completedAt, today) >= 0 && daysBetween(s.completedAt, today) < 14).length;
-  return Math.max(0, Math.round(days * 2) - done);
+  return Math.max(0, Math.round((days * Math.max(0, span)) / 7) - done);
 }
 
 export function buildProgressionPlan(
   userSessions: WorkoutSession[],
   exercises: Exercise[],
-  profile?: Pick<UserProfile, 'goal' | 'daysPerWeek'> | null,
+  profile?: Pick<UserProfile, 'goal' | 'daysPerWeek' | 'units'> | null,
   opts: PlanBuildOptions = {},
 ): ProgressionPlan {
   const byId = new Map(exercises.map((e) => [e.id, e]));
@@ -649,6 +653,7 @@ export function buildProgressionPlan(
       goal,
       today,
       missedSessions: missed,
+      unit: profile?.units?.weight,
     });
   });
   return {

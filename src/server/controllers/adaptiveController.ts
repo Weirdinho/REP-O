@@ -1,3 +1,4 @@
+import { weightTextIn } from '../../utils/units.ts';
 import type { MuscleGroup } from '../../types/repwise.ts';
 import { RECOVERY_MUSCLES } from '../../utils/recoveryEngine.ts';
 import type { AuthedRequest } from '../auth.ts';
@@ -54,7 +55,7 @@ export const getRecommendations = route(async (req: AuthedRequest, res) => {
   const items = recommendations.map((r) => ({ ...r, substitutions: extras.stalledLifts.find((s) => s.exerciseId === r.exerciseId)?.substitutions }));
   const wantsExplanation = truthy(req.query.explain);
   const explained = wantsExplanation
-    ? await explainRecommendations(user.id, today, explanationContext(items, extras.weeklyHardSets))
+    ? await explainRecommendations(user.id, today, weightTextIn(explanationContext(items, extras.weeklyHardSets), user.profile.units?.weight ?? 'kg'))
     : { explanation: null, explanationSource: 'deterministic' as const };
   res.json({ ...body, recommendations: items, ...extras, ...explained, proLocked: [] });
 });

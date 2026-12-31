@@ -1,3 +1,4 @@
+import { totalIn, unitName } from '../../utils/units';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, Info, Loader2 } from 'lucide-react';
 import { ModalSheet } from '../ModalSheet';
@@ -112,7 +113,7 @@ export const ChallengeDetailSheet: React.FC<{ id: string; onClose: () => void; o
           <dl className="grid grid-cols-2 gap-3 text-sm">
             <div>
               <dt className={`text-[11px] ${MUTED}`}>Goal</dt>
-              <dd className="font-semibold">{num(c.target)} {c.unit}{c.muscleGroup ? ` · ${c.muscleGroup}` : ''}</dd>
+              <dd className="font-semibold">{num(totalIn(c.target, c.unit))} {unitName(c.unit)}{c.muscleGroup ? ` · ${c.muscleGroup}` : ''}</dd>
             </div>
             <div>
               <dt className={`text-[11px] ${MUTED}`}>People joined</dt>
@@ -133,7 +134,7 @@ export const ChallengeDetailSheet: React.FC<{ id: string; onClose: () => void; o
             {c.communityTotal !== undefined && (
               <div className="col-span-2 rounded-xl border border-[#B7F36B]/40 bg-[#B7F36B]/10 p-3">
                 <dt className={`text-[11px] ${MUTED}`}>Community total</dt>
-                <dd className="font-semibold">{num(c.communityTotal, 0)} {c.unit} finished together by {num(c.participantCount, 0)} {c.participantCount === 1 ? 'person' : 'people'}</dd>
+                <dd className="font-semibold">{num(totalIn(c.communityTotal, c.unit), 0)} {unitName(c.unit)} finished together by {num(c.participantCount, 0)} {c.participantCount === 1 ? 'person' : 'people'}</dd>
               </div>
             )}
           </dl>
@@ -142,7 +143,7 @@ export const ChallengeDetailSheet: React.FC<{ id: string; onClose: () => void; o
             <div className="space-y-1.5">
               <div className="flex items-baseline justify-between text-xs">
                 <span className="font-semibold">Your progress</span>
-                <span className="font-mono-tabular">{num(c.me.progress)} / {num(c.target)} {c.unit}</span>
+                <span className="font-mono-tabular">{num(totalIn(c.me.progress, c.unit))} / {num(totalIn(c.target, c.unit))} {unitName(c.unit)}</span>
               </div>
               <ProgressBar fraction={c.me.fraction} label={`Your progress in ${c.name}`} />
             </div>
@@ -211,7 +212,7 @@ export const ChallengeDetailSheet: React.FC<{ id: string; onClose: () => void; o
                       <ProgressBar fraction={p.fraction} label={`${p.displayName} progress`} />
                     </span>
                     <span className="shrink-0 text-right font-mono-tabular text-xs">
-                      {num(p.progress)} {p.completed && <Check className="inline h-3.5 w-3.5 text-[#B7F36B]" aria-label="Completed" />}
+                      {num(totalIn(p.progress, c.unit))} {p.completed && <Check className="inline h-3.5 w-3.5 text-[#B7F36B]" aria-label="Completed" />}
                     </span>
                   </li>
                 ))}

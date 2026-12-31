@@ -1,3 +1,4 @@
+import { amount, toW } from '../../utils/units';
 import { useMemo } from 'react';
 import { Lock, X } from 'lucide-react';
 import { FINE_MUSCLE_BY_ID, type FineMuscleId, type MuscleRole } from '../../data/anatomy/muscles.ts';
@@ -184,7 +185,7 @@ export function MuscleDetailPanel({ muscle, stat, weights, isPro, query, refresh
                 {history.map((l) => (
                   <li key={l.exerciseId} className="flex items-baseline justify-between gap-3">
                     <span className="min-w-0"><span className="block truncate font-semibold">{l.name}</span><span className={`text-xs ${MUTED}`}>{l.note}</span></span>
-                    <span className="shrink-0 font-mono-tabular text-xs font-bold">{l.points[0].value} → {l.current} {l.unit}</span>
+                    <span className="shrink-0 font-mono-tabular text-xs font-bold">{l.unit === 'kg' ? toW(l.points[0].value) : l.points[0].value} → {amount(l.current, l.unit)}</span>
                   </li>
                 ))}
               </ul>

@@ -1,3 +1,4 @@
+import { totalIn, wUnit } from '@shared/utils/units';
 import React from 'react';
 import { View } from 'react-native';
 import { Button, Icon, Skeleton, Text, type IconName } from '@/components/ui';
@@ -30,7 +31,7 @@ export const WorkoutResults: React.FC<{ summary: WorkoutSummary | null; error: b
         <Text v="heading" accessibilityRole="header">Against last time</Text>
         {p ? (
           <Text v="small">
-            <Text v="small" style={{ fontFamily: fonts.mono }}>{signed(p.volumeChangeKg, ' kg')}</Text> total volume{p.volumeChangePct !== null ? ` (${signed(p.volumeChangePct, '%')})` : ''},{' '}
+            <Text v="small" style={{ fontFamily: fonts.mono }}>{signed(totalIn(p.volumeChangeKg, 'kg'), ` ${wUnit()}`)}</Text> total volume{p.volumeChangePct !== null ? ` (${signed(p.volumeChangePct, '%')})` : ''},{' '}
             <Text v="small" style={{ fontFamily: fonts.mono }}>{signed(p.repsChange)}</Text> reps compared with {new Date(p.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}.
           </Text>
         ) : <Text v="small" tone="muted">First time you have done this workout. Next time you will see how it compares.</Text>}

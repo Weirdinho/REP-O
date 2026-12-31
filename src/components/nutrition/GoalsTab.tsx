@@ -1,3 +1,4 @@
+import { fromW, height as heightText, heightInput, lUnit, parseHeight, toW, wUnit, wt } from '../../utils/units';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -39,8 +40,8 @@ export const GoalsTab: React.FC<{ onSaved: () => void }> = ({ onSaved }) => {
         const sg = r.suggestion ?? {};
         setSex(g?.sex ?? sg.sex ?? 'male');
         setAge(s(g?.age ?? sg.age));
-        setHeight(s(g?.heightCm ?? sg.heightCm));
-        setWeight(s(g?.weightKg ?? sg.weightKg));
+        setHeight(g?.heightCm ?? sg.heightCm ? heightInput((g?.heightCm ?? sg.heightCm)!) : '');
+        setWeight(g?.weightKg ?? sg.weightKg ? String(toW((g?.weightKg ?? sg.weightKg)!)) : '');
         if (g) {
           setActivity(g.activity);
           setObjective(g.objective);
@@ -53,8 +54,8 @@ export const GoalsTab: React.FC<{ onSaved: () => void }> = ({ onSaved }) => {
   useEffect(load, [load]);
 
   const nAge = Number(age);
-  const nH = Number(height);
-  const nW = Number(weight);
+  const nH = Math.round(parseHeight(height) * 10) / 10;
+  const nW = fromW(Number(weight.replace(',', '.')) || NaN);
   const valid = nAge >= 13 && nAge <= 100 && nH >= 100 && nH <= 250 && nW >= 30 && nW <= 300;
   const calc = useMemo(
     () => (valid ? calculateTargets({ sex, age: nAge, heightCm: nH, weightKg: nW, activity, objective }) : null),
@@ -81,8 +82,8 @@ export const GoalsTab: React.FC<{ onSaved: () => void }> = ({ onSaved }) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
     if (!(nAge >= 13 && nAge <= 100)) errs.age = 'Enter an age from 13 to 100.';
-    if (!(nH >= 100 && nH <= 250)) errs.height = 'Enter a height from 100 to 250 cm.';
-    if (!(nW >= 30 && nW <= 300)) errs.weight = 'Enter a weight from 30 to 300 kg.';
+    if (!(nH >= 100 && nH <= 250)) errs.height = `Enter a height from ${heightText(100)} to ${heightText(250)}.`;
+    if (!(nW >= 30 && nW <= 300)) errs.weight = `Enter a weight from ${wt(30)} to ${wt(300)}.`;
     if (manual) {
       if (!(mv.kcal >= 800 && mv.kcal <= 8000)) errs.calorieTarget = 'Calories must be 800–8000.';
       if (!(mv.p >= 0 && mv.p <= 500) || m.proteinG === '') errs.proteinG = '0–500 g.';
@@ -160,8 +161,8 @@ export const GoalsTab: React.FC<{ onSaved: () => void }> = ({ onSaved }) => {
         {seg<Sex>('Sex', sex, [['male', 'Male'], ['female', 'Female']], setSex)}
         <div className="grid grid-cols-3 gap-3">
           {num('age', 'Age', age, setAge)}
-          {num('height', 'Height (cm)', height, setHeight)}
-          {num('weight', 'Weight (kg)', weight, setWeight)}
+          {num('height', `Height (${lUnit() === 'in' ? 'ft, in' : 'cm'})`, height, setHeight)}
+          {num('weight', `Weight (${wUnit()})`, weight, setWeight)}
         </div>
         <Field label="Activity level" htmlFor="g-activity" hint={ACTIVITY_LABELS[activity].hint}>
           <select id="g-activity" value={activity} onChange={(e) => setActivity(e.target.value as ActivityLevel)} className={INPUT}>

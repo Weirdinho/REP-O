@@ -1,3 +1,4 @@
+import { totalIn, wUnit } from '../../utils/units';
 import React from 'react';
 import { ArrowDown, ArrowUp, Equal, Sparkle } from 'lucide-react';
 import type { ExerciseTrend, WorkoutSummary } from '../../utils/workoutSummary';
@@ -31,7 +32,7 @@ export const WorkoutResults: React.FC<{ summary: WorkoutSummary | null; error: b
         <h2 id="vs-h" className="font-display text-lg font-bold">Against last time</h2>
         {p ? (
           <p className="mt-1 text-sm">
-            <strong className="font-mono-tabular">{signed(p.volumeChangeKg, ' kg')}</strong> total volume{p.volumeChangePct !== null ? ` (${signed(p.volumeChangePct, '%')})` : ''},{' '}
+            <strong className="font-mono-tabular">{signed(totalIn(p.volumeChangeKg, 'kg'), ` ${wUnit()}`)}</strong> total volume{p.volumeChangePct !== null ? ` (${signed(p.volumeChangePct, '%')})` : ''},{' '}
             <strong className="font-mono-tabular">{signed(p.repsChange)}</strong> reps compared with {new Date(p.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}.
           </p>
         ) : <p className={`mt-1 text-sm ${MUTED}`}>First time you have done this workout. Next time you will see how it compares.</p>}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Award, ArrowUpCircle, BellRing, Sparkles, ClipboardList, CalendarClock, CheckCircle2, Clock, CreditCard, Crown, Flag, Shield, Target, TrendingUp, Trophy, UserPlus } from 'lucide-react';
+import { Award, ArrowUpCircle, BellRing, CalendarCheck, CalendarSync, Lightbulb, Sparkles, ClipboardList, CalendarClock, CheckCircle2, Clock, CreditCard, Crown, Flag, Shield, Target, TrendingUp, Trophy, UserPlus } from 'lucide-react';
 import { NOTIFICATION_CATEGORIES, type NotificationCategory } from '../../types/engagement.ts';
 
 const ICONS: Record<NotificationCategory, React.ComponentType<{ className?: string }>> = {
@@ -17,6 +17,9 @@ const ICONS: Record<NotificationCategory, React.ComponentType<{ className?: stri
   leaderboard: Crown,
   winback: BellRing,
   weekly_review: ClipboardList,
+  consistency: CalendarCheck,
+  coach_tip: Lightbulb,
+  schedule_update: CalendarSync,
   billing: CreditCard,
   security: Shield,
 };

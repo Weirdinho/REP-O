@@ -1,5 +1,6 @@
 /** View-model helpers for GET /training/recommendations in the active workout (Free and Pro payloads). */
 
+import { wt } from './units.ts';
 export type SuggestionStatus = 'pending' | 'accepted' | 'modified';
 
 export interface Suggestion {
@@ -67,7 +68,7 @@ const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).repla
 
 /** "62.5 kg × 8", or "8 reps" for bodyweight. */
 export function formatTarget(weightKg: number | null, reps: number): string {
-  return weightKg !== null && weightKg > 0 ? `${fmt(weightKg)} kg × ${reps}` : `${reps} reps`;
+  return weightKg !== null && weightKg > 0 ? `${wt(weightKg)} × ${reps}` : `${reps} reps`;
 }
 
 export interface SetLike { completed: boolean; type?: string; weightKg: number; reps: number }

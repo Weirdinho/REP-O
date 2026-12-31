@@ -1,3 +1,4 @@
+import { KG_PER_LB, normalizeUnits, weightIn, type WeightUnit } from '../../utils/units.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { config } from '../config.ts';
@@ -39,7 +40,7 @@ export const revokeShare = route(async (req: AuthedRequest, res) => {
   res.status(204).end();
 });
 
-const kg = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+const load = (n: number, unit: WeightUnit) => (unit === 'lb' ? `${weightIn(n, 'lb')} lb` : `${Number.isInteger(n) ? n : n.toFixed(1)} kg`);
 
 /** Public page. Shows the workout only: no notes, feedback, body data, email or account id. The name is shown only if the owner chose that. */
 export const viewShared = async (req: Request, res: Response): Promise<void> => {
@@ -52,16 +53,18 @@ export const viewShared = async (req: Request, res: Response): Promise<void> => 
     return;
   }
   let who = '';
+  const owner: any = await UserModel.findById(link.userId).select('name profile.units').lean();
+  const unit = normalizeUnits(owner?.profile?.units).weight;
   if (link.showName) {
-    const u: any = await UserModel.findById(link.userId).select('name').lean();
+    const u = owner;
     who = esc(String(u?.name ?? '').split(' ')[0]);
   }
   const rows = (session.exercises ?? []).map((ex: any) => {
-    const sets = (ex.sets ?? []).filter((s: any) => s.completed !== false && s.reps > 0).map((s: any) => `${s.weightKg > 0 ? `${kg(s.weightKg)} kg × ` : ''}${s.reps}`);
+    const sets = (ex.sets ?? []).filter((s: any) => s.completed !== false && s.reps > 0).map((s: any) => `${s.weightKg > 0 ? `${load(s.weightKg, unit)} × ` : ''}${s.reps}`);
     return `<li><strong>${esc(ex.exerciseName)}</strong><br><span>${esc(sets.join(' · ') || 'No completed sets')}</span></li>`;
   }).join('');
   const mins = Math.max(1, Math.round((session.durationSec ?? 0) / 60));
-  res.type('html').send(shell(`${session.title} workout`, `<h1>${esc(session.title)}</h1><p class="m">${who ? `${who} · ` : ''}${esc(new Date(session.completedAt).toISOString().slice(0, 10))}</p><p class="s"><b>${mins}</b> min · <b>${esc(session.totalSets)}</b> sets · <b>${esc(Math.round(session.totalVolumeKg ?? 0).toLocaleString('en-US'))}</b> kg total</p><ul>${rows}</ul><p class="m">Shared from REPWISE. Logged by the person who shared it.</p>`));
+  res.type('html').send(shell(`${session.title} workout`, `<h1>${esc(session.title)}</h1><p class="m">${who ? `${who} · ` : ''}${esc(new Date(session.completedAt).toISOString().slice(0, 10))}</p><p class="s"><b>${mins}</b> min · <b>${esc(session.totalSets)}</b> sets · <b>${esc(Math.round((session.totalVolumeKg ?? 0) / (unit === 'lb' ? KG_PER_LB : 1)).toLocaleString('en-US'))}</b> ${unit} total</p><ul>${rows}</ul><p class="m">Shared from REPWISE. Logged by the person who shared it.</p>`));
 };
 
 function shell(title: string, body: string): string {

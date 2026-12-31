@@ -1,3 +1,4 @@
+import { totalIn, unitName } from '../../utils/units';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, Clock, Loader2, Lock, Plus, Sparkles, Users, Zap } from 'lucide-react';
 import { apiRequest } from '../../utils/api';
@@ -58,7 +59,7 @@ export const ChallengeCard: React.FC<{ c: Challenge; busy: boolean; reason?: str
         {c.description && <p className={`mt-0.5 line-clamp-2 text-xs ${MUTED}`}>{c.description}</p>}
       </div>
       <dl className={`grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs ${MUTED}`}>
-        <div className="font-semibold text-[#111412] dark:text-[#F4F6F2]"><dt className="sr-only">Goal</dt><dd>{num(c.target)} {c.unit}{c.muscleGroup ? ` · ${c.muscleGroup}` : ''}</dd></div>
+        <div className="font-semibold text-[#111412] dark:text-[#F4F6F2]"><dt className="sr-only">Goal</dt><dd>{num(totalIn(c.target, c.unit))} {unitName(c.unit)}{c.muscleGroup ? ` · ${c.muscleGroup}` : ''}</dd></div>
         <div className="flex items-center justify-end gap-1 font-semibold text-[#2F5A00] dark:text-[#B7F36B]"><dt className="sr-only">Reward</dt><Zap className="h-3 w-3" aria-hidden="true" /><dd>{c.xp > 0 ? `+${c.xp} XP` : 'No XP'}</dd></div>
         <div className="flex items-center gap-1"><dt className="sr-only">Time</dt><Clock className="h-3 w-3" aria-hidden="true" /><dd className={c.status === 'active' && (c.daysLeft ?? 9) <= 1 ? 'font-semibold text-amber-700 dark:text-amber-300' : ''}>{timeLeftLabel(c)}</dd></div>
         <div className="flex items-center justify-end gap-1"><dt className="sr-only">Participants</dt><Users className="h-3 w-3" aria-hidden="true" /><dd>{num(c.participantCount, 0)} joined</dd></div>
@@ -67,7 +68,7 @@ export const ChallengeCard: React.FC<{ c: Challenge; busy: boolean; reason?: str
       </dl>
       {c.me && (
         <div className="space-y-1">
-          <div className="flex justify-between text-[11px]"><span>Your progress</span><span className="font-mono-tabular">{num(c.me.progress)} / {num(c.target)} {c.unit}</span></div>
+          <div className="flex justify-between text-[11px]"><span>Your progress</span><span className="font-mono-tabular">{num(totalIn(c.me.progress, c.unit))} / {num(totalIn(c.target, c.unit))} {unitName(c.unit)}</span></div>
           <div role="progressbar" aria-label={`Your progress in ${c.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(c.me.fraction * 100)} className="h-2 w-full overflow-hidden rounded-full bg-black/8 dark:bg-white/10">
             <div className="h-full rounded-full bg-[#B7F36B]" style={{ width: `${Math.round(c.me.fraction * 100)}%`, transition: 'width 700ms cubic-bezier(.22,1,.36,1)' }} />
           </div>

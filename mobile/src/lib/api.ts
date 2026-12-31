@@ -2,6 +2,7 @@
  * HTTP client for the REPWISE server (the same one the website uses).
  * Sends the sign-in token as a Bearer header, which the server accepts in place of the website's cookie.
  */
+import { localizeResponse } from '@shared/utils/units';
 import { API_URL } from './config';
 
 let userToken: string | null = null;
@@ -123,7 +124,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     throw new ApiError(String(json.error || `Request failed (${res.status}).`), res.status, json);
   }
   if (method !== 'GET' && XP_PATHS.test(path)) xpListeners.forEach((cb) => { try { cb(); } catch { /* listener errors never break a save */ } });
-  return json as T;
+  return localizeResponse(path, json) as T;
 }
 
 /** Friendly text for any thrown value. */

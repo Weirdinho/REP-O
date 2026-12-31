@@ -1,3 +1,5 @@
+import { height, units, wt } from '../../utils/units';
+import { fieldUnit } from '../UnitFields';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Camera, Check, Lock, Pencil, ShieldCheck, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -306,14 +308,14 @@ export const ProfileOverview: React.FC = () => {
           <Row id="pf-age" label={FIELD_LABELS.age} editing={editing} modified={modified('age')} saved={saved('age')} error={shownError('age')} view={p?.age ? `${p.age} years` : dash}>
             <div className="relative"><input {...text('age', { inputMode: 'numeric', type: 'text', className: 'pr-16' })} />{unit('years')}</div>
           </Row>
-          <Row id="pf-heightCm" label={FIELD_LABELS.heightCm} editing={editing} modified={modified('heightCm')} saved={saved('heightCm')} error={shownError('heightCm')} view={p?.heightCm ? `${p.heightCm} cm` : dash}>
-            <div className="relative"><input {...text('heightCm', { inputMode: 'decimal', type: 'text', className: 'pr-12' })} />{unit('cm')}</div>
+          <Row id="pf-heightCm" label={FIELD_LABELS.heightCm} editing={editing} modified={modified('heightCm')} saved={saved('heightCm')} error={shownError('heightCm')} view={p?.heightCm ? height(p.heightCm) : dash}>
+            <div className="relative"><input {...text('heightCm', { inputMode: units().length === 'in' ? 'text' : 'decimal', type: 'text', className: 'pr-12' })} />{unit(fieldUnit('height'))}</div>
           </Row>
-          <Row id="pf-weightKg" label={FIELD_LABELS.weightKg} editing={editing} modified={modified('weightKg')} saved={saved('weightKg')} error={shownError('weightKg')} view={p?.weightKg ? `${p.weightKg} kg` : dash}>
-            <div className="relative"><input {...text('weightKg', { inputMode: 'decimal', type: 'text', className: 'pr-12' })} />{unit('kg')}</div>
+          <Row id="pf-weightKg" label={FIELD_LABELS.weightKg} editing={editing} modified={modified('weightKg')} saved={saved('weightKg')} error={shownError('weightKg')} view={p?.weightKg ? wt(p.weightKg) : dash}>
+            <div className="relative"><input {...text('weightKg', { inputMode: 'decimal', type: 'text', className: 'pr-12' })} />{unit(fieldUnit('weight'))}</div>
           </Row>
-          <Row id="pf-targetWeightKg" label={FIELD_LABELS.targetWeightKg} editing={editing} modified={modified('targetWeightKg')} saved={saved('targetWeightKg')} error={shownError('targetWeightKg')} hint="Optional. Used for goal progress. Clear it to remove." view={p?.targetWeightKg ? `${p.targetWeightKg} kg` : dash}>
-            <div className="relative"><input {...text('targetWeightKg', { inputMode: 'decimal', type: 'text', placeholder: 'Optional', className: 'pr-12' })} />{unit('kg')}</div>
+          <Row id="pf-targetWeightKg" label={FIELD_LABELS.targetWeightKg} editing={editing} modified={modified('targetWeightKg')} saved={saved('targetWeightKg')} error={shownError('targetWeightKg')} hint="Optional. Used for goal progress. Clear it to remove." view={p?.targetWeightKg ? wt(p.targetWeightKg) : dash}>
+            <div className="relative"><input {...text('targetWeightKg', { inputMode: 'decimal', type: 'text', placeholder: 'Optional', className: 'pr-12' })} />{unit(fieldUnit('weight'))}</div>
           </Row>
         </Section>
 

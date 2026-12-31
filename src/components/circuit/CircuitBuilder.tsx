@@ -1,3 +1,4 @@
+import { fromW, toW, wUnit } from '../../utils/units';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Save, Trash2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -376,7 +377,7 @@ export const CircuitBuilder: React.FC<{
                   </div>
                   <div className="w-32 space-y-1">
                     <label htmlFor={`${s.uid}-weight`} className={labelCls}>
-                      Weight (kg)
+                      Weight ({wUnit()})
                     </label>
                     <input
                       id={`${s.uid}-weight`}
@@ -385,9 +386,9 @@ export const CircuitBuilder: React.FC<{
                       min={0}
                       max={1000}
                       step={0.5}
-                      value={s.weightKg || ''}
+                      value={s.weightKg ? toW(s.weightKg) : ''}
                       placeholder="optional"
-                      onChange={(e) => update(s.uid, { weightKg: Math.min(1000, Math.max(0, num(e.target.value))) })}
+                      onChange={(e) => update(s.uid, { weightKg: Math.min(1000, Math.max(0, fromW(num(e.target.value)))) })}
                       className={inputCls}
                     />
                   </div>

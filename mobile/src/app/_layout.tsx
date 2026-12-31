@@ -113,6 +113,8 @@ function Gate() {
           <Stack.Screen name="community/leaderboard-settings" />
           <Stack.Screen name="nutrition/add" />
           <Stack.Screen name="nutrition/goals" />
+          <Stack.Screen name="preferences" />
+          <Stack.Screen name="security" />
           <Stack.Screen name="nutrition/trends" />
           <Stack.Screen name="learn/index" />
           <Stack.Screen name="learn/[id]" />

@@ -1,3 +1,4 @@
+import { totalIn, unitName } from '@shared/utils/units';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -79,18 +80,18 @@ export default function ChallengeDetailScreen() {
 
           <Card>
             <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
-              <View style={{ gap: 2 }}><Text v="label" tone="muted">Goal</Text><Text v="bodyStrong">{num(c.target)} {c.unit}{c.muscleGroup ? ` · ${c.muscleGroup}` : ''}</Text></View>
+              <View style={{ gap: 2 }}><Text v="label" tone="muted">Goal</Text><Text v="bodyStrong">{num(totalIn(c.target, c.unit))} {unitName(c.unit)}{c.muscleGroup ? ` · ${c.muscleGroup}` : ''}</Text></View>
               <View style={{ gap: 2 }}><Text v="label" tone="muted">People joined</Text><Text v="bodyStrong">{num(c.participantCount, 0)}</Text></View>
               <View style={{ gap: 2 }}><Text v="label" tone="muted">Completion reward</Text><Text v="bodyStrong">{c.xp > 0 ? `+${c.xp} XP` : 'Bragging rights'}{c.rewardBadgeName ? ` and the “${c.rewardBadgeName}” badge` : ''}</Text></View>
               <View style={{ gap: 2 }}><Text v="label" tone="muted">Dates</Text><Text v="bodyStrong">{fmtRange(c.startDate, c.endDate)}</Text></View>
               <View style={{ gap: 2 }}><Text v="label" tone="muted">Time</Text><Text v="bodyStrong">{timeLeftLabel(c)}</Text></View>
-              {c.communityTotal !== undefined ? <View style={{ gap: 2 }}><Text v="label" tone="muted">Community total</Text><Text v="bodyStrong">{num(c.communityTotal, 0)} {c.unit} together</Text></View> : null}
+              {c.communityTotal !== undefined ? <View style={{ gap: 2 }}><Text v="label" tone="muted">Community total</Text><Text v="bodyStrong">{num(totalIn(c.communityTotal, c.unit), 0)} {unitName(c.unit)} together</Text></View> : null}
             </View>
             {c.me ? (
-              <View style={{ gap: 6 }} accessible accessibilityLabel={`Your progress: ${num(c.me.progress)} of ${num(c.target)} ${c.unit}`}>
+              <View style={{ gap: 6 }} accessible accessibilityLabel={`Your progress: ${num(totalIn(c.me.progress, c.unit))} of ${num(totalIn(c.target, c.unit))} ${unitName(c.unit)}`}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                   <Text v="caption">Your progress</Text>
-                  <Text v="caption">{num(c.me.progress)} / {num(c.target)} {c.unit}</Text>
+                  <Text v="caption">{num(totalIn(c.me.progress, c.unit))} / {num(totalIn(c.target, c.unit))} {unitName(c.unit)}</Text>
                 </View>
                 <ProgressBar value={c.me.fraction} />
               </View>
@@ -140,7 +141,7 @@ export default function ChallengeDetailScreen() {
                   <View
                     key={`${p.rank}-${i}`}
                     accessible
-                    accessibilityLabel={`Rank ${p.rank}, ${p.displayName}${p.isMe ? ', you' : ''}, ${num(p.progress)} ${c.unit}${p.completed ? ', completed' : ''}`}
+                    accessibilityLabel={`Rank ${p.rank}, ${p.displayName}${p.isMe ? ', you' : ''}, ${num(totalIn(p.progress, c.unit))} ${unitName(c.unit)}${p.completed ? ', completed' : ''}`}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: p.isMe ? (t.isDark ? 'rgba(183,243,107,0.10)' : 'rgba(183,243,107,0.25)') : 'transparent', borderBottomWidth: i === data.participants.length - 1 ? 0 : 1, borderBottomColor: t.border }}
                   >
                     <Text v="bodyStrong" style={{ width: 24, textAlign: 'center' }}>{p.rank}</Text>
@@ -150,7 +151,7 @@ export default function ChallengeDetailScreen() {
                       <ProgressBar value={p.fraction} />
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                      <Text v="caption">{num(p.progress)}</Text>
+                      <Text v="caption">{num(totalIn(p.progress, c.unit))}</Text>
                       {p.completed ? <Ionicons name="checkmark-circle" size={16} color={t.accentText} /> : null}
                     </View>
                   </View>

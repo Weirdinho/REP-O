@@ -1,3 +1,4 @@
+import { toW, wUnit, wt } from '../../utils/units';
 import React, { useId, useState } from 'react';
 import { Check, ChevronDown, Minus, Pencil, Plus, X } from 'lucide-react';
 import { apiRequest } from '../../utils/api';
@@ -30,7 +31,7 @@ export const RecommendationRow: React.FC<{ item: RecItem; onChanged: (next: RecI
   const [why, setWhy] = useState(false);
   const [modifying, setModifying] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [weight, setWeight] = useState(String(effectiveWeight(item) ?? ''));
+  const [weight, setWeight] = useState(effectiveWeight(item) === null ? '' : String(toW(effectiveWeight(item)!)));
   const [weightError, setWeightError] = useState<string | null>(null);
   const [rating, setRating] = useState<FeedbackRating | null>(item.feedback?.rating ?? null);
   const [note, setNote] = useState(item.feedback?.note ?? '');
@@ -100,7 +101,7 @@ export const RecommendationRow: React.FC<{ item: RecItem; onChanged: (next: RecI
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="font-mono-tabular text-base font-bold">
           {formatTarget(item, shown)}
-          {item.status === 'modified' && hasWeight && <span className={`ml-2 text-xs font-medium ${MUTED}`}>(suggested {item.nextWeightKg} kg)</span>}
+          {item.status === 'modified' && hasWeight && <span className={`ml-2 text-xs font-medium ${MUTED}`}>(suggested {wt(item.nextWeightKg!)})</span>}
         </p>
         {item.action !== 'insufficient_data' && (
           <p className={`text-xs ${MUTED}`}>
@@ -140,9 +141,9 @@ export const RecommendationRow: React.FC<{ item: RecItem; onChanged: (next: RecI
 
       {modifying && (
         <div className="rounded-xl border border-black/10 dark:border-white/10 p-3 space-y-2">
-          <label htmlFor={`${uid}-w`} className="text-xs font-medium">Your weight (kg)</label>
+          <label htmlFor={`${uid}-w`} className="text-xs font-medium">Your weight ({wUnit()})</label>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" aria-label={`Decrease by ${step} kg`} onClick={() => setWeight((w) => nudgeWeight(w, step, -1))} className={`${BTN_GHOST} !px-3`}>
+            <button type="button" aria-label={`Decrease by ${step} ${wUnit()}`} onClick={() => setWeight((w) => nudgeWeight(w, step, -1))} className={`${BTN_GHOST} !px-3`}>
               <Minus className="h-4 w-4" aria-hidden="true" />
             </button>
             <input
@@ -160,12 +161,12 @@ export const RecommendationRow: React.FC<{ item: RecItem; onChanged: (next: RecI
               aria-describedby={weightError ? `${uid}-werr` : undefined}
               className={`${INPUT} font-mono-tabular w-28`}
             />
-            <button type="button" aria-label={`Increase by ${step} kg`} onClick={() => setWeight((w) => nudgeWeight(w, step, 1))} className={`${BTN_GHOST} !px-3`}>
+            <button type="button" aria-label={`Increase by ${step} ${wUnit()}`} onClick={() => setWeight((w) => nudgeWeight(w, step, 1))} className={`${BTN_GHOST} !px-3`}>
               <Plus className="h-4 w-4" aria-hidden="true" />
             </button>
             <button type="button" disabled={busy} onClick={submitModify} className={BTN_PRIMARY}>Save weight</button>
           </div>
-          <p className={`text-xs ${MUTED}`}>Steps of {step} kg. Suggested: {item.nextWeightKg} kg.</p>
+          <p className={`text-xs ${MUTED}`}>Steps of {step} {wUnit()}. Suggested: {item.nextWeightKg === null ? 'none' : wt(item.nextWeightKg)}.</p>
           {weightError && <p id={`${uid}-werr`} role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">{weightError}</p>}
         </div>
       )}
@@ -189,7 +190,7 @@ export const RecommendationRow: React.FC<{ item: RecItem; onChanged: (next: RecI
                     {item.evidence.map((e, i) => (
                       <tr key={`${e.date}-${i}`}>
                         <td className="py-1 pr-2">{e.date.slice(0, 10)}</td>
-                        <td className="py-1 pr-2">{e.topSetWeight} kg × {e.reps}</td>
+                        <td className="py-1 pr-2">{wt(e.topSetWeight)} × {e.reps}</td>
                         <td className="py-1 pr-2">{e.rpe ?? '–'}</td>
                         <td className="py-1 text-right">{e.sets}</td>
                       </tr>

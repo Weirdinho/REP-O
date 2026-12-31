@@ -1,4 +1,5 @@
 /** Progress insights (GET /api/progress/insights): summaries, consistency, body-weight goal, calendar and Pro analytics. */
+import { toW, totalIn, wUnit, wt, wtDelta } from '@shared/utils/units';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -78,7 +79,7 @@ const PeriodCard: React.FC<{ title: string; cur: PeriodTotals; prev: PeriodTotal
     <Text v="small" tone="muted">Compared with {prevLabel}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between' }}>
       <Metric label="Workouts" cur={cur.workouts} prev={prev.workouts} />
-      <Metric label="Volume" cur={cur.volumeKg} prev={prev.volumeKg} unit="kg" />
+      <Metric label="Volume" cur={totalIn(cur.volumeKg, 'kg')} prev={totalIn(prev.volumeKg, 'kg')} unit={wUnit()} />
       <Metric label="Sets" cur={cur.sets} prev={prev.sets} />
       <Metric label="New PRs" cur={cur.prs} prev={prev.prs} />
     </View>
@@ -251,8 +252,8 @@ const Progression: React.FC<{ trained: AdvancedInsights['trainedExercises']; onL
             <Text v="small" tone="muted">No weighted sets logged for this exercise yet.</Text>
           ) : (
             <>
-              <TrendLineChart data={points.map((p) => ({ label: p.date.slice(5, 10), value: p[metric] }))} />
-              <Text v="caption" tone="muted">{points.length} session{points.length === 1 ? '' : 's'} · kg · warm-ups excluded</Text>
+              <TrendLineChart data={points.map((p) => ({ label: p.date.slice(5, 10), value: toW(p[metric]) }))} />
+              <Text v="caption" tone="muted">{points.length} session{points.length === 1 ? '' : 's'} · {wUnit()} · warm-ups excluded</Text>
             </>
           )}
         </>
@@ -293,7 +294,7 @@ const Advanced: React.FC<{ data: AdvancedInsights; onLocked: () => void }> = ({ 
             {r.topLifts.map((l) => (
               <View key={l.name} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                 <Text v="small" style={{ flex: 1 }}>{l.name}</Text>
-                <Text v="small" style={{ fontFamily: fonts.mono }}>{l.weightKg} kg × {l.reps}</Text>
+                <Text v="small" style={{ fontFamily: fonts.mono }}>{wt(l.weightKg)} × {l.reps}</Text>
               </View>
             ))}
           </View>
@@ -374,17 +375,17 @@ export const ProgressInsights: React.FC<{ sessions: WorkoutSession[] }> = ({ ses
               {([['Start', bw.startKg], ['Current', bw.currentKg], ...(bw.targetKg ? [['Target', bw.targetKg]] : [])] as Array<[string, number]>).map(([l, v]) => (
                 <View key={l}>
                   <Text v="small" tone="muted">{l}</Text>
-                  <Text v="heading" style={{ fontFamily: fonts.mono }}>{v} kg</Text>
+                  <Text v="heading" style={{ fontFamily: fonts.mono }}>{wt(v)}</Text>
                 </View>
               ))}
             </View>
             <Text v="small" tone="muted">
-              {bw.changeKg === 0 ? 'No change since your first entry.' : `${bw.changeKg > 0 ? '+' : ''}${bw.changeKg} kg since your first entry.`}
+              {bw.changeKg === 0 ? 'No change since your first entry.' : `${wtDelta(bw.changeKg)} since your first entry.`}
             </Text>
             {bw.targetKg && bw.progressPct !== undefined ? (
               <>
                 <ProgressBar value={bw.progressPct / 100} />
-                <Text v="small">{bw.progressPct}% of the way to {bw.direction === 'gain' ? 'gaining' : 'losing'} toward {bw.targetKg} kg</Text>
+                <Text v="small">{bw.progressPct}% of the way to {bw.direction === 'gain' ? 'gaining' : 'losing'} toward {wt(bw.targetKg)}</Text>
               </>
             ) : bw.targetKg ? (
               <Text v="small" tone="muted">Your target is close to your starting weight — goal: maintain.</Text>

@@ -1,4 +1,5 @@
 /** Home cards built from GET /api/today. Same facts and wording as the website; layout made for a phone. */
+import { vol, wt, wtDelta } from '@shared/utils/units';
 import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
@@ -180,8 +181,8 @@ export const ScheduleWidget: React.FC<{ today: TodayResponse }> = ({ today }) =>
 export const RecordsWidget: React.FC<{ today: TodayResponse; best: PersonalRecord[] }> = ({ today, best }) => {
   const fresh = today.records.length > 0;
   const rows = fresh
-    ? today.records.map((r) => ({ id: r.exerciseId, name: r.exerciseName, set: `${r.weightKg} kg × ${r.reps}`, right: `+${Math.round((r.estimated1RM - r.previousE1RM) * 10) / 10} kg` }))
-    : best.slice(0, 3).map((r) => ({ id: r.exerciseId, name: r.exerciseName, set: `${r.weightKg} kg × ${r.reps}`, right: `${r.estimated1RM} kg` }));
+    ? today.records.map((r) => ({ id: r.exerciseId, name: r.exerciseName, set: `${wt(r.weightKg)} × ${r.reps}`, right: wtDelta(Math.round((r.estimated1RM - r.previousE1RM) * 10) / 10) }))
+    : best.slice(0, 3).map((r) => ({ id: r.exerciseId, name: r.exerciseName, set: `${wt(r.weightKg)} × ${r.reps}`, right: wt(r.estimated1RM) }));
   return (
     <Card>
       <Head icon="trophy-outline" title={fresh ? 'Recent records' : 'Your best lifts'} />
@@ -201,7 +202,7 @@ export const RecentWidget: React.FC<{ sessions: WorkoutSession[] }> = ({ session
     {sessions.length === 0 ? <Text v="small" tone="muted">Finish your first workout and it will show up here.</Text> : (
       <View>
         {sessions.slice(0, 3).map((s, i, a) => (
-          <Row key={s.id} title={s.title} last={i === a.length - 1} sub={`${new Date(s.completedAt).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}, ${Math.round(s.durationSec / 60)} min, ${s.totalSets} sets, ${n(s.totalVolumeKg)} kg`} />
+          <Row key={s.id} title={s.title} last={i === a.length - 1} sub={`${new Date(s.completedAt).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}, ${Math.round(s.durationSec / 60)} min, ${s.totalSets} sets, ${vol(s.totalVolumeKg)}`} />
         ))}
       </View>
     )}

@@ -1,3 +1,4 @@
+import { getActivity } from '../controllers/activityController.ts';
 import { Router } from 'express';
 import { getExercisePrefs, getExercises, markExerciseViewed, setExerciseFavorite, setExerciseRest } from '../controllers/exerciseController.ts';
 import { createPlan, deletePlan, getPlans, updatePlan } from '../controllers/planController.ts';
@@ -36,5 +37,6 @@ trainingRouter.delete('/workouts/:id/share', requireUser, revokeShare);
 // ---------- PROGRESS & BODY MEASUREMENTS ----------
 trainingRouter.get('/progress', requireUser, getProgress);
 trainingRouter.post('/progress/measurement', requireUser, saveMeasurement);
+trainingRouter.get('/progress/activity', requireUser, getActivity);
 trainingRouter.get('/progress/insights', requireUser, getInsights);
 trainingRouter.get('/progress/exercise/:exerciseId', requireUser, requirePro('Exercise progression analytics'), getExerciseProgress);

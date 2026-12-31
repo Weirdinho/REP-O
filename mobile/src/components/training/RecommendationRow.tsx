@@ -1,3 +1,5 @@
+import { fromW, toW, wUnit } from '@shared/utils/units';
+import { weightStep } from '@shared/utils/trainingClient';
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
@@ -15,7 +17,7 @@ const Stepper: React.FC<{ value: number; step: number; onChange: (v: number) => 
   const t = useTheme();
   const btn = (name: 'remove' | 'add', delta: number, a11y: string) => (
     <Pressable
-      onPress={() => onChange(Math.min(1000, Math.max(0, Math.round((value + delta) * 100) / 100)))}
+      onPress={() => onChange(Math.min(1000, Math.max(0, fromW(Math.round((toW(value) + delta) * 100) / 100))))}
       accessibilityRole="button"
       accessibilityLabel={a11y}
       hitSlop={6}
@@ -26,9 +28,9 @@ const Stepper: React.FC<{ value: number; step: number; onChange: (v: number) => 
   );
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16 }} accessible={false}>
-      {btn('remove', -step, `${label}: decrease by ${step} kilograms`)}
-      <Text v="title" accessibilityLabel={`${label}: ${value} kilograms`} accessibilityLiveRegion="polite" style={{ minWidth: 90, textAlign: 'center' }}>{kg(value)}</Text>
-      {btn('add', step, `${label}: increase by ${step} kilograms`)}
+      {btn('remove', -step, `${label}: decrease by ${step} ${wUnit()}`)}
+      <Text v="title" accessibilityLabel={`${label}: ${kg(value)}`} accessibilityLiveRegion="polite" style={{ minWidth: 90, textAlign: 'center' }}>{kg(value)}</Text>
+      {btn('add', step, `${label}: increase by ${step} ${wUnit()}`)}
     </View>
   );
 };
@@ -149,8 +151,8 @@ export const RecommendationRow: React.FC<{ item: RecItem; onUpdated: (r: RecItem
       {error ? <Text v="small" tone="danger" accessibilityRole="alert">{error}</Text> : null}
 
       <Sheet visible={modify} onClose={() => setModify(false)} title="Use a different weight">
-        <Text v="small" tone="muted">Suggested: {item.nextWeightKg !== null ? kg(item.nextWeightKg) : '–'}. Step: {item.incrementKg ?? 2.5} kg.</Text>
-        <Stepper value={weight} step={item.incrementKg ?? 2.5} onChange={setWeight} label="Weight" />
+        <Text v="small" tone="muted">Suggested: {item.nextWeightKg !== null ? kg(item.nextWeightKg) : '–'}. Step: {weightStep(item)} {wUnit()}.</Text>
+        <Stepper value={weight} step={weightStep(item)} onChange={setWeight} label="Weight" />
         <Button title="Save weight" loading={busy === 'modify'} onPress={async () => { if (await send('modify', { nextWeightKg: weight })) setModify(false); }} />
         {error ? <Text v="small" tone="danger">{error}</Text> : null}
       </Sheet>

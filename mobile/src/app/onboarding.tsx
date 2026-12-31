@@ -1,3 +1,4 @@
+import { UnitChoice, UnitField } from '@/components/UnitFields';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { api, errorMessage } from '@/lib/api';
@@ -89,9 +90,10 @@ export default function Onboarding() {
             <Field label="Name" value={form.name} onChangeText={(v) => set('name', v)} autoCapitalize="words" autoComplete="name" />
             <Row style={{ alignItems: 'flex-start' }}>
               <NumField label="Age" value={form.age} onChange={(n) => set('age', n)} min={13} max={99} />
-              <NumField label="Height (cm)" value={form.heightCm} onChange={(n) => set('heightCm', n)} min={100} max={240} />
-              <NumField label="Weight (kg)" value={form.weightKg} onChange={(n) => set('weightKg', n)} decimal min={30} max={300} />
+              <UnitField kind="height" value={form.heightCm} onChange={(n) => set('heightCm', n)} />
+              <UnitField kind="weight" value={form.weightKg} onChange={(n) => set('weightKg', n)} />
             </Row>
+            <UnitChoice />
             <Label>Experience Level</Label>
             <Segmented options={opts(LEVELS)} value={form.experience} onChange={(v) => set('experience', v as FitnessExperience)} />
           </>

@@ -52,7 +52,7 @@ export async function computeTrainingInsights(user: User, isPro: boolean, given?
 
   const weekly = new Map(muscles.muscles.map((m) => [m.muscle as string, m.weeklyAvg]));
   const lifts = buildLiftTrends({
-    sessions: ctx.sessions, recommendations: computeProgression(user, ctx, today).recommendations, today,
+    sessions: ctx.sessions, recommendations: computeProgression(user, ctx, today).recommendations, today, unit: user.profile.units?.weight,
     context: (id) => {
       const ex = byId.get(id);
       const sub = substitutionsFor(ex, ctx.exercises, user)[0];

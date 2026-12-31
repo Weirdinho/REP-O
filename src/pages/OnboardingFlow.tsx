@@ -1,3 +1,6 @@
+import { Segment } from '../components/settings/PreferencesPanel';
+import { units, type UnitPrefs } from '../utils/units';
+import { UnitInput, fieldUnit } from '../components/UnitFields';
 import React, { useState } from 'react';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -62,6 +65,18 @@ export const OnboardingFlow: React.FC = () => {
   const toggleItem = <T extends string>(list: T[], val: T): T[] =>
     list.includes(val) ? list.filter((i) => i !== val) : [...list, val];
 
+  const [savingUnits, setSavingUnits] = useState(false);
+  const pickUnits = async (u: Partial<UnitPrefs>) => {
+    setSavingUnits(true);
+    try {
+      setUser((await apiRequest<{ user: User }>('/api/profile', { method: 'PUT', body: JSON.stringify({ units: u }) })).user);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Could not change the units.', 'error');
+    } finally {
+      setSavingUnits(false);
+    }
+  };
+
   const handleFinish = async () => {
     setSaving(true);
     try {
@@ -111,6 +126,10 @@ export const OnboardingFlow: React.FC = () => {
                   Used to tailor volume, suggested loads, and coaching cues.
                 </p>
               </div>
+              <div className="divide-y divide-black/8 dark:divide-white/8">
+                <Segment label="Weights in" value={units().weight} options={[{ id: 'kg', label: 'Kilograms' }, { id: 'lb', label: 'Pounds' }]} busy={savingUnits} onPick={(weight) => void pickUnits({ weight })} />
+                <Segment label="Height in" value={units().length} options={[{ id: 'cm', label: 'Centimetres' }, { id: 'in', label: 'Feet and inches' }]} busy={savingUnits} onPick={(length) => void pickUnits({ length })} />
+              </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2 space-y-1.5">
                   <label htmlFor="ob-name" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
@@ -140,30 +159,25 @@ export const OnboardingFlow: React.FC = () => {
                 </div>
                 <div className="space-y-1.5">
                   <label htmlFor="ob-height" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-                    Height (cm)
+                    Height ({fieldUnit('height')})
                   </label>
-                  <input
+                  <UnitInput
                     id="ob-height"
-                    type="number"
-                    min={100}
-                    max={240}
+                    kind="height"
                     value={form.heightCm}
-                    onChange={(e) => setForm({ ...form, heightCm: Number(e.target.value) })}
+                    onChange={(heightCm) => setForm((f) => ({ ...f, heightCm }))}
                     className="w-full rounded-xl border border-black/12 dark:border-white/12 bg-transparent px-3.5 py-2.5 font-mono-tabular text-sm focus:border-[#B7F36B] focus:outline-none"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <label htmlFor="ob-weight" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-                    Weight (kg)
+                    Weight ({fieldUnit('weight')})
                   </label>
-                  <input
+                  <UnitInput
                     id="ob-weight"
-                    type="number"
-                    step="0.5"
-                    min={30}
-                    max={300}
+                    kind="weight"
                     value={form.weightKg}
-                    onChange={(e) => setForm({ ...form, weightKg: Number(e.target.value) })}
+                    onChange={(weightKg) => setForm((f) => ({ ...f, weightKg }))}
                     className="w-full rounded-xl border border-black/12 dark:border-white/12 bg-transparent px-3.5 py-2.5 font-mono-tabular text-sm focus:border-[#B7F36B] focus:outline-none"
                   />
                 </div>
@@ -374,7 +388,11 @@ export const OnboardingFlow: React.FC = () => {
             {step < 3 ? (
               <button
                 type="button"
-                onClick={() => setStep((s) => s + 1)}
+                onClick={() => {
+                  if (step === 1 && !(form.heightCm >= 90 && form.heightCm <= 250)) return notify('Check your height.', 'error');
+                  if (step === 1 && !(form.weightKg >= 25 && form.weightKg <= 350)) return notify('Check your weight.', 'error');
+                  setStep((s) => s + 1);
+                }}
                 className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#B7F36B] px-5 text-xs font-semibold text-[#0B0D0C]"
               >
                 <span>Continue</span>

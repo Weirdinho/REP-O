@@ -3,6 +3,7 @@
  * the server's rules, change detection and the minimal payload to send. Only the fields below can be edited
  * here; email, role, plan and every other account field are never part of a profile edit.
  */
+import { fromW, height, heightInput, lUnit, maxW, parseHeight, toW, wUnit } from './units.ts';
 import type { FitnessExperience, FitnessGoal, User, WorkoutLocation } from '../types/repwise.ts';
 
 export const GOALS: FitnessGoal[] = ['Muscle building', 'Fat loss', 'Strength', 'Endurance', 'General fitness'];
@@ -43,9 +44,9 @@ export function draftFromUser(user: Pick<User, 'profile'> | null | undefined): P
   return {
     name: p?.name ?? '',
     age: s(p?.age),
-    heightCm: s(p?.heightCm),
-    weightKg: s(p?.weightKg),
-    targetWeightKg: s(p?.targetWeightKg),
+    heightCm: p?.heightCm ? heightInput(p.heightCm) : '',
+    weightKg: p?.weightKg ? s(toW(p.weightKg)) : '',
+    targetWeightKg: p?.targetWeightKg ? s(toW(p.targetWeightKg)) : '',
     daysPerWeek: s(p?.daysPerWeek ?? 4),
     sessionDurationMin: s(p?.sessionDurationMin ?? 45),
     goal: p?.goal ?? 'Muscle building',
@@ -67,6 +68,9 @@ const RANGES: Record<'age' | 'heightCm' | 'weightKg' | 'targetWeightKg' | 'daysP
   daysPerWeek: { min: 1, max: 7, label: 'Training days', int: true },
   sessionDurationMin: { min: 15, max: 150, label: 'Session length', int: true, unit: 'min' },
 };
+
+/** A body value in the person's unit, as the kilograms or centimetres that are stored. */
+const metric = (k: DraftKey, raw: string): number => (k === 'heightCm' ? parseHeight(raw) : k === 'weightKg' || k === 'targetWeightKg' ? fromW(parseNumber(raw)) : parseNumber(raw));
 
 export function validateField(key: DraftKey, draft: ProfileDraft): string | undefined {
   switch (key) {
@@ -90,10 +94,12 @@ export function validateField(key: DraftKey, draft: ProfileDraft): string | unde
       const r = RANGES[key];
       const raw = draft[key];
       if (key === 'targetWeightKg' && raw.trim() === '') return undefined; // optional
-      const n = parseNumber(raw);
-      if (!Number.isFinite(n)) return `Enter ${r.label.toLowerCase()}${r.unit ? ` in ${r.unit}` : ''}.`;
+      const n = metric(key, raw);
+      const unit = r.unit === 'kg' ? wUnit() : r.unit;
+      if (key === 'heightCm' && !Number.isFinite(n) && lUnit() === 'in') return 'Enter your height in feet and inches, like 5\'10.';
+      if (!Number.isFinite(n)) return `Enter ${r.label.toLowerCase()}${unit ? ` in ${unit}` : ''}.`;
       if (r.int && !Number.isInteger(n)) return `${r.label} must be a whole number.`;
-      if (n < r.min || n > r.max) return `${r.label} must be ${r.min}–${r.max}${r.unit ? ` ${r.unit}` : ''}.`;
+      if (n < r.min || n > r.max) return key === 'heightCm' ? `Height must be ${height(r.min)} to ${height(r.max)}.` : `${r.label} must be ${unit === 'lb' ? Math.ceil(toW(r.min)) : r.min}–${unit === 'lb' ? maxW(r.max) : r.max}${unit ? ` ${unit}` : ''}.`;
       return undefined;
     }
   }
@@ -114,7 +120,7 @@ const norm = (k: DraftKey, d: ProfileDraft): string => {
     case 'limitations': return d.limitations.trim();
     case 'availableEquipment': return [...d.availableEquipment].sort().join('\u0000');
     case 'age': case 'heightCm': case 'weightKg': case 'targetWeightKg': case 'daysPerWeek': case 'sessionDurationMin': {
-      const n = parseNumber(d[k]);
+      const n = metric(k, d[k]);
       return Number.isNaN(n) ? d[k].trim() : String(n); // "72.0" and "72" are the same value
     }
     default: return String(d[k]);
@@ -135,8 +141,8 @@ export function toPayload(original: ProfileDraft, draft: ProfileDraft): Record<s
       case 'limitations': out.limitations = draft.limitations.trim(); break;
       case 'availableEquipment': out.availableEquipment = draft.availableEquipment; break;
       case 'goal': case 'experience': case 'location': out[k] = draft[k]; break;
-      case 'targetWeightKg': out.targetWeightKg = draft.targetWeightKg.trim() === '' ? null : parseNumber(draft.targetWeightKg); break;
-      default: out[k] = parseNumber(draft[k]);
+      case 'targetWeightKg': out.targetWeightKg = draft.targetWeightKg.trim() === '' ? null : metric(k, draft.targetWeightKg); break;
+      default: out[k] = metric(k, draft[k]);
     }
   }
   return out;

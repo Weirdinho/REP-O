@@ -1,3 +1,5 @@
+import { plannedRest } from '../utils/preferences';
+import { emptyBarKg, fromW, localizeResponse, maxW, nudgeW, planW, stepW, toW, vol, wUnit, wt } from '../utils/units';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calculator,
@@ -40,7 +42,7 @@ import type { PreviousPerformance as ApiPreviousPerformance } from '../utils/pro
 import { newClientId, syncRunner } from '../utils/syncQueue';
 import {
   addRest, browserStorage, clearDraft, completeSet, elapsedSec, endRest, loadDraft, markNextSetStarted, newTimers,
-  pauseRest, pauseTimers, restRemainingSec, resumeRest, resumeTimers, saveDraft, timersOnResume, DRAFT_VERSION,
+  pauseRest, pauseTimers, restRemainingSec, resumeRest, resumeTimers, saveDraft, startRest, timersOnResume, DRAFT_VERSION,
   type DraftTimers, type WorkoutDraft,
 } from '../utils/workoutDraft';
 import { clearResumeRequest, peekResumeRequest } from '../utils/workoutResume';
@@ -59,9 +61,7 @@ import {
   SET_TYPE_LABEL,
   SET_TYPE_ORDER,
   adjustReps,
-  adjustWeight,
   currentSetIndex,
-  weightStep,
   buildPreviousMap,
   clampNumber,
   isValidTempo,
@@ -190,6 +190,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
   const [resultsError, setResultsError] = useState(false);
   const [resultsTick, setResultsTick] = useState(0);
 
+  const autoRest = user?.profile.workoutPrefs?.autoRest !== false;
   const paused = timers.pausedAtMs != null;
   const elapsed = elapsedSec(timers, nowMs);
   const restRemaining = restRemainingSec(timers, nowMs);
@@ -202,10 +203,10 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       const parsedReps = clampNumber(Number.parseInt(pe.reps, 10) || 10, 1, MAX_REPS, true);
       const prevFirst = previousMap.get(pe.exerciseId)?.sets.find((s) => s.type !== 'warmup');
       const defaultWeight =
-        pe.suggestedWeightKg ?? prevFirst?.weightKg ?? (cat?.equipment === 'Bodyweight' ? 0 : 20);
+        (pe.suggestedWeightKg === undefined ? undefined : planW(pe.suggestedWeightKg)) ?? prevFirst?.weightKg ?? (cat?.equipment === 'Bodyweight' ? 0 : emptyBarKg());
       return {
         key: newKey(),
-        restSec: pe.restSec || 90,
+        restSec: plannedRest(user?.profile.workoutPrefs, pe.restSec) || 90,
         ...(groups[i] ? { supersetGroup: groups[i] } : {}),
         exerciseId: pe.exerciseId,
         exerciseName: pe.exerciseName,
@@ -344,11 +345,11 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
     setResultsError(false);
     if (completedSummary.id.startsWith('local-')) {
       const byId = new Map(exercises.map((e) => [e.id, e]));
-      setResults(buildWorkoutSummary({
+      setResults(localizeResponse('/api/workouts/local/summary', buildWorkoutSummary({
         session: completedSummary, history: sessions, weeklyTarget: user?.profile.daysPerWeek ?? 3,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         resolveMuscles: (id, hint) => resolveExerciseMuscles(byId.get(id) ?? { id, muscleGroup: hint.muscleGroup, secondaryMuscles: [] }),
-      }));
+      })));
       return;
     }
     let cancelled = false;
@@ -427,7 +428,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
     primeRestSound();
     setRestDone(false);
     // Rest only after the last exercise of a superset round (or immediately for a normal exercise).
-    const restSec = nowCompleted && shouldStartRest(groups, safeIndex) ? currentLogged.restSec || 90 : 0;
+    const restSec = nowCompleted && autoRest && shouldStartRest(groups, safeIndex) ? currentLogged.restSec || 90 : 0;
     // The rest taken BEFORE this set (since the previous completed set) is stored on this set.
     const done = nowCompleted ? completeSet(timers, tickMs, restSec) : null;
     if (done) setTimers(done.timers);
@@ -590,7 +591,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
   const sessionDefaults = (cat: Exercise) => {
     const prevFirst = previousMap.get(cat.id)?.sets.find((s) => s.type !== 'warmup');
     const reps = clampNumber(Number.parseInt(cat.recommendedReps, 10) || 10, 1, MAX_REPS, true);
-    const weight = prevFirst?.weightKg ?? (cat.equipment === 'Bodyweight' ? 0 : 20);
+    const weight = prevFirst?.weightKg ?? (cat.equipment === 'Bodyweight' ? 0 : emptyBarKg());
     return { reps, weight };
   };
 
@@ -614,7 +615,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
     const { reps, weight } = sessionDefaults(cat);
     const entry: SessionExercise = {
       key: newKey(),
-      restSec: restFor(restPrefs.current, cat.id, cat.recommendedRestSec),
+      restSec: restFor(restPrefs.current, cat.id, plannedRest(user?.profile.workoutPrefs, cat.recommendedRestSec)),
       exerciseId: cat.id,
       exerciseName: cat.name,
       muscleGroup: cat.muscleGroup,
@@ -797,7 +798,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
             <div className="rounded-xl bg-black/4 dark:bg-white/4 p-3.5">
               <div className="text-xs text-[#5A635C] dark:text-[#929B94]">Total Volume</div>
               <div className="font-mono-tabular text-xl font-bold mt-1">
-                {completedSummary.totalVolumeKg.toLocaleString()} kg
+                {vol(completedSummary.totalVolumeKg)}
               </div>
             </div>
           </div>
@@ -826,7 +827,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                 <div key={pr.exerciseId} className="flex items-center justify-between gap-3 text-sm">
                   <span className="min-w-0 truncate">{pr.exerciseName}</span>
                   <span className="font-mono-tabular font-bold shrink-0">
-                    {pr.weightKg} kg × {pr.reps} ({pr.estimated1RM} kg 1RM)
+                    {wt(pr.weightKg)} × {pr.reps} ({wt(pr.estimated1RM)} 1RM)
                   </span>
                 </div>
               ))}
@@ -961,11 +962,11 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
   const linkedWithNext = inSuperset && nextExercise?.supersetGroup === currentLogged.supersetGroup;
   const rpeOpen = !!showRpe[currentLogged.key];
   const nowSet = currentSetIndex(currentLogged.sets);
-  const step = weightStep(currentCatalog?.equipment);
+  const step = stepW(currentCatalog?.equipment);
   const lastNote = apiPrev[currentLogged.exerciseId]?.note;
   const showNote = noteOpen[currentLogged.key] ?? !!currentLogged.note;
   nextLabelRef.current = nowSet >= 0
-    ? `Set ${nowSet + 1}: ${currentLogged.sets[nowSet].weightKg > 0 ? `${fmtKg(currentLogged.sets[nowSet].weightKg)} kg × ` : ''}${currentLogged.sets[nowSet].reps}${currentLogged.sets[nowSet].weightKg > 0 ? '' : ' reps'}, ${currentLogged.exerciseName}`
+    ? `Set ${nowSet + 1}: ${currentLogged.sets[nowSet].weightKg > 0 ? `${wt(currentLogged.sets[nowSet].weightKg)} × ` : ''}${currentLogged.sets[nowSet].reps}${currentLogged.sets[nowSet].weightKg > 0 ? '' : ' reps'}, ${currentLogged.exerciseName}`
     : nextExercise ? `Next: ${nextExercise.exerciseName}` : 'That was the last set';
   const restHint =
     inSuperset && !shouldStartRest(groups, safeIndex)
@@ -1179,6 +1180,12 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                 <Timer className="h-3.5 w-3.5" />
                 <span className="font-mono-tabular">Rest {formatClock(currentLogged.restSec || 90)}</span>
               </button>
+              {!autoRest && restRemaining === 0 && !paused && (
+                <button type="button" onClick={() => { primeRestSound(); setRestDone(false); const at = Date.now(); setNowMs(at); setTimers((t) => startRest(t, at, currentLogged.restSec || 90)); }} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#B7F36B] px-3 text-xs font-semibold">
+                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Start rest</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setNoteOpen((m) => ({ ...m, [currentLogged.key]: !showNote }))}
@@ -1274,7 +1281,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                   <span className="font-mono-tabular">
                     {prev.sets
                       .filter((s) => s.type !== 'warmup')
-                      .map((s) => `${fmtKg(s.weightKg)}×${s.reps}`)
+                      .map((s) => `${toW(s.weightKg)}×${s.reps}`)
                       .join(', ') || 'warm-ups only'}
                   </span>
                 </p>
@@ -1303,7 +1310,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
             <div className="space-y-2">
               <div className="grid grid-cols-[3.5rem_1fr_1fr_3rem] gap-2 px-1 text-[11px] font-medium text-[#5A635C] dark:text-[#929B94]">
                 <span>Set</span>
-                <span>Weight (kg)</span>
+                <span>Weight ({wUnit()})</span>
                 <span>Reps</span>
                 <span className="text-right">Done</span>
               </div>
@@ -1338,11 +1345,11 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                         <span className={`font-semibold ${type === 'restpause' ? 'text-[9px]' : 'text-[10px]'}`}>{SET_TYPE_LABEL[type]}</span>
                       </button>
                       <NumField
-                        value={s.weightKg}
-                        max={MAX_WEIGHT_KG}
-                        label={`Set ${si + 1} weight in kg`}
+                        value={toW(s.weightKg)}
+                        max={maxW(MAX_WEIGHT_KG)}
+                        label={`Set ${si + 1} weight in ${wUnit()}`}
                         onFocusField={s.completed ? undefined : startNextSet}
-                        onCommit={(v) => patchSet(si, { weightKg: v ?? 0 })}
+                        onCommit={(v) => patchSet(si, { weightKg: fromW(v ?? 0) })}
                       />
                       <NumField
                         value={s.reps}
@@ -1370,8 +1377,8 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                     {si === nowSet && (
                       <div className="mt-2 grid grid-cols-4 gap-2" role="group" aria-label={`Quick adjust set ${si + 1}`}>
                         {([
-                          [`${step} kg`, -1, { weightKg: adjustWeight(s.weightKg, -step) }, `${step} kilograms less`],
-                          [`${step} kg`, 1, { weightKg: adjustWeight(s.weightKg, step) }, `${step} kilograms more`],
+                          [`${step} ${wUnit()}`, -1, { weightKg: nudgeW(s.weightKg, -1, currentCatalog?.equipment) }, `${step} ${wUnit() === 'lb' ? 'pounds' : 'kilograms'} less`],
+                          [`${step} ${wUnit()}`, 1, { weightKg: nudgeW(s.weightKg, 1, currentCatalog?.equipment) }, `${step} ${wUnit() === 'lb' ? 'pounds' : 'kilograms'} more`],
                           ['1 rep', -1, { reps: adjustReps(s.reps, -1) }, 'One rep less'],
                           ['1 rep', 1, { reps: adjustReps(s.reps, 1) }, 'One rep more'],
                         ] as Array<[string, number, Partial<LoggedSet>, string]>).map(([label, dir, patch, aria]) => (
@@ -1387,12 +1394,12 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                         <button
                           type="button"
                           onClick={() => usePreviousForSet(si)}
-                          aria-label={`Use last time for set ${si + 1}: ${fmtKg(p.weightKg)} kilograms for ${p.reps} reps`}
+                          aria-label={`Use last time for set ${si + 1}: ${wt(p.weightKg)} for ${p.reps} reps`}
                           className="inline-flex min-h-[44px] items-center gap-1.5 text-xs text-[#5A635C] dark:text-[#929B94]"
                         >
                           <span>Last:</span>
                           <span className="font-mono-tabular font-semibold text-[#111412] dark:text-[#F4F6F2]">
-                            {fmtKg(p.weightKg)} kg × {p.reps}
+                            {wt(p.weightKg)} × {p.reps}
                           </span>
                           <span className="rounded-md border border-[#B7F36B]/60 px-2 py-1 font-semibold text-[#111412] dark:text-[#B7F36B]">
                             Use

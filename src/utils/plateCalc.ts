@@ -1,7 +1,11 @@
-/** Pure barbell plate maths (kg). Plates are loaded in identical pairs, one per side. */
+/** Pure barbell plate maths. The names say kg, but any one unit works as long as target, bar and plates share it. Plates are loaded in identical pairs, one per side. */
 
 export const BAR_WEIGHTS_KG = [20, 15, 10] as const;
 export const DEFAULT_PLATES_KG = [25, 20, 15, 10, 5, 2.5, 1.25] as const;
+export const BAR_WEIGHTS_LB = [45, 35, 15] as const;
+export const DEFAULT_PLATES_LB = [45, 35, 25, 10, 5, 2.5] as const;
+export const plateSet = (unit: 'kg' | 'lb'): { bars: readonly number[]; plates: readonly number[] } =>
+  unit === 'lb' ? { bars: BAR_WEIGHTS_LB, plates: DEFAULT_PLATES_LB } : { bars: BAR_WEIGHTS_KG, plates: DEFAULT_PLATES_KG };
 
 export interface PlateCount {
   plateKg: number;

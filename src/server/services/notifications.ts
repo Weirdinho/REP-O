@@ -2,7 +2,8 @@ import type { Response } from 'express';
 import { NOTIFICATION_CATEGORIES } from '../../types/engagement.ts';
 import type { AppNotification, NotificationCategory, NotificationLink, NotificationPreferences } from '../../types/engagement.ts';
 import { isValidTimezone } from '../../utils/tz.ts';
-import { NotificationModel, NotificationPrefModel } from '../models/index.ts';
+import { normalizeUnits, weightTextIn } from '../../utils/units.ts';
+import { NotificationModel, NotificationPrefModel, UserModel } from '../models/index.ts';
 import { deliverPush } from './push.ts';
 
 const LOCKED = new Set<NotificationCategory>(NOTIFICATION_CATEGORIES.filter((c) => c.locked).map((c) => c.id));
@@ -99,11 +100,17 @@ export async function notify(userId: string, input: NotifyInput): Promise<AppNot
       const prefs = await NotificationPrefModel.findById(userId).select('disabled').lean();
       if (prefs?.disabled?.includes(input.category)) return null;
     }
+    let { title, body = '' } = input;
+    if (/\d\s?kg\b/.test(`${title} ${body}`)) {
+      const u: any = await UserModel.findById(userId).select('profile.units').lean();
+      const unit = normalizeUnits(u?.profile?.units).weight;
+      title = weightTextIn(title, unit); body = weightTextIn(body, unit);
+    }
     const doc = await NotificationModel.create({
       userId,
       category: input.category,
-      title: input.title.slice(0, 120),
-      body: (input.body ?? '').slice(0, 400),
+      title: title.slice(0, 120),
+      body: body.slice(0, 400),
       link: input.link,
       dedupeKey: input.dedupeKey.slice(0, 160),
     });

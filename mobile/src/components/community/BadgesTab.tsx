@@ -1,3 +1,4 @@
+import { badgeUnit, totalIn } from '@shared/utils/units';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, Share, View } from 'react-native';
 import { api, errorMessage } from '@/lib/api';
@@ -35,7 +36,7 @@ const Detail: React.FC<{ b: BadgeStatus | undefined; family: BadgeStatus[]; onCl
       </Card>
       {!b.unlocked && !b.missed ? (
         <View style={{ gap: 4 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text v="small">Progress</Text><Text v="small">{num(b.progress)} / {num(d.target, 0)}</Text></View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text v="small">Progress</Text><Text v="small">{num(totalIn(b.progress, badgeUnit(d.stat)))} / {num(totalIn(d.target, badgeUnit(d.stat)), 0)}</Text></View>
           <ProgressBar value={d.target ? b.progress / d.target : 0} />
         </View>
       ) : null}
@@ -124,7 +125,7 @@ export const BadgesTab: React.FC<{ refreshRef: RefreshRef }> = ({ refreshRef }) 
               const rc = t.isDark ? RARITY_COLOR[d.rarity].dark : RARITY_COLOR[d.rarity].light;
               return (
                 <Pressable key={d.id} onPress={() => { tap(); setOpen(d.id); }} accessibilityRole="button"
-                  accessibilityLabel={`${d.name}, ${RARITY_STYLE[d.rarity].label}, ${b.unlocked ? 'earned' : b.missed ? 'event ended' : 'locked'}. ${d.requirement}.${b.unlocked ? '' : ` Progress ${num(b.progress)} of ${num(d.target, 0)}.`}`}
+                  accessibilityLabel={`${d.name}, ${RARITY_STYLE[d.rarity].label}, ${b.unlocked ? 'earned' : b.missed ? 'event ended' : 'locked'}. ${d.requirement}.${b.unlocked ? '' : ` Progress ${num(totalIn(b.progress, badgeUnit(d.stat)))} of ${num(totalIn(d.target, badgeUnit(d.stat)), 0)}.`}`}
                   style={({ pressed }) => ({ width: '48.5%', flexGrow: 1, minWidth: 150, opacity: pressed ? 0.8 : 1 })}>
                   <Card style={{ alignItems: 'center', gap: 6, padding: 12, borderColor: b.unlocked && d.rarity !== 'common' ? rc : t.border }}>
                     <BadgeArt glyph={d.icon} rarity={d.rarity} locked={!b.unlocked} tier={d.tier} tiers={f?.tiers} size={84} />
@@ -136,7 +137,7 @@ export const BadgesTab: React.FC<{ refreshRef: RefreshRef }> = ({ refreshRef }) 
                         <View style={{ width: '100%', gap: 4 }}>
                           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                             <Text v="caption" tone="muted">{f ? `Tier ${d.tier} of ${f.tiers}` : 'Locked'}</Text>
-                            <Text v="caption" tone="muted">{num(b.progress)} / {num(d.target, 0)}</Text>
+                            <Text v="caption" tone="muted">{num(totalIn(b.progress, badgeUnit(d.stat)))} / {num(totalIn(d.target, badgeUnit(d.stat)), 0)}</Text>
                           </View>
                           <ProgressBar value={d.target ? b.progress / d.target : 0} />
                         </View>

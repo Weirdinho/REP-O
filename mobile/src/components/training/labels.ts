@@ -1,3 +1,4 @@
+import { wt } from '@shared/utils/units';
 import type { RecAction, RecItem } from './types';
 import type { ReadinessGuidance, ReadinessStatus } from '@shared/utils/recoveryEngine';
 
@@ -30,7 +31,7 @@ export const SORENESS_LABEL = ['None', 'Mild', 'Moderate', 'Severe'] as const;
 export const FATIGUE_LABEL = ['', 'Fresh', 'Light', 'Moderate', 'Heavy', 'Exhausted'] as const;
 export const RATING_LABEL = { too_easy: 'Too easy', about_right: 'About right', too_hard: 'Too hard' } as const;
 
-export const kg = (n: number) => `${Math.round(n * 100) / 100} kg`;
+export const kg = (n: number) => wt(n);
 
 /** "62.5 kg × 8 reps · 3 sets" built only from the numbers the server sent. */
 export function targetLine(r: RecItem): string | null {

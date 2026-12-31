@@ -1,3 +1,4 @@
+import { vol } from '../../utils/units';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { apiRequest } from '../../utils/api';
@@ -77,7 +78,7 @@ export const WeeklyReviewSection: React.FC<{ refreshKey?: number }> = ({ refresh
                 {([
                   ['Workouts', `${r.consistency.workouts} / ${r.consistency.target}`],
                   ['Sets', `${r.volume.sets}${r.volume.setsChangePct !== null ? ` (${r.volume.setsChangePct > 0 ? '+' : ''}${r.volume.setsChangePct}%)` : ''}`],
-                  ['Volume', `${r.volume.volumeKg.toLocaleString()} kg`],
+                  ['Volume', vol(r.volume.volumeKg)],
                   ['Cardio', `${r.cardio.minutes} min`],
                 ] as const).map(([l, v]) => (
                   <div key={l}><div className={`text-xs ${MUTED}`}>{l}</div><div className="font-mono text-lg font-bold">{v}</div></div>

@@ -1,3 +1,5 @@
+import { ActivitySection } from '../components/insights/ActivitySection';
+import { fromLen, fromW, lUnit, toLen, toW, totalIn, vol, wUnit, wt, wtDelta } from '../utils/units';
 import { RecoverySection } from '../components/insights/RecoverySection';
 import { StrengthSection } from '../components/insights/StrengthSection';
 import { ScheduleFitCard } from '../components/insights/ScheduleFitCard';
@@ -59,7 +61,7 @@ export const ProgressDashboard: React.FC = () => {
   const insights = useInsights(`${sessions.length}:${measurements.length}:${user?.profile.targetWeightKg ?? ''}:${user?.profile.daysPerWeek ?? ''}:${user?.planTier ?? ''}`);
   const [range, setRange] = useState<TimeRange>('1M');
   const [showLogModal, setShowLogModal] = useState(false);
-  const [weightKg, setWeightKg] = useState(String(user?.profile.weightKg ?? 75));
+  const [weightKg, setWeightKg] = useState(String(toW(user?.profile.weightKg ?? 75)));
   const [waistCm, setWaistCm] = useState('');
   const [chestCm, setChestCm] = useState('');
   const [armCm, setArmCm] = useState('');
@@ -81,7 +83,7 @@ export const ProgressDashboard: React.FC = () => {
 
   const weightTrend = (filteredMeasurements.length ? filteredMeasurements : measurements).map((m) => ({
     label: m.date.slice(5),
-    value: m.weightKg,
+    value: toW(m.weightKg),
   }));
 
   const volumeBars = [...filteredSessions]
@@ -89,7 +91,7 @@ export const ProgressDashboard: React.FC = () => {
     .slice(-7)
     .map((s) => ({
       label: s.completedAt.slice(5, 10),
-      value: s.totalVolumeKg,
+      value: totalIn(s.totalVolumeKg, 'kg'),
       highlight: true,
     }));
 
@@ -110,11 +112,11 @@ export const ProgressDashboard: React.FC = () => {
         {
           method: 'POST',
           body: JSON.stringify({
-            weightKg: Number(weightKg),
-            waistCm: waistCm ? Number(waistCm) : undefined,
-            chestCm: chestCm ? Number(chestCm) : undefined,
-            armCm: armCm ? Number(armCm) : undefined,
-            thighCm: thighCm ? Number(thighCm) : undefined,
+            weightKg: fromW(Number(weightKg)),
+            waistCm: waistCm ? fromLen(Number(waistCm)) : undefined,
+            chestCm: chestCm ? fromLen(Number(chestCm)) : undefined,
+            armCm: armCm ? fromLen(Number(armCm)) : undefined,
+            thighCm: thighCm ? fromLen(Number(thighCm)) : undefined,
           }),
         }
       );
@@ -207,6 +209,7 @@ export const ProgressDashboard: React.FC = () => {
           ) : (
             <>
               <SummaryCards summary={insights.data.summary} />
+              <ActivitySection refreshKey={sessionsKey(sessions)} />
               <div className="grid gap-5 lg:grid-cols-2">
                 <ConsistencyCard c={insights.data.consistency} />
                 <WorkoutCalendar sessions={sessions} />
@@ -251,11 +254,11 @@ export const ProgressDashboard: React.FC = () => {
           <div>
             <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Current Weight</p>
             <p className="font-mono-tabular text-2xl font-bold mt-1">
-              {latestMeas ? `${latestMeas.weightKg} kg` : `${user?.profile.weightKg ?? 0} kg`}
+              {wt(latestMeas?.weightKg ?? user?.profile.weightKg ?? 0)}
             </p>
             {prevMeas && (
               <p className="font-mono-tabular text-xs text-[#5A635C] dark:text-[#929B94] mt-0.5">
-                {weightDelta > 0 ? `+${weightDelta}` : weightDelta} kg vs prior entry
+                {wtDelta(weightDelta)} vs prior entry
               </p>
             )}
           </div>
@@ -277,7 +280,7 @@ export const ProgressDashboard: React.FC = () => {
           <div>
             <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Training Volume ({range})</p>
             <p className="font-mono-tabular text-2xl font-bold mt-1">
-              {filteredSessions.reduce((a, s) => a + s.totalVolumeKg, 0).toLocaleString()} kg
+              {vol(filteredSessions.reduce((a, s) => a + s.totalVolumeKg, 0))}
             </p>
           </div>
           <Trophy className="h-5 w-5 text-[#B7F36B]" />
@@ -287,8 +290,8 @@ export const ProgressDashboard: React.FC = () => {
           <div className="min-w-0">
             <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Waist / Chest</p>
             <p className="font-mono-tabular text-xl sm:text-2xl font-bold mt-1 whitespace-nowrap">
-              {latestMeas?.waistCm ?? '–'} / {latestMeas?.chestCm ?? '–'}{' '}
-              <span className="text-sm font-semibold text-[#5A635C] dark:text-[#929B94]">cm</span>
+              {latestMeas?.waistCm ? toLen(latestMeas.waistCm) : '–'} / {latestMeas?.chestCm ? toLen(latestMeas.chestCm) : '–'}{' '}
+              <span className="text-sm font-semibold text-[#5A635C] dark:text-[#929B94]">{lUnit()}</span>
             </p>
           </div>
           <Ruler className="h-5 w-5 shrink-0 text-[#B7F36B]" />
@@ -300,9 +303,9 @@ export const ProgressDashboard: React.FC = () => {
         <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-6 space-y-4">
           <div>
             <h2 className="font-display text-lg font-bold">Body Weight History</h2>
-            <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Logged scale entries (kg)</p>
+            <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Logged scale entries ({wUnit()})</p>
           </div>
-          <TrendLineChart data={weightTrend} unit=" kg" />
+          <TrendLineChart data={weightTrend} unit={` ${wUnit()}`} />
         </div>
 
         <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-6 space-y-4">
@@ -311,7 +314,7 @@ export const ProgressDashboard: React.FC = () => {
             <p className="text-xs text-[#5A635C] dark:text-[#929B94]">Load × reps across recent sessions</p>
           </div>
           {volumeBars.length > 0 ? (
-            <ActivityBarChart data={volumeBars} unit=" kg" />
+            <ActivityBarChart data={volumeBars} unit={` ${wUnit()}`} />
           ) : (
             <div className="flex h-36 items-center justify-center text-sm text-[#5A635C] dark:text-[#929B94]">
               Complete a workout in this window to visualize session volume.
@@ -342,11 +345,11 @@ export const ProgressDashboard: React.FC = () => {
                   <div>
                     <p className="text-sm font-semibold">{pr.exerciseName}</p>
                     <p className="font-mono-tabular text-xs text-[#5A635C] dark:text-[#929B94]">
-                      {pr.weightKg} kg × {pr.reps} reps · {pr.achievedAt.slice(0, 10)}
+                      {wt(pr.weightKg)} × {pr.reps} reps · {pr.achievedAt.slice(0, 10)}
                     </p>
                   </div>
                   <span className="font-mono-tabular text-sm font-bold text-[#111412] dark:text-[#B7F36B]">
-                    {pr.estimated1RM} kg 1RM
+                    {wt(pr.estimated1RM)} 1RM
                   </span>
                 </button>
               ))}
@@ -378,7 +381,7 @@ export const ProgressDashboard: React.FC = () => {
                         {s.completedAt.slice(0, 10)}
                       </td>
                       <td className="py-3 font-mono-tabular text-right">{s.totalSets}</td>
-                      <td className="py-3 font-mono-tabular text-right">{s.totalVolumeKg.toLocaleString()} kg</td>
+                      <td className="py-3 font-mono-tabular text-right">{vol(s.totalVolumeKg)}</td>
                       <td className="py-3 font-mono-tabular text-right">{Math.round(s.durationSec / 60)}m</td>
                     </tr>
                   ))}
@@ -409,7 +412,7 @@ export const ProgressDashboard: React.FC = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2 space-y-1">
                   <label htmlFor="m-weight" className="text-xs font-medium">
-                    Body Weight (kg) *
+                    Body Weight ({wUnit()}) *
                   </label>
                   <input
                     id="m-weight"
@@ -423,7 +426,7 @@ export const ProgressDashboard: React.FC = () => {
                 </div>
                 <div className="space-y-1">
                   <label htmlFor="m-waist" className="text-xs font-medium">
-                    Waist (cm)
+                    Waist ({lUnit()})
                   </label>
                   <input
                     id="m-waist"
@@ -436,7 +439,7 @@ export const ProgressDashboard: React.FC = () => {
                 </div>
                 <div className="space-y-1">
                   <label htmlFor="m-chest" className="text-xs font-medium">
-                    Chest (cm)
+                    Chest ({lUnit()})
                   </label>
                   <input
                     id="m-chest"
@@ -449,7 +452,7 @@ export const ProgressDashboard: React.FC = () => {
                 </div>
                 <div className="space-y-1">
                   <label htmlFor="m-arm" className="text-xs font-medium">
-                    Arm (cm)
+                    Arm ({lUnit()})
                   </label>
                   <input
                     id="m-arm"
@@ -462,7 +465,7 @@ export const ProgressDashboard: React.FC = () => {
                 </div>
                 <div className="space-y-1">
                   <label htmlFor="m-thigh" className="text-xs font-medium">
-                    Thigh (cm)
+                    Thigh ({lUnit()})
                   </label>
                   <input
                     id="m-thigh"

@@ -4,6 +4,7 @@
  */
 import type { WorkoutSession } from '../types/repwise.ts';
 import { daysBetween, fmtKg, historyFor, isWorkingSet, roundToIncrement, type ProgressionRecommendation } from './progressionEngine.ts';
+import { KG_PER_LB } from './units.ts';
 import { estimateOneRepMax } from './fitnessMath.ts';
 
 export type LiftStatus = 'new' | 'progressing' | 'steady' | 'slipping' | 'plateau';
@@ -47,10 +48,12 @@ export function weeklySlope(points: LiftPoint[]): number | null {
   return (sxy * sxy) / (sxx * syy) >= 0.5 ? slope : null;
 }
 
-export function nextMilestone(best: number, points: LiftPoint[]): LiftTrend['milestone'] {
+export function nextMilestone(best: number, points: LiftPoint[], unit: 'kg' | 'lb' = 'kg'): LiftTrend['milestone'] {
   if (best <= 0) return null;
-  const step = best >= 40 ? 10 : 5;
-  const target = (Math.floor(best / step) + 1) * step;
+  // Round numbers in the unit the person trains in: tens of kilograms, or 25s of pounds.
+  const per = unit === 'lb' ? KG_PER_LB : 1, shown = best / per;
+  const step = unit === 'lb' ? (shown >= 90 ? 25 : 10) : shown >= 40 ? 10 : 5;
+  const target = Math.round((Math.floor(shown / step + 1e-3) + 1) * step * per * 100) / 100;
   const slope = weeklySlope(points);
   // Projected from the current level and only for the near future; progress slows down, so nothing beyond 26 weeks is shown.
   const weeks = slope && slope > 0 ? Math.ceil((target - points[points.length - 1].value) / slope) : null;
@@ -83,7 +86,7 @@ export function plateauOptions(rec: ProgressionRecommendation, ctx: { muscle?: s
 }
 
 export function buildLiftTrends(input: {
-  sessions: WorkoutSession[]; recommendations: ProgressionRecommendation[]; today: string; limit?: number;
+  sessions: WorkoutSession[]; recommendations: ProgressionRecommendation[]; today: string; limit?: number; unit?: 'kg' | 'lb';
   context?: (exerciseId: string) => { muscle?: string; weeklySets?: number | null; swap?: { exerciseId: string; name: string } | null };
 }): LiftTrend[] {
   const out: LiftTrend[] = [];
@@ -118,7 +121,7 @@ export function buildLiftTrends(input: {
             : `Holding around ${fmtKg(current)} ${unit} over ${span}.`;
     out.push({
       exerciseId: rec.exerciseId, name: rec.exerciseName, unit, points, current, best: top.value, bestDate: top.date, change, changePct, spanDays, sessions: n, status, note,
-      milestone: weighted && n >= 3 ? nextMilestone(top.value, points) : null,
+      milestone: weighted && n >= 3 ? nextMilestone(top.value, points, input.unit) : null,
       options: status === 'plateau' ? plateauOptions(rec, input.context?.(rec.exerciseId) ?? {}) : [],
     });
   }

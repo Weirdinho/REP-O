@@ -12,6 +12,7 @@
  *   show cards instead of bullets. Nothing is invented: every value comes from the reply text.
  */
 
+import { wt } from './units.ts';
 import { parseFenceBody, restLabel, type MacrosBlock, type WorkoutBlock } from './coachBlocks.ts';
 
 export type MetricKind = 'sets' | 'rest' | 'load' | 'rpe' | 'percent' | 'macro' | 'energy';
@@ -752,7 +753,7 @@ function structuredBlocks(kind: 'workout' | 'macros', block: WorkoutBlock | Macr
     if (e.sets && e.reps) metrics.push({ kind: 'sets', v: `${e.sets} × ${e.reps}` });
     else if (e.sets) metrics.push({ kind: 'sets', v: `${e.sets} sets` });
     else if (e.reps) metrics.push({ kind: 'sets', v: `${e.reps} reps` });
-    if (e.weightKg !== undefined) metrics.push({ kind: 'load', v: `${e.weightKg} kg` });
+    if (e.weightKg !== undefined) metrics.push({ kind: 'load', v: wt(e.weightKg) });
     if (e.restSec !== undefined) metrics.push({ kind: 'rest', v: restLabel(e.restSec) });
     if (e.rpe !== undefined) metrics.push({ kind: 'rpe', v: `RPE ${e.rpe}` });
     return { inline: [], children: [], card: { name: e.name, metrics, note: e.note ? [{ t: 'text', v: e.note }] : [], muscles: e.muscles } };

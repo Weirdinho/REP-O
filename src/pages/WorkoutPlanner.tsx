@@ -1,3 +1,4 @@
+import { planW, wt } from '../utils/units';
 import React, { useState } from 'react';
 import { Copy, Info, Link2, Link2Off, Pencil, Play, Plus, RefreshCw, Repeat, Save, Sparkles, Trash2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -525,7 +526,7 @@ export const WorkoutPlanner: React.FC = () => {
                   </button>
                   <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
                     {ex.targetMuscles.join(' · ')}
-                    {ex.suggestedWeightKg ? ` · Suggested ${ex.suggestedWeightKg} kg` : ''}
+                    {ex.suggestedWeightKg ? ` · Suggested ${wt(planW(ex.suggestedWeightKg))}` : ''}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -765,7 +766,7 @@ export const WorkoutPlanner: React.FC = () => {
                             </div>
                             {active.kind === 'circuit' ? (
                               ex.suggestedWeightKg ? (
-                                <div className="text-[#5A635C] dark:text-[#929B94]">{ex.suggestedWeightKg} kg</div>
+                                <div className="text-[#5A635C] dark:text-[#929B94]">{wt(planW(ex.suggestedWeightKg))}</div>
                               ) : null
                             ) : (
                               <div className="text-[#5A635C] dark:text-[#929B94]">{ex.restSec}s rest</div>

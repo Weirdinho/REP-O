@@ -1,3 +1,4 @@
+import { wt, wtDelta } from '../../utils/units';
 import React, { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../../utils/api';
 import type { AdaptiveTargetResponse } from '../../types/adaptive';
@@ -59,12 +60,12 @@ export const AdaptiveCard: React.FC<{ refreshKey?: number; onChanged: () => void
 
       <div className="text-sm space-y-1">
         <p>
-          {weight.trendKg !== null ? `Trend weight about ${weight.trendKg.toFixed(1)} kg` : 'No weight trend yet'}
+          {weight.trendKg !== null ? `Trend weight about ${wt(Math.round(weight.trendKg * 10) / 10)}` : 'No weight trend yet'}
           {weight.slopeKgPerWeek !== null && weight.uncertaintyKgPerWeek !== null
-            ? `, changing roughly ${weight.slopeKgPerWeek > 0 ? '+' : ''}${weight.slopeKgPerWeek.toFixed(2)} kg/week (± ${weight.uncertaintyKgPerWeek.toFixed(2)})`
+            ? `, changing roughly ${wtDelta(weight.slopeKgPerWeek)}/week (± ${wtDelta(weight.uncertaintyKgPerWeek).replace(/^\+| .*$/g, '')})`
             : ''}.
         </p>
-        {weight.remainingKg !== null && weight.targetKg !== null && <p className={MUTED}>About {Math.abs(weight.remainingKg).toFixed(1)} kg {weight.remainingKg > 0 ? 'above' : 'below'} your goal weight of {weight.targetKg} kg.</p>}
+        {weight.remainingKg !== null && weight.targetKg !== null && <p className={MUTED}>About {wt(Math.round(Math.abs(weight.remainingKg) * 10) / 10)} {weight.remainingKg > 0 ? 'above' : 'below'} your goal weight of {wt(weight.targetKg)}.</p>}
         <p className={MUTED}>Based on {weight.weighIns} weigh-in{weight.weighIns === 1 ? '' : 's'} and {a.logging.loggedDays} of the last {a.logging.windowDays} days logged.</p>
       </div>
 

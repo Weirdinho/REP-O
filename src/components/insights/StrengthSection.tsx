@@ -1,3 +1,4 @@
+import { amount, toW, unitName } from '../../utils/units';
 import { useState } from 'react';
 import { ArrowRight, Dumbbell, Lock, MessageCircle } from 'lucide-react';
 import { STATUS_LABEL, askAboutLift, milestoneText, type TrainingInsightsResponse } from '../../utils/insightsClient';
@@ -13,11 +14,11 @@ function LiftLine({ lift }: { lift: LiftTrend }) {
   const pts = v.map((y, i) => [pad + ((t[i] - t0) / ts) * (W - 2 * pad), Math.max(...v) === min ? H / 2 : pad + (1 - (y - min) / span) * (H - 2 * pad)] as const);
   return (
     <figure>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`${lift.name}: ${lift.points.map((p) => `${shortDay(p.date)} ${p.value} ${lift.unit}`).join(', ')}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`${lift.name}: ${lift.points.map((p) => `${shortDay(p.date)} ${amount(p.value, lift.unit)}`).join(', ')}`}>
         <polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" className="stroke-[#5b8a22] dark:stroke-[#B7F36B]" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-        {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={v[i] === lift.best ? 4 : 2.5} className="fill-[#5b8a22] dark:fill-[#B7F36B]"><title>{`${shortDay(lift.points[i].date)}: ${v[i]} ${lift.unit}`}</title></circle>)}
+        {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={v[i] === lift.best ? 4 : 2.5} className="fill-[#5b8a22] dark:fill-[#B7F36B]"><title>{`${shortDay(lift.points[i].date)}: ${amount(v[i], lift.unit)}`}</title></circle>)}
       </svg>
-      <figcaption className={`flex justify-between text-xs ${MUTED}`}><span>{shortDay(lift.points[0].date)}: {v[0]} {lift.unit}</span><span>{shortDay(lift.points[v.length - 1].date)}: {v[v.length - 1]} {lift.unit}</span></figcaption>
+      <figcaption className={`flex justify-between text-xs ${MUTED}`}><span>{shortDay(lift.points[0].date)}: {amount(v[0], lift.unit)}</span><span>{shortDay(lift.points[v.length - 1].date)}: {amount(v[v.length - 1], lift.unit)}</span></figcaption>
     </figure>
   );
 }
@@ -35,7 +36,7 @@ function Lift({ lift, onAsk, onOpenExercise }: { lift: LiftTrend; onAsk: (q: str
           <button type="button" onClick={() => onOpenExercise(lift.exerciseId)} className="text-left font-display text-base font-bold underline-offset-2 hover:underline">{lift.name}</button>
           <p className={`text-sm font-semibold ${TONE[lift.status]}`}>{STATUS_LABEL[lift.status]}</p>
         </div>
-        <p className="shrink-0 text-right"><span className="font-mono-tabular text-xl font-bold">{lift.best}</span> <span className={`text-xs ${MUTED}`}>{lift.unit}</span><span className={`block text-xs ${MUTED}`}>{lift.unit === 'kg' ? 'best est. 1RM' : 'best set'}</span></p>
+        <p className="shrink-0 text-right"><span className="font-mono-tabular text-xl font-bold">{lift.unit === 'kg' ? toW(lift.best) : lift.best}</span> <span className={`text-xs ${MUTED}`}>{unitName(lift.unit)}</span><span className={`block text-xs ${MUTED}`}>{lift.unit === 'kg' ? 'best est. 1RM' : 'best set'}</span></p>
       </div>
       <p className="text-sm leading-relaxed">{lift.note}</p>
       {lift.points.length > 1 && <LiftLine lift={lift} />}

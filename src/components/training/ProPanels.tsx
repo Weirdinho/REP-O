@@ -1,3 +1,4 @@
+import { wt } from '../../utils/units';
 import React from 'react';
 import { ArrowDownRight, Lock, Sparkles } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -39,7 +40,7 @@ export const DeloadBanner: React.FC<{ advice: NonNullable<RecommendationsPayload
         {advice.map((d) => (
           <li key={d.exerciseId} className="text-sm">
             <span className="font-semibold">{d.exerciseName ?? 'Exercise'}</span>
-            {d.nextWeightKg !== null && <span className="font-mono-tabular"> · {d.nextWeightKg} kg</span>}
+            {d.nextWeightKg !== null && <span className="font-mono-tabular"> · {wt(d.nextWeightKg)}</span>}
             {d.targetSets !== null && <span className="font-mono-tabular"> × {d.targetSets} sets</span>}
             {d.reasons.length > 0 && <span className={`block text-xs ${MUTED}`}>{d.reasons.join(' ')}</span>}
           </li>

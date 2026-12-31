@@ -1,4 +1,5 @@
 /** Client-side types and pure helpers for adaptive training recommendations and readiness (docs/feature-api.md section 7). */
+import { fromW, maxW, wUnit, wt } from './units.ts';
 import type { ProgressionAction, Confidence, EquipmentKind } from './progressionEngine.ts';
 import type { ReadinessGuidance, ReadinessStatus, MuscleLoadLevel } from './recoveryEngine.ts';
 
@@ -109,7 +110,7 @@ export function formatTarget(r: Pick<RecItem, 'nextWeightKg' | 'targetReps' | 't
   if (r.action === 'insufficient_data') return 'Log this lift in 2 sessions to get a target';
   const w = weightOverride ?? r.nextWeightKg;
   const parts: string[] = [];
-  if (w !== null && w !== undefined) parts.push(`${fmtNum(w)} kg`);
+  if (w !== null && w !== undefined) parts.push(wt(w));
   if (r.targetReps !== null) parts.push(`${w !== null && w !== undefined ? '× ' : ''}${r.targetReps} reps`);
   else if (r.targetRepRange) parts.push(`${r.targetRepRange.min}-${r.targetRepRange.max} reps`);
   if (r.targetSets !== null) parts.push(`× ${r.targetSets} sets`);
@@ -135,21 +136,23 @@ export function topChanges(items: RecItem[], n = 3): RecItem[] {
     .slice(0, n);
 }
 
-/** Step for the modify input: the engine's increment, else 2.5 kg. */
-export const weightStep = (r: Pick<RecItem, 'incrementKg'>): number => (r.incrementKg && r.incrementKg > 0 ? r.incrementKg : 2.5);
+/** Step for the modify input, in the person's unit: the engine's increment, else 2.5 kg. */
+export const weightStep = (r: Pick<RecItem, 'incrementKg'>): number => (wUnit() === 'lb' ? 5 : r.incrementKg && r.incrementKg > 0 ? r.incrementKg : 2.5);
+
+/** Reads what the person typed in their unit; `value` is kilograms. */
 
 export function parseWeightInput(raw: string): { ok: true; value: number } | { ok: false; error: string } {
   const t = raw.trim().replace(',', '.');
-  if (!t) return { ok: false, error: 'Enter a weight in kg.' };
+  if (!t) return { ok: false, error: `Enter a weight in ${wUnit()}.` };
   const n = Number(t);
   if (!Number.isFinite(n)) return { ok: false, error: 'Enter a number.' };
-  if (n < 0 || n > 1000) return { ok: false, error: 'Weight must be between 0 and 1000 kg.' };
-  return { ok: true, value: Math.round(n * 100) / 100 };
+  if (n < 0 || fromW(n) > 1000) return { ok: false, error: `Weight must be between 0 and ${maxW(1000)} ${wUnit()}.` };
+  return { ok: true, value: Math.round(fromW(n) * 100) / 100 };
 }
 
 export function nudgeWeight(current: string, step: number, dir: 1 | -1): string {
   const base = Number(current.replace(',', '.'));
-  const next = Math.min(1000, Math.max(0, (Number.isFinite(base) ? base : 0) + dir * step));
+  const next = Math.min(maxW(1000), Math.max(0, (Number.isFinite(base) ? base : 0) + dir * step));
   return fmtNum(next);
 }
 

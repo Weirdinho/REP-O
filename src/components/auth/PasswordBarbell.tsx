@@ -5,7 +5,7 @@ import { passwordChecks } from '../../utils/password';
 const PLATES: Array<[number, number]> = [[34, 15], [42, 12], [50, 9]];
 
 /** The password rule as a barbell: each requirement met slides a plate onto both sides. The text carries the same information. */
-export const PasswordBarbell: React.FC<{ value: string }> = ({ value }) => {
+export const PasswordBarbell: React.FC<{ value: string; /** Set where the page follows the theme; the sign-in screens are always dark. */ themed?: boolean }> = ({ value, themed }) => {
   const checks = passwordChecks(value);
   const loaded = checks.filter((c) => c.met).length;
   return (
@@ -35,7 +35,7 @@ export const PasswordBarbell: React.FC<{ value: string }> = ({ value }) => {
       </svg>
       <ul className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[13px]" aria-label="Password requirements">
         {checks.map((c) => (
-          <li key={c.id} className={`transition-colors ${c.met ? 'font-semibold text-[#B7F36B]' : 'text-[#A3ACA5]'}`}>
+          <li key={c.id} className={`transition-colors ${c.met ? `font-semibold ${themed ? 'text-[#3d6b0f] dark:text-[#B7F36B]' : 'text-[#B7F36B]'}` : themed ? 'text-[#5A635C] dark:text-[#A3ACA5]' : 'text-[#A3ACA5]'}`}>
             {c.label}
             <span className="sr-only">{c.met ? ' (met)' : ' (not met yet)'}</span>
           </li>

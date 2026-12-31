@@ -1,3 +1,4 @@
+import { planW, wt } from '@shared/utils/units';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
@@ -122,7 +123,7 @@ export default function PlansScreen() {
                       </View>
                       <View style={{ alignItems: 'flex-end' }}>
                         {circuit ? (
-                          <Text v="small" style={{ fontFamily: fonts.mono }}>{targetLabel(stationFromPlanned(ex))}{ex.suggestedWeightKg ? ` · ${ex.suggestedWeightKg} kg` : ''}</Text>
+                          <Text v="small" style={{ fontFamily: fonts.mono }}>{targetLabel(stationFromPlanned(ex))}{ex.suggestedWeightKg ? ` · ${wt(planW(ex.suggestedWeightKg))}` : ''}</Text>
                         ) : (
                           <>
                             <Text v="small" style={{ fontFamily: fonts.mono }}>{ex.sets} × {ex.reps}</Text>

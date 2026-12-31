@@ -2,6 +2,7 @@
  * Training volume body map. Data: GET /api/progress/muscle-map (Free: week | month; custom ranges are Pro) and, for Pro,
  * GET /api/progress/muscle-map/:muscle. Everything is a count of the member's own logged sets, never measured activation.
  */
+import { amount, toW } from '@shared/utils/units';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -255,7 +256,7 @@ const MuscleSheet: React.FC<{
                     <View key={l.exerciseId} style={{ gap: 2 }}>
                       <Row style={{ justifyContent: 'space-between', gap: 8 }}>
                         <Text v="bodyStrong" style={{ flex: 1 }} numberOfLines={2}>{l.name}</Text>
-                        <Text v="mono" style={{ fontSize: 13 }}>{l.points[0].value} → {l.current} {l.unit}</Text>
+                        <Text v="mono" style={{ fontSize: 13 }}>{l.unit === 'kg' ? toW(l.points[0].value) : l.points[0].value} → {amount(l.current, l.unit)}</Text>
                       </Row>
                       <Text v="small" tone="muted">{l.note}</Text>
                     </View>

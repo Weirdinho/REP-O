@@ -1,4 +1,5 @@
 /** Active circuit: stations in order, round after round, with work/rest timers, haptic cues and a saved summary. */
+import { fromW, toW, vol, wUnit, wt } from '@shared/utils/units';
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { BackHandler, View, useWindowDimensions } from 'react-native';
 import { Redirect, Stack, router, useLocalSearchParams } from 'expo-router';
@@ -137,7 +138,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
     const st = stations[index];
     const earlier = [...Array(round - 1).keys()].map((r) => state.results[slotKey(r + 1, index)]).filter((r) => r?.status === 'done').pop();
     setReps(String(st.targetReps));
-    setWeight(String(earlier?.weightKg ?? st.weightKg ?? 0));
+    setWeight(String(toW(earlier?.weightKg ?? st.weightKg ?? 0)));
     setDistance(String(st.distanceM));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, round, index]);
@@ -202,7 +203,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
             <Stat label="Rounds" value={`${s.circuit?.completedRounds ?? roundsDone} / ${s.circuit?.plannedRounds ?? config.rounds}`} />
             <Stat label="Total time" value={formatClock(s.durationSec)} />
             <Stat label="Stations done" value={String(s.totalSets)} />
-            <Stat label="Volume" value={`${s.totalVolumeKg.toLocaleString()} kg`} />
+            <Stat label="Volume" value={vol(s.totalVolumeKg)} />
           </View>
           {s.newPRs.length > 0 ? (
             <View style={{ borderRadius: 12, borderWidth: 1, borderColor: t.accent, padding: 14, gap: 8 }}>
@@ -213,7 +214,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
               {s.newPRs.map((pr) => (
                 <View key={pr.exerciseId} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                   <Text style={{ flex: 1 }}>{pr.exerciseName}</Text>
-                  <Text v="small" style={{ fontFamily: fonts.mono }}>{pr.weightKg} kg × {pr.reps}</Text>
+                  <Text v="small" style={{ fontFamily: fonts.mono }}>{wt(pr.weightKg)} × {pr.reps}</Text>
                 </View>
               ))}
             </View>
@@ -277,7 +278,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
         dispatch({
           type: 'done',
           reps: reps.trim() === '' ? undefined : Number(reps),
-          weightKg: Number(weight.replace(',', '.')) || 0,
+          weightKg: fromW(Number(weight.replace(',', '.')) || 0),
           distanceM: distance.trim() === '' ? undefined : Number(distance),
         })
       }
@@ -368,7 +369,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
                 <Field label="Reps done" value={reps} onChangeText={(v) => setReps(v.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" selectTextOnFocus style={{ fontFamily: fonts.mono, fontSize: 18 }} />
               </View>
               <View style={{ flex: 1 }}>
-                <Field label="Weight (kg, optional)" value={weight} onChangeText={(v) => setWeight(v.replace(/[^0-9.,]/g, '').slice(0, 6))} keyboardType="decimal-pad" selectTextOnFocus style={{ fontFamily: fonts.mono, fontSize: 18 }} />
+                <Field label={`Weight (${wUnit()}, optional)`} value={weight} onChangeText={(v) => setWeight(v.replace(/[^0-9.,]/g, '').slice(0, 6))} keyboardType="decimal-pad" selectTextOnFocus style={{ fontFamily: fonts.mono, fontSize: 18 }} />
               </View>
             </View>
           ) : null}

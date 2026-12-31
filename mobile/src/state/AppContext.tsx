@@ -2,6 +2,8 @@
  * App-wide state for the REPWISE mobile app. Mirrors the website's AppContext, backed by the
  * same REST API: nothing is stored locally except the sign-in token and display preferences.
  */
+import { useColorScheme } from 'react-native';
+import { setUnits } from '@shared/utils/units';
 import { syncPushRegistration, unregisterPush } from '@/lib/push';
 import { identifyPurchaser } from '@/lib/purchases';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -52,6 +54,8 @@ interface AppContextValue {
   boot: BootState;
   retryBoot: () => void;
   theme: 'dark' | 'light';
+  themeChoice: ThemeChoice;
+  setThemeChoice: (c: ThemeChoice) => void;
   toggleTheme: () => void;
   user: User | null;
   setUser: (u: User | null) => void;
@@ -85,15 +89,20 @@ interface AppContextValue {
   refreshUser: () => Promise<User | null>;
 }
 
+export type ThemeChoice = 'system' | 'dark' | 'light';
+
 const Ctx = createContext<AppContextValue | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [boot, setBoot] = useState<BootState>('loading');
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [themeChoice, setChoice] = useState<ThemeChoice>('dark');
+  const device = useColorScheme();
+  const theme: 'dark' | 'light' = themeChoice === 'system' ? (device === 'light' ? 'light' : 'dark') : themeChoice;
   const [accountUser, setUser] = useState<User | null>(null);
   // True from the moment sign-out starts until the account is cleared, so the signed-in screens vanish at once.
   const [signingOut, setSigningOut] = useState(false);
   const user = signingOut ? null : accountUser;
+  setUnits(user?.profile.units); // before any child renders, so every number on screen uses the account's units
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [plans, setPlans] = useState<WorkoutPlan[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
@@ -114,13 +123,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 3800);
   }, []);
 
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark';
-      void savePref('theme', next);
-      return next;
-    });
+  const setThemeChoice = useCallback((c: ThemeChoice) => {
+    setChoice(c);
+    void savePref('theme', c);
   }, []);
+  const toggleTheme = useCallback(() => setThemeChoice(theme === 'dark' ? 'light' : 'dark'), [theme, setThemeChoice]);
 
   const refreshPublic = useCallback(async () => {
     const [cfg, ex, content] = await Promise.all([
@@ -244,7 +251,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (async () => {
       setBoot('loading');
       const savedTheme = await loadPref('theme');
-      if (!cancelled && savedTheme === 'light') setTheme('light');
+      if (!cancelled && (savedTheme === 'light' || savedTheme === 'system')) setChoice(savedTheme);
       try {
         const token = await loadToken();
         if (token) setUserToken(token);
@@ -282,6 +289,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       boot,
       retryBoot,
       theme,
+      themeChoice,
+      setThemeChoice,
       toggleTheme,
       user,
       setUser,
@@ -312,7 +321,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       refreshUser,
     }),
     [
-      boot, retryBoot, theme, toggleTheme, user, signIn, signOut, exercises, plans, sessions, personalRecords,
+      boot, retryBoot, theme, themeChoice, setThemeChoice, toggleTheme, user, signIn, signOut, exercises, plans, sessions, personalRecords,
       measurements, videos, favoriteVideoIds, pricing, integrations, featuredPlan, activePlan, toasts, notify,
       refreshPublic, refreshUserData, refreshUser,
     ],

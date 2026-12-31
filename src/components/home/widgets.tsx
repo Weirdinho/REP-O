@@ -1,3 +1,4 @@
+import { vol, wt, wtDelta } from '../../utils/units';
 import React, { useState } from 'react';
 import { ArrowRight, CalendarDays, Check, Droplets, Flame, Plus, Sparkles, Trophy, Utensils } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -170,8 +171,8 @@ export const RecordsWidget: React.FC<{ today: TodayResponse; best: PersonalRecor
   const { openExerciseDetail } = useApp();
   const fresh = today.records.length > 0;
   const rows = fresh
-    ? today.records.map((r) => ({ id: r.exerciseId, name: r.exerciseName, set: `${r.weightKg} kg × ${r.reps}`, right: `+${Math.round((r.estimated1RM - r.previousE1RM) * 10) / 10} kg`, e1: r.estimated1RM }))
-    : best.slice(0, 3).map((r) => ({ id: r.exerciseId, name: r.exerciseName, set: `${r.weightKg} kg × ${r.reps}`, right: `${r.estimated1RM} kg`, e1: r.estimated1RM }));
+    ? today.records.map((r) => ({ id: r.exerciseId, name: r.exerciseName, set: `${wt(r.weightKg)} × ${r.reps}`, right: wtDelta(Math.round((r.estimated1RM - r.previousE1RM) * 10) / 10), e1: r.estimated1RM }))
+    : best.slice(0, 3).map((r) => ({ id: r.exerciseId, name: r.exerciseName, set: `${wt(r.weightKg)} × ${r.reps}`, right: wt(r.estimated1RM), e1: r.estimated1RM }));
   return (
     <section className={CARD} aria-label={fresh ? 'Recent records' : 'Your best lifts'}>
       <Head icon={Trophy} title={fresh ? 'Recent records' : 'Your best lifts'} />
@@ -202,7 +203,7 @@ export const RecentWidget: React.FC<{ sessions: WorkoutSession[] }> = ({ session
         {sessions.slice(0, 3).map((s) => (
           <li key={s.id} className="py-3">
             <p className="truncate text-sm font-semibold">{s.title}</p>
-            <p className={`text-[13px] ${MUTED}`}>{new Date(s.completedAt).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}, {Math.round(s.durationSec / 60)} min, {s.totalSets} sets, {n(s.totalVolumeKg)} kg</p>
+            <p className={`text-[13px] ${MUTED}`}>{new Date(s.completedAt).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}, {Math.round(s.durationSec / 60)} min, {s.totalSets} sets, {vol(s.totalVolumeKg)}</p>
           </li>
         ))}
       </ul>

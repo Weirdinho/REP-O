@@ -1,3 +1,5 @@
+import { emptyBarKg, fromW, localizeResponse, nudgeW, planW, stepW, toW, vol, wUnit, wt } from '@shared/utils/units';
+import { plannedRest } from '@shared/utils/preferences';
 import { PushPrompt } from '@/components/PushPrompt';
 import { FeedbackCard } from '@/components/workout/FeedbackCard';
 import { ShareWorkout } from '@/components/workout/ShareWorkout';
@@ -8,7 +10,7 @@ import { restFor } from '@shared/utils/exercisePrefs';
 import { calculateSessionMetrics } from '@shared/utils/fitnessMath';
 import { buildWorkoutSummary, type WorkoutSummary } from '@shared/utils/workoutSummary';
 import { resolveExerciseMuscles } from '@shared/data/anatomy/resolve';
-import { MAX_EXERCISE_NOTE, REST_CHOICES, SET_TYPE_HINT, SET_TYPE_LABEL, SET_TYPE_ORDER, adjustReps, adjustWeight, currentSetIndex, nextInSuperset, shouldStartRest, weightStep } from '@shared/utils/workoutLogic';
+import { MAX_EXERCISE_NOTE, REST_CHOICES, SET_TYPE_HINT, SET_TYPE_LABEL, SET_TYPE_ORDER, adjustReps, currentSetIndex, nextInSuperset, shouldStartRest } from '@shared/utils/workoutLogic';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, BackHandler, Pressable, ScrollView, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
@@ -206,10 +208,10 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
       : normalizeGroups(plan.exercises.map((pe) => {
           const cat = exercises.find((e) => e.id === pe.exerciseId);
           const reps = Number.parseInt(pe.reps, 10) || 10;
-          const weight = pe.suggestedWeightKg ?? lastWeight(sessions, pe.exerciseId) ?? (cat?.equipment === 'Bodyweight' ? 0 : 20);
+          const weight = (pe.suggestedWeightKg === undefined ? undefined : planW(pe.suggestedWeightKg)) ?? lastWeight(sessions, pe.exerciseId) ?? (cat?.equipment === 'Bodyweight' ? 0 : emptyBarKg());
           return {
             key: newKey(),
-            restSec: pe.restSec ?? 90,
+            restSec: plannedRest(user?.profile.workoutPrefs, pe.restSec) ?? 90,
             supersetGroup: pe.supersetGroup,
             exerciseId: pe.exerciseId,
             exerciseName: pe.exerciseName,
@@ -307,11 +309,11 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
     setResultsError(false);
     if (doneSession.id.startsWith('local-')) {
       const byId = new Map(exercises.map((e) => [e.id, e]));
-      setResults(buildWorkoutSummary({
+      setResults(localizeResponse('/api/workouts/local/summary', buildWorkoutSummary({
         session: doneSession, history: sessions, weeklyTarget: user?.profile.daysPerWeek ?? 3,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         resolveMuscles: (id, hint) => resolveExerciseMuscles(byId.get(id) ?? { id, muscleGroup: hint.muscleGroup, secondaryMuscles: [] }),
-      }));
+      })));
       return;
     }
     let live = true;
@@ -469,7 +471,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
       success();
       const groups = logged.map((e) => e.supersetGroup);
       // In a superset the rest starts only after the last exercise of the round, and the next exercise opens by itself.
-      setRest(shouldStartRest(groups, exIndex) ? startRest(cur.restSec || 90, n) : NO_REST);
+      setRest(autoRest && shouldStartRest(groups, exIndex) ? startRest(cur.restSec || 90, n) : NO_REST);
       const open = logged.map((e, i) => e.sets.some((x, k) => !x.completed && !(i === exIndex && k === si)));
       const to = nextInSuperset(groups, open, exIndex);
       if (to !== null) setExIndex(to);
@@ -478,6 +480,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
     }
     setNow(n);
   };
+  const autoRest = user?.profile.workoutPrefs?.autoRest !== false;
   const changeRest = (sec: number) => {
     const { exerciseId: id, exerciseName } = cur;
     restTouched.current.add(id);
@@ -544,12 +547,12 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
   const addExercise = (ex: Exercise) => {
     setLogged((prev) => [...prev, {
       key: newKey(),
-      restSec: restFor(restPrefs.current, ex.id, ex.recommendedRestSec),
+      restSec: restFor(restPrefs.current, ex.id, plannedRest(user?.profile.workoutPrefs, ex.recommendedRestSec)),
       exerciseId: ex.id,
       exerciseName: ex.name,
       muscleGroup: ex.muscleGroup,
       sets: Array.from({ length: ex.recommendedSets }, (_, i): DraftSet => ({
-        setNumber: i + 1, type: 'normal', reps: Number.parseInt(ex.recommendedReps, 10) || 10, weightKg: lastWeight(sessions, ex.id) ?? (ex.equipment === 'Bodyweight' ? 0 : 20), completed: false,
+        setNumber: i + 1, type: 'normal', reps: Number.parseInt(ex.recommendedReps, 10) || 10, weightKg: lastWeight(sessions, ex.id) ?? (ex.equipment === 'Bodyweight' ? 0 : emptyBarKg()), completed: false,
       })),
     }]);
     setExIndex(logged.length);
@@ -684,7 +687,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
               ['Duration', clock(offline.durationSec)],
               ['Sets Done', String(offline.sets)],
               ['Total Reps', String(offline.reps)],
-              ['Volume', `${offline.volumeKg.toLocaleString()} kg`],
+              ['Volume', vol(offline.volumeKg)],
             ] as const).map(([l, v]) => (
               <View key={l} style={{ width: '48%', backgroundColor: t.surfaceAlt, borderRadius: 12, padding: 12 }}>
                 <Text v="small" tone="muted">{l}</Text>
@@ -717,7 +720,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
               ['Duration', clock(summary.durationSec)],
               ['Sets Done', String(summary.totalSets)],
               ['Total Reps', String(summary.totalReps)],
-              ['Volume', `${summary.totalVolumeKg.toLocaleString()} kg`],
+              ['Volume', vol(summary.totalVolumeKg)],
             ] as const).map(([l, v]) => (
               <View key={l} style={{ width: '48%', backgroundColor: t.surfaceAlt, borderRadius: 12, padding: 12 }}>
                 <Text v="small" tone="muted">{l}</Text>
@@ -734,7 +737,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
               {summary.newPRs.map((pr) => (
                 <View key={pr.exerciseId} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                   <Text style={{ flex: 1 }}>{pr.exerciseName}</Text>
-                  <Text v="small" style={{ fontFamily: fonts.mono }}>{pr.weightKg} kg × {pr.reps} ({pr.estimated1RM} kg 1RM)</Text>
+                  <Text v="small" style={{ fontFamily: fonts.mono }}>{wt(pr.weightKg)} × {pr.reps} ({wt(pr.estimated1RM)} 1RM)</Text>
                 </View>
               ))}
             </View>
@@ -752,11 +755,11 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
   }
 
   const nowSet = currentSetIndex(cur.sets);
-  const step = weightStep(catalog?.equipment);
+  const step = stepW(catalog?.equipment);
   const lastNote = lastNotes[cur.exerciseId];
   const showNote = noteOpen.includes(cur.key) || !!cur.note;
   nextLabel.current = nowSet >= 0
-    ? `Set ${nowSet + 1}: ${cur.sets[nowSet].weightKg > 0 ? `${cur.sets[nowSet].weightKg} kg × ${cur.sets[nowSet].reps}` : `${cur.sets[nowSet].reps} reps`}, ${cur.exerciseName}`
+    ? `Set ${nowSet + 1}: ${cur.sets[nowSet].weightKg > 0 ? `${wt(cur.sets[nowSet].weightKg)} × ${cur.sets[nowSet].reps}` : `${cur.sets[nowSet].reps} reps`}, ${cur.exerciseName}`
     : next ? `Next: ${next.exerciseName}` : 'That was the last set';
 
   return (
@@ -828,6 +831,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
           <ToolButton icon="timer-outline" label={`Rest ${clock(cur.restSec || 90)}`} onPress={() => setRestSheet(true)} />
+          {!autoRest && restLeftSec(rest, now) === 0 ? <ToolButton icon="play" label="Start rest" onPress={() => { const at = Date.now(); setRestDone(false); setRest(startRest(cur.restSec || 90, at)); setNow(at); }} /> : null}
           <ToolButton icon="document-text-outline" label="Note" onPress={() => setNoteOpen((o) => (o.includes(cur.key) ? o.filter((x) => x !== cur.key) : [...o, cur.key]))} />
           <ToolButton icon="swap-horizontal" label="Swap exercise" onPress={() => setSwapOpen(true)} />
           {exIndex > 0 ? (
@@ -852,7 +856,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
 
         <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 4 }}>
           <Text v="caption" tone="muted" style={{ width: 44 }}>Set</Text>
-          <Text v="caption" tone="muted" style={{ flex: 1 }}>Weight (kg)</Text>
+          <Text v="caption" tone="muted" style={{ flex: 1 }}>Weight ({wUnit()})</Text>
           <Text v="caption" tone="muted" style={{ flex: 1 }}>Reps</Text>
           <Text v="caption" tone="muted" style={{ width: 44, textAlign: 'right' }}>Done</Text>
         </View>
@@ -885,11 +889,11 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
                 <View style={{ flex: 1 }}>
                   <Field
                     keyboardType="decimal-pad"
-                    defaultValue={String(s.weightKg)}
+                    defaultValue={String(toW(s.weightKg))}
                     key={`w-${fk}`}
-                    onChangeText={(v) => setField(si, 'weightKg', num(v))}
+                    onChangeText={(v) => setField(si, 'weightKg', fromW(num(v)))}
                     selectTextOnFocus
-                    accessibilityLabel={`Set ${si + 1} weight in kg`}
+                    accessibilityLabel={`Set ${si + 1} weight in ${wUnit()}`}
                     style={{ minHeight: 44, fontFamily: fonts.mono }}
                   />
                 </View>
@@ -917,8 +921,8 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
               {si === nowSet ? (
                 <View style={{ flexDirection: 'row', gap: 8, paddingTop: 6 }}>
                   {([
-                    [`− ${step} kg`, { weightKg: adjustWeight(s.weightKg, -step) }, `${step} kilograms less`],
-                    [`+ ${step} kg`, { weightKg: adjustWeight(s.weightKg, step) }, `${step} kilograms more`],
+                    [`− ${step} ${wUnit()}`, { weightKg: nudgeW(s.weightKg, -1, catalog?.equipment) }, `${step} ${wUnit() === 'lb' ? 'pounds' : 'kilograms'} less`],
+                    [`+ ${step} ${wUnit()}`, { weightKg: nudgeW(s.weightKg, 1, catalog?.equipment) }, `${step} ${wUnit() === 'lb' ? 'pounds' : 'kilograms'} more`],
                     ['− 1 rep', { reps: adjustReps(s.reps, -1) }, 'One rep less'],
                     ['+ 1 rep', { reps: adjustReps(s.reps, 1) }, 'One rep more'],
                   ] as Array<[string, Partial<DraftSet>, string]>).map(([label, patch, a11y]) => (
@@ -938,11 +942,11 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
                   <Pressable
                     onPress={() => prefill(si, prev)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Last time ${prev.weightKg} kilograms for ${prev.reps} reps. Tap to copy`}
+                    accessibilityLabel={`Last time ${wt(prev.weightKg)} for ${prev.reps} reps. Tap to copy`}
                     style={{ flex: 1, minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}
                   >
                     <Text v="small" tone="muted">
-                      Last: <Text v="small" tone="accent" style={{ fontFamily: fonts.mono }}>{prev.weightKg} kg × {prev.reps}</Text>  · tap to copy
+                      Last: <Text v="small" tone="accent" style={{ fontFamily: fonts.mono }}>{wt(prev.weightKg)} × {prev.reps}</Text>  · tap to copy
                     </Text>
                   </Pressable>
                 ) : <View style={{ flex: 1 }} />}

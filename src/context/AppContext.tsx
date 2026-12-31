@@ -1,3 +1,4 @@
+import { setUnits } from '../utils/units';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { apiRequest, setMemoryUserToken, trackSignOut } from '../utils/api';
 import type {
@@ -90,6 +91,8 @@ interface AppContextValue {
   openPendingReel: () => boolean;
   markWorkoutSaved: () => void;
   theme: 'dark' | 'light';
+  themeChoice: ThemeChoice;
+  setThemeChoice: (c: ThemeChoice) => void;
   toggleTheme: () => void;
   view: AppView;
   setView: (v: AppView) => void;
@@ -135,17 +138,27 @@ interface AppContextValue {
   logout: () => Promise<void>;
 }
 
+export type ThemeChoice = 'system' | 'dark' | 'light';
+
 const AppContext = createContext<AppContextValue | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+  const [themeChoice, setThemeChoice] = useState<ThemeChoice>(() => {
     try {
       const saved = localStorage.getItem('repwise_theme');
-      return saved === 'light' ? 'light' : 'dark';
+      return saved === 'light' || saved === 'system' ? saved : 'dark';
     } catch {
       return 'dark';
     }
   });
+  const [deviceDark, setDeviceDark] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true);
+  useEffect(() => {
+    const m = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const on = () => setDeviceDark(m.matches);
+    m?.addEventListener?.('change', on);
+    return () => m?.removeEventListener?.('change', on);
+  }, []);
+  const theme: 'dark' | 'light' = themeChoice === 'system' ? (deviceDark ? 'dark' : 'light') : themeChoice;
 
   const [view, setView] = useState<AppView>(() => (isAppEntry() ? 'appwelcome' : 'welcome'));
   const viewRef = useRef<AppView>(view);
@@ -169,6 +182,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
   const [user, setUser] = useState<User | null>(null);
+  setUnits(user?.profile.units); // before any child renders, so every number on screen uses the account's units
   const [loadingAuth, setLoadingAuth] = useState(true);
 
   const [exercises, setExercises] = useState<Exercise[]>([]);
@@ -203,15 +217,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       root.classList.remove('dark');
     }
     try {
-      localStorage.setItem('repwise_theme', theme);
+      localStorage.setItem('repwise_theme', themeChoice);
     } catch {
       // ignore storage errors
     }
-  }, [theme]);
+  }, [theme, themeChoice]);
 
   const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  }, []);
+    setThemeChoice(theme === 'dark' ? 'light' : 'dark');
+  }, [theme]);
 
   const notify = useCallback((title: string, tone: ToastItem['tone'] = 'info') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -456,6 +470,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     <AppContext.Provider
       value={{
         theme,
+        themeChoice,
+        setThemeChoice,
         toggleTheme,
         view,
         setView: (v: AppView) => {

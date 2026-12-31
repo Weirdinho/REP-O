@@ -64,6 +64,8 @@ export default function ProfileScreen() {
 
       <Card>
         <ListRow icon="person-outline" title="Account" subtitle="Profile, body & training preferences" onPress={() => router.push('/account')} />
+        <ListRow icon="options-outline" title="Preferences" subtitle="Units, rest timer and appearance" onPress={() => router.push('/preferences')} />
+        <ListRow icon="key-outline" title="Sign-in and security" subtitle="Password and signed-in devices" onPress={() => router.push('/security')} />
         <ListRow icon="card-outline" title="Subscription" subtitle={isPro ? 'REPWISE Pro active' : 'Free plan · upgrade to Pro'} onPress={() => router.push('/subscription')} />
         <ListRow icon="ribbon-outline" title="Badges" subtitle={badgeSub} onPress={() => router.push({ pathname: '/community', params: { section: 'badges' } })} />
         <ListRow icon="notifications-outline" title="Notifications" subtitle={unreadCount > 0 ? `${unreadCount} unread · settings and reminders` : 'Inbox, settings and reminders'} onPress={() => router.push('/notifications')} />

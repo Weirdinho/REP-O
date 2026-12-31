@@ -1,3 +1,5 @@
+import { fromLen, fromW, lUnit, toLen, toW, totalIn, vol, wUnit, wt, wtDelta } from '@shared/utils/units';
+import { ActivityCards } from '@/components/ActivityCards';
 import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
@@ -21,7 +23,7 @@ export default function ProgressScreen() {
   const training = useTrainingInsights(`${sessionsKey(sessions)}:${user?.planTier}`);
   const [range, setRange] = useState<TimeRange>('1M');
   const [open, setOpen] = useState(false);
-  const [weightKg, setWeightKg] = useState(String(user?.profile.weightKg ?? 75));
+  const [weightKg, setWeightKg] = useState(String(toW(user?.profile.weightKg ?? 75)));
   const [waistCm, setWaistCm] = useState('');
   const [chestCm, setChestCm] = useState('');
   const [armCm, setArmCm] = useState('');
@@ -34,8 +36,8 @@ export default function ProgressScreen() {
   const filteredSessions = useMemo(() => sessions.filter((s) => new Date(s.completedAt).getTime() >= cutoff), [sessions, cutoff]);
   const filteredMeas = useMemo(() => measurements.filter((m) => new Date(m.date).getTime() >= cutoff), [measurements, cutoff]);
 
-  const weightTrend = (filteredMeas.length ? filteredMeas : measurements).map((m) => ({ label: m.date.slice(5), value: m.weightKg }));
-  const volumeBars = [...filteredSessions].reverse().slice(-7).map((s) => ({ label: s.completedAt.slice(5, 10), value: s.totalVolumeKg, highlight: true }));
+  const weightTrend = (filteredMeas.length ? filteredMeas : measurements).map((m) => ({ label: m.date.slice(5), value: toW(m.weightKg) }));
+  const volumeBars = [...filteredSessions].reverse().slice(-7).map((s) => ({ label: s.completedAt.slice(5, 10), value: totalIn(s.totalVolumeKg, 'kg'), highlight: true }));
   const latest = measurements[measurements.length - 1];
   const prev = measurements[measurements.length - 2];
   const delta = latest && prev ? Number((latest.weightKg - prev.weightKg).toFixed(1)) : 0;
@@ -43,10 +45,11 @@ export default function ProgressScreen() {
   const pct = Math.min(100, Math.round((filteredSessions.length / target) * 100));
   const volume = filteredSessions.reduce((a, s) => a + s.totalVolumeKg, 0);
 
+  const cm = (v: string) => { const n = num(v); return n === undefined ? undefined : fromLen(n); };
   const save = async () => {
-    const w = Number(weightKg);
+    const w = fromW(Number(weightKg.replace(',', '.')));
     if (!weightKg.trim() || !Number.isFinite(w) || w <= 0) {
-      setFormError('Enter a valid body weight in kg.');
+      setFormError(`Enter a valid body weight in ${wUnit()}.`);
       return;
     }
     setSaving(true);
@@ -54,7 +57,7 @@ export default function ProgressScreen() {
     try {
       const res = await api<{ measurement: BodyMeasurement; measurements: BodyMeasurement[] }>('/api/progress/measurement', {
         method: 'POST',
-        body: { weightKg: w, waistCm: num(waistCm), chestCm: num(chestCm), armCm: num(armCm), thighCm: num(thighCm) },
+        body: { weightKg: w, waistCm: cm(waistCm), chestCm: cm(chestCm), armCm: cm(armCm), thighCm: cm(thighCm) },
       });
       setMeasurements(res.measurements);
       setOpen(false);
@@ -136,15 +139,17 @@ export default function ProgressScreen() {
 
       {training.data?.schedule ? <ScheduleFitCard fit={training.data.schedule} onChanged={() => void training.load()} /> : null}
 
+      <ActivityCards refreshKey={sessionsKey(sessions)} />
+
       <ProgressInsights sessions={sessions} />
 
       <Row style={{ gap: 12, alignItems: 'stretch' }}>
         <Stat
           label="Current Weight"
-          value={`${latest ? latest.weightKg : user?.profile.weightKg ?? 0} kg`}
-          sub={prev ? `${delta > 0 ? `+${delta}` : delta} kg vs prior` : undefined}
+          value={wt(latest ? latest.weightKg : user?.profile.weightKg ?? 0)}
+          sub={prev ? `${wtDelta(delta)} vs prior` : undefined}
         />
-        <Stat label={`Training Volume (${range})`} value={`${volume.toLocaleString()} kg`} />
+        <Stat label={`Training Volume (${range})`} value={vol(volume)} />
       </Row>
       <Row style={{ gap: 12, alignItems: 'stretch' }}>
         <Card style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14 }}>
@@ -155,12 +160,12 @@ export default function ProgressScreen() {
           </View>
           <CompletionRing percent={pct} size={56} />
         </Card>
-        <Stat label="Waist / Chest" value={`${latest?.waistCm ?? '–'} / ${latest?.chestCm ?? '–'}`} sub="cm" />
+        <Stat label="Waist / Chest" value={`${latest?.waistCm ? toLen(latest.waistCm) : '–'} / ${latest?.chestCm ? toLen(latest.chestCm) : '–'}`} sub={lUnit()} />
       </Row>
 
       <Card>
         <Text v="heading">Body Weight History</Text>
-        <Text v="small" tone="muted">Logged scale entries (kg)</Text>
+        <Text v="small" tone="muted">Logged scale entries ({wUnit()})</Text>
         <TrendLineChart data={weightTrend} />
       </Card>
 
@@ -187,9 +192,9 @@ export default function ProgressScreen() {
               <Card alt onPress={() => router.push(`/exercise/${pr.exerciseId}`)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'transparent', borderWidth: 0, padding: 0 }}>
                 <View style={{ flex: 1 }}>
                   <Text v="bodyStrong">{pr.exerciseName}</Text>
-                  <Text v="mono" tone="muted" style={{ fontSize: 12 }}>{pr.weightKg} kg × {pr.reps} reps · {pr.achievedAt.slice(0, 10)}</Text>
+                  <Text v="mono" tone="muted" style={{ fontSize: 12 }}>{wt(pr.weightKg)} × {pr.reps} reps · {pr.achievedAt.slice(0, 10)}</Text>
                 </View>
-                <Text v="mono" tone="accent" style={{ fontWeight: '700' }}>{pr.estimated1RM} kg 1RM</Text>
+                <Text v="mono" tone="accent" style={{ fontWeight: '700' }}>{wt(pr.estimated1RM)} 1RM</Text>
               </Card>
             </View>
           ))
@@ -209,7 +214,7 @@ export default function ProgressScreen() {
                 <Text v="mono" tone="muted" style={{ fontSize: 12 }}>{s.completedAt.slice(0, 10)}</Text>
               </Row>
               <Text v="mono" tone="muted" style={{ fontSize: 12 }}>
-                {s.totalSets} sets · {s.totalVolumeKg.toLocaleString()} kg · {Math.round(s.durationSec / 60)}m
+                {s.totalSets} sets · {vol(s.totalVolumeKg)} · {Math.round(s.durationSec / 60)}m
               </Text>
             </View>
           ))
@@ -217,14 +222,14 @@ export default function ProgressScreen() {
       </Card>
 
       <Sheet visible={open} onClose={() => setOpen(false)} title="Log Body Measurements">
-        <Field label="Body Weight (kg) *" value={weightKg} onChangeText={setWeightKg} keyboardType="decimal-pad" />
+        <Field label={`Body Weight (${wUnit()}) *`} value={weightKg} onChangeText={setWeightKg} keyboardType="decimal-pad" />
         <Row style={{ gap: 10, alignItems: 'flex-start' }}>
-          <View style={{ flex: 1 }}><Field label="Waist (cm)" value={waistCm} onChangeText={setWaistCm} keyboardType="decimal-pad" /></View>
-          <View style={{ flex: 1 }}><Field label="Chest (cm)" value={chestCm} onChangeText={setChestCm} keyboardType="decimal-pad" /></View>
+          <View style={{ flex: 1 }}><Field label={`Waist (${lUnit()})`} value={waistCm} onChangeText={setWaistCm} keyboardType="decimal-pad" /></View>
+          <View style={{ flex: 1 }}><Field label={`Chest (${lUnit()})`} value={chestCm} onChangeText={setChestCm} keyboardType="decimal-pad" /></View>
         </Row>
         <Row style={{ gap: 10, alignItems: 'flex-start' }}>
-          <View style={{ flex: 1 }}><Field label="Arm (cm)" value={armCm} onChangeText={setArmCm} keyboardType="decimal-pad" /></View>
-          <View style={{ flex: 1 }}><Field label="Thigh (cm)" value={thighCm} onChangeText={setThighCm} keyboardType="decimal-pad" /></View>
+          <View style={{ flex: 1 }}><Field label={`Arm (${lUnit()})`} value={armCm} onChangeText={setArmCm} keyboardType="decimal-pad" /></View>
+          <View style={{ flex: 1 }}><Field label={`Thigh (${lUnit()})`} value={thighCm} onChangeText={setThighCm} keyboardType="decimal-pad" /></View>
         </Row>
         {formError ? <Text v="small" tone="danger">{formError}</Text> : null}
         <Button title="Save Entry" onPress={save} loading={saving} />

@@ -1,4 +1,5 @@
 /** Shapes and wording for GET /api/training/insights, shared by the web app and the native app. */
+import { wt } from './units.ts';
 import type { LiftStatus, LiftTrend } from './strengthTrends.ts';
 import type { MuscleInsight, VolumeBand } from './muscleInsights.ts';
 import type { ScheduleFit } from './scheduleFit.ts';
@@ -41,5 +42,5 @@ export const askAboutLift = (l: LiftTrend): string =>
 export function milestoneText(l: LiftTrend): string | null {
   const m = l.milestone;
   if (!m) return null;
-  return `Next: ${m.target} kg, ${m.remaining} kg to go${m.weeks ? `. About ${m.weeks} ${m.weeks === 1 ? 'week' : 'weeks'} if the last weeks continue` : ''}.`;
+  return `Next: ${wt(m.target)}, ${wt(m.remaining)} to go${m.weeks ? `. About ${m.weeks} ${m.weeks === 1 ? 'week' : 'weeks'} if the last weeks continue` : ''}.`;
 }

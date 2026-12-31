@@ -1,3 +1,4 @@
+import { wt, wtDelta } from '@shared/utils/units';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { api, errorMessage } from '@/lib/api';
@@ -50,11 +51,11 @@ export function AdaptiveCard({ refreshKey = 0, onChanged }: { refreshKey?: numbe
       </View>
       <Text v="small" tone="muted">Protein {target.proteinG} g · Carbs {target.carbsG} g · Fat {target.fatG} g</Text>
       <Text v="small">
-        {weight.trendKg !== null ? `Trend weight about ${weight.trendKg.toFixed(1)} kg` : 'No weight trend yet'}
-        {weight.slopeKgPerWeek !== null && weight.uncertaintyKgPerWeek !== null ? `, roughly ${weight.slopeKgPerWeek > 0 ? '+' : ''}${weight.slopeKgPerWeek.toFixed(2)} kg/week (± ${weight.uncertaintyKgPerWeek.toFixed(2)})` : ''}.
+        {weight.trendKg !== null ? `Trend weight about ${wt(Math.round(weight.trendKg * 10) / 10)}` : 'No weight trend yet'}
+        {weight.slopeKgPerWeek !== null && weight.uncertaintyKgPerWeek !== null ? `, roughly ${wtDelta(weight.slopeKgPerWeek)}/week (± ${wtDelta(weight.uncertaintyKgPerWeek).replace(/^\+| .*$/g, '')})` : ''}.
       </Text>
       {weight.remainingKg !== null && weight.targetKg !== null ? (
-        <Text v="small" tone="muted">About {Math.abs(weight.remainingKg).toFixed(1)} kg {weight.remainingKg > 0 ? 'above' : 'below'} your goal of {weight.targetKg} kg.</Text>
+        <Text v="small" tone="muted">About {wt(Math.round(Math.abs(weight.remainingKg) * 10) / 10)} {weight.remainingKg > 0 ? 'above' : 'below'} your goal of {wt(weight.targetKg)}.</Text>
       ) : null}
       <Text v="small" tone="muted">Based on {weight.weighIns} weigh-in{weight.weighIns === 1 ? '' : 's'} and {a.logging.loggedDays} of the last {a.logging.windowDays} days logged.</Text>
       {a.explanation.map((t) => <Text key={t} v="small">• {t}</Text>)}

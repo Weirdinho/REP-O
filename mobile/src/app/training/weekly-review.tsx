@@ -1,3 +1,4 @@
+import { vol } from '@shared/utils/units';
 import React, { useCallback, useEffect, useState } from 'react';
 import { RichResponse } from '@/components/RichResponse';
 import { View } from 'react-native';
@@ -75,7 +76,7 @@ export default function WeeklyReviewScreen() {
               <Card>
                 <Row><Text v="small" tone="muted" style={{ flex: 1 }}>Workouts</Text><Text v="bodyStrong">{r.consistency.workouts} / {r.consistency.target}</Text></Row>
                 <Row><Text v="small" tone="muted" style={{ flex: 1 }}>Sets</Text><Text v="bodyStrong">{r.volume.sets}{r.volume.setsChangePct !== null ? ` (${r.volume.setsChangePct > 0 ? '+' : ''}${r.volume.setsChangePct}%)` : ''}</Text></Row>
-                <Row><Text v="small" tone="muted" style={{ flex: 1 }}>Volume</Text><Text v="bodyStrong">{r.volume.volumeKg.toLocaleString()} kg</Text></Row>
+                <Row><Text v="small" tone="muted" style={{ flex: 1 }}>Volume</Text><Text v="bodyStrong">{vol(r.volume.volumeKg)}</Text></Row>
                 <Row><Text v="small" tone="muted" style={{ flex: 1 }}>Cardio</Text><Text v="bodyStrong">{r.cardio.minutes} min</Text></Row>
               </Card>
               {r.highlights.length > 0 ? (

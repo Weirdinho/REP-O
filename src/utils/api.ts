@@ -1,3 +1,4 @@
+import { localizeResponse } from './units.ts';
 // In-memory auth tokens (never persisted to localStorage/sessionStorage per security policy;
 // persistent browser reload relies on HttpOnly session cookies issued by the server).
 let userBearerToken: string | null = null;
@@ -97,7 +98,7 @@ export async function apiRequest<T>(
   if (typeof window !== 'undefined' && rest.method && rest.method !== 'GET' && XP_PATHS.test(url)) {
     window.dispatchEvent(new CustomEvent(XP_CHANGED_EVENT));
   }
-  return json as T;
+  return localizeResponse(url, json) as T;
 }
 
 /** Downloads a file the API returns (data export). Uses the same credentials and headers as apiRequest. */

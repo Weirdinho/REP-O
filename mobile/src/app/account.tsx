@@ -1,3 +1,4 @@
+import { height, lUnit, wUnit, wt } from '@shared/utils/units';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, LayoutAnimation, Platform, Pressable, Text as RNText, UIManager, View } from 'react-native';
 import { router, useNavigation } from 'expo-router';
@@ -303,14 +304,14 @@ export default function AccountScreen() {
         <Row label={FIELD_LABELS.age} editing={editing} modified={mod('age')} saved={sv('age')} error={shownError('age')} view={p?.age ? `${p.age} years` : dash}>
           <Field {...num('age', { keyboardType: 'number-pad', error: null })} />
         </Row>
-        <Row label={FIELD_LABELS.heightCm} editing={editing} modified={mod('heightCm')} saved={sv('heightCm')} error={shownError('heightCm')} view={p?.heightCm ? `${p.heightCm} cm` : dash}>
-          <Field {...num('heightCm', { error: null, right: <RNText style={{ color: t.muted, fontFamily: fonts.body }}>cm</RNText> })} />
+        <Row label={FIELD_LABELS.heightCm} editing={editing} modified={mod('heightCm')} saved={sv('heightCm')} error={shownError('heightCm')} view={p?.heightCm ? height(p.heightCm) : dash}>
+          <Field {...num('heightCm', { error: null, keyboardType: lUnit() === 'in' ? 'default' : 'decimal-pad', right: <RNText style={{ color: t.muted, fontFamily: fonts.body }}>{lUnit() === 'in' ? 'ft, in' : 'cm'}</RNText> })} />
         </Row>
-        <Row label={FIELD_LABELS.weightKg} editing={editing} modified={mod('weightKg')} saved={sv('weightKg')} error={shownError('weightKg')} view={p?.weightKg ? `${p.weightKg} kg` : dash}>
-          <Field {...num('weightKg', { error: null, right: <RNText style={{ color: t.muted, fontFamily: fonts.body }}>kg</RNText> })} />
+        <Row label={FIELD_LABELS.weightKg} editing={editing} modified={mod('weightKg')} saved={sv('weightKg')} error={shownError('weightKg')} view={p?.weightKg ? wt(p.weightKg) : dash}>
+          <Field {...num('weightKg', { error: null, right: <RNText style={{ color: t.muted, fontFamily: fonts.body }}>{wUnit()}</RNText> })} />
         </Row>
-        <Row label={FIELD_LABELS.targetWeightKg} editing={editing} modified={mod('targetWeightKg')} saved={sv('targetWeightKg')} error={shownError('targetWeightKg')} hint="Optional. Used for goal progress. Clear it to remove." view={p?.targetWeightKg ? `${p.targetWeightKg} kg` : dash}>
-          <Field {...num('targetWeightKg', { error: null, placeholder: 'Optional', right: <RNText style={{ color: t.muted, fontFamily: fonts.body }}>kg</RNText> })} />
+        <Row label={FIELD_LABELS.targetWeightKg} editing={editing} modified={mod('targetWeightKg')} saved={sv('targetWeightKg')} error={shownError('targetWeightKg')} hint="Optional. Used for goal progress. Clear it to remove." view={p?.targetWeightKg ? wt(p.targetWeightKg) : dash}>
+          <Field {...num('targetWeightKg', { error: null, placeholder: 'Optional', right: <RNText style={{ color: t.muted, fontFamily: fonts.body }}>{wUnit()}</RNText> })} />
         </Row>
       </Card>
 

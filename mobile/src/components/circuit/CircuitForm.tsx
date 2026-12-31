@@ -1,4 +1,5 @@
 /** Circuit builder (create or edit a circuit plan): 2-12 stations, rounds, rests, intensity and scheduled days. */
+import { fromW, toW, wUnit } from '@shared/utils/units';
 import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
@@ -32,7 +33,7 @@ export const CircuitForm: React.FC<{ existing?: WorkoutPlan; header: React.React
   const editing = !!existing;
   const [title, setTitle] = useState(existing?.title ?? '');
   const [stations, setStations] = useState<Draft[]>(() =>
-    existing ? stationsFromPlan(existing).map((s) => ({ ...s, uid: uid(), weightText: s.weightKg > 0 ? String(s.weightKg) : '' })) : []
+    existing ? stationsFromPlan(existing).map((s) => ({ ...s, uid: uid(), weightText: s.weightKg > 0 ? String(toW(s.weightKg)) : '' })) : []
   );
   const [rounds, setRounds] = useState(String(existing?.circuit?.rounds ?? 3));
   const [restEx, setRestEx] = useState(String(existing?.circuit?.restBetweenExercisesSec ?? 15));
@@ -49,7 +50,7 @@ export const CircuitForm: React.FC<{ existing?: WorkoutPlan; header: React.React
   const restExN = Number(restEx) || 0;
   const restRoundN = Number(restRound) || 0;
   const resolved = useMemo(
-    () => stations.map((s) => ({ ...s, weightKg: Math.min(1000, Math.max(0, Number(s.weightText.replace(',', '.')) || 0)) })),
+    () => stations.map((s) => ({ ...s, weightKg: Math.min(1000, Math.max(0, fromW(Number(s.weightText.replace(',', '.')) || 0))) })),
     [stations]
   );
   const estimate = estimateCircuitSeconds(resolved, { rounds: clampInt(roundsN, 1, 20, 1), restBetweenExercisesSec: clampInt(restExN, 0, 300, 0), restBetweenRoundsSec: clampInt(restRoundN, 0, 600, 0) });
@@ -166,7 +167,7 @@ export const CircuitForm: React.FC<{ existing?: WorkoutPlan; header: React.React
               <Field label={MODE_UNIT[s.mode]} value={targetOf(s) ? String(targetOf(s)) : ''} onChangeText={(v) => setTarget(s, v)} keyboardType="number-pad" accessibilityLabel={`${s.name}: ${MODE_UNIT[s.mode]}`} style={{ fontFamily: fonts.mono }} />
             </View>
             <View style={{ flex: 1 }}>
-              <Field label="Weight (kg, optional)" value={s.weightText} onChangeText={(v) => patch(s.uid, { weightText: v.replace(/[^0-9.,]/g, '').slice(0, 6) })} keyboardType="decimal-pad" placeholder="0" accessibilityLabel={`${s.name}: weight in kilograms, optional`} style={{ fontFamily: fonts.mono }} />
+              <Field label={`Weight (${wUnit()}, optional)`} value={s.weightText} onChangeText={(v) => patch(s.uid, { weightText: v.replace(/[^0-9.,]/g, '').slice(0, 6) })} keyboardType="decimal-pad" placeholder="0" accessibilityLabel={`${s.name}: weight in ${wUnit()}, optional`} style={{ fontFamily: fonts.mono }} />
             </View>
           </View>
         </Card>

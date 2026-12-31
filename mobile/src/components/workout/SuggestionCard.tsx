@@ -1,8 +1,9 @@
+import { fromW, toW, wUnit, wt } from '@shared/utils/units';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { fonts, useTheme } from '@/theme';
 import { Button, Field, Icon, Sheet, Text } from '@/components/ui';
-import { confidenceNote, fmtKg, parseModifyWeight, type RecommendationRow, type SuggestionView } from '@shared/utils/suggestion';
+import { confidenceNote, parseModifyWeight, type RecommendationRow, type SuggestionView } from '@shared/utils/suggestion';
 
 /** "Suggested: 62.5 kg × 8" with a why sheet and Accept / Modify / Dismiss. Rendered only for a usable suggestion. */
 export const SuggestionCard: React.FC<{
@@ -33,7 +34,7 @@ export const SuggestionCard: React.FC<{
       {!answered ? (
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           <Button title="Accept" small icon="checkmark" loading={busy} onPress={onAccept} />
-          <Button title="Modify" small variant="secondary" onPress={() => { setRaw(view.weightKg !== null ? fmtKg(view.weightKg) : ''); setModify(true); }} />
+          <Button title="Modify" small variant="secondary" onPress={() => { setRaw(view.weightKg !== null ? String(toW(view.weightKg)) : ''); setModify(true); }} />
           <Button title="Dismiss" small variant="ghost" onPress={onDismiss} />
         </View>
       ) : null}
@@ -55,7 +56,7 @@ export const SuggestionCard: React.FC<{
             <Text v="caption" tone="muted">Recent top sets</Text>
             {(row.evidence ?? []).slice(-4).map((e) => (
               <Text key={e.date} v="small" style={{ fontFamily: fonts.mono }}>
-                {e.date.slice(0, 10)} · {fmtKg(e.topSetWeight)} kg × {e.reps}{e.rpe ? ` @RPE ${e.rpe}` : ''}
+                {e.date.slice(0, 10)} · {wt(e.topSetWeight)} × {e.reps}{e.rpe ? ` @RPE ${e.rpe}` : ''}
               </Text>
             ))}
           </View>
@@ -66,8 +67,8 @@ export const SuggestionCard: React.FC<{
       </Sheet>
 
       <Sheet visible={modify} onClose={() => setModify(false)} title="Use a different weight">
-        <Field label="Next weight (kg)" keyboardType="decimal-pad" value={raw} onChangeText={setRaw} selectTextOnFocus error={raw.trim() && parsed === null ? 'Enter a weight between 0 and 1000.' : null} style={{ fontFamily: fonts.mono }} />
-        <Button title="Save my weight" disabled={parsed === null} loading={busy} onPress={() => { if (parsed !== null) { setModify(false); onModify(parsed); } }} />
+        <Field label={`Next weight (${wUnit()})`} keyboardType="decimal-pad" value={raw} onChangeText={setRaw} selectTextOnFocus error={raw.trim() && parsed === null ? 'Enter a weight between 0 and 1000.' : null} style={{ fontFamily: fonts.mono }} />
+        <Button title="Save my weight" disabled={parsed === null} loading={busy} onPress={() => { if (parsed !== null) { setModify(false); onModify(fromW(parsed)); } }} />
         <Button title="Cancel" variant="ghost" onPress={() => setModify(false)} />
       </Sheet>
     </View>

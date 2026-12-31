@@ -27,6 +27,8 @@ const profileSchema = subSchema({
   avatarUrl: String,
   /** Id of a built-in gallery avatar (src/data/avatars.ts). Absent for accounts that never chose one: they get a derived default. */
   avatarId: { type: String, maxlength: 40 },
+  units: { type: subSchema({ weight: { type: String, enum: ['kg', 'lb'], default: 'kg' }, length: { type: String, enum: ['cm', 'in'], default: 'cm' } }), default: undefined },
+  workoutPrefs: { type: subSchema({ autoRest: { type: Boolean, default: true }, defaultRestSec: { type: Number, min: 10, max: 900, default: null } }), default: undefined },
 });
 
 const userSchema = new mongoose.Schema(

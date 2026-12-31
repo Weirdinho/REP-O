@@ -1,3 +1,4 @@
+import type { ActivityRow } from '../../utils/consistency.ts';
 import { nutritionDays, realRecordCounts, type CardioLite, type NutritionDayRow, type NutritionIndex, type NutritionTargets, type SessionLite } from '../../utils/engagement.ts';
 import { CardioSessionModel, FoodEntryModel, MobilitySessionModel, NutritionGoalModel, WorkoutSessionModel } from '../models/index.ts';
 import { localDate } from '../../utils/tz.ts';
@@ -80,4 +81,19 @@ export async function loadMobilityDays(userId: string): Promise<Array<{ date: st
 export async function loadNutritionIndex(userId: string): Promise<NutritionIndex> {
   const [rows, goal, mobility] = await Promise.all([loadNutritionRows(userId), loadNutritionGoal(userId), loadMobilityDays(userId)]);
   return { ...nutritionDays(rows, goal), mobility };
+}
+
+/** One row per local day with everything the person saved, including cardio and mobility entered by hand. For their own eyes, so nothing is capped or ranked. */
+export async function activityRows(userId: string, tz: string): Promise<ActivityRow[]> {
+  const [{ sessions }, cardio, mobility] = await Promise.all([
+    loadActivity(userId),
+    CardioSessionModel.find({ userId }).select('date durationSec').lean(),
+    MobilitySessionModel.find({ userId, status: 'done' }).select('date durationSec').lean(),
+  ]);
+  const by = new Map<string, ActivityRow>();
+  const day = (date: string) => { const r = by.get(date) ?? { date, workouts: 0, cardio: 0, mobility: 0, minutes: 0, volumeKg: 0, records: 0 }; by.set(date, r); return r; };
+  for (const s of sessions) { const r = day(localDate(s.completedAt, tz)); r.workouts += 1; r.minutes += (s.durationSec || 0) / 60; r.volumeKg += s.totalVolumeKg || 0; r.records += s.prCount || 0; }
+  for (const c of cardio as any[]) { const r = day(c.date); r.cardio += 1; r.minutes += (c.durationSec || 0) / 60; }
+  for (const m of mobility as any[]) { const r = day(m.date); r.mobility += 1; r.minutes += (m.durationSec || 0) / 60; }
+  return [...by.values()].sort((a, b) => a.date.localeCompare(b.date));
 }

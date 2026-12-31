@@ -1,3 +1,4 @@
+import { wUnit, wtDelta } from '../../utils/units';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import { apiRequest } from '../../utils/api';
@@ -68,7 +69,7 @@ export const TrendsTab: React.FC<{ onGoals: () => void }> = ({ onGoals }) => {
               ['Avg calories', logged ? `${fmt(data.averages.kcal)} kcal` : '–'],
               [
                 'Weight change',
-                data.weightChangeKg === null ? '–' : `${data.weightChangeKg > 0 ? '+' : ''}${fmt(data.weightChangeKg, 1)} kg`,
+                data.weightChangeKg === null ? '–' : wtDelta(Math.round(data.weightChangeKg * 10) / 10),
               ],
               ['Workouts', String(data.workoutsInRange)],
             ].map(([l, v]) => (
@@ -119,7 +120,7 @@ export const TrendsTab: React.FC<{ onGoals: () => void }> = ({ onGoals }) => {
               ) : (
                 <>
                   <WeightCaloriesChart days={data.days} />
-                  <p className={`text-[11px] ${MUTED}`}>Line: weight (kg). Bars: calories eaten.</p>
+                  <p className={`text-[11px] ${MUTED}`}>Line: weight ({wUnit()}). Bars: calories eaten.</p>
                 </>
               )}
             </div>

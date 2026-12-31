@@ -3,6 +3,7 @@ import type { NotificationList } from '../../types/engagement.ts';
 import { addDays, localParts, weekStartYmd, weekdayAbbr } from '../../utils/tz.ts';
 import type { AuthedRequest } from '../auth.ts';
 import { CardioSessionModel, ChallengeModel, ChallengeParticipantModel, NotificationModel, WorkoutPlanModel, WorkoutSessionModel } from '../models/index.ts';
+import { maybeInsightNote } from '../services/insightNotes.ts';
 import { registerDevice, unregisterDevice, activeDevices } from '../services/push.ts';
 import { unsubscribeByToken } from '../services/digest.ts';
 import { PushDeliveryModel } from '../models/index.ts';
@@ -45,6 +46,8 @@ export async function ensureTimeBased(user: NonNullable<AuthedRequest['authUser'
       const trained = rows.filter((r) => { const d = localParts(r.completedAt, prefs.timezone).date; return d >= lastMonday && d < thisMonday; }).length;
       if (trained > 0) await notify(user.id, { category: 'weekly_review', title: 'Your weekly training review is ready', body: `Last week: ${trained} ${trained === 1 ? 'workout' : 'workouts'}. See what went well and what to focus on.`, link: { tab: 'progress', section: 'weekly-review' }, dedupeKey: `review:${lastMonday}` });
     }
+
+    await maybeInsightNote(user, prefs);
 
     if (user.proUntil && (user.subscriptionStatus === 'trial' || user.subscriptionStatus === 'cancelled') && user.planTier === 'pro') {
       const daysLeft = Math.ceil((Date.parse(user.proUntil) - Date.now()) / 86_400_000);

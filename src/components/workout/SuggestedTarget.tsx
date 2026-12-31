@@ -1,3 +1,4 @@
+import { fromW, maxW, toW, wUnit } from '../../utils/units';
 import React, { useState } from 'react';
 import { Check, Lightbulb, Pencil, X } from 'lucide-react';
 import { NumField } from './NumField';
@@ -17,7 +18,7 @@ export const SuggestedTarget: React.FC<{
 }> = ({ suggestion, busy, onAccept, onModify, onDismiss }) => {
   const [why, setWhy] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [w, setW] = useState<number>(suggestion.weightKg ?? 0);
+  const [w, setW] = useState<number>(toW(suggestion.weightKg ?? 0));
   const [r, setR] = useState<number>(suggestion.reps);
   const answered = suggestion.status !== 'pending';
   const [first, ...rest] = suggestion.reasons;
@@ -57,8 +58,8 @@ export const SuggestedTarget: React.FC<{
         <div className="flex flex-wrap items-end gap-2">
           {suggestion.weightKg !== null && (
             <label className="w-24 text-[11px] font-semibold">
-              Weight (kg)
-              <NumField value={w} max={MAX_WEIGHT_KG} label="Your target weight in kg" onCommit={(v) => setW(v ?? 0)} />
+              Weight ({wUnit()})
+              <NumField value={w} max={maxW(MAX_WEIGHT_KG)} label={`Your target weight in ${wUnit()}`} onCommit={(v) => setW(v ?? 0)} />
             </label>
           )}
           <label className="w-20 text-[11px] font-semibold">
@@ -69,7 +70,7 @@ export const SuggestedTarget: React.FC<{
             type="button"
             disabled={busy || r < 1}
             onClick={() => {
-              onModify(suggestion.weightKg === null ? 0 : w, Math.max(1, r));
+              onModify(suggestion.weightKg === null ? 0 : fromW(w), Math.max(1, r));
               setEditing(false);
             }}
             className="min-h-[44px] rounded-lg bg-[#B7F36B] px-3.5 text-xs font-semibold text-[#0B0D0C] disabled:opacity-60"

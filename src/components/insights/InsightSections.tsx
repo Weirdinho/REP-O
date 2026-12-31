@@ -1,3 +1,4 @@
+import { toW, vol, wUnit, wt } from '../../utils/units';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Dumbbell, Flame, Lock, Minus, Plus, Target } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -75,7 +76,7 @@ const Change: React.FC<{ cur: number; prev: number; vs: string }> = ({ cur, prev
 const PeriodCard: React.FC<{ title: string; vs: string; cur: PeriodTotals; prev: PeriodTotals }> = ({ title, vs, cur, prev }) => {
   const metrics: Array<{ label: string; c: number; p: number; show: string }> = [
     { label: 'Workouts', c: cur.workouts, p: prev.workouts, show: fmtN(cur.workouts) },
-    { label: 'Volume', c: cur.volumeKg, p: prev.volumeKg, show: `${fmtN(cur.volumeKg)} kg` },
+    { label: 'Volume', c: cur.volumeKg, p: prev.volumeKg, show: vol(cur.volumeKg) },
     { label: 'Sets', c: cur.sets, p: prev.sets, show: fmtN(cur.sets) },
     { label: 'Time', c: cur.durationMin, p: prev.durationMin, show: fmtTime(cur.durationMin) },
     { label: 'PRs', c: cur.prs, p: prev.prs, show: fmtN(cur.prs) },
@@ -83,7 +84,7 @@ const PeriodCard: React.FC<{ title: string; vs: string; cur: PeriodTotals; prev:
   return (
     <section className={`${CARD} p-5`} aria-label={`${title} compared with ${vs}`}>
       <CardHeading title={title} sub={`Compared with ${vs}`} />
-      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 xl:grid-cols-5">
+      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3">
         {metrics.map((m) => (
           <div key={m.label} className="min-w-0">
             <dt className={`text-xs ${MUTED}`}>{m.label}</dt>
@@ -116,8 +117,8 @@ export const ConsistencyCard: React.FC<{ c: BasicInsights['consistency'] }> = ({
     },
   ];
   return (
-    <section className={`${CARD} p-5 space-y-4`} aria-label="Consistency">
-      <CardHeading title="Consistency" sub={`Last 12 weeks · average ${c.avgPerWeek.toFixed(1)} per completed week`} />
+    <section className={`${CARD} p-5 space-y-4`} aria-label="Sessions per week">
+      <CardHeading title="Sessions per week" sub={`Last 12 weeks · average ${c.avgPerWeek.toFixed(1)} per completed week`} />
       <dl className="grid grid-cols-3 gap-3">
         {stats.map((s) => (
           <div key={s.label} className="rounded-xl bg-black/4 dark:bg-white/5 p-3 min-w-0">
@@ -156,17 +157,18 @@ export const BodyWeightGoalCard: React.FC<{ bw: BasicInsights['bodyweight']; tar
   const change = Number(bw.changeKg.toFixed(1));
   const reached =
     tgt !== undefined && ((dir === 'lose' && bw.currentKg <= tgt) || (dir === 'gain' && bw.currentKg >= tgt));
+  const r1 = (x: number) => Math.round(x * 10) / 10;
   const wrongWay = (dir === 'lose' && change > 0) || (dir === 'gain' && change < 0);
 
   let headline: string | null = null;
   if (tgt !== undefined && remaining !== null) {
-    if (reached) headline = `Target reached — you're at ${bw.currentKg} kg.`;
-    else if (dir === 'lose') headline = `${remaining.toFixed(1)} kg to lose to reach ${tgt} kg`;
-    else if (dir === 'gain') headline = `${remaining.toFixed(1)} kg to gain to reach ${tgt} kg`;
-    else headline = `Maintaining — ${remaining.toFixed(1)} kg from your ${tgt} kg target`;
+    if (reached) headline = `Target reached — you're at ${wt(bw.currentKg)}.`;
+    else if (dir === 'lose') headline = `${wt(r1(remaining))} to lose to reach ${wt(tgt)}`;
+    else if (dir === 'gain') headline = `${wt(r1(remaining))} to gain to reach ${wt(tgt)}`;
+    else headline = `Maintaining — ${wt(r1(remaining))} from your ${wt(tgt)} target`;
   }
   const since =
-    change === 0 ? 'No change since your first entry.' : `${change > 0 ? 'Up' : 'Down'} ${Math.abs(change)} kg since your first entry${wrongWay ? ' — moving away from your target.' : '.'}`;
+    change === 0 ? 'No change since your first entry.' : `${change > 0 ? 'Up' : 'Down'} ${wt(Math.abs(change))} since your first entry${wrongWay ? ' — moving away from your target.' : '.'}`;
 
   return (
     <section className={`${CARD} p-5 space-y-4`} aria-label="Body weight and goal">
@@ -181,9 +183,9 @@ export const BodyWeightGoalCard: React.FC<{ bw: BasicInsights['bodyweight']; tar
       />
       <div className="grid grid-cols-3 items-center gap-2 text-center">
         {[
-          ['Start', `${bw.startKg} kg`],
-          ['Current', `${bw.currentKg} kg`],
-          ['Target', tgt !== undefined ? `${tgt} kg` : '–'],
+          ['Start', wt(bw.startKg)],
+          ['Current', wt(bw.currentKg)],
+          ['Target', tgt !== undefined ? wt(tgt) : '–'],
         ].map(([l, v], i) => (
           <div key={l} className={`rounded-xl p-3 ${i === 1 ? 'bg-[#B7F36B]/15 border border-[#B7F36B]/40' : 'bg-black/4 dark:bg-white/5'}`}>
             <p className={`text-[11px] ${i === 1 ? 'text-[#111412] dark:text-[#F4F6F2]' : MUTED}`}>{l}</p>
@@ -302,7 +304,7 @@ export const WorkoutCalendar: React.FC<{ sessions: WorkoutSession[] }> = ({ sess
               <li key={s.id} className="flex items-center justify-between gap-3 rounded-xl bg-black/4 dark:bg-white/5 px-3 py-2">
                 <span className="min-w-0 truncate text-sm font-semibold">{s.title}</span>
                 <span className={`shrink-0 font-mono-tabular text-[11px] ${MUTED}`}>
-                  {s.totalSets} sets · {fmtN(s.totalVolumeKg)} kg · {Math.round(s.durationSec / 60)}m
+                  {s.totalSets} sets · {vol(s.totalVolumeKg)} · {Math.round(s.durationSec / 60)}m
                 </span>
               </li>
             ))}
@@ -432,11 +434,11 @@ const ExerciseProgression: React.FC<{ exercises: AdvancedInsights['trainedExerci
           ) : (
             <>
               <MultiLineChart
-                unit=" kg"
-                yLabel="Weight (kg)"
+                unit={` ${wUnit()}`}
+                yLabel={`Weight (${wUnit()})`}
                 series={[
-                  { name: 'Top weight', color: '#B7F36B', points: points.map((p) => ({ date: p.date, value: p.topWeightKg })) },
-                  { name: 'Estimated 1RM', color: '#6BC5F3', dashed: true, points: points.map((p) => ({ date: p.date, value: p.bestE1RM })) },
+                  { name: 'Top weight', color: '#B7F36B', points: points.map((p) => ({ date: p.date, value: toW(p.topWeightKg) })) },
+                  { name: 'Estimated 1RM', color: '#6BC5F3', dashed: true, points: points.map((p) => ({ date: p.date, value: toW(p.bestE1RM) })) },
                 ]}
               />
               {points.length < 2 && <p className={`text-xs ${MUTED}`}>Train this lift again to see a trend line.</p>}
@@ -494,7 +496,7 @@ const MonthlyReport: React.FC<{ report: AdvancedInsights['report'] }> = ({ repor
                 {report.topLifts.map((l) => (
                   <li key={l.name} className="text-sm">
                     <span className="font-semibold">{l.name}</span>{' '}
-                    <span className={`font-mono-tabular text-xs ${MUTED}`}>{l.weightKg} kg × {l.reps}</span>
+                    <span className={`font-mono-tabular text-xs ${MUTED}`}>{wt(l.weightKg)} × {l.reps}</span>
                   </li>
                 ))}
               </ul>

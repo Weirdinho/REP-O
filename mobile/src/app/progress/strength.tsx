@@ -1,4 +1,5 @@
 /** Where each lift is heading over the last 12 weeks, and what to do about the ones that stopped. Data: GET /api/training/insights. */
+import { amount, toW } from '@shared/utils/units';
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
@@ -24,15 +25,15 @@ const Lift: React.FC<{ lift: LiftTrend }> = ({ lift }) => {
           <Text v="heading">{lift.name}</Text>
           <Text v="bodyStrong" style={{ color }}>{STATUS_LABEL[lift.status]}</Text>
         </Pressable>
-        <View style={{ alignItems: 'flex-end' }} accessible accessibilityLabel={`Best ${lift.best} ${lift.unit}`}>
-          <Text v="title">{lift.best} {lift.unit}</Text>
+        <View style={{ alignItems: 'flex-end' }} accessible accessibilityLabel={`Best ${amount(lift.best, lift.unit)}`}>
+          <Text v="title">{amount(lift.best, lift.unit)}</Text>
           <Text v="caption" tone="muted">{lift.unit === 'kg' ? 'best est. 1RM' : 'best set'}</Text>
         </View>
       </Row>
       <Text v="small">{lift.note}</Text>
       {lift.points.length > 1 ? (
-        <View accessible accessibilityLabel={`History: ${lift.points.map((p) => `${shortDay(p.date)} ${p.value}`).join(', ')}`}>
-          <TrendLineChart data={lift.points.map((p) => ({ label: shortDay(p.date), value: p.value }))} height={110} />
+        <View accessible accessibilityLabel={`History: ${lift.points.map((p) => `${shortDay(p.date)} ${amount(p.value, lift.unit)}`).join(', ')}`}>
+          <TrendLineChart data={lift.points.map((p) => ({ label: shortDay(p.date), value: lift.unit === 'kg' ? toW(p.value) : p.value }))} height={110} />
         </View>
       ) : null}
       {next ? <Text v="small" tone="muted">{next}</Text> : null}
