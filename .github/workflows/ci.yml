@@ -140,6 +140,7 @@ jobs:
       NODE_ENV: production
       ADMIN_PASSCODE: ci-admin-passcode-1234
       REVENUECAT_WEBHOOK_SECRET: ci-only-webhook-secret-1234567890
+      REQUIRE_WEBKIT: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -149,12 +150,12 @@ jobs:
       - run: npm ci --include=dev
       - run: npm run build
       # Installed for this job only; the app does not depend on them.
-      - run: npm install --no-save playwright@1 axe-core@4 && npx playwright install --with-deps chromium
+      - run: npm install --no-save playwright@1 axe-core@4 && npx playwright install --with-deps chromium webkit
       - name: Screens, offline use and accessibility
         run: |
           node server.ts > server.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:3059/api/health && break; sleep 1; done
-          for s in a11y phase5 phase4 logout; do echo "== $s"; node scripts/ui/$s.mjs || (tail -50 server.log; exit 1); done
+          for s in installed-app a11y phase5 phase4 logout; do echo "== $s"; node scripts/ui/$s.mjs || (tail -50 server.log; exit 1); done
       - name: Keep screenshots of a failed run
         if: failure()
         uses: actions/upload-artifact@v4

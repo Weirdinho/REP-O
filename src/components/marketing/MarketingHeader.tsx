@@ -40,7 +40,7 @@ export const MarketingHeader: React.FC<Props> = ({ onStart, onLogin, signedIn, t
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-black/8 bg-[#F6F7F4]/95 dark:border-white/8 dark:bg-[#0B0D0C]/95">
+    <header className="sticky top-0 z-30 border-b border-black/8 bg-[#F6F7F4] pt-[var(--sat)] dark:border-white/8 dark:bg-[#0B0D0C]">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3">
         <a href="#top" aria-label="REPWISE home" className={`rounded-md ${focusCls}`}>
           <BrandLogo />

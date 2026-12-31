@@ -224,6 +224,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // ignore storage errors
     }
   }, [theme, themeChoice]);
+  // The phone colours its own bars after the page, so they follow the theme. The signed-out screens are always dark.
+  const darkScreen = theme === 'dark' || view === 'appwelcome' || view === 'auth' || view === 'admin';
+  useEffect(() => {
+    const colour = darkScreen ? '#0B0D0C' : '#F6F7F4';
+    document.documentElement.style.backgroundColor = colour;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colour);
+  }, [darkScreen]);
 
   const toggleTheme = useCallback(() => {
     setThemeChoice(theme === 'dark' ? 'light' : 'dark');

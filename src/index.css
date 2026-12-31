@@ -12,6 +12,15 @@
     --rw-muted: #5A635C;
     --rw-accent: #B7F36B;
     --rw-accent-ink: #0B0D0C;
+
+    /* The parts of the screen that belong to the phone: status bar, Dynamic Island, home indicator. All zero in an ordinary browser tab. */
+    --sat: env(safe-area-inset-top, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px);
+    /* Full height of the two app bars on phones. Anything that sits against them uses these instead of its own number. */
+    --app-header: calc(52px + var(--sat));
+    --app-nav: calc(57px + max(0.5rem, var(--sab)));
   }
 
   .dark {
@@ -28,6 +37,9 @@
   html {
     font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
     scroll-behavior: smooth;
+    /* The page colour, also shown by iOS behind the status bar and when the page bounces. Kept in step with the screen by AppContext. */
+    background-color: var(--rw-bg);
+    -webkit-text-size-adjust: 100%;
   }
 
   h1, h2, h3, .font-display {
@@ -47,7 +59,17 @@
 
 @layer utilities {
   .pb-safe {
-    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    padding-bottom: max(0.5rem, var(--sab));
+  }
+
+  /* For screens without a header that stays at the top: keeps scrolled content from running behind the clock. No height in a browser tab. */
+  .status-strip::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 29;
+    height: var(--sat);
+    background: var(--rw-bg);
   }
 
   .text-balance {
@@ -80,8 +102,8 @@
 }
 
 /* Floating AI Coach button */
-.repwise-fab { box-shadow: 0 6px 18px rgba(11, 13, 12, 0.28), 0 0 0 1px rgba(11, 13, 12, 0.12); transition: box-shadow 160ms ease, scale 160ms ease; will-change: transform; }
-.repwise-fab:hover { box-shadow: 0 8px 24px rgba(11, 13, 12, 0.34), 0 0 22px rgba(183, 243, 107, 0.55); }
+.repwise-fab { box-shadow: 0 6px 18px rgba(11, 13, 12, 0.28), 0 0 0 1px rgba(11, 13, 12, 0.12); transition: box-shadow 160ms ease, scale 160ms ease; }
+.group:hover > .repwise-fab { box-shadow: 0 8px 24px rgba(11, 13, 12, 0.34), 0 0 22px rgba(183, 243, 107, 0.55); }
 .repwise-fab-glow { box-shadow: 0 0 0 0 rgba(183, 243, 107, 0.45); animation: repwise-fab-pulse 3.6s ease-out infinite; }
 @keyframes repwise-fab-pulse { 0% { box-shadow: 0 0 0 0 rgba(183, 243, 107, 0.4); } 70%, 100% { box-shadow: 0 0 0 14px rgba(183, 243, 107, 0); } }
 @keyframes repwise-page-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

@@ -32,7 +32,7 @@ export const AvatarPicker: React.FC = () => {
   const tabs: Array<{ id: AvatarCategory | 'all'; label: string }> = [{ id: 'all', label: 'All' }, ...AVATAR_CATEGORIES];
   return (
     <section className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-5 sm:p-6 space-y-4" aria-labelledby="avatar-heading">
-      <div className="sticky top-[52px] z-10 -mx-5 -mt-5 flex items-center gap-4 rounded-t-2xl border-b border-black/8 dark:border-white/8 bg-white/95 dark:bg-[#151917]/95 px-5 py-3 backdrop-blur sm:-mx-6 sm:-mt-6 sm:px-6 lg:top-0">
+      <div className="sticky top-[var(--app-header)] z-10 -mx-5 -mt-5 flex items-center gap-4 rounded-t-2xl border-b border-black/8 dark:border-white/8 bg-white/95 dark:bg-[#151917]/95 px-5 py-3 backdrop-blur sm:-mx-6 sm:-mt-6 sm:px-6 lg:top-[var(--sat)]">
         <AvatarBadge avatarId={selected} seed={user?.id ?? ''} name={user?.name} size={72} className="ring-2 ring-[#B7F36B]" />
         <div className="min-w-0 flex-1">
           <h2 id="avatar-heading" className="font-display text-lg font-bold">Profile picture</h2>

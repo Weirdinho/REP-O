@@ -90,7 +90,7 @@ export const Sheet: React.FC<{
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-2xl sm:rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] text-[#111412] dark:text-[#F4F6F2]"
+        className="flex max-h-[min(92dvh,calc(100dvh-var(--sat)-0.5rem))] w-full max-w-lg flex-col rounded-t-2xl sm:rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] text-[#111412] dark:text-[#F4F6F2]"
       >
         <div className="flex items-center justify-between gap-3 border-b border-black/8 dark:border-white/8 px-5 py-3">
           <h2 className="font-display text-lg font-bold truncate">{title}</h2>
@@ -103,7 +103,7 @@ export const Sheet: React.FC<{
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className={`flex-1 overflow-y-auto px-5 pt-4 ${footer ? 'pb-4' : 'pb-[max(1rem,var(--sab))] sm:pb-4'}`}>{children}</div>
         {footer && <div className="border-t border-black/8 dark:border-white/8 px-5 py-3 pb-safe">{footer}</div>}
       </div>
     </div>

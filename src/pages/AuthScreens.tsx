@@ -199,7 +199,7 @@ export const AuthScreens: React.FC = () => {
         </p>
       </aside>
 
-      <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] lg:py-8">
+      <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col pl-[max(1.5rem,var(--sal))] pr-[max(1.5rem,var(--sar))] pb-[max(1rem,var(--sab))] pt-[max(0.75rem,var(--sat))] lg:py-8">
         <header className="flex items-center justify-between">
           <button
             type="button"

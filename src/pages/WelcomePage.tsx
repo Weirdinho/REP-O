@@ -29,10 +29,10 @@ export const WelcomePage: React.FC = () => {
   const heroExercise = exercises.find((e) => e.id === 'barbell-back-squat') ?? exercises[0];
 
   return (
-    <div id="top" className="min-h-screen bg-[#F6F7F4] text-[#111412] dark:bg-[#0B0D0C] dark:text-[#F4F6F2]">
+    <div id="top" className="min-h-[100dvh] bg-[#F6F7F4] text-[#111412] dark:bg-[#0B0D0C] dark:text-[#F4F6F2]">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-[#B7F36B] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#0B0D0C]"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-[calc(0.75rem+var(--sat))] focus:z-50 focus:rounded-lg focus:bg-[#B7F36B] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#0B0D0C]"
       >
         Skip to content
       </a>

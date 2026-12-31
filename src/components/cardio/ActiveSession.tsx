@@ -200,7 +200,7 @@ export const ActiveSession: React.FC<{
   const weak = active.method === 'gps' && gps.accuracy !== undefined && gps.accuracy > 30 && !paused;
 
   return (
-    <section className={`${CARD} p-5 sm:p-8 space-y-6`} aria-labelledby="active-heading">
+    <section data-fab-hide className={`${CARD} p-5 sm:p-8 space-y-6`} aria-labelledby="active-heading">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className={`flex items-center gap-1.5 text-xs font-medium ${MUTED}`}>

@@ -322,7 +322,7 @@ export const AdminPortal: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#0B0D0C] text-[#F4F6F2] flex flex-col lg:flex-row">
+    <div className="min-h-[100dvh] bg-[#0B0D0C] pb-[var(--sab)] pl-[var(--sal)] pr-[var(--sar)] pt-[var(--sat)] text-[#F4F6F2] flex flex-col lg:flex-row">
       {/* Admin Sidebar */}
       <aside className="lg:w-64 lg:shrink-0 border-b lg:border-b-0 lg:border-r border-white/10 bg-[#101311] p-4 flex flex-col justify-between">
         <div className="space-y-4">

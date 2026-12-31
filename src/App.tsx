@@ -48,7 +48,7 @@ const PageLoading: React.FC<{ full?: boolean }> = ({ full }) => (
   <div
     role="status"
     aria-live="polite"
-    className={`flex items-center justify-center text-sm text-[#929B94] ${full ? 'min-h-screen bg-[#0B0D0C]' : 'min-h-[40vh]'}`}
+    className={`flex items-center justify-center text-sm text-[#929B94] ${full ? 'min-h-[100dvh] bg-[#0B0D0C]' : 'min-h-[40vh]'}`}
   >
     Loading…
   </div>
@@ -58,7 +58,7 @@ const ToastStack: React.FC = () => {
   const { toasts } = useApp();
   if (toasts.length === 0) return null;
   return (
-    <div className="fixed bottom-20 right-4 z-50 flex flex-col gap-2 max-w-xs lg:bottom-5" role="status" aria-live="polite">
+    <div className="fixed bottom-[calc(var(--app-nav)+1rem)] right-[max(1rem,var(--sar))] z-50 flex flex-col gap-2 max-w-xs lg:bottom-5" role="status" aria-live="polite">
       {toasts.map((t) => (
         <div
           key={t.id}
@@ -85,7 +85,7 @@ const RootRouter: React.FC = () => {
 
   if (loadingAuth) {
     return (
-      <div className="min-h-screen bg-[#0B0D0C] text-[#F4F6F2] flex items-center justify-center text-sm text-[#929B94]">
+      <div className="min-h-[100dvh] bg-[#0B0D0C] text-[#F4F6F2] flex items-center justify-center text-sm text-[#929B94]">
         Loading REPWISE...
       </div>
     );

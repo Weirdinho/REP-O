@@ -22,7 +22,7 @@ export const LegalPage: React.FC<{ slug: 'privacy' | 'terms' }> = ({ slug }) => 
   }, [doc.title]);
 
   return (
-    <div className="min-h-screen bg-[#F6F7F4] text-[#111412] dark:bg-[#0B0D0C] dark:text-[#F4F6F2]">
+    <div className="status-strip min-h-[100dvh] pb-[var(--sab)] pl-[var(--sal)] pr-[var(--sar)] pt-[var(--sat)] bg-[#F6F7F4] text-[#111412] dark:bg-[#0B0D0C] dark:text-[#F4F6F2]">
       <header className="border-b border-black/8 dark:border-white/8">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-4">
           <a href="/" aria-label="REPWISE home"><BrandLogo /></a>

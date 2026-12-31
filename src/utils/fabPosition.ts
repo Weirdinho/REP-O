@@ -91,3 +91,14 @@ export function tabPoint(p: Point, b: Bounds, size: number, margin: number): Poi
   const c = clampPoint(p, b);
   return { x: c.x < (b.minX + b.maxX) / 2 ? b.minX - margin : b.maxX + margin + size - TAB_WIDTH, y: c.y };
 }
+/** After a small height change (a browser toolbar showing or hiding) the button keeps its distance to the nearer edge instead of drifting. */
+export function anchorToEdge(p: Point, before: Bounds, after: Bounds): Point {
+  const nearBottom = p.y - before.minY > before.maxY - p.y;
+  return clampPoint({ x: p.x, y: nearBottom ? after.maxY - (before.maxY - p.y) : after.minY + (p.y - before.minY) }, after);
+}
+/** The last part of a path, about `length` px: shows which way a drag was going when it ended, however it began. */
+export function lastStretch(path: Point[], length = 40): Point[] {
+  let sum = 0, i = path.length - 1;
+  while (i > 0 && sum < length) { sum += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y); i -= 1; }
+  return path.slice(i);
+}

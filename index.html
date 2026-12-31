@@ -35,7 +35,10 @@
     <meta name="theme-color" content="#0B0D0C" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- "default": the app starts below the status bar, which takes the page colour and readable text in both themes. The former
+         "black-translucent" made iOS draw its (frosted) bar on top of our header. iOS reads this when the icon is added, so icons from
+         before keep the old mode; the safe-area variables in index.css cover those. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="REPWISE" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />

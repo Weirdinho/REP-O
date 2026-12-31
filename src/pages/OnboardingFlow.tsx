@@ -100,7 +100,7 @@ export const OnboardingFlow: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F7F4] text-[#111412] dark:bg-[#0B0D0C] dark:text-[#F4F6F2] flex flex-col justify-center px-4 py-10">
+    <div className="status-strip min-h-[100dvh] bg-[#F6F7F4] text-[#111412] dark:bg-[#0B0D0C] dark:text-[#F4F6F2] flex flex-col justify-center pb-[max(2.5rem,calc(var(--sab)+1rem))] pl-[max(1rem,var(--sal))] pr-[max(1rem,var(--sar))] pt-[max(2.5rem,calc(var(--sat)+1rem))]">
       <div className="mx-auto w-full max-w-2xl space-y-6">
         <div className="flex items-center justify-between">
           <BrandLogo />

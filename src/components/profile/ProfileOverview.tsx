@@ -337,7 +337,7 @@ export const ProfileOverview: React.FC = () => {
       </div>
 
       {editing && (
-        <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-20 lg:bottom-4">
+        <div data-fab-avoid="bar" className="sticky bottom-[calc(var(--app-nav)+0.5rem)] z-20 lg:bottom-4">
           <div className="repwise-page-in flex items-center gap-3 rounded-2xl border border-black/10 bg-white/95 p-3 shadow-lg backdrop-blur dark:border-white/15 dark:bg-[#151917]/95">
             <button type="button" onClick={cancel} disabled={saving} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-black/15 px-4 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50 dark:border-white/20">
               <X className="h-4 w-4" aria-hidden="true" /> Cancel
@@ -345,7 +345,7 @@ export const ProfileOverview: React.FC = () => {
             <button type="button" onClick={() => void save()} disabled={!dirty || saving} className="inline-flex min-h-[44px] min-w-[132px] items-center justify-center gap-1.5 rounded-xl bg-[#B7F36B] px-5 text-sm font-semibold text-[#0B0D0C] transition hover:brightness-95 active:scale-[0.98] disabled:opacity-40 disabled:hover:brightness-100">
               {saving ? (<><span className="h-4 w-4 animate-spin rounded-full border-2 border-[#0B0D0C]/30 border-t-[#0B0D0C]" aria-hidden="true" /> Saving…</>) : (<><Check className="h-4 w-4" aria-hidden="true" /> Save changes</>)}
             </button>
-            <p className={`ml-auto min-w-0 truncate pr-14 text-right text-xs ${MUTED}`} aria-live="polite">
+            <p className={`ml-auto min-w-0 truncate text-right text-xs ${MUTED}`} aria-live="polite">
               {saving ? 'Saving…' : dirty ? `${changed.length} unsaved ${changed.length === 1 ? 'change' : 'changes'}` : 'No changes yet'}
             </p>
           </div>

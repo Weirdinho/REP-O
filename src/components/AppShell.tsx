@@ -69,10 +69,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const moreActive = MORE_NAV.some((i) => i.id === consumerTab);
 
   return (
-    <div className="min-h-screen bg-[#F6F7F4] text-[#111412] dark:bg-[#0B0D0C] dark:text-[#F4F6F2] flex flex-col lg:flex-row">
-      <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-[#B7F36B] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#0B0D0C]">Skip to content</a>
+    <div className="status-strip min-h-[100dvh] bg-[#F6F7F4] text-[#111412] dark:bg-[#0B0D0C] dark:text-[#F4F6F2] flex flex-col lg:flex-row">
+      <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-[calc(0.75rem+var(--sat))] focus:z-50 focus:rounded-lg focus:bg-[#B7F36B] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#0B0D0C]">Skip to content</a>
       {/* Desktop Left Sidebar */}
-      <aside data-fab-avoid="left" className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-r border-black/8 dark:border-white/8 bg-white dark:bg-[#101311] sticky top-0 h-screen">
+      <aside data-fab-avoid="left" className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-r border-black/8 dark:border-white/8 bg-white dark:bg-[#101311] sticky top-0 h-[100dvh] pt-[var(--sat)] pb-[var(--sab)] pl-[var(--sal)]">
         <div className="flex items-center justify-between px-5 py-5 border-b border-black/8 dark:border-white/8">
           <button
             type="button"
@@ -136,8 +136,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </div>
       </aside>
 
-      {/* Mobile Compact Header (52px) */}
-      <header data-fab-avoid="top" className="lg:hidden sticky top-0 z-30 flex h-[52px] items-center justify-between border-b border-black/8 dark:border-white/8 bg-[#F6F7F4]/90 dark:bg-[#0B0D0C]/90 px-4 backdrop-blur-md">
+      {/* Mobile header: 52px below the status bar. Solid, because in an installed app it is also the background of the status bar. */}
+      <header data-fab-avoid="top" className="lg:hidden sticky top-0 z-30 flex h-[var(--app-header)] items-center justify-between border-b border-black/8 dark:border-white/8 bg-[#F6F7F4] dark:bg-[#0B0D0C] pt-[var(--sat)] pl-[max(1rem,var(--sal))] pr-[max(1rem,var(--sar))]">
         <button
           type="button"
           onClick={() => setConsumerTab('home')}
@@ -173,7 +173,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       </header>
 
       {/* Main Content Area */}
-      <main id="content" tabIndex={-1} className={`outline-none flex-1 min-w-0 ${activeWorkoutPlan ? 'pb-6' : 'pb-20 lg:pb-10'}`}>
+      <main id="content" tabIndex={-1} className={`outline-none flex-1 min-w-0 pr-[var(--sar)] max-lg:pl-[var(--sal)] lg:pt-[var(--sat)] ${activeWorkoutPlan ? 'pb-[max(1.5rem,var(--sab))]' : 'pb-[calc(var(--app-nav)+1rem)] lg:pb-10'}`}>
         <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
           <div className="mb-2 flex justify-end empty:hidden">
             <SyncStatusChip />
@@ -188,7 +188,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <nav
           data-fab-avoid="bottom"
           aria-label="Mobile bottom navigation"
-          className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-black/10 dark:border-white/10 bg-white/95 dark:bg-[#101311]/95 backdrop-blur-md pb-safe"
+          className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-black/10 dark:border-white/10 bg-white dark:bg-[#101311] pb-safe pl-[var(--sal)] pr-[var(--sar)]"
         >
           <div className="grid grid-cols-5 h-[56px] items-center">
             {MOBILE_BOTTOM_NAV.map((item) => {

@@ -19,7 +19,7 @@ export const AppWelcome: React.FC = () => {
         <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(11,13,12,0.5),transparent_28%,rgba(11,13,12,0.55)_68%,#0B0D0C)] lg:bg-[linear-gradient(to_right,rgba(11,13,12,0.15)_55%,#0B0D0C)]" />
       </div>
 
-      <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] lg:py-8">
+      <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col pl-[max(1.5rem,var(--sal))] pr-[max(1.5rem,var(--sar))] pb-[max(0.75rem,var(--sab))] pt-[max(0.75rem,var(--sat))] lg:py-8">
         <header className="flex min-h-[44px] items-center">
           <BrandLogo />
         </header>

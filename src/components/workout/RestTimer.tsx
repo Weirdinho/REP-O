@@ -24,7 +24,7 @@ export const RestTimer: React.FC<{
   return (
     <section
       aria-label="Rest timer"
-      className={`repwise-page-in sticky top-[60px] z-20 rounded-2xl px-3 py-2.5 text-[#F4F6F2] shadow-[0_12px_32px_-12px_rgba(0,0,0,0.7)] lg:top-3 ${finished ? 'bg-[#26361A]' : 'bg-[#1B211D]'}`}
+      className={`repwise-page-in sticky top-[calc(var(--app-header)+0.5rem)] z-20 rounded-2xl px-3 py-2.5 text-[#F4F6F2] shadow-[0_12px_32px_-12px_rgba(0,0,0,0.7)] lg:top-[calc(0.75rem+var(--sat))] ${finished ? 'bg-[#26361A]' : 'bg-[#1B211D]'}`}
     >
       <div className="flex items-center gap-3">
         <div className="relative h-[54px] w-[54px] shrink-0">

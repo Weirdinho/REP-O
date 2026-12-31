@@ -65,7 +65,7 @@ export const ModalSheet: React.FC<{
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
-        className="relative flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl sm:max-w-lg border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] text-[#111412] dark:text-[#F4F6F2] shadow-2xl focus:outline-none"
+        className="relative flex max-h-[min(88dvh,calc(100dvh-var(--sat)-1rem))] w-full flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl sm:max-w-lg border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] text-[#111412] dark:text-[#F4F6F2] shadow-2xl focus:outline-none"
       >
         <div className="flex items-start justify-between gap-3 border-b border-black/8 dark:border-white/8 px-5 py-4">
           <div className="min-w-0">
@@ -87,7 +87,7 @@ export const ModalSheet: React.FC<{
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="overflow-y-auto px-5 py-4">{children}</div>
+        <div className="overflow-y-auto px-5 pt-4 pb-[max(1rem,var(--sab))] sm:pb-4">{children}</div>
       </div>
     </div>
   );
