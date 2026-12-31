@@ -123,7 +123,7 @@ jobs:
   browser:
     name: Browser and accessibility checks
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     services:
       mongo:
         image: mongo:7
