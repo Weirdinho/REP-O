@@ -58,7 +58,7 @@ const ToastStack: React.FC = () => {
   const { toasts } = useApp();
   if (toasts.length === 0) return null;
   return (
-    <div className="fixed bottom-[calc(var(--app-nav)+1rem)] right-[max(1rem,var(--sar))] z-50 flex flex-col gap-2 max-w-xs lg:bottom-5" role="status" aria-live="polite">
+    <div className="fixed bottom-[calc(var(--app-nav)+1rem)] right-[max(1rem,var(--sar))] z-[70] flex flex-col gap-2 max-w-xs lg:bottom-5" role="status" aria-live="polite">
       {toasts.map((t) => (
         <div
           key={t.id}

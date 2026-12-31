@@ -1,9 +1,10 @@
 /** Shared UI kit for the REPWISE mobile app. Styled with the same tokens as the website. */
+import { BottomSheet } from '@/components/BottomSheet';
 import { AvatarArt } from '@/components/AvatarArt';
 import { resolveAvatarId } from '@shared/data/avatars.ts';
 import React, { useEffect, useRef } from 'react';
 import {
-  AccessibilityInfo, ActivityIndicator, Animated, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text as RNText, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
+  AccessibilityInfo, ActivityIndicator, Animated, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text as RNText, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -405,25 +406,10 @@ export const ErrorBanner: React.FC<{ message: string | null; onRetry?: () => voi
   );
 };
 
-/** Bottom sheet modal. */
-export const Sheet: React.FC<{ visible: boolean; onClose: () => void; title?: string; children: React.ReactNode }> = ({ visible, onClose, title, children }) => {
-  const t = useTheme();
-  const insets = useSafeAreaInsets();
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={{ flex: 1, backgroundColor: t.overlay }} onPress={() => { Keyboard.dismiss(); onClose(); }} accessibilityLabel="Close" />
-      <KeyboardAvoidingView behavior="padding">
-        <View style={{ backgroundColor: t.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: 20, paddingBottom: 20 + insets.bottom, gap: 14, maxHeight: '88%', borderColor: t.border, borderWidth: 1 }}>
-          <View style={{ alignItems: 'center' }}><View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: t.border }} /></View>
-          {title ? <Text v="title">{title}</Text> : null}
-          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>
-            {children}
-          </ScrollView>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
-  );
-};
+/** Bottom sheet with an optional title. */
+export const Sheet: React.FC<{ visible: boolean; onClose: () => void; title?: string; children: React.ReactNode }> = ({ visible, onClose, title, children }) => (
+  <BottomSheet visible={visible} onClose={onClose} header={title ? <Text v="title" accessibilityRole="header">{title}</Text> : undefined}>{children}</BottomSheet>
+);
 
 /** Simple confirm dialog built on Sheet (consistent on both platforms). */
 export const ConfirmSheet: React.FC<{

@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, Share, View } from 'react-native';
+import { Share, View } from 'react-native';
 import { usePathname } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api, onXpChanged } from '@/lib/api';
-import { radius, useTheme } from '@/theme';
-import { Button, Text, success } from '@/components/ui';
+import { useTheme } from '@/theme';
+import { Button, Sheet, Text, success } from '@/components/ui';
 import { RARITY_STYLE } from '@shared/data/badgeArt';
 import { BadgeArt, RARITY_COLOR } from './BadgeArt';
 import { LevelRing } from './LevelCard';
@@ -43,9 +43,8 @@ export const CelebrationHost: React.FC<{ userId: string }> = ({ userId }) => {
   const line = current.type === 'badge' ? `I just earned the “${current.title}” badge on REPWISE.` : current.type === 'level' ? `I just reached level ${current.level} on REPWISE.` : `I just completed “${current.title}” on REPWISE.`;
   const rc = current.rarity ? (t.isDark ? RARITY_COLOR[current.rarity].dark : RARITY_COLOR[current.rarity].light) : t.accentText;
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={dismiss} statusBarTranslucent>
-      <Pressable style={{ flex: 1, backgroundColor: t.overlay, justifyContent: 'center', padding: 20 }} onPress={dismiss} accessibilityLabel="Close celebration">
-        <Pressable accessible={false} style={{ backgroundColor: t.surface, borderRadius: radius.xl, borderWidth: 1, borderColor: t.border, padding: 22, gap: 14, alignItems: 'center' }}>
+    <Sheet key={current.id} visible onClose={dismiss}>
+        <View style={{ gap: 14, alignItems: 'center' }}>
           {current.type === 'badge' && current.icon && current.rarity ? <BadgeArt glyph={current.icon} rarity={current.rarity} size={140} />
             : current.type === 'level' ? <LevelRing level={current.level ?? 1} fraction={1} size={124} />
             : <View style={{ width: 110, height: 110, borderRadius: 55, borderWidth: 2, borderColor: t.accent, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trophy" size={48} color={t.accent} /></View>}
@@ -60,8 +59,7 @@ export const CelebrationHost: React.FC<{ userId: string }> = ({ userId }) => {
             <Button title={queue.length > 1 ? `Next (${queue.length - 1} more)` : 'Nice'} onPress={dismiss} />
             <Button title="Share" icon="share-outline" variant="secondary" onPress={() => void Share.share({ message: line }).catch(() => {})} />
           </View>
-        </Pressable>
-      </Pressable>
-    </Modal>
+        </View>
+    </Sheet>
   );
 };

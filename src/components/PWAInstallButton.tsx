@@ -1,3 +1,4 @@
+import { ModalSheet } from './ModalSheet';
 import React, { useEffect, useState } from 'react';
 import { Download, WifiOff } from 'lucide-react';
 
@@ -70,21 +71,10 @@ export const PWAInstallButton: React.FC<{ className?: string }> = ({ className =
           <span>Install on iOS</span>
         </button>
         {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-            <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#151917] p-6 text-[#F4F6F2]">
-              <h3 className="font-display text-lg font-bold">Install REPWISE on iOS</h3>
-              <p className="mt-2 text-sm text-[#929B94]">
-                Tap Share in Safari, then choose Add to Home Screen to launch REPWISE like a native app.
-              </p>
-              <button
-                type="button"
-                onClick={() => setShowIOSGuide(false)}
-                className="mt-5 w-full rounded-xl bg-[#B7F36B] py-2.5 text-sm font-semibold text-[#0B0D0C]"
-              >
-                Got it
-              </button>
-            </div>
-          </div>
+          <ModalSheet title="Install REPWISE on iOS" onClose={() => setShowIOSGuide(false)}>
+            <p className="text-sm text-[#5A635C] dark:text-[#929B94]">Tap Share in Safari, then choose Add to Home Screen to launch REPWISE like a native app.</p>
+            <button type="button" data-autofocus onClick={() => setShowIOSGuide(false)} className="mt-5 min-h-[44px] w-full rounded-xl bg-[#B7F36B] text-sm font-semibold text-[#0B0D0C]">Got it</button>
+          </ModalSheet>
         )}
       </>
     );

@@ -1,3 +1,4 @@
+import { ModalSheet } from '../components/ModalSheet';
 import React, { useEffect, useState } from 'react';
 import { ProfileOverview } from '../components/profile/ProfileOverview';
 import { PreferencesPanel } from '../components/settings/PreferencesPanel';
@@ -368,9 +369,8 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
       )}
 
       {showCancelConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-6 space-y-4">
-            <h3 className="font-display text-lg font-bold">Cancel REPWISE Pro?</h3>
+        <ModalSheet title="Cancel REPWISE Pro?" role="alertdialog" onClose={() => setShowCancelConfirm(false)}>
+          <div className="space-y-4">
             <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
               {user?.proUntil && user.billingInterval && user.subscriptionStatus !== 'trial'
                 ? `Your paid Pro access stays until ${new Date(user.proUntil).toLocaleDateString()}. After that, your logged workouts and measurements are kept and Free limits apply.`
@@ -380,20 +380,20 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
               <button
                 type="button"
                 onClick={() => setShowCancelConfirm(false)}
-                className="flex-1 min-h-[40px] rounded-xl border border-black/15 dark:border-white/15 text-xs font-semibold"
+                className="flex-1 min-h-[44px] rounded-xl border border-black/15 dark:border-white/15 text-xs font-semibold"
               >
                 Keep Pro
               </button>
               <button
                 type="button"
                 onClick={handleCancelSub}
-                className="flex-1 min-h-[40px] rounded-xl bg-red-500 text-xs font-semibold text-white"
+                className="flex-1 min-h-[44px] rounded-xl bg-red-500 text-xs font-semibold text-white"
               >
                 Confirm Cancel
               </button>
             </div>
           </div>
-        </div>
+        </ModalSheet>
       )}
     </div>
   );

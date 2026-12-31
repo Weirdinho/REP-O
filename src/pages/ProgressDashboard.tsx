@@ -1,3 +1,4 @@
+import { ModalSheet } from '../components/ModalSheet';
 import { ActivitySection } from '../components/insights/ActivitySection';
 import { fromLen, fromW, lUnit, toLen, toW, totalIn, vol, wUnit, wt, wtDelta } from '../utils/units';
 import { RecoverySection } from '../components/insights/RecoverySection';
@@ -396,18 +397,7 @@ export const ProgressDashboard: React.FC = () => {
 
       {/* Body Measurement Logging Modal */}
       {showLogModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-6 space-y-5">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-xl font-bold">Log Body Measurements</h2>
-              <button
-                type="button"
-                onClick={() => setShowLogModal(false)}
-                className="text-xs text-[#5A635C] dark:text-[#929B94]"
-              >
-                Cancel
-              </button>
-            </div>
+        <ModalSheet title="Log Body Measurements" onClose={() => setShowLogModal(false)}>
             <form onSubmit={handleLogMeasurement} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2 space-y-1">
@@ -485,8 +475,7 @@ export const ProgressDashboard: React.FC = () => {
                 {saving ? 'Saving...' : 'Save Entry'}
               </button>
             </form>
-          </div>
-        </div>
+        </ModalSheet>
       )}
     </div>
   );

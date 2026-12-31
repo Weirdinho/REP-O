@@ -1,3 +1,4 @@
+import { ModalSheet } from '../ModalSheet';
 import { height, units, wt } from '../../utils/units';
 import { fieldUnit } from '../UnitFields';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -353,16 +354,12 @@ export const ProfileOverview: React.FC = () => {
       )}
 
       {confirm && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 backdrop-blur-sm sm:items-center" role="presentation" onClick={() => setConfirm(null)}>
-          <div role="alertdialog" aria-modal="true" aria-labelledby="discard-title" aria-describedby="discard-body" onClick={(e) => e.stopPropagation()} className="repwise-page-in w-full max-w-sm space-y-4 rounded-2xl border border-black/10 bg-white p-6 dark:border-white/10 dark:bg-[#151917]">
-            <h3 id="discard-title" className="font-display text-lg font-bold">Discard your changes?</h3>
-            <p id="discard-body" className={`text-sm ${MUTED}`}>You have {changed.length} unsaved {changed.length === 1 ? 'change' : 'changes'}. They will be lost.</p>
+        <ModalSheet title="Discard your changes?" role="alertdialog" description={`You have ${changed.length} unsaved ${changed.length === 1 ? 'change' : 'changes'}. They will be lost.`} onClose={() => setConfirm(null)}>
             <div className="flex gap-2.5">
-              <button type="button" autoFocus onClick={() => setConfirm(null)} className="min-h-[44px] flex-1 rounded-xl bg-[#B7F36B] text-sm font-semibold text-[#0B0D0C]">Keep editing</button>
+              <button type="button" data-autofocus onClick={() => setConfirm(null)} className="min-h-[44px] flex-1 rounded-xl bg-[#B7F36B] text-sm font-semibold text-[#0B0D0C]">Keep editing</button>
               <button type="button" onClick={() => { const c = confirm; setConfirm(null); setDraft(original); c.proceed(); if (editing) endEdit(); }} className="min-h-[44px] flex-1 rounded-xl border border-red-500/40 text-sm font-semibold text-red-600 dark:text-red-400">Discard</button>
             </div>
-          </div>
-        </div>
+        </ModalSheet>
       )}
     </div>
   );

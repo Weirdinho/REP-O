@@ -1,6 +1,8 @@
 @import './assets/fonts/fonts.css';
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+/* Room for a centred dialog. Anything smaller, including a phone on its side, gets a bottom sheet (components/ModalSheet.tsx). */
+@custom-variant dialog (@media (min-width: 640px) and (min-height: 500px));
 
 @layer base {
   :root {
@@ -42,6 +44,15 @@
     -webkit-text-size-adjust: 100%;
   }
 
+  /*
+   * iOS 26 makes an installed web app shorter than the screen by the height of the status bar when the page starts behind it (icons added
+   * while the app used that style keep it), and cuts off everything below that line, including fixed elements. A page as tall as the screen
+   * gets the full screen back. 100lvh is the limit, so where the app already fits this changes nothing. WebKit bug 301108.
+   */
+  @media (display-mode: standalone) {
+    html { min-height: min(100lvh, calc(100% + var(--sat))); }
+  }
+
   h1, h2, h3, .font-display {
     font-family: 'Archivo', 'Manrope', sans-serif;
     letter-spacing: -0.02em;
@@ -76,6 +87,10 @@
     text-wrap: balance;
   }
 }
+
+/* A bottom sheet's colour continues below its edge, so nothing shows through while it springs back or if the browser leaves a strip there. */
+.sheet-panel::after { content: ''; position: absolute; inset: 100% -1px auto; height: 50vh; background: inherit; pointer-events: none; }
+@media (min-width: 640px) and (min-height: 500px) { .sheet-panel::after { display: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
