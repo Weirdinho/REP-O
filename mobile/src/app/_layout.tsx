@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -16,6 +16,7 @@ import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { SyncRunnerHost } from '@/components/SyncStatus';
 import { configurePushHandling, listenForPushTaps } from '@/lib/push';
 import { FloatingCoachButton } from '@/components/FloatingCoachButton';
+import { isLaunchDestination } from '@/lib/launch';
 import { darkPalette, lightPalette } from '@/theme';
 import { initMonitoring, withMonitoring } from '@/lib/monitoring';
 
@@ -39,7 +40,18 @@ function Gate() {
   // The native splash is handed over to the animated overlay (same artwork) once it has laid out and fonts are in,
   // and the overlay leaves the moment the app is ready — no artificial delay.
   const hideNative = () => void SplashScreen.hideAsync().catch(() => {});
-  const splash = <AnimatedSplash visible={!ready} onLayout={fontsLoaded || fontError ? hideNative : undefined} />;
+  // The splash is the first screen of the app and hands over once: it stays up until the navigator is standing on the screen this
+  // person belongs on, so no in-between route or slide is ever visible. The timer is only a safety net; a splash must never get stuck.
+  const path = usePathname();
+  const arrived = ready && (boot === 'offline' || isLaunchDestination(path, user ? (user.profile.onboardingCompleted ? 'member' : 'new') : 'guest'));
+  const [launched, setLaunched] = useState(false);
+  useEffect(() => {
+    if (launched || !ready) return;
+    if (arrived) return setLaunched(true);
+    const id = setTimeout(() => setLaunched(true), 1500);
+    return () => clearTimeout(id);
+  }, [launched, ready, arrived]);
+  const splash = <AnimatedSplash visible={!launched} onLayout={fontsLoaded || fontError ? hideNative : undefined} />;
   useEffect(() => {
     if (fontsLoaded || fontError) hideNative();
   }, [fontsLoaded, fontError]);
@@ -78,7 +90,7 @@ function Gate() {
   return wrap(
     <>
       <StatusBar style={palette.isDark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.bg }, animation: 'slide_from_right' }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.bg }, animation: launched ? 'slide_from_right' : 'none' }}>
         <Stack.Screen name="legal/[slug]" />
         <Stack.Protected guard={!user}>
           <Stack.Screen name="(auth)" />

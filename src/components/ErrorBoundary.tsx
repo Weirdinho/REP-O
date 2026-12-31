@@ -1,5 +1,6 @@
 import React from 'react';
 import { reportWebError } from '../monitoring';
+import { dismissSplash } from '../utils/launch';
 
 interface State { failed: boolean }
 
@@ -12,6 +13,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   }
 
   componentDidCatch(error: unknown, info: React.ErrorInfo): void {
+    dismissSplash();
     reportWebError(error, info.componentStack ?? undefined);
   }
 

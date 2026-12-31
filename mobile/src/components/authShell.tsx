@@ -70,11 +70,12 @@ export const AuthShell: React.FC<{
   children: React.ReactNode;
   /** Sits at the bottom of the screen, e.g. the link to the other form. */
   footer?: React.ReactNode;
-  onBack?: () => void;
+  /** null: this is the first screen, so there is nothing to go back to and no Back button. */
+  onBack?: (() => void) | null;
 }> = ({ title, subtitle, photo = 'rack', compact, error, info, children, footer, onBack }) => {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const back = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/welcome')));
+  const back = onBack === undefined ? () => (router.canGoBack() ? router.back() : router.replace('/login')) : onBack;
   return (
     // Android draws edge to edge, so the window does not shrink for the keyboard: "padding" makes the room. iOS scrolls the
     // focused field into view by itself through automaticallyAdjustKeyboardInsets.
@@ -89,15 +90,15 @@ export const AuthShell: React.FC<{
       >
         <PhotoBackdrop photo={photo} height={height * (compact ? 0.36 : 0.52)} dim={compact ? 0.4 : 0} />
         <View style={{ flex: 1, width: '100%', maxWidth: 460, alignSelf: 'center', paddingHorizontal: 24 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Pressable
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
+            {back ? <Pressable
               onPress={() => { tap(); back(); }}
               accessibilityRole="button"
               accessibilityLabel="Back"
               style={({ pressed }) => ({ width: 44, height: 44, marginLeft: -4, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? 'rgba(255,255,255,0.16)' : 'rgba(11,13,12,0.55)' })}
             >
               <Icon name={Platform.OS === 'ios' ? 'chevron-back' : 'arrow-back'} size={22} color="#F4F6F2" />
-            </Pressable>
+            </Pressable> : null}
             <BrandMark size={26} />
           </View>
 

@@ -3,7 +3,9 @@ import App from './App.tsx';
 import './index.css';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { initWebMonitoring } from './monitoring.ts';
+import { showSplash } from './utils/launch.ts';
 
+showSplash();
 initWebMonitoring();
 
 // Canonical URL from the serving origin (kept out of index.html so the page needs no inline script).

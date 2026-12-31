@@ -4,7 +4,8 @@ import { BrandLogo } from '../components/BrandLogo';
 import rackPhoto from '../assets/auth/rack.webp';
 
 /**
- * The logged-out entry to the app itself (the /app address, the installed app, and where you land after signing out).
+ * The logged-out entry at /app in a DESKTOP BROWSER, and where you land there after signing out. The mobile app (installed, or /app on a
+ * phone) never shows it: it goes from the splash straight to AuthScreens. See utils/launch.ts.
  * Shares its photo and layout with AuthScreens so moving between them feels like one place.
  * The public marketing website stays at its own addresses and is only linked from here.
  */

@@ -132,8 +132,34 @@
   ]
 }
     </script>
+    <!-- Launch splash of the installed app: same artwork and motion as the native one (mobile/src/components/AnimatedSplash.tsx). It lives
+         here so it paints with the first bytes, before any script. Browser tabs never show it; see src/utils/launch.ts. -->
+    <style>
+      #app-splash { display: none; position: fixed; inset: 0; z-index: 100; background: #0b0d0c; transition: opacity 0.28s; }
+      @media (display-mode: standalone) { html { background: #0b0d0c; } #app-splash { display: block; } }
+      .app-launch #app-splash { display: block; }
+      #app-splash.done { opacity: 0; pointer-events: none; }
+      #app-splash > * { position: absolute; left: 50%; top: 50%; }
+      #app-splash svg { width: 200px; height: 200px; margin: -100px 0 0 -100px; animation: splash-lift 0.65s cubic-bezier(0.33, 1, 0.68, 1) both; }
+      #app-splash div { width: 300px; margin: 40px 0 0 -150px; text-align: center; }
+      #app-splash b, #app-splash i, #app-splash span { display: block; animation: splash-in 0.5s 0.45s cubic-bezier(0.33, 1, 0.68, 1) both; }
+      #app-splash b { font: 800 30px/1.2 Archivo, system-ui, sans-serif; letter-spacing: 6px; padding-left: 6px; color: #f4f6f2; animation-delay: 0.25s; }
+      #app-splash i { width: 28px; height: 2px; border-radius: 1px; margin: 14px auto 12px; background: #b7f36b; }
+      #app-splash span { font: 500 11px/1.4 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 3.2px; padding-left: 3px; color: rgba(244, 246, 242, 0.6); }
+      @keyframes splash-lift { to { transform: translateY(-34px) scale(0.78); } }
+      @keyframes splash-in { from { opacity: 0; transform: translateY(10px); } }
+      @media (prefers-reduced-motion: reduce) { #app-splash * { animation-duration: 0.01s !important; animation-delay: 0s !important; } }
+    </style>
   </head>
   <body class="bg-[#F6F7F4] text-[#111412] dark:bg-[#0B0D0C] dark:text-[#F4F6F2] antialiased selection:bg-[#B7F36B] selection:text-[#0B0D0C]">
+    <div id="app-splash" aria-hidden="true">
+      <svg viewBox="0 0 1024 1024" fill="none" stroke="#F4F6F2" stroke-width="80" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="512" cy="228" r="81" fill="#F4F6F2" stroke="none" />
+        <path d="M512 330V610M512 610L346 854M512 610L676 854" />
+        <path d="M236 412L512 366L788 412" stroke="#B7F36B" />
+      </svg>
+      <div><b>REPWISE</b><i></i><span>EVERY REP, WISER</span></div>
+    </div>
     <div id="root"></div>
     <noscript>REPWISE needs JavaScript to run. Enable it to browse exercise demos and log workouts.</noscript>
     <script type="module" src="/src/main.tsx"></script>

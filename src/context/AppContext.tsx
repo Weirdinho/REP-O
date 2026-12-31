@@ -1,6 +1,7 @@
 import { clearSnapshot, isUnreachable, loadSnapshot, saveAccount, saveLibrary } from '../utils/offlineSnapshot';
 import { idbStore } from '../utils/idbStore';
 import { setUnits } from '../utils/units';
+import { isMobileApp, signedOutView } from '../utils/launch';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { apiRequest, setMemoryUserToken, trackSignOut } from '../utils/api';
 import type {
@@ -31,26 +32,13 @@ export type ConsumerTab =
   | 'community'
   | 'notifications';
 
-/**
- * True when REPWISE is opened as the app rather than as the public website: the /app address, or an installed
- * (standalone) home-screen app. The public website keeps living at its existing addresses.
- */
-export function isAppEntry(): boolean {
-  if (typeof window === 'undefined') return false;
-  if (window.location.pathname === '/app' || window.location.pathname.startsWith('/app/')) return true;
-  try {
-    return window.matchMedia('(display-mode: standalone)').matches || (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
-  } catch {
-    return false;
-  }
-}
-
 export type AppView =
   | 'welcome'
   | 'appwelcome'
   | 'auth'
   | 'onboarding'
   | 'consumer'
+  | 'offline'
   | 'admin';
 
 export interface ToastItem {
@@ -60,10 +48,27 @@ export interface ToastItem {
 }
 
 export interface AuthIntent {
-  /** Where the Back button on the auth screens returns to. */
+  /** Where the Back button on the auth screens returns to. Unset in the mobile app, where sign-in is the first screen. */
   from?: 'welcome' | 'appwelcome';
   mode: 'login' | 'signup';
   startTrial: boolean;
+}
+
+const RETURNING_KEY = 'repwise_returning';
+export function isReturning(): boolean {
+  try {
+    return localStorage.getItem(RETURNING_KEY) === '1';
+  } catch {
+    return false; // storage blocked: treated as a first visit
+  }
+}
+function setReturning(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(RETURNING_KEY, '1');
+    else localStorage.removeItem(RETURNING_KEY);
+  } catch {
+    // storage blocked: only a small speed-up is lost
+  }
 }
 
 /** A shared Explore link (?reel=) waiting for the visitor to sign in. */
@@ -162,7 +167,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
   const theme: 'dark' | 'light' = themeChoice === 'system' ? (deviceDark ? 'dark' : 'light') : themeChoice;
 
-  const [view, setView] = useState<AppView>(() => (isAppEntry() ? 'appwelcome' : 'welcome'));
+  const [view, setView] = useState<AppView>(signedOutView);
   const viewRef = useRef<AppView>(view);
   viewRef.current = view;
   const [consumerTab, setTab] = useState<ConsumerTab>('home');
@@ -225,7 +230,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [theme, themeChoice]);
   // The phone colours its own bars after the page, so they follow the theme. The signed-out screens are always dark.
-  const darkScreen = theme === 'dark' || view === 'appwelcome' || view === 'auth' || view === 'admin';
+  const darkScreen = theme === 'dark' || view === 'appwelcome' || view === 'auth' || view === 'offline' || view === 'admin';
   useEffect(() => {
     const colour = darkScreen ? '#0B0D0C' : '#F6F7F4';
     document.documentElement.style.backgroundColor = colour;
@@ -266,6 +271,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [notify]);
 
+  // Remembers that this device has a signed-in account: the next launch loads the dashboard early and can tell "session expired" from "new here".
+  useEffect(() => { if (user) setReturning(true); }, [user]);
+
   const loaded = useRef(false); // true once the account's data really came from the server
   const refreshUserData = useCallback(async () => {
     try {
@@ -288,7 +296,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [notify]);
 
   const openAuth = useCallback((mode: AuthIntent['mode'] = 'login', startTrial = false) => {
-    setAuthIntent({ mode, startTrial, from: viewRef.current === 'welcome' ? 'welcome' : 'appwelcome' });
+    setAuthIntent({ mode, startTrial, from: viewRef.current === 'welcome' ? 'welcome' : isMobileApp() ? undefined : 'appwelcome' });
     setView('auth');
   }, []);
 
@@ -322,12 +330,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSelectedVideoId(null);
     workoutInProgress.current = false;
     setTab('home');
-    setView('appwelcome');
+    setReturning(false);
     try {
       window.history.replaceState(null, '', '/app');
     } catch {
       // history unavailable: the view state alone is enough
     }
+    setAuthIntent({ mode: 'login', startTrial: false, from: isMobileApp() ? undefined : 'appwelcome' });
+    setView(isMobileApp() ? 'auth' : 'appwelcome');
     await serverSignOut;
   }, []);
 
@@ -394,14 +404,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (!me.user) void clearSnapshot(idbStore);
         if (me.user) {
           setUser(me.user);
-          try {
-            localStorage.setItem('repwise_returning', '1'); // lets the next visit start loading the dashboard early
-          } catch {
-            // storage blocked: only a small speed-up is lost
-          }
           await Promise.all([publicData, refreshUserData()]);
         } else {
           await publicData;
+          if (isReturning() && isMobileApp()) notify('Your session has ended. Please sign in again.', 'info');
+          setReturning(false);
         }
 
         if (window.location.pathname.startsWith('/admin')) {
@@ -442,7 +449,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           notify('Sign in or create a free account to watch this breakdown.', 'info');
           openAuth('signup');
         } else {
-          setView(isAppEntry() ? 'appwelcome' : 'welcome');
+          setView(signedOutView());
         }
       } catch (err) {
         const saved = isUnreachable(err) && !window.location.pathname.startsWith('/admin') ? await loadSnapshot(idbStore) : null;
@@ -457,7 +464,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setView('consumer');
           notify('You are offline. This is your data from the last visit; workouts you finish now are saved and sent later.', 'info');
         } else if (isUnreachable(err)) {
-          notify('Could not reach REPWISE. Check your connection and refresh.', 'error');
+          // Someone who is signed in must not be shown the sign-in form just because the server did not answer.
+          if (isReturning() && isMobileApp()) setView('offline');
+          else notify('Could not reach REPWISE. Check your connection and refresh.', 'error');
         }
       } finally {
         setLoadingAuth(false);

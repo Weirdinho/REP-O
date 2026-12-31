@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import type { TextInputInstance } from 'react-native';
+import { type TextInputInstance, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
@@ -14,9 +14,9 @@ import type { User } from '@shared/types/repwise';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Signup() {
-  const { signIn, notify } = useApp();
+  const { signIn, notify, pricing } = useApp();
   const { trial } = useLocalSearchParams<{ trial?: string }>();
-  const startTrial = trial === '1';
+  const [startTrial, setStartTrial] = useState(trial === '1');
   const [name, setName] = useState('');
   const [email, setEmail] = useState(authDraft.email);
   const [password, setPassword] = useState('');
@@ -87,7 +87,7 @@ export default function Signup() {
       footer={
         <>
           <Text tone="soft">Already have an account?</Text>
-          <LinkText title="Sign in" onPress={() => router.replace('/login?swap=1')} />
+          <LinkText title="Sign in" onPress={() => (router.canGoBack() ? router.back() : router.replace('/login?swap=1'))} />
         </>
       }
     >
@@ -102,6 +102,11 @@ export default function Signup() {
         <Text v="caption" tone="soft" style={{ textDecorationLine: 'underline' }} accessibilityRole="link" onPress={() => router.push({ pathname: '/legal/[slug]', params: { slug: 'terms' } })}>Terms of Service</Text> and{' '}
         <Text v="caption" tone="soft" style={{ textDecorationLine: 'underline' }} accessibilityRole="link" onPress={() => router.push({ pathname: '/legal/[slug]', params: { slug: 'privacy' } })}>Privacy Policy</Text>.
       </Text>
+      {pricing.trialDays > 0 && !startTrial ? (
+        <View style={{ alignItems: 'center', marginVertical: -6 }}>
+          <LinkText title={`Start with a ${pricing.trialDays}-day Pro trial`} onPress={() => setStartTrial(true)} />
+        </View>
+      ) : null}
       <GoogleButton disabled={busy} onError={setError} />
     </AuthShell>
   );

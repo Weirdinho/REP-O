@@ -310,8 +310,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               if (!cancelled) setUser(me.user);
               await Promise.all([publicData, refreshUserData()]);
             } else {
+              // Expired, or signed out from another device.
               await saveToken(null);
               setUserToken(null);
+              void clearSnapshot(deviceStore);
+              if (!cancelled) notify('Your session has ended. Please sign in again.', 'info');
             }
           } catch (err) {
             if (isUnreachable(err)) throw err; // no connection, or the server is down: the sign-in stays
@@ -339,7 +342,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => {
       cancelled = true;
     };
-  }, [bootNonce, refreshPublic, refreshUserData]);
+  }, [bootNonce, notify, refreshPublic, refreshUserData]);
 
   const retryBoot = useCallback(() => setBootNonce((n) => n + 1), []);
 

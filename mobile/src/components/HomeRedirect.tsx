@@ -7,5 +7,5 @@ import { useApp } from '@/state/AppContext';
  */
 export function HomeRedirect() {
   const { user } = useApp();
-  return <Redirect href={!user ? '/welcome' : user.profile.onboardingCompleted ? '/' : '/onboarding'} />;
+  return <Redirect href={!user ? '/login' : user.profile.onboardingCompleted ? '/' : '/onboarding'} />;
 }

@@ -1,5 +1,6 @@
 import React from 'react';
-import { AppProvider, isAppEntry, useApp } from './context/AppContext';
+import { AppProvider, isReturning, useApp } from './context/AppContext';
+import { dismissSplash, isAppEntry, isMobileApp } from './utils/launch';
 import { AppShell } from './components/AppShell';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { legalSlugFromPath } from './utils/legalPath';
@@ -32,16 +33,11 @@ const LegalPage = lazyNamed(() => import('./pages/LegalPage'), 'LegalPage');
 
 /**
  * Start downloading the page this visitor will almost certainly see first, in parallel with the sign-in check,
- * instead of after it. A device that has signed in before gets the dashboard; anyone else gets the landing page.
+ * instead of after it. A device that has signed in before gets the dashboard; a new
+ * person gets sign-in in the mobile app and the landing page on the website.
  */
 if (typeof window !== 'undefined' && !legalSlugFromPath(window.location.pathname) && !window.location.pathname.startsWith('/admin')) {
-  let returning = false;
-  try {
-    returning = window.localStorage.getItem('repwise_returning') === '1';
-  } catch {
-    // storage blocked: assume a first visit
-  }
-  void (returning ? import('./pages/HomeDashboard') : isAppEntry() ? import('./pages/AppWelcome') : import('./pages/WelcomePage')).catch(() => {});
+  void (isReturning() ? import('./pages/HomeDashboard') : isMobileApp() ? import('./pages/AuthScreens') : isAppEntry() ? import('./pages/AppWelcome') : import('./pages/WelcomePage')).catch(() => {});
 }
 
 const PageLoading: React.FC<{ full?: boolean }> = ({ full }) => (
@@ -52,6 +48,23 @@ const PageLoading: React.FC<{ full?: boolean }> = ({ full }) => (
   >
     Loading…
   </div>
+);
+
+/** Rendered beside a destination, inside its Suspense boundary, so it only runs once that screen's code is loaded and painted. */
+const Arrived: React.FC = () => {
+  React.useEffect(dismissSplash, []);
+  return null;
+};
+
+/** A signed-in person opened the mobile app and the server did not answer (and there is no saved copy to show). */
+const AppOffline: React.FC = () => (
+  <main className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-[#0B0D0C] px-7 text-center text-[#F4F6F2]">
+    <h1 className="font-display text-2xl font-bold">Can’t reach REPWISE</h1>
+    <p className="max-w-sm text-[#929B94]">Check your internet connection and try again. You are still signed in and your data is safe on the server.</p>
+    <button type="button" onClick={() => window.location.reload()} className="min-h-[52px] rounded-2xl bg-[#B7F36B] px-7 font-bold text-[#0B0D0C] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+      Try again
+    </button>
+  </main>
 );
 
 const ToastStack: React.FC = () => {
@@ -81,7 +94,7 @@ const RootRouter: React.FC = () => {
   const legal = legalSlugFromPath(window.location.pathname);
   const { view, consumerTab, activeWorkoutPlan, loadingAuth } = useApp();
 
-  if (legal) return <LegalPage slug={legal} />;
+  if (legal) return <><LegalPage slug={legal} /><Arrived /></>;
 
   if (loadingAuth) {
     return (
@@ -92,23 +105,27 @@ const RootRouter: React.FC = () => {
   }
 
   if (view === 'admin') {
-    return <AdminPortal />;
+    return <><AdminPortal /><Arrived /></>;
   }
 
   if (view === 'welcome') {
-    return <WelcomePage />;
+    return <><WelcomePage /><Arrived /></>;
   }
 
   if (view === 'appwelcome') {
-    return <AppWelcome />;
+    return <><AppWelcome /><Arrived /></>;
+  }
+
+  if (view === 'offline') {
+    return <><AppOffline /><Arrived /></>;
   }
 
   if (view === 'auth') {
-    return <AuthScreens />;
+    return <><AuthScreens /><Arrived /></>;
   }
 
   if (view === 'onboarding') {
-    return <OnboardingFlow />;
+    return <><OnboardingFlow /><Arrived /></>;
   }
 
   return (
@@ -143,6 +160,7 @@ const RootRouter: React.FC = () => {
       ) : (
         <ProfileSettingsPage />
       )}
+      <Arrived />
       </React.Suspense>
     </AppShell>
   );

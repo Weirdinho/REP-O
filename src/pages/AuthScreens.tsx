@@ -135,6 +135,7 @@ export const AuthScreens: React.FC = () => {
 
   const switchMode = (m: AuthMode) => {
     setMode(m);
+    window.scrollTo(0, 0); // each form opens at its top, also when the link was at the bottom of a scrolled page
     setError(null);
     setInfoMessage(null);
     setFieldErrors({});
@@ -200,15 +201,15 @@ export const AuthScreens: React.FC = () => {
       </aside>
 
       <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col pl-[max(1.5rem,var(--sal))] pr-[max(1.5rem,var(--sar))] pb-[max(1rem,var(--sab))] pt-[max(0.75rem,var(--sat))] lg:py-8">
-        <header className="flex items-center justify-between">
-          <button
+        <header className="flex min-h-11 items-center justify-between">
+          {(mode !== 'login' || authIntent.from) && <button
             type="button"
             aria-label="Back"
-            onClick={() => (mode === 'forgot' || mode === 'reset' ? switchMode('login') : setView(authIntent.from ?? 'appwelcome'))}
+            onClick={() => (mode === 'forgot' || mode === 'reset' || !authIntent.from ? switchMode('login') : setView(authIntent.from))}
             className="-ml-1 flex h-11 w-11 items-center justify-center rounded-full bg-[#0B0D0C]/55 backdrop-blur-md transition hover:bg-white/10 active:scale-95 focus-visible:outline-2 focus-visible:outline-[#B7F36B]"
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-          </button>
+          </button>}
           <BrandLogo />
         </header>
 

@@ -1,6 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { type TextInputInstance, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import { Button, Text } from '@/components/ui';
@@ -21,6 +21,9 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const emailRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
+
+  // This screen stays open underneath Create account and Reset password, so pick up an email typed there.
+  useFocusEffect(useCallback(() => setEmail(authDraft.email), []));
 
   const fail = (next: typeof errors) => {
     setErrors(next);
@@ -58,13 +61,14 @@ export default function Login() {
 
   return (
     <AuthShell
+      onBack={null}
       title="Welcome back."
       subtitle="Sign in and pick up at your next set."
       error={error}
       footer={
         <>
           <Text tone="soft">New to REPWISE?</Text>
-          <LinkText title="Create an account" onPress={() => router.replace('/signup?swap=1')} />
+          <LinkText title="Create an account" onPress={() => router.push('/signup?swap=1')} />
         </>
       }
     >

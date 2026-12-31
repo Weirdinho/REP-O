@@ -11,13 +11,13 @@ for (const [name,vp] of [['phone',{width:390,height:844}],['desktop',{width:1280
   ok(await pg.getByRole('link',{name:'Pricing'}).first().isVisible().catch(()=>name==='phone') || name==='phone', name+' marketing navigation present');
   // app entry
   await pg.goto(BASE+'/app'); await pg.waitForTimeout(2500);
-  ok(await pg.getByRole('heading',{name:'Train with intent.'}).isVisible().catch(()=>false), name+' /app shows the app welcome');
+  ok(await pg.getByRole('heading',{name:name==='phone'?'Welcome back.':'Train with intent.'}).isVisible().catch(()=>false), name+(name==='phone'?' /app opens on sign-in':' /app shows the app welcome'));
   ok(!(await pg.getByRole('link',{name:'Pricing'}).first().isVisible().catch(()=>false)), name+' no website navigation on app welcome');
   const overflow=await pg.evaluate(()=>document.documentElement.scrollHeight-window.innerHeight);
   ok(name==='desktop'||overflow<=2, name+' welcome fits the screen without scrolling (overflow '+overflow+'px)');
   await pg.screenshot({path:`/tmp/repwise-ui-welcome-${name}.png`});
   // signup validation
-  await pg.getByRole('button',{name:/Create free account/}).click(); await pg.waitForTimeout(500);
+  await pg.getByRole('button',{name:name==='phone'?'Create an account':/Create free account/}).click(); await pg.waitForTimeout(500);
   ok(await pg.getByRole('heading',{name:'Start your log.'}).isVisible(), name+' signup opens');
   await pg.getByRole('button',{name:'Create account',exact:true}).click(); await pg.waitForTimeout(300);
   ok(await pg.getByText('Enter your name.').isVisible() && await pg.getByText('Enter your email address.').isVisible(), name+' inline validation on empty submit');

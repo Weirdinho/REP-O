@@ -2,11 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/api';
+import { useApp } from '@/state/AppContext';
 import { Card, Header, Screen, Text } from '@/components/ui';
 import { LEGAL_DOCS, LEGAL_LAST_UPDATED, LEGAL_REVIEW_NOTICE } from '@shared/data/legal';
 
 /** Privacy Policy and Terms of Service. Reachable signed out (from sign-up) and from Profile. */
 export default function LegalScreen() {
+  const { user } = useApp();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const doc = slug === 'terms' ? LEGAL_DOCS.terms : LEGAL_DOCS.privacy;
   const other = doc.slug === 'privacy' ? LEGAL_DOCS.terms : LEGAL_DOCS.privacy;
@@ -18,7 +20,7 @@ export default function LegalScreen() {
 
   return (
     <Screen>
-      <Header title={doc.title} subtitle={`Last updated ${LEGAL_LAST_UPDATED}`} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      <Header title={doc.title} subtitle={`Last updated ${LEGAL_LAST_UPDATED}`} onBack={() => (router.canGoBack() ? router.back() : router.replace(user ? '/' : '/login'))} />
       <Card alt>
         <Text v="caption" tone="muted">{LEGAL_REVIEW_NOTICE}</Text>
       </Card>

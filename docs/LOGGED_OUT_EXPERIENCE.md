@@ -1,8 +1,23 @@
 # Logged-out app experience
 
-**Public website vs app.** The marketing website keeps its existing addresses (`/`, `/terms`, `/privacy`, ...). The app's own front door is `/app`; an installed home-screen app (standalone display mode) also opens it, and signing out returns there. Signed-in users who open `/app` go straight into the app. Protected data is still guarded by the API (401 without a session), not by the screen shown.
+**Public website vs app.** The marketing website keeps its addresses (`/`, `/terms`, `/privacy`, ...). `/app` is the app. Protected data is guarded by the API (401 without a session), not by the screen shown.
 
-**Screens.** Welcome, Sign in, Create account and Forgot/Reset share one design on web and native: a REPWISE gym photo fading into the form, 60px fields with lifting labels, and a barbell that loads a plate for each password requirement met (`passwordChecks` in `src/utils/password.ts`, tested to agree with the server rule `passwordProblem`).
+**How the mobile app starts.** Splash -> session check -> Today, onboarding or sign-in. There is no landing page in the mobile app.
+
+| Opened as | Signed out | Signed in |
+| --- | --- | --- |
+| Native app | splash -> sign-in | splash -> Today (or onboarding) |
+| Installed web app (`display-mode: standalone`), or `/app` on a phone | splash -> sign-in | splash -> Today (or onboarding) |
+| `/app` in a desktop browser | `AppWelcome` | Today |
+| `/` in any browser tab | public website | Today |
+
+- Native: `mobile/src/app/_layout.tsx` keeps `AnimatedSplash` up until `isLaunchDestination` (`mobile/src/lib/launch.ts`) says the navigator is on the right screen; screens do not slide in underneath it. `(auth)/login` is the root of the signed-out stack. The former `(auth)/welcome` route is deleted; an old link to it ends on sign-in.
+- Web: the splash markup and styles are in `index.html`, so it paints before any script. `src/utils/launch.ts` decides what counts as the mobile app; `Arrived` in `App.tsx` removes the splash once the destination is rendered. The manifest starts at `/app`.
+- `public/sw.js` opens the stored page (and so the splash) if the server takes over 1.5 s or answers with an error, but only when every file that page needs is stored.
+- An expired session leads to sign-in with a short explanation. If the server cannot be reached, a signed-in person gets their saved data or a "Try again" screen, never the sign-in form.
+- `scripts/ui/launch.mjs` records every painted frame of each launch and fails if any other screen appears.
+
+**Screens.** Welcome (desktop browser only), Sign in, Create account and Forgot/Reset share one design on web and native: a REPWISE gym photo fading into the form, 60px fields with lifting labels, and a barbell that loads a plate for each password requirement met (`passwordChecks` in `src/utils/password.ts`, tested to agree with the server rule `passwordProblem`).
 
 - Web: `src/pages/AppWelcome.tsx`, `src/pages/AuthScreens.tsx`, `src/components/auth/`. Photos: `src/assets/auth/`.
 - Native: `mobile/src/app/(auth)/`, `mobile/src/components/authShell.tsx`, `mobile/src/components/auth/`. Platform push animation when opening a form, cross-fade when swapping forms, next/go keyboard chaining, haptics, safe areas. The keyboard uses "padding" on Android because the window is edge to edge and does not resize.
