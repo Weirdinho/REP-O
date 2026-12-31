@@ -10,7 +10,7 @@ import { AnatomyMap } from '@/components/anatomy/AnatomyMap';
 import { SHORT_LABELS, type BodyView, type FineMuscleId } from '@shared/data/anatomy/body';
 import { filterByFineMuscle } from '@shared/utils/muscleMapClient';
 import type { MuscleGroup } from '@shared/types/repwise';
-import { EQUIPMENT_FILTERS, equipmentTags, categoryOptions, primaryMuscleOptions, filterExercises } from '@shared/utils/exerciseFilters';
+import { EQUIPMENT_FILTERS, equipmentTags, categoryOptions, patternOptions, primaryMuscleOptions, filterExercises, userEquipmentTags } from '@shared/utils/exerciseFilters';
 import { MUSCLES } from '@shared/utils/anatomy';
 
 const MUSCLE_GROUPS: Array<'All' | MuscleGroup> = [
@@ -48,6 +48,10 @@ export default function LibraryScreen() {
 
   const [category, setCategory] = useState('All');
   const [primary, setPrimary] = useState('All');
+  const [pattern, setPattern] = useState('All');
+  const [onlyMine, setOnlyMine] = useState(false);
+  const equip = user?.profile.availableEquipment;
+  const mine = useMemo(() => (equip?.length ? userEquipmentTags(equip) : null), [equip]);
   const [fineMuscle, setFineMuscle] = useState<FineMuscleId | null>(null);
   const [includeSecondary, setIncludeSecondary] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
@@ -59,14 +63,15 @@ export default function LibraryScreen() {
     return [['All', 'All'], ...EQUIPMENT_FILTERS.filter((e) => present.has(e)).map((e) => [e, e])];
   }, [exercises]);
   const categoryChoices = useMemo(() => [['All', 'All'], ...categoryOptions(exercises).map((c) => [c, c])], [exercises]);
+  const patternChoices = useMemo(() => [['All', 'All'], ...patternOptions(exercises).map((p) => [p, p])], [exercises]);
   const primaryChoices = useMemo(
     () => [['All', 'All'], ...primaryMuscleOptions(exercises).map((m) => [m, MUSCLES[m].name])],
     [exercises],
   );
 
   const base = useMemo(
-    () => filterExercises(exercises, { query: search, muscleGroup: muscle, difficulty, location, type, equipment, category, primaryMuscle: primary }),
-    [exercises, muscle, difficulty, location, type, equipment, category, primary, search],
+    () => filterExercises(exercises, { query: search, muscleGroup: muscle, difficulty, location, type, equipment, category, primaryMuscle: primary, pattern, owned: onlyMine ? mine : null }),
+    [exercises, muscle, difficulty, location, type, equipment, category, primary, pattern, onlyMine, mine, search],
   );
   const byMuscle = useMemo(() => filterByFineMuscle(base, fineMuscle, includeSecondary), [base, fineMuscle, includeSecondary]);
   const filtered = useMemo(() => (onlySaved ? byMuscle.filter((e) => favorites.includes(e.id)) : byMuscle), [byMuscle, onlySaved, favorites]);
@@ -74,9 +79,9 @@ export default function LibraryScreen() {
   const mapRoles = useMemo(() => (fineMuscle ? { [fineMuscle]: 'primary' as const } : undefined), [fineMuscle]);
 
   const reset = () => {
-    setSearch(''); setMuscle('All'); setDifficulty('All'); setLocation('All'); setType('All'); setEquipment('All'); setCategory('All'); setPrimary('All'); setFineMuscle(null); setOnlySaved(false);
+    setSearch(''); setMuscle('All'); setDifficulty('All'); setLocation('All'); setType('All'); setEquipment('All'); setCategory('All'); setPrimary('All'); setPattern('All'); setOnlyMine(false); setFineMuscle(null); setOnlySaved(false);
   };
-  const activeFilters = [difficulty, location, type, equipment, category, primary].filter((v) => v !== 'All').length;
+  const activeFilters = [difficulty, location, type, equipment, category, primary, pattern].filter((v) => v !== 'All').length;
 
   const header = (
     <View style={{ gap: 14, paddingBottom: 12 }}>
@@ -101,6 +106,7 @@ export default function LibraryScreen() {
       <ChipRow>
         <Chip label="Find by muscle" icon="body-outline" selected={!!fineMuscle} onPress={() => setMapOpen(true)} />
         {signedIn ? <Chip label={favorites.length ? `Saved (${favorites.length})` : 'Saved'} icon={onlySaved ? 'heart' : 'heart-outline'} selected={onlySaved} onPress={() => setOnlySaved((v) => !v)} /> : null}
+        {mine ? <Chip label="My equipment" icon="barbell-outline" selected={onlyMine} onPress={() => setOnlyMine((v) => !v)} /> : null}
         {fineMuscle ? (
           <>
             <Chip label={`${SHORT_LABELS[fineMuscle]} · ${includeSecondary ? 'primary + secondary' : 'primary'} · tap to clear`} selected onPress={() => setFineMuscle(null)} />
@@ -133,6 +139,7 @@ export default function LibraryScreen() {
           <FilterRow label="Location" options={LOCATIONS} value={location} onChange={setLocation} />
           <FilterRow label="Type" options={TYPES} value={type} onChange={setType} />
           <FilterRow label="Equipment" options={equipmentOptions} value={equipment} onChange={setEquipment} />
+          <FilterRow label="Movement pattern" options={patternChoices} value={pattern} onChange={setPattern} />
           <FilterRow label="Primary muscle" options={primaryChoices} value={primary} onChange={setPrimary} />
           <FilterRow label="Movement category" options={categoryChoices} value={category} onChange={setCategory} />
         </Card>

@@ -9,7 +9,7 @@ import { Badge, Button, Card, ChipRow, Chip, Field, Icon, Sheet, Text, success }
 import { RECOVERY_MUSCLES } from '@shared/utils/recoveryEngine';
 import { FATIGUE_LABEL, GUIDANCE_LABEL, SORENESS_LABEL, STATUS_LABEL } from './labels';
 import { useLoad } from './hooks';
-import type { CheckInPayload, ReadinessData } from './types';
+import type { CheckInPayload, ReadinessData, SavedCheckIn } from './types';
 
 export const useReadiness = () => useLoad<ReadinessData>('/api/recovery/readiness');
 
@@ -54,10 +54,11 @@ export const CheckInSheet: React.FC<{ visible: boolean; date: string | null; onC
     setFatigue(null); setSoreness({}); setSleep('');
     if (!date) return;
     let live = true;
-    loadPref(prefKey(date)).then((raw) => {
-      if (!live || !raw) return;
+    const local = () => loadPref(prefKey(date)).then((raw) => { try { return raw ? (JSON.parse(raw) as SavedCheckIn) : null; } catch { return null; } });
+    // The server's copy first, so answers given on another device show up; the phone's own copy when offline.
+    api<{ checkIn?: SavedCheckIn | null }>(`/api/recovery/readiness?date=${date}`).then((r) => r.checkIn ?? null, local).then((p) => {
+      if (!live || !p) return;
       try {
-        const p = JSON.parse(raw) as CheckInPayload;
         setFatigue(typeof p.fatigue === 'number' ? p.fatigue : null);
         setSoreness(p.soreness ?? {});
         setSleep(typeof p.sleepHours === 'number' ? String(p.sleepHours) : '');
@@ -139,7 +140,7 @@ export const ReadinessCard: React.FC = () => {
         <Icon name="pulse-outline" size={18} color={t.accentText} />
         <Text v="heading" style={{ flex: 1 }}>How are you feeling today?</Text>
         {data ? (
-          <Pressable onPress={() => router.push('/training/readiness')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Open readiness details">
+          <Pressable onPress={() => router.push('/training/recovery')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Open recovery">
             <Text v="caption" tone="accent">Details</Text>
           </Pressable>
         ) : null}

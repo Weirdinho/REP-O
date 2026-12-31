@@ -6,7 +6,7 @@ import { ModalSheet } from '../ModalSheet';
 import { BTN_GHOST, BTN_PRIMARY, CARD, INPUT, MUTED, errMsg } from '../nutrition/ui';
 import { RECOVERY_MUSCLES } from '../../utils/recoveryEngine';
 import {
-  FATIGUE_LABEL, GUIDANCE_LABEL, LOAD_LABEL, SORENESS_LABEL, buildCheckIn, checkInStorageKey, parseStoredCheckIn,
+  draftFromCheckIn, FATIGUE_LABEL, GUIDANCE_LABEL, LOAD_LABEL, SORENESS_LABEL, buildCheckIn, checkInStorageKey, parseStoredCheckIn,
   type CheckInDraft, type ReadinessPayload,
 } from '../../utils/trainingClient';
 
@@ -108,7 +108,7 @@ const CheckInSheet: React.FC<{ initial: CheckInDraft; hadCheckIn: boolean; onClo
 };
 
 /** Home card: readiness guidance from the training log + today's self-reported check-in. */
-export const ReadinessCard: React.FC = () => {
+export const ReadinessCard: React.FC<{ onChanged?: () => void; checkInOnly?: boolean }> = ({ onChanged, checkInOnly }) => {
   const { user, setConsumerTab, sessions } = useApp();
   const [data, setData] = useState<ReadinessPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -130,12 +130,13 @@ export const ReadinessCard: React.FC = () => {
 
   const onSaved = useCallback((r: ReadinessPayload, d: CheckInDraft) => {
     writeStored(key, d);
-    setData(r);
+    setData({ ...r, checkIn: d.fatigue ? { fatigue: d.fatigue, soreness: d.soreness, sleepHours: Number(d.sleepHours.replace(',', '.')) || null } : null });
     setSheet(false);
-  }, [key]);
+    onChanged?.();
+  }, [key, onChanged]);
 
   const hadCheckIn = !!data?.basis.hasCheckIn;
-  const initial: CheckInDraft = (hadCheckIn ? readStored(key) : null) ?? { fatigue: null, soreness: {}, sleepHours: '' };
+  const initial: CheckInDraft = (data?.checkIn ? draftFromCheckIn(data.checkIn) : hadCheckIn ? readStored(key) : null) ?? { fatigue: null, soreness: {}, sleepHours: '' };
   const insufficient = data?.status === 'insufficient_data';
   const tone = data?.status === 'rest_suggested' ? 'border-amber-500/50' : data?.status === 'caution' ? 'border-amber-500/30' : '';
 
@@ -158,6 +159,8 @@ export const ReadinessCard: React.FC = () => {
           <p className={`text-sm ${MUTED}`}>{error}</p>
           <button type="button" onClick={() => setNonce((n) => n + 1)} className="min-h-[44px] px-2 text-xs font-semibold underline">Try again</button>
         </div>
+      ) : data && checkInOnly ? (
+        <p className={`text-sm ${MUTED}`}>{data.checkIn ? `You entered: tired ${data.checkIn.fatigue} of 5${data.checkIn.sleepHours ? `, ${data.checkIn.sleepHours} h sleep` : ''}${Object.values(data.checkIn.soreness).some((n) => n > 0) ? `, sore ${Object.entries(data.checkIn.soreness).filter(([, n]) => n > 0).map(([m]) => m.toLowerCase()).join(', ')}` : ''}.` : 'Tiredness, soreness and sleep make this page more accurate. It takes a few seconds.'}</p>
       ) : data ? (
         <div className="space-y-3">
           {insufficient ? (

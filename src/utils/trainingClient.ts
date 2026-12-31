@@ -69,6 +69,8 @@ export interface ReadinessPayload {
   proLocked: string[];
   perMuscle?: Array<{ muscle: string; daysSince: number | null; recentHardSets: number; sorenessReported: number | null; load: MuscleLoadLevel }>;
   suggestedMuscles?: string[];
+  /** The person's own answers for this day, when there are any. */
+  checkIn?: { fatigue: number; soreness: Record<string, number>; sleepHours?: number | null } | null;
 }
 
 export const ACTION_LABEL: Record<RecAction, string> = {
@@ -184,6 +186,9 @@ export function buildCheckIn(d: CheckInDraft): CheckInBuild {
 
 /** Per-viewer convenience only: remember today's check-in values so the sheet can be edited (the server never returns them to free users). */
 export const checkInStorageKey = (userId: string | undefined, date: string) => `repwise:checkin:${userId ?? 'anon'}:${date}`;
+
+/** Form values from saved answers. */
+export const draftFromCheckIn = (c: NonNullable<ReadinessPayload['checkIn']>): CheckInDraft => ({ fatigue: c.fatigue, soreness: { ...c.soreness }, sleepHours: typeof c.sleepHours === 'number' ? String(c.sleepHours) : '' });
 
 export function parseStoredCheckIn(raw: string | null): CheckInDraft | null {
   if (!raw) return null;

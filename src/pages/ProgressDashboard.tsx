@@ -1,3 +1,4 @@
+import { RecoverySection } from '../components/insights/RecoverySection';
 import { StrengthSection } from '../components/insights/StrengthSection';
 import { ScheduleFitCard } from '../components/insights/ScheduleFitCard';
 import { useTrainingInsights } from '../components/insights/useTrainingInsights';
@@ -26,8 +27,8 @@ import { MuscleMapSection } from '../components/musclemap/MuscleMapSection';
 
 type TimeRange = '1W' | '1M' | '3M' | '1Y';
 
-type Section = 'overview' | 'strength' | 'bodymap' | 'review';
-const SECTION_OF: Record<string, Section> = { bodymap: 'bodymap', 'weekly-review': 'review', strength: 'strength' };
+type Section = 'overview' | 'strength' | 'bodymap' | 'recovery' | 'review';
+const SECTION_OF: Record<string, Section> = { bodymap: 'bodymap', 'weekly-review': 'review', strength: 'strength', recovery: 'recovery' };
 
 export const ProgressDashboard: React.FC = () => {
   const {
@@ -154,14 +155,14 @@ export const ProgressDashboard: React.FC = () => {
       </div>
 
 
-      <div role="group" aria-label="Progress sections" className="flex w-full rounded-xl sm:inline-flex sm:w-auto border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-1">
-        {([['overview', 'Overview'], ['strength', 'Strength'], ['bodymap', 'Body map'], ['review', 'Review']] as const).map(([id, label]) => (
+      <div role="group" aria-label="Progress sections" className="flex w-full overflow-x-auto [scrollbar-width:none] rounded-xl sm:inline-flex sm:w-auto border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-1">
+        {([['overview', 'Overview'], ['strength', 'Strength'], ['bodymap', 'Body map'], ['recovery', 'Recovery'], ['review', 'Review']] as const).map(([id, label]) => (
           <button
             key={id}
             type="button"
             aria-pressed={section === id}
             onClick={() => setSection(id)}
-            className={`min-h-[44px] flex-1 rounded-lg px-2 text-xs sm:flex-none sm:px-4 font-semibold transition focus-visible:outline-2 focus-visible:outline-[#B7F36B] ${
+            className={`min-h-[44px] flex-1 shrink-0 whitespace-nowrap rounded-lg px-1.5 text-xs sm:flex-none sm:px-4 font-semibold transition focus-visible:outline-2 focus-visible:outline-[#B7F36B] ${
               section === id ? 'bg-[#B7F36B] text-[#0B0D0C]' : 'text-[#5A635C] dark:text-[#929B94]'
             }`}
           >
@@ -172,6 +173,8 @@ export const ProgressDashboard: React.FC = () => {
 
       {section === 'strength' ? (
         <StrengthSection {...training} onUpgrade={() => setConsumerTab('pricing')} onAsk={(q) => { setCoachAsk(q); setConsumerTab('coach'); }} onOpenExercise={openExerciseDetail} onStart={() => setConsumerTab('workouts')} />
+      ) : section === 'recovery' ? (
+        <RecoverySection refreshKey={sessionsKey(sessions)} onUpgrade={() => setConsumerTab('pricing')} />
       ) : section === 'bodymap' ? (
         <MuscleMapSection training={training} />
       ) : section === 'review' ? (

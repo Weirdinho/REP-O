@@ -21,6 +21,7 @@ const foodEntrySchema = new mongoose.Schema(
     quantity: { type: Number, required: true, min: 0.05, max: 100 },
     grams: { type: Number, required: true, min: 0.1, max: 100000 },
     ...macroFields,
+    oil: { type: String, enum: ['less', 'more'] },
     createdAt: { type: Date, default: Date.now },
   },
   { versionKey: false },

@@ -42,7 +42,15 @@ export interface Food {
   isCustom?: boolean;
   /** Where the numbers come from (shown in the UI). */
   source?: string;
+  /** What the numbers assume, e.g. "soup only, without the swallow". */
+  prepNote?: string;
+  /** True when the amount of cooking oil changes the total a lot, so the person can choose less or more. */
+  oilVaries?: boolean;
 }
+
+/** How oily a dish was compared with the listed value. */
+export type OilLevel = 'less' | 'usual' | 'more';
+export const OIL_LEVELS: OilLevel[] = ['less', 'usual', 'more'];
 
 export interface FoodEntry extends Macros {
   id: string;
@@ -57,6 +65,8 @@ export interface FoodEntry extends Macros {
   quantity: number;
   /** servingGrams * quantity */
   grams: number;
+  /** Only stored when the person said the dish had less or more oil than usual. */
+  oil?: OilLevel;
 }
 
 export interface SavedMealItem {

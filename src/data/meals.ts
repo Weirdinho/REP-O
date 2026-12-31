@@ -240,7 +240,7 @@ const ROWS: Row[] = [
     'Boil peeled yam until soft, then pound or blend with a little hot water to a smooth stretchy dough.|Fry onions and blended pepper in palm oil for 10 minutes.|Add locust beans, crayfish, stock and cooked meat or fish.|Stir in chopped spinach and simmer 5 minutes.|Serve the pounded yam with the efo riro.',
     'Palm oil in efo riro varies.'],
   ['amala-ewedu-gbegiri', 'Amala with ewedu and gbegiri', 'Yoruba trio: yam-flour amala, jute-leaf ewedu and bean gbegiri.', [L, D], N, 2, 60, '1 plate',
-    [['amala', 250, '1 ball', 'amala,yam flour'], ['gbegiri', 150, '1 ladle', 'gbegiri,beans'], ['spinach-cooked', 100, '3 tbsp', 'ewedu,jute,spinach', 'Ewedu (jute leaves, estimated as cooked greens)'], ['beef-boiled', 60, '2 pieces', 'beef']],
+    [['amala', 250, '1 ball', 'amala,yam flour'], ['gbegiri', 150, '1 ladle', 'gbegiri,beans'], ['ewedu', 100, '1 small ladle', 'ewedu,jute'], ['beef-boiled', 60, '2 pieces', 'beef']],
     'Boil peeled beans until very soft, blend smooth and simmer with palm oil, pepper and salt for gbegiri.|Boil ewedu leaves with a pinch of potash/baking soda, then whisk or blend until slimy.|Stir amala flour into boiling water until smooth and stiff.|Warm stew and beef.|Serve the amala with gbegiri, ewedu and beef.',
     'Ewedu is estimated from cooked green vegetables.'],
   ['okra-soup-semo', 'Okra soup with semo', 'Light, quick-cooking okra soup with semolina swallow.', [L, D], N, 2, 40, '1 plate',

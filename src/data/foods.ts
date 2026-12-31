@@ -8,11 +8,14 @@ import type { Food, FoodServing } from '../types/nutrition.ts';
  * dishes vary a lot with recipe (oil, meat, portion), so treat them as typical estimates.
  */
 
-type SourceCode = 'nc' | 'nt' | 'iu' | 'ib';
+type SourceCode = 'nc' | 'nt' | 'nw' | 'nl' | 'nu' | 'iu' | 'ib';
 
 const SOURCES: Record<SourceCode, string> = {
   nc: 'Typical home-cooked estimate (varies by recipe)',
   nt: 'West African food composition tables / FAO-INFOODS (approx.)',
+  nw: 'West African Food Composition Table, FAO/INFOODS 2019',
+  nl: 'Laboratory analysis in a published study',
+  nu: 'USDA FoodData Central (approx.)',
   iu: 'USDA FoodData Central (approx.)',
   ib: 'Typical commercial/prepared values (varies by brand)',
 };
@@ -47,6 +50,8 @@ function build(rows: Row[]): Food[] {
       source: SOURCES[code],
     };
     if (aliases && aliases.length) food.aliases = aliases;
+    if (PREP_NOTES[slug]) food.prepNote = PREP_NOTES[slug];
+    if (OIL_VARIES.has(slug)) food.oilVaries = true;
     return food;
   });
 }
@@ -65,18 +70,67 @@ const FN = 'Fats & nuts';
 const FS = 'Fast food & sweets';
 const SU = 'Supplements';
 
+/** What a number assumes, in plain words. Shown when someone picks a portion. */
+const PREP_NOTES: Record<string, string> = {
+  'jollof-rice': 'Counts the rice only. Party jollof often has more oil than home-cooked.',
+  'fried-rice-nigerian': 'Counts the rice and vegetables, without the meat or fish beside it.',
+  'white-rice-cooked': 'Plain rice cooked in water. Softer rice holds more water, so it has fewer calories for the same weight.',
+  'ofada-rice-ayamase': 'Rice and sauce together. Ayamase is oily, so the oil makes the biggest difference.',
+  'coconut-rice': 'Rice cooked in coconut milk. Thicker coconut milk means more fat.',
+  'rice-and-stew': 'About three parts rice to one part stew, without the meat.',
+  'spaghetti-jollof': 'Counts the pasta and sauce, without the meat or fish beside it.',
+  'tuwo-shinkafa': 'Counts the tuwo only. Log the soup separately.',
+  'tuwo-masara': 'Counts the tuwo only. Log the soup separately.',
+  'eba-garri': 'Counts the eba only. A stiffer eba has less water, so it has more calories for the same size.',
+  'fufu-cassava': 'Counts the fufu only. Log the soup separately.',
+  'pounded-yam': 'Counts the pounded yam only. Log the soup separately.',
+  'amala': 'Counts the amala only. Log the soup separately.',
+  'semo-semolina': 'Counts the semo only. Log the soup separately.',
+  'egusi-soup': 'Soup with some meat or fish in it, without the swallow. Much of the fat comes from the melon seeds, so less oil only helps so far.',
+  'efo-riro': 'Vegetable soup with palm oil and some meat or fish, without the swallow.',
+  'ogbono-soup': 'Soup with some meat or fish, without the swallow. The ogbono seeds are high in fat themselves. One lab study measured a thicker, meatier version at 133 kcal per 100 g.',
+  'okra-soup': 'Soup with some meat or fish, without the swallow. One lab study measured a similar soup at 88 kcal per 100 g.',
+  'vegetable-soup': 'Soup with palm oil and some meat or fish, without the swallow.',
+  'edikang-ikong': 'Soup with palm oil, meat and fish, without the swallow.',
+  'afang-soup': 'Soup with palm oil, meat and fish, without the swallow.',
+  'bitterleaf-soup': 'Soup with palm oil, meat and fish, without the swallow.',
+  'banga-soup': 'The fat comes from the palm fruit itself, so it stays high even without added oil.',
+  'tomato-stew': 'The sauce only, without the meat or fish. Fried stews can hold much more oil.',
+  'fish-stew': 'Sauce with fish. Log rice or yam separately.',
+  'beans-stewed': 'Beans cooked with palm oil. Without oil, use boiled beans.',
+  'ewa-agoyin': 'Mashed beans with the fried pepper sauce. The sauce holds most of the oil.',
+  'moi-moi': 'Steamed, with a little oil. Egg, fish or corned beef inside adds protein and calories.',
+  'akara': 'Deep-fried. How much oil it soaks up depends on how hot the oil is.',
+  'fried-yam': 'Deep-fried. The West African table lists 262 kcal per 100 g for yam fried longer.',
+  'yam-porridge': 'Yam cooked with palm oil and pepper. Fish or meat is extra.',
+  'plantain-fried-dodo': 'Shallow-fried ripe plantain. The West African table lists well-fried plantain at 375 kcal per 100 g, so choose more oil if yours is dark and oily.',
+  'suya-beef': 'Grilled beef with groundnut spice and oil brushed on. Fatty cuts are higher.',
+  'chicken-fried-nigerian': 'Fried with the skin on. Taking the skin off removes much of the fat.',
+  'fried-fish': 'Fried whole or in pieces. Oily fish such as titus are higher.',
+  'masa': 'Lab value for rice masa, measured without honey, suya or soup. Oil from the pan adds more.',
+  'miyan-kuka': 'Lab value for the soup only. More meat or oil raises it.',
+  'ewedu': 'Lab value for plain ewedu. Log gbegiri, stew and meat separately.',
+  'fura': 'The millet dough on its own. For fura with milk, use Fura da nono.',
+  'pap-plain': 'No sugar or milk. Log those separately, or use the sweetened version.',
+  'beef-boiled': 'Average stewing cuts. Lean beef is lower and fatty beef is higher.',
+};
+/** Dishes where the cook's oil changes the total most. People can pick less or more, see adjustForOil(). */
+const OIL_VARIES = new Set(
+  'jollof-rice fried-rice-nigerian ofada-rice-ayamase coconut-rice rice-and-stew spaghetti-jollof egusi-soup efo-riro ogbono-soup okra-soup vegetable-soup edikang-ikong afang-soup bitterleaf-soup tomato-stew fish-stew beans-stewed ewa-agoyin moi-moi akara fried-yam yam-porridge yam-egg-sauce plantain-fried-dodo chicken-fried-nigerian fried-fish masa miyan-kuka gizdodo asun indomie-egg egg-fried omelette'.split(' '),
+);
+
 const ROWS: Row[] = [
   // ---------- Nigerian: rice dishes ----------
   ['nc', 'jollof-rice', 'Jollof rice', RD, 160, 3, 28, 4, [['1 plate (300 g)', 300], ['1 serving spoon (120 g)', 120], ['1 cup (180 g)', 180]], 0, ['party jollof', 'jollof']],
   ['nc', 'fried-rice-nigerian', 'Fried rice (Nigerian)', RD, 170, 4, 27, 5, [['1 plate (300 g)', 300], ['1 serving spoon (120 g)', 120], ['1 cup (180 g)', 180]], 0, ['fried rice', 'nigerian fried rice']],
-  ['nt', 'white-rice-cooked', 'White rice (cooked)', RD, 130, 2.7, 28, 0.3, [['1 plate (300 g)', 300], ['1 cup (cooked, 160 g)', 160], ['1 serving spoon (100 g)', 100]], 1, ['boiled rice', 'plain rice', 'steamed rice']],
+  ['nu', 'white-rice-cooked', 'White rice (cooked)', RD, 130, 2.7, 28, 0.3, [['1 plate (300 g)', 300], ['1 cup (cooked, 160 g)', 160], ['1 serving spoon (100 g)', 100]], 1, ['boiled rice', 'plain rice', 'steamed rice']],
   ['nc', 'ofada-rice-ayamase', 'Ofada rice with ayamase sauce', RD, 180, 5, 22, 8, [['1 plate (350 g)', 350], ['1 small plate (250 g)', 250]], 0, ['ofada', 'ofada stew', 'ayamase', 'designer stew', 'green pepper stew']],
   ['nc', 'coconut-rice', 'Coconut rice', RD, 175, 3, 27, 6, [['1 plate (300 g)', 300], ['1 cup (180 g)', 180]], 0, []],
   ['nc', 'rice-and-stew', 'Rice and tomato stew', RD, 155, 3.5, 25, 4.5, [['1 plate (300 g)', 300], ['1 cup (180 g)', 180]], 0, ['white rice and stew', 'rice and sauce', 'rice stew']],
   ['nc', 'rice-and-beans', 'Rice and beans', RD, 150, 5, 25, 3, [['1 plate (300 g)', 300], ['1 cup (180 g)', 180]], 0, ['waka', 'waakye', 'rice beans']],
   ['nc', 'spaghetti-jollof', 'Spaghetti jollof', RD, 165, 4, 27, 4.5, [['1 plate (300 g)', 300], ['1 cup (170 g)', 170]], 0, ['jollof spaghetti', 'jollof pasta', 'nigerian spaghetti']],
   ['nt', 'tuwo-shinkafa', 'Tuwo shinkafa (rice swallow)', NS, 130, 2.5, 29, 0.3, [['1 medium ball (250 g)', 250], ['1 small ball (150 g)', 150]], 0, ['tuwo', 'rice tuwo', 'swallow']],
-  ['nt', 'tuwo-masara', 'Tuwo masara (maize swallow)', NS, 115, 2.3, 25, 0.8, [['1 medium ball (250 g)', 250], ['1 small ball (150 g)', 150]], 0, ['tuwo masara', 'maize tuwo', 'corn swallow', 'swallow']],
+  ['nw', 'tuwo-masara', 'Tuwo masara (maize swallow)', NS, 130, 2.3, 26.8, 1.1, [['1 medium ball (250 g)', 250], ['1 small ball (150 g)', 150]], 0, ['tuwo masara', 'maize tuwo', 'corn swallow', 'swallow']],
 
   // ---------- Nigerian: swallows ----------
   ['nt', 'eba-garri', 'Eba (garri)', NS, 145, 0.5, 35, 0.2, [['1 tennis-ball-size ball (250 g)', 250], ['1 small ball (150 g)', 150], ['1 large wrap (350 g)', 350]], 0, ['eba', 'garri', 'gari', 'swallow', 'cassava swallow']],
@@ -104,19 +158,30 @@ const ROWS: Row[] = [
 
   // ---------- Nigerian: beans, yam, plantain ----------
   ['nc', 'beans-stewed', 'Stewed beans (with palm oil)', NS, 150, 7, 20, 5, [['1 plate (300 g)', 300], ['1 serving spoon (150 g)', 150]], 0, ['beans', 'ewa riro', 'honey beans', 'ewa', 'porridge beans']],
-  ['nt', 'beans-boiled', 'Beans (boiled, plain)', NS, 120, 7.7, 21, 0.5, [['1 cup (170 g)', 170], ['1 plate (300 g)', 300]], 0, ['boiled beans', 'black-eyed peas', 'brown beans', 'ewa']],
+  ['nw', 'beans-boiled', 'Beans (boiled, plain)', NS, 122, 8.9, 17.6, 0.7, [['1 cup (170 g)', 170], ['1 plate (300 g)', 300]], 0, ['boiled beans', 'black-eyed peas', 'brown beans', 'ewa']],
   ['nc', 'ewa-agoyin', 'Ewa agoyin (mashed beans & pepper sauce)', NS, 160, 6, 19, 7, [['1 plate (300 g)', 300], ['1 small portion (200 g)', 200]], 0, ['agoyin', 'ewa aganyin', 'mashed beans', 'ewa agonyin']],
   ['nc', 'moi-moi', 'Moi moi', NS, 150, 9, 15, 6, [['1 wrap (200 g)', 200], ['1 small wrap (120 g)', 120]], 0, ['moin moin', 'moimoi', 'moin-moin', 'bean pudding', 'steamed bean cake']],
   ['nc', 'akara', 'Akara (bean fritters)', SN, 260, 9, 22, 15, [['1 ball (40 g)', 40], ['3 balls (120 g)', 120], ['5 balls (200 g)', 200]], 1, ['bean cake', 'kosai', 'koose', 'accra', 'bean fritters']],
   ['nc', 'okpa', 'Okpa (bambara nut pudding)', SN, 210, 8, 26, 8, [['1 wrap (150 g)', 150], ['1 small wrap (100 g)', 100]], 0, ['okpa wawa', 'bambara pudding']],
-  ['nt', 'boiled-yam', 'Boiled yam', NS, 118, 1.5, 28, 0.2, [['3 medium slices (250 g)', 250], ['1 slice (80 g)', 80]], 0, ['yam', 'isu', 'ji', 'white yam']],
+  ['nw', 'boiled-yam', 'Boiled yam', NS, 136, 1.9, 28.7, 0.2, [['3 medium slices (250 g)', 250], ['1 slice (80 g)', 80]], 0, ['yam', 'isu', 'ji', 'white yam']],
   ['nc', 'fried-yam', 'Fried yam', SN, 205, 2, 31, 8.5, [['4 pieces (200 g)', 200], ['1 piece (50 g)', 50]], 0, ['dundun', 'yam chips', 'yam fries', 'fried yam']],
   ['nc', 'yam-porridge', 'Yam porridge (asaro)', NS, 140, 2, 22, 5, [['1 plate (350 g)', 350], ['1 bowl (250 g)', 250]], 0, ['asaro', 'yam pottage', 'porridge yam', 'ebe']],
   ['nc', 'yam-egg-sauce', 'Boiled yam with egg sauce', NS, 170, 6, 20, 7, [['1 plate (350 g)', 350], ['1 small plate (250 g)', 250]], 0, ['yam and egg', 'yam & egg sauce', 'yam and egg sauce', 'yam egg']],
   ['nt', 'boiled-cassava', 'Boiled cassava', NS, 160, 1.4, 38, 0.3, [['1 portion (200 g)', 200], ['1 piece (100 g)', 100]], 0, ['cassava', 'manioc', 'yuca']],
-  ['nt', 'plantain-boiled', 'Plantain (boiled)', NS, 125, 1.2, 32, 0.3, [['1 medium plantain (200 g)', 200], ['½ plantain (100 g)', 100]], 0, ['boiled plantain', 'plantain']],
+  ['nw', 'plantain-boiled', 'Plantain (boiled)', NS, 151, 1.4, 34.6, 0.2, [['1 medium plantain (200 g)', 200], ['½ plantain (100 g)', 100]], 0, ['boiled plantain', 'plantain']],
   ['nc', 'plantain-fried-dodo', 'Fried plantain (dodo)', SN, 220, 1.5, 36, 8, [['5 slices (100 g)', 100], ['1 plate / 1 plantain (180 g)', 180]], 0, ['dodo', 'fried plantain', 'plantain']],
   ['nt', 'plantain-roasted-boli', 'Roasted plantain (boli)', SN, 155, 1.5, 37, 0.6, [['1 medium plantain (200 g)', 200], ['½ plantain (100 g)', 100]], 0, ['boli', 'bole', 'roasted plantain', 'plantain']],
+
+  // ---------- Nigerian: northern dishes and plain staples ----------
+  ['nl', 'masa', 'Masa / waina (rice cake)', NS, 245, 5.6, 54.1, 0.7, [['3 pieces (150 g)', 150], ['1 piece (50 g)', 50], ['5 pieces (250 g)', 250]], 0, ['masa', 'waina', 'rice cake', 'hausa masa']],
+  ['nl', 'miyan-kuka', 'Miyan kuka (baobab leaf soup)', SS, 86, 8.8, 7.4, 2.3, [['1 serving (250 g)', 250], ['1 ladle (150 g)', 150]], 0, ['kuka', 'miyar kuka', 'baobab soup', 'luru']],
+  ['nl', 'ewedu', 'Ewedu (jute leaf soup)', SS, 34, 6, 1.1, 1.1, [['1 ladle (150 g)', 150], ['1 serving (250 g)', 250]], 0, ['jute leaves', 'ayoyo', 'abula', 'draw soup']],
+  ['nw', 'fura', 'Fura (millet dough, no milk)', NS, 175, 3.8, 33.2, 2.3, [['1 ball (100 g)', 100], ['2 balls (200 g)', 200]], 0, ['fura', 'millet balls', 'dawo']],
+  ['nw', 'pap-plain', 'Pap / ogi / akamu (plain)', DR, 52, 1.1, 8.8, 1, [['1 bowl (300 g)', 300], ['1 cup (240 g)', 240]], 0, ['akamu', 'ogi', 'koko', 'pap without sugar']],
+  ['nw', 'plantain-unripe-boiled', 'Unripe plantain (boiled)', NS, 151, 1.8, 30.3, 1.1, [['1 medium plantain (200 g)', 200], ['½ plantain (100 g)', 100]], 0, ['green plantain', 'unripe plantain']],
+  ['nw', 'mackerel-grilled', 'Mackerel / titus (grilled)', PR, 150, 24.5, 0, 5.8, [['1 medium fish (150 g)', 150], ['1 piece (80 g)', 80]], 0, ['titus', 'grilled fish', 'eja titus']],
+  ['nw', 'beef-fatty-boiled', 'Beef (boiled, with fat)', PR, 320, 31, 0, 21.7, [['1 piece (60 g)', 60], ['1 portion (120 g)', 120]], 0, ['beef', 'fatty beef', 'meat']],
+  ['nw', 'chicken-boiled-skin', 'Chicken (boiled, dark meat with skin)', PR, 268, 22, 0, 20, [['1 drumstick/thigh (120 g)', 120], ['2 pieces (240 g)', 240]], 0, ['boiled chicken', 'stew chicken', 'chicken with skin']],
 
   // ---------- Nigerian: proteins ----------
   ['nc', 'suya-beef', 'Suya (beef)', PR, 270, 26, 6, 16, [['1 stick (50 g)', 50], ['1 pack (150 g)', 150]], 1, ['suya', 'tsire', 'beef suya', 'yaji beef']],
@@ -125,8 +190,8 @@ const ROWS: Row[] = [
   ['nc', 'chicken-grilled-nigerian', 'Grilled chicken (skin on)', PR, 215, 26, 0, 12, [['1 drumstick/thigh (120 g)', 120], ['1 quarter (200 g)', 200]], 0, ['grilled chicken', 'roast chicken', 'barbecue chicken', 'bbq chicken']],
   ['nc', 'chicken-fried-nigerian', 'Fried chicken (Nigerian style)', PR, 260, 24, 8, 15, [['1 piece (120 g)', 120], ['2 pieces (240 g)', 240]], 0, ['fried chicken', 'chicken and chips']],
   ['nc', 'fried-fish', 'Fried fish', PR, 220, 22, 5, 12, [['1 medium fish (150 g)', 150], ['1 piece (80 g)', 80]], 0, ['fish', 'fried tilapia', 'fried titus', 'fried mackerel']],
-  ['nt', 'catfish-grilled', 'Catfish (grilled/steamed)', PR, 150, 19, 0, 8, [['1 piece (150 g)', 150], ['1 small fish (100 g)', 100]], 0, ['catfish', 'point and kill', 'fresh fish']],
-  ['nt', 'tilapia-grilled', 'Grilled tilapia', PR, 128, 26, 0, 2.7, [['1 medium fish (200 g)', 200], ['1 small fish (120 g)', 120]], 0, ['tilapia', 'roasted fish', 'grilled fish', 'barbecue fish']],
+  ['nw', 'catfish-grilled', 'Catfish (grilled/steamed)', PR, 121, 19.9, 0, 4.6, [['1 piece (150 g)', 150], ['1 small fish (100 g)', 100]], 0, ['catfish', 'point and kill', 'fresh fish']],
+  ['nw', 'tilapia-grilled', 'Grilled tilapia', PR, 112, 23.6, 0, 1.9, [['1 medium fish (200 g)', 200], ['1 small fish (120 g)', 120]], 0, ['tilapia', 'roasted fish', 'grilled fish', 'barbecue fish']],
   ['nt', 'smoked-fish', 'Smoked fish (catfish/mackerel)', PR, 200, 30, 0, 9, [['1 piece (60 g)', 60], ['1 big piece (120 g)', 120]], 0, ['dried fish', 'panla', 'smoked catfish', 'titus', 'mackerel']],
   ['nt', 'stockfish', 'Stockfish (soaked/boiled)', PR, 120, 27, 0, 1, [['1 piece (60 g)', 60], ['1 big piece (120 g)', 120]], 0, ['okporoko', 'panla stockfish', 'dried cod']],
   ['nt', 'ponmo', 'Ponmo (cow skin, boiled)', PR, 130, 28, 0, 2, [['1 piece (50 g)', 50], ['1 portion (100 g)', 100]], 0, ['kpomo', 'cow skin', 'cow hide', 'kanda']],

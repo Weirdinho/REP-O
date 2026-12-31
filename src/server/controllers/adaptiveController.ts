@@ -18,6 +18,7 @@ import {
   toRow,
 } from '../services/adaptiveTraining.ts';
 import { HttpError, numberInRange, route, text } from '../utils/http.ts';
+import { recoveryOverview } from '../services/recovery.ts';
 import { computeTrainingInsights, shapeInsights } from '../services/trainingInsights.ts';
 import { computeWeeklyReview, resolveWeekStart } from '../services/weeklyReview.ts';
 import { sampleExpiry } from './helpers.ts';
@@ -184,7 +185,15 @@ export const getReadiness = route(async (req: AuthedRequest, res) => {
     if (bad) throw new HttpError(400, `Unknown muscle group "${bad.slice(0, 40)}".`);
   }
   const readiness = await computeReadiness(user, date, planned);
-  res.json(shapeReadiness(readiness, date, user.planTier === 'pro'));
+  const log = await RecoveryLogModel.findOne({ userId: user.id, date }).lean();
+  // The person's own answers come back too, so a check-in can be edited on another device.
+  res.json({ ...shapeReadiness(readiness, date, user.planTier === 'pro'), checkIn: log ? toCheckIn(log) : null });
+});
+
+/** Rest advice, build-up signs, muscle recovery estimates and history. Free gets the advice, the signs and the last 7 days. */
+export const getRecoveryOverview = route(async (req: AuthedRequest, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.json(await recoveryOverview(req.authUser!, req.authUser!.planTier === 'pro'));
 });
 
 export const getRecoveryHistory = route(async (req: AuthedRequest, res) => {

@@ -9,10 +9,11 @@ import {
   Badge, Button, Card, Chip, ChipRow, ConfirmSheet, Divider, EmptyState, ErrorBanner, Field, Header, Screen, Segmented, Sheet, Text, success, tap,
 } from '@/components/ui';
 import { PortionPreview, QuantityStepper, fmtNum, macroLine } from '@/components/nutritionUi';
-import { macrosForPortion, todayLocal } from '@shared/utils/nutritionMath';
+import { adjustForOil, macrosForPortion, todayLocal } from '@shared/utils/nutritionMath';
 import { MEAL_LABELS, MEAL_TYPES } from '@shared/types/nutrition';
-import type { Food, FoodEntry, Macros, MealType, SavedMeal } from '@shared/types/nutrition';
+import type { Food, FoodEntry, Macros, MealType, OilLevel, SavedMeal } from '@shared/types/nutrition';
 import { ProMark, useProFeature, useProLock } from '@/components/nutritionLocked';
+import { OilChoice } from '@/components/nutrition/OilChoice';
 import { mealStore } from '@/components/nutrition/mealStore';
 
 const isMeal = (m: unknown): m is MealType => typeof m === 'string' && (MEAL_TYPES as string[]).includes(m);
@@ -370,6 +371,7 @@ const PortionSheet: React.FC<{ food: Food | null; meal: MealType; date: string; 
 }) => {
   const lock = useProLock();
   const [idx, setIdx] = useState(0);
+  const [oil, setOil] = useState<OilLevel>('usual');
   const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -379,12 +381,13 @@ const PortionSheet: React.FC<{ food: Food | null; meal: MealType; date: string; 
     lastId.current = food.id;
     setIdx(Math.min(Math.max(0, food.defaultServing ?? 0), Math.max(0, food.servings.length - 1)));
     setQuantity(1);
+    setOil('usual');
     setError(null);
   }
   if (!food && lastId.current) lastId.current = null;
 
   const serving = food ? food.servings[idx] ?? food.servings[0] : null;
-  const preview = food && serving ? macrosForPortion(food, serving.grams, quantity) : null;
+  const preview = food && serving ? macrosForPortion(adjustForOil(food, oil), serving.grams, quantity) : null;
 
   const add = async () => {
     if (!food || !serving) return;
@@ -393,7 +396,7 @@ const PortionSheet: React.FC<{ food: Food | null; meal: MealType; date: string; 
     try {
       await api('/api/nutrition/log', {
         method: 'POST',
-        body: { date, meal, foodId: food.id, servingLabel: serving.label, servingGrams: serving.grams, quantity },
+        body: { date, meal, foodId: food.id, servingLabel: serving.label, servingGrams: serving.grams, quantity, ...(oil !== 'usual' ? { oil } : {}) },
       });
       onAdded(preview?.kcal ?? 0, food.name);
     } catch (err) {
@@ -412,6 +415,7 @@ const PortionSheet: React.FC<{ food: Food | null; meal: MealType; date: string; 
             <Text v="small" tone="muted">{food.isCustom ? 'Your food' : food.category}</Text>
             {food.region === 'nigerian' ? <Badge label="Nigerian" tone="muted" /> : null}
           </View>
+          {food.prepNote ? <Text v="small">{food.prepNote}</Text> : null}
           <ErrorBanner message={error} />
           <Text v="caption" tone="soft">Serving</Text>
           <ChipRow wrap>
@@ -419,6 +423,7 @@ const PortionSheet: React.FC<{ food: Food | null; meal: MealType; date: string; 
           </ChipRow>
           <Text v="caption" tone="soft">Quantity</Text>
           <QuantityStepper value={quantity} onChange={setQuantity} />
+          {food.oilVaries ? <OilChoice value={oil} onChange={setOil} /> : null}
           <PortionPreview macros={preview} />
           {food.source ? <Text v="caption" tone="muted">Source: {food.source}</Text> : null}
           <Button title={`Add to ${MEAL_LABELS[meal]}`} icon="add" onPress={add} loading={busy} />

@@ -2,11 +2,12 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, BookmarkPlus, Camera, Check, Plus, ScanLine, Search, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
-import { macrosForPortion } from '../../utils/nutritionMath';
+import { adjustForOil, macrosForPortion } from '../../utils/nutritionMath';
 import { MEAL_LABELS, MEAL_TYPES } from '../../types/nutrition';
-import type { Food, FoodEntry, Macros, MealType, SavedMeal, ScannedProductRecord } from '../../types/nutrition';
+import type { Food, FoodEntry, Macros, MealType, OilLevel, SavedMeal, ScannedProductRecord } from '../../types/nutrition';
 import { BarcodeFlow, ProductPanel } from './ScannedProductSheet';
 import { MealPhotoFlow } from './PhotoRecognition';
+import { OilChoice } from './OilChoice';
 import { ScanHistory } from './ScanHistory';
 import { BTN_GHOST, BTN_PRIMARY, Field, INPUT, MUTED, MacroLine, ProBadge, ProPrompt, QuantityStepper, Sheet, Spinner, errMsg, fmt } from './ui';
 
@@ -49,14 +50,15 @@ const PortionStep: React.FC<{
   const [meal, setMeal] = useState<MealType>(initialMeal);
   const [busy, setBusy] = useState(false);
   const serving = servings[idx];
-  const m = macrosForPortion(food, serving.grams, qty);
+  const [oil, setOil] = useState<OilLevel>('usual');
+  const m = macrosForPortion(adjustForOil(food, oil), serving.grams, qty);
 
   const submit = async () => {
     setBusy(true);
     try {
       const r = await apiRequest<LogResult>('/api/nutrition/log', {
         method: 'POST',
-        body: JSON.stringify({ date, meal, foodId: food.id, servingLabel: serving.label, servingGrams: serving.grams, quantity: qty }),
+        body: JSON.stringify({ date, meal, foodId: food.id, servingLabel: serving.label, servingGrams: serving.grams, quantity: qty, ...(oil !== 'usual' ? { oil } : {}) }),
       });
       onLogged(r, food);
     } catch (e) {
@@ -78,6 +80,7 @@ const PortionStep: React.FC<{
           {food.isCustom ? ' · Custom' : ''}
           {food.source ? ` · ${food.source}` : ''}
         </p>
+        {food.prepNote && <p className="mt-2 text-sm leading-relaxed">{food.prepNote}</p>}
       </div>
 
       <div className="space-y-2">
@@ -115,6 +118,8 @@ const PortionStep: React.FC<{
           <MealSelect id="portion-meal" value={meal} onChange={setMeal} />
         </Field>
       </div>
+
+      {food.oilVaries && <OilChoice value={oil} onChange={setOil} />}
 
       <div className="rounded-xl bg-black/4 dark:bg-white/5 p-4" aria-live="polite">
         <p className="font-mono-tabular text-3xl font-bold">
@@ -560,6 +565,8 @@ export const EditEntrySheet: React.FC<{
   const [meal, setMeal] = useState<MealType>(entry.meal);
   const [servings, setServings] = useState<{ label: string; grams: number }[]>([{ label: entry.servingLabel, grams: entry.servingGrams }]);
   const [sIdx, setSIdx] = useState(0);
+  const [food, setFood] = useState<Food | null>(null);
+  const [oil, setOil] = useState<OilLevel>(entry.oil ?? 'usual');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -569,6 +576,7 @@ export const EditEntrySheet: React.FC<{
       .then((r) => {
         const f = r.foods.find((x) => x.id === entry.foodId);
         if (cancelled || !f || f.servings.length === 0) return;
+        setFood(f);
         const list = [...f.servings];
         let i = list.findIndex((s) => s.label === entry.servingLabel && s.grams === entry.servingGrams);
         if (i < 0) {
@@ -586,7 +594,8 @@ export const EditEntrySheet: React.FC<{
 
   const serving = servings[sIdx] ?? servings[0];
   const ratio = entry.grams > 0 ? (serving.grams * qty) / entry.grams : 1;
-  const preview = {
+  const oilChanged = oil !== (entry.oil ?? 'usual');
+  const preview = oilChanged && food ? macrosForPortion(adjustForOil(food, oil), serving.grams, qty) : {
     kcal: Math.round(entry.kcal * ratio),
     proteinG: Math.round(entry.proteinG * ratio * 10) / 10,
     carbsG: Math.round(entry.carbsG * ratio * 10) / 10,
@@ -598,7 +607,7 @@ export const EditEntrySheet: React.FC<{
     try {
       const r = await apiRequest<LogResult>(`/api/nutrition/log/${encodeURIComponent(entry.id)}`, {
         method: 'PUT',
-        body: JSON.stringify({ meal, servingLabel: serving.label, servingGrams: serving.grams, quantity: qty }),
+        body: JSON.stringify({ meal, servingLabel: serving.label, servingGrams: serving.grams, quantity: qty, ...(oilChanged ? { oil } : {}) }),
       });
       onChanged(r);
       onClose();
@@ -660,6 +669,7 @@ export const EditEntrySheet: React.FC<{
             <MealSelect id="edit-meal" value={meal} onChange={setMeal} />
           </Field>
         </div>
+        {food?.oilVaries && <OilChoice value={oil} onChange={setOil} />}
         <div className="rounded-xl bg-black/4 dark:bg-white/5 p-4" aria-live="polite">
           <p className="font-mono-tabular text-2xl font-bold">
             {fmt(preview.kcal)} <span className={`text-sm font-medium ${MUTED}`}>kcal</span>

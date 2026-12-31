@@ -1,4 +1,5 @@
-import { EQUIPMENT_FILTERS, equipmentTags, categoryOptions, primaryMuscleOptions, filterExercises, userEquipmentTags } from '../utils/exerciseFilters';
+import { EQUIPMENT_FILTERS, equipmentTags, categoryOptions, patternOptions, primaryMuscleOptions, filterExercises, userEquipmentTags } from '../utils/exerciseFilters';
+import { movementPattern } from '../utils/movementPattern';
 import { findAlternatives } from '../utils/alternatives';
 import { MUSCLES } from '../utils/anatomy';
 import React, { useMemo, useState } from 'react';
@@ -59,6 +60,9 @@ export const ExerciseLibrary: React.FC = () => {
 
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [primaryFilter, setPrimaryFilter] = useState<string>('All');
+  const [patternFilter, setPatternFilter] = useState<string>('All');
+  const [onlyMine, setOnlyMine] = useState(false);
+  const mine = useMemo(() => (user?.profile.availableEquipment?.length ? userEquipmentTags(user.profile.availableEquipment) : null), [user?.profile.availableEquipment]);
   // 'Find by muscle': fine-muscle filter chosen on the body map
   const [fineMuscle, setFineMuscle] = useState<FineMuscleId | null>(null);
   const [includeSecondary, setIncludeSecondary] = useState(false);
@@ -95,6 +99,7 @@ export const ExerciseLibrary: React.FC = () => {
     return ['All', ...EQUIPMENT_FILTERS.filter((e) => present.has(e))];
   }, [exercises]);
   const categories = useMemo(() => categoryOptions(exercises), [exercises]);
+  const patterns = useMemo(() => patternOptions(exercises), [exercises]);
   const primaryMuscles = useMemo(() => primaryMuscleOptions(exercises), [exercises]);
 
   const filtered = useMemo(
@@ -109,17 +114,19 @@ export const ExerciseLibrary: React.FC = () => {
         equipment: equipmentFilter,
         category: categoryFilter,
         primaryMuscle: primaryFilter,
+        pattern: patternFilter,
+        owned: onlyMine ? mine : null,
       }),
         fineMuscle,
         includeSecondary
       ),
-    [exercises, muscleFilter, difficultyFilter, locationFilter, typeFilter, equipmentFilter, categoryFilter, primaryFilter, search, fineMuscle, includeSecondary]
+    [exercises, muscleFilter, difficultyFilter, locationFilter, typeFilter, equipmentFilter, categoryFilter, primaryFilter, patternFilter, onlyMine, mine, search, fineMuscle, includeSecondary]
   );
 
   const shown = useMemo(() => (onlySaved ? filtered.filter((e) => favorites.includes(e.id)) : filtered), [filtered, onlySaved, favorites]);
   const recentExercises = useMemo(() => recent.map((id) => exercises.find((e) => e.id === id)).filter((e): e is Exercise => !!e).slice(0, 8), [recent, exercises]);
   React.useEffect(() => { setVisible(PAGE_SIZE); }, [shown]);
-  const activeFilters = [difficultyFilter, locationFilter, typeFilter, equipmentFilter, categoryFilter, primaryFilter].filter((v) => v !== 'All').length;
+  const activeFilters = [difficultyFilter, locationFilter, typeFilter, equipmentFilter, categoryFilter, primaryFilter, patternFilter].filter((v) => v !== 'All').length;
 
   const activeExercise: Exercise | undefined = exercises.find((e) => e.id === detailId);
   const viewedId = activeExercise?.id;
@@ -213,7 +220,7 @@ export const ExerciseLibrary: React.FC = () => {
         <div className="space-y-2">
           <h1 className="font-display text-3xl font-bold">{activeExercise.name}</h1>
           <div className="flex flex-wrap gap-1.5 text-xs font-medium">
-            {[activeExercise.muscleGroup, activeExercise.exerciseType, activeExercise.difficulty, activeExercise.location, activeExercise.equipment].map((c) => (
+            {[activeExercise.muscleGroup, movementPattern(activeExercise), activeExercise.exerciseType, activeExercise.difficulty, activeExercise.location, activeExercise.equipment].filter(Boolean).map((c) => (
               <span key={c} className="rounded-full border border-black/10 dark:border-white/12 px-2.5 py-1 text-[#5A635C] dark:text-[#C8CFC9]">{c}</span>
             ))}
           </div>
@@ -458,6 +465,18 @@ export const ExerciseLibrary: React.FC = () => {
             </select>
            </label>
            <label className="flex items-center gap-2">
+            <span>Movement:</span>
+            <select
+              aria-label="Filter by movement pattern"
+              value={patternFilter}
+              onChange={(e) => setPatternFilter(e.target.value)}
+              className="min-h-[44px] rounded-lg border border-black/12 dark:border-white/12 bg-white dark:bg-[#151917] px-2.5 text-xs"
+            >
+              <option value="All">All</option>
+              {patterns.map((p) => <option key={p} value={p}>{p}</option>)}
+            </select>
+           </label>
+           <label className="flex items-center gap-2">
             <span>Primary muscle:</span>
             <select
               aria-label="Filter by primary muscle"
@@ -487,6 +506,11 @@ export const ExerciseLibrary: React.FC = () => {
               Saved{favorites.length ? ` (${favorites.length})` : ''}
             </button>
           ) : <span />}
+          {mine && (
+            <button type="button" onClick={() => setOnlyMine((v) => !v)} aria-pressed={onlyMine} className={`mr-auto inline-flex min-h-[36px] items-center rounded-full border px-3 font-semibold ${onlyMine ? 'border-[#B7F36B] text-[#111412] dark:text-[#B7F36B]' : 'border-black/12 dark:border-white/12'}`}>
+              My equipment
+            </button>
+          )}
           <span className="font-mono-tabular">{shown.length} results</span>
         </div>
         {signedIn && recentExercises.length > 0 && !search && !onlySaved && (
@@ -526,6 +550,8 @@ export const ExerciseLibrary: React.FC = () => {
               setEquipmentFilter('All');
               setCategoryFilter('All');
               setPrimaryFilter('All');
+              setPatternFilter('All');
+              setOnlyMine(false);
               setFineMuscle(null);
               setOnlySaved(false);
             }}

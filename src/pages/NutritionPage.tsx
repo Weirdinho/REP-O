@@ -11,12 +11,14 @@ import { AddFoodSheet, EditEntrySheet, SaveMealSheet, type LogResult } from '../
 import { WaterCard } from '../components/nutrition/WaterCard';
 import { TrendsTab } from '../components/nutrition/TrendsTab';
 import { GoalsTab } from '../components/nutrition/GoalsTab';
+import { PlanTab, PlannedToday } from '../components/nutrition/PlanTab';
 import { MealIdeas } from '../components/nutrition/MealIdeas';
 import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, MUTED, MacroLine, ProBadge, ProUpgradeSheet, Spinner, errMsg, fmt } from '../components/nutrition/ui';
 
-type Tab = 'today' | 'ideas' | 'trends' | 'goals';
+type Tab = 'today' | 'plan' | 'ideas' | 'trends' | 'goals';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'today', label: 'Today' },
+  { id: 'plan', label: 'Plan' },
   { id: 'ideas', label: 'Meal ideas' },
   { id: 'trends', label: 'Trends' },
   { id: 'goals', label: 'Goals' },
@@ -161,6 +163,8 @@ const TodayTab: React.FC<{ onGoals: () => void; isPro: boolean }> = ({ onGoals, 
             )}
           </div>
 
+          {isToday && <PlannedToday refreshKey={date} onLogged={apply} />}
+
           {log.entries.length === 0 && (
             <div className={`${CARD} p-6 text-center space-y-3`}>
               <Utensils className="mx-auto h-6 w-6 text-[#B7F36B]" />
@@ -274,7 +278,7 @@ export const NutritionPage: React.FC = () => {
         </button>
       </div>
 
-      <div className="inline-flex rounded-xl bg-black/5 dark:bg-white/5 p-1" role="tablist" aria-label="Nutrition sections">
+      <div className="flex w-full overflow-x-auto [scrollbar-width:none] rounded-xl bg-black/5 dark:bg-white/5 p-1 sm:inline-flex sm:w-auto" role="tablist" aria-label="Nutrition sections">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -284,7 +288,7 @@ export const NutritionPage: React.FC = () => {
             aria-selected={tab === t.id}
             aria-controls="nut-panel"
             onClick={() => setTab(t.id)}
-            className={`min-h-[40px] min-w-[84px] rounded-lg px-4 text-xs font-semibold transition ${
+            className={`min-h-[44px] flex-1 shrink-0 whitespace-nowrap rounded-lg px-3 text-xs sm:min-w-[84px] font-semibold transition ${
               tab === t.id ? 'bg-[#B7F36B] text-[#0B0D0C]' : MUTED
             }`}
           >
@@ -295,6 +299,7 @@ export const NutritionPage: React.FC = () => {
 
       <div id="nut-panel" role="tabpanel" aria-labelledby={`nut-tab-${tab}`}>
         {tab === 'today' && <TodayTab onGoals={() => setTab('goals')} isPro={isPro} />}
+        {tab === 'plan' && <PlanTab onGoals={() => setTab('goals')} />}
         {tab === 'ideas' && <MealIdeas isPro={isPro} onGoals={() => setTab('goals')} />}
         {tab === 'trends' && <TrendsTab onGoals={() => setTab('goals')} />}
         {tab === 'goals' && <GoalsTab onSaved={() => setTab('today')} />}

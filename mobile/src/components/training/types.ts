@@ -70,4 +70,6 @@ export interface ReadinessData {
   suggestedMuscles?: string[];
 }
 
+/** Answers saved for the day, as returned with readiness. */
+export interface SavedCheckIn { soreness: Record<string, number>; fatigue: number; sleepHours?: number | null }
 export interface CheckInPayload { soreness: Record<string, number>; fatigue: number; sleepHours?: number }

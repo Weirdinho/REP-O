@@ -12,7 +12,7 @@ import { ContentProjectModel } from './ContentProject.ts';
 import { BillingEventModel, PaymentModel, StoreSubscriptionModel } from './Payment.ts';
 import { SettingModel } from './Setting.ts';
 import { CardioGoalModel, CardioSessionModel } from './Cardio.ts';
-import { ExercisePrefsModel, MealFavoriteModel, MealPreferenceModel, MealShownModel } from './Meals.ts';
+import { ExercisePrefsModel, MealFavoriteModel, MealPlanModel, MealPreferenceModel, MealShownModel } from './Meals.ts';
 import { ProductCacheModel, RecognitionCacheModel, RecognitionUsageModel, ScannedProductModel } from './Barcode.ts';
 import { ProgrammeModel, RecoveryLogModel, ShareLinkModel, TrainingRecommendationModel, WorkoutFeedbackModel } from './Adaptive.ts';
 import { ChallengeModel, ChallengeParticipantModel, FriendModel, LeaderboardProfileModel, NotificationModel, NotificationPrefModel, PushDeliveryModel, PushDeviceModel, UserBadgeModel, UserProgressModel, XpEventModel, AdminAuditModel, DuelModel, MobilitySessionModel } from './Engagement.ts';
@@ -64,7 +64,7 @@ export const ALL_MODELS: Array<{ init: () => Promise<unknown> }> = [
   CardioGoalModel,
   MealPreferenceModel,
   ExercisePrefsModel,
-  MealFavoriteModel,
+  MealFavoriteModel, MealPlanModel,
   MealShownModel,
   ProductCacheModel,
   ScannedProductModel,

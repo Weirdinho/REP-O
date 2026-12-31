@@ -7,6 +7,7 @@ import { useTheme } from '@/theme';
 import { Badge, Button, Card, EmptyState, Header, Icon, IconButton, Row, Screen, Segmented, Text } from '@/components/ui';
 import { StickFigure } from '@/components/StickFigure';
 import { ExerciseAnatomyPanel } from '@/components/anatomy/ExerciseAnatomyPanel';
+import { movementPattern } from '@shared/utils/movementPattern';
 import { findAlternatives } from '@shared/utils/alternatives';
 import { userEquipmentTags } from '@shared/utils/exerciseFilters';
 import type { Exercise } from '@shared/types/repwise';
@@ -152,7 +153,7 @@ export default function ExerciseDetail() {
       <Header title={ex.name} onBack={() => router.back()} right={user ? <IconButton name={favorites.includes(ex.id) ? 'heart' : 'heart-outline'} label={favorites.includes(ex.id) ? 'Remove from favourites' : 'Save to favourites'} onPress={() => void toggleFavorite(ex.id)} /> : undefined} />
       <View style={{ gap: 8 }}>
         <Row style={{ flexWrap: 'wrap', gap: 6 }}>
-          {[ex.muscleGroup, ex.exerciseType, ex.difficulty, ex.location, ex.equipment].map((c) => <Badge key={c} label={c} tone="muted" />)}
+          {[ex.muscleGroup, movementPattern(ex), ex.exerciseType, ex.difficulty, ex.location, ex.equipment].filter((c): c is NonNullable<typeof c> => !!c).map((c) => <Badge key={c} label={c} tone="muted" />)}
         </Row>
         {ex.secondaryMuscles.length > 0 ? <Text v="small" tone="muted">Also works: {ex.secondaryMuscles.join(', ')}</Text> : null}
       </View>

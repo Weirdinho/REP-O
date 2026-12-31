@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,9 +12,11 @@ import { CalorieRing, MacroBar, MACRO_COLORS } from '@/components/NutritionChart
 import { WaterCard } from '@/components/WaterCard';
 import { ProMark, useProFeature, useProLock } from '@/components/nutritionLocked';
 import { DateNav, PortionPreview, QuantityStepper, dayLabel, fmtNum, macroLine } from '@/components/nutritionUi';
-import { groupByMeal, shiftDate, sumMacros, todayLocal } from '@shared/utils/nutritionMath';
+import { OilChoice } from '@/components/nutrition/OilChoice';
+import { PlannedToday } from '@/components/nutrition/PlannedToday';
+import { adjustForOil, macrosForPortion, groupByMeal, shiftDate, sumMacros, todayLocal } from '@shared/utils/nutritionMath';
 import { MEAL_LABELS, MEAL_TYPES } from '@shared/types/nutrition';
-import type { FoodEntry, Macros, MealType, NutritionDayLog } from '@shared/types/nutrition';
+import type { Food, FoodEntry, Macros, MealType, NutritionDayLog, OilLevel } from '@shared/types/nutrition';
 
 type MutationRes = { entries: FoodEntry[]; totals: Macros };
 
@@ -83,6 +85,7 @@ export default function NutritionScreen() {
         <Button title="Food photo" icon="camera-outline" variant="secondary" small style={{ flex: 1 }} onPress={() => router.push({ pathname: '/nutrition/photo', params: { date, mode: 'meal' } })} />
       </View>
       <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button title="Meal plan" icon="calendar-outline" variant="secondary" small style={{ flex: 1 }} onPress={() => router.push('/nutrition/plan')} />
         <Button title="Meal ideas" icon="restaurant-outline" variant="secondary" small style={{ flex: 1 }} onPress={() => router.push({ pathname: '/nutrition/meals', params: { date } })} />
       </View>
 
@@ -130,6 +133,8 @@ export default function NutritionScreen() {
               ) : null}
             </Card>
           )}
+
+          {date === todayLocal() ? <PlannedToday onLogged={applyMutation} /> : null}
 
           <WaterCard date={date} />
 
@@ -229,6 +234,16 @@ const EditEntrySheet: React.FC<{ entry: FoodEntry | null; onClose: () => void; o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDel, setConfirmDel] = useState(false);
+  const [oil, setOil] = useState<OilLevel>('usual');
+  const [food, setFood] = useState<Food | null>(null);
+  const foodId = entry?.foodId, foodName = entry?.name;
+  useEffect(() => {
+    setFood(null);
+    if (!foodId || !foodName) return;
+    let gone = false;
+    api<{ foods: Food[] }>(`/api/nutrition/foods?q=${encodeURIComponent(foodName)}&limit=20`).then((r) => { if (!gone) setFood(r.foods.find((f) => f.id === foodId) ?? null); }).catch(() => undefined);
+    return () => { gone = true; };
+  }, [foodId, foodName]);
   const lastId = useRef<string | null>(null);
 
   if (entry && lastId.current !== entry.id) {
@@ -236,17 +251,20 @@ const EditEntrySheet: React.FC<{ entry: FoodEntry | null; onClose: () => void; o
     setQuantity(entry.quantity);
     setGrams(String(entry.servingGrams));
     setMeal(entry.meal);
+    setOil(entry.oil ?? 'usual');
     setError(null);
   }
   if (!entry && lastId.current) lastId.current = null;
 
   const g = Number(grams);
   const gramsOk = Number.isFinite(g) && g > 0;
+  const oilChanged = !!entry && oil !== (entry.oil ?? 'usual');
   const preview = useMemo<Macros | null>(() => {
     if (!entry || !gramsOk || entry.grams <= 0) return null;
+    if (oilChanged && food) return macrosForPortion(adjustForOil(food, oil), g, quantity);
     const f = (g * quantity) / entry.grams;
     return { kcal: Math.round(entry.kcal * f), proteinG: entry.proteinG * f, carbsG: entry.carbsG * f, fatG: entry.fatG * f };
-  }, [entry, g, gramsOk, quantity]);
+  }, [entry, g, gramsOk, quantity, oilChanged, food, oil]);
 
   const save = async () => {
     if (!entry) return;
@@ -254,7 +272,7 @@ const EditEntrySheet: React.FC<{ entry: FoodEntry | null; onClose: () => void; o
     setBusy(true);
     setError(null);
     try {
-      const body: Record<string, unknown> = { meal, quantity };
+      const body: Record<string, unknown> = { meal, quantity, ...(oilChanged ? { oil } : {}) };
       if (g !== entry.servingGrams) { body.servingGrams = g; body.servingLabel = `${Math.round(g * 10) / 10} g`; }
       const res = await api<MutationRes>(`/api/nutrition/log/${entry.id}`, { method: 'PUT', body });
       success();
@@ -293,6 +311,7 @@ const EditEntrySheet: React.FC<{ entry: FoodEntry | null; onClose: () => void; o
             <Text v="caption" tone="soft">Quantity</Text>
             <QuantityStepper value={quantity} onChange={setQuantity} />
             <Field label="Serving size (grams)" value={grams} onChangeText={setGrams} keyboardType="decimal-pad" />
+            {food?.oilVaries ? <OilChoice value={oil} onChange={setOil} /> : null}
             {preview ? <PortionPreview macros={preview} /> : null}
             <Text v="caption" tone="soft">Meal</Text>
             <ChipRow wrap>

@@ -6,6 +6,7 @@ import type {
   Macros,
   NutritionGoals,
   NutritionObjective,
+  OilLevel,
   Sex,
 } from '../types/nutrition.ts';
 
@@ -102,6 +103,20 @@ export function sumMacros(items: Array<Partial<Macros>>): Macros {
     t.fatG += i.fatG ?? 0;
   }
   return { kcal: Math.round(t.kcal), proteinG: round1(t.proteinG), carbsG: round1(t.carbsG), fatG: round1(t.fatG) };
+}
+
+/** One tablespoon of oil (about 13.5 g) in a 300 g plate, per 100 g of food. */
+export const OIL_STEP_G = 4.5;
+export const OIL_HINT = 'About one tablespoon of oil per 300 g plate';
+
+/**
+ * The same food cooked with about a tablespoon less or more oil per 300 g plate. Less oil can remove at most half of the listed fat,
+ * because the rest comes from the food itself. Only fat and calories change.
+ */
+export function adjustForOil<T extends Pick<Food, 'per100g'> & { oilVaries?: boolean }>(food: T, oil: OilLevel | undefined): T {
+  if (!oil || oil === 'usual' || !food.oilVaries) return food;
+  const d = oil === 'more' ? OIL_STEP_G : -Math.min(OIL_STEP_G, food.per100g.fatG / 2);
+  return { ...food, per100g: { ...food.per100g, fatG: round1(food.per100g.fatG + d), kcal: Math.round(food.per100g.kcal + d * 9) } };
 }
 
 /** Nutrition for `quantity` servings of `servingGrams` grams of a food. */

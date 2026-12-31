@@ -39,6 +39,30 @@ const mealShownSchema = new mongoose.Schema(
 mealShownSchema.index({ userId: 1, mealId: 1, date: 1 }, { unique: true });
 export const MealShownModel = mongoose.model('MealShown', mealShownSchema);
 
+/** A meal the person intends to eat. The numbers are a copy, so a later recipe change never alters a plan. */
+const mealPlanSchema = new mongoose.Schema(
+  {
+    _id: idField('plan-meal'),
+    userId: { type: String, required: true },
+    date: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
+    meal: { type: String, required: true, enum: ['breakfast', 'lunch', 'dinner', 'snack'] },
+    source: { type: String, required: true, enum: ['recipe', 'saved'] },
+    refId: { type: String, required: true, maxlength: 80 },
+    name: { type: String, required: true, maxlength: 120 },
+    servings: { type: Number, required: true, min: 0.25, max: 10 },
+    kcal: { type: Number, required: true, min: 0 },
+    proteinG: { type: Number, required: true, min: 0 },
+    carbsG: { type: Number, required: true, min: 0 },
+    fatG: { type: Number, required: true, min: 0 },
+    loggedAt: Date,
+    createdAt: { type: Date, default: Date.now },
+    expiresAt: { type: Date, expires: 0 },
+  },
+  { versionKey: false },
+);
+mealPlanSchema.index({ userId: 1, date: 1 });
+export const MealPlanModel = mongoose.model('MealPlan', mealPlanSchema);
+
 /** Favourite and recently viewed exercises (one document per person; _id is the user id). */
 const exercisePrefsSchema = new mongoose.Schema(
   {

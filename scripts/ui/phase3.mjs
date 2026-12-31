@@ -1,0 +1,44 @@
+// Browser checks for Phase 3: library filters, recovery, food assumptions and oil, meal plan. Throwaway server only: BASE, REVENUECAT_WEBHOOK_SECRET.
+import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright');
+const BASE = process.env.BASE ?? 'http://127.0.0.1:3055', H = { 'Content-Type': 'application/json', 'X-Requested-With': 'REPWISE-App' }, OUT = '/tmp/repwise-ui-p3-', SECRET = process.env.REVENUECAT_WEBHOOK_SECRET ?? 'whsec-e2e-1234567890';
+let fails = 0; const ok = (c, m, x) => { console.log((c ? 'PASS ' : 'FAIL ') + m + (c || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 300))); if (!c) fails++; };
+const ago = (d) => new Date(Date.now() - d * 86400000 - 60000).toISOString();
+const b = await chromium.launch();
+for (const [name, vp, theme] of [['phone', { width: 390, height: 844 }, 'dark'], ['desktop', { width: 1280, height: 900 }, 'light']]) {
+  const ctx = await b.newContext({ viewport: vp, colorScheme: theme, bypassCSP: true, serviceWorkers: 'block' }), pg = await ctx.newPage(), errs = [];
+  pg.setDefaultTimeout(12000);
+  pg.on('pageerror', (e) => errs.push(String(e))); pg.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource|fonts/.test(m.text())) errs.push(m.text()); });
+  const api = async (m, p, d) => (await ctx.request[m](BASE + '/api' + p, { headers: H, data: d })).json();
+  const uid = (await api('post', '/auth/signup', { name: 'Ada Obi', email: `p3${name}${Date.now()}@t.com`, password: 'Passw0rd123', confirmPassword: 'Passw0rd123' })).user.id;
+  await api('put', '/profile', { experience: 'Intermediate', goal: 'Muscle building', location: 'Home', availableEquipment: ['Dumbbells'], daysPerWeek: 3, sessionDurationMin: 45, onboardingCompleted: true });
+  const bp = (await api('get', '/exercises')).exercises.find((e) => e.name === 'Barbell Bench Press');
+  for (const d of [28, 26, 21, 19, 14, 12, 5, 4, 3, 2, 1]) await api('post', '/workouts', { clientId: `u3${name}-${d}-${Date.now()}`, title: 'Push', durationSec: 2400, completedAt: ago(d), exercises: [{ exerciseId: bp.id, exerciseName: bp.name, muscleGroup: 'Chest', sets: Array.from({ length: 5 }, () => ({ weightKg: 60, reps: 8, rpe: d < 7 ? 9.5 : 7, completed: true, type: 'normal' })) }] });
+  await api('put', '/nutrition/goals', { sex: 'female', age: 28, heightCm: 168, weightKg: 66, activity: 'moderate', objective: 'maintain' });
+  const esc = async () => { for (let i = 0; i < 10; i++) { if (!(await pg.getByRole('dialog').first().isVisible().catch(() => false))) break; await pg.keyboard.press('Escape'); await pg.waitForTimeout(400); } };
+  const home = async () => { await pg.goto(BASE + '/app'); await pg.waitForTimeout(2800); await esc(); };
+  const go = async (n) => { const l = pg.getByRole('button', { name: n }).first(); if (!(await l.isVisible().catch(() => false))) await pg.getByRole('button', { name: /^More/ }).last().click(); await pg.waitForTimeout(300); await pg.getByRole('button', { name: n }).first().click(); await pg.waitForTimeout(700); };
+  const wide = () => pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  await home();
+  // library
+  await go(/^Exercise|^Library/); const search = pg.getByPlaceholder(/Search exercises/i); await search.fill('db rdl'); await pg.waitForTimeout(400); ok(await pg.getByText('Dumbbell Romanian Deadlift').first().isVisible(), `${name} shorthand search works`); await search.fill('');
+  await pg.getByRole('button', { name: /^Filters/ }).click(); await pg.getByLabel('Filter by movement pattern').selectOption('Vertical pull'); await pg.waitForTimeout(300); ok(await pg.getByText('14 results').isVisible(), `${name} movement filter`); await pg.getByRole('button', { name: 'My equipment' }).click(); await pg.waitForTimeout(300); ok(!(await pg.getByText('14 results').isVisible()) && await pg.getByText('Dumbbell Pullover').first().isVisible(), `${name} own equipment filter`); await pg.screenshot({ path: `${OUT}library-${name}.png` });
+  // recovery, free
+  const seg = (n) => pg.getByRole('group', { name: 'Progress sections' }).getByRole('button', { name: n });
+  await home(); await go(/^Progress/); await seg('Recovery').click(); await pg.getByRole('region', { name: 'Rest advice' }).waitFor(); ok(await pg.getByText('A rest day would help').isVisible() && await pg.getByText('See when each muscle is ready again').isVisible() && await pg.getByText('Muscle recovery', { exact: true }).count() === 0, `${name} free recovery: advice, no muscle estimate`);
+  await pg.getByRole('button', { name: 'Quick check-in' }).click(); await pg.getByRole('radio', { name: /4/ }).first().click(); await pg.getByRole('radiogroup', { name: 'Chest soreness' }).getByRole('radio', { name: /Moderate/i }).click(); await pg.getByLabel(/Sleep last night/).fill('6'); await pg.getByRole('button', { name: 'Save check-in' }).click(); await pg.getByRole('button', { name: 'Edit check-in' }).waitFor(); await pg.evaluate(() => localStorage.clear()); await pg.waitForTimeout(500);
+  await home(); await go(/^Progress/); await seg('Recovery').click(); await pg.getByRole('button', { name: 'Edit check-in' }).click(); ok(await pg.getByLabel(/Sleep last night/).inputValue() === '6' && await pg.getByRole('radiogroup', { name: 'Chest soreness' }).getByRole('radio', { name: /Moderate/i }).getAttribute('aria-checked') === 'true', `${name} check-in can be edited on a fresh device`); await esc();
+  const now = Date.now(); await ctx.request.post(BASE + '/api/webhooks/revenuecat', { headers: { ...H, Authorization: `Bearer ${SECRET}` }, data: { api_version: '1.0', event: { id: `u3-${uid}`, type: 'INITIAL_PURCHASE', app_user_id: uid, product_id: 'repwise_pro_annual', store: 'PLAY_STORE', environment: 'SANDBOX', period_type: 'TRIAL', entitlement_ids: ['pro'], event_timestamp_ms: now, purchased_at_ms: now - 1000, expiration_at_ms: now + 6048e5 } } });
+  // food
+  await home(); await go(/^Nutrition/); await pg.getByRole('button', { name: 'Add food to Lunch' }).click(); await pg.getByLabel('Search foods').fill('jollof rice'); await pg.waitForTimeout(700); await pg.getByRole('button', { name: /^Jollof rice/ }).click(); ok(await pg.getByText(/Counts the rice only/).isVisible(), `${name} food says what it assumes`);
+  await pg.getByRole('radio', { name: 'More oil' }).click(); ok(await pg.getByText('603').isVisible(), `${name} more oil raises the calories`); await pg.screenshot({ path: `${OUT}food-${name}.png` }); await pg.getByRole('button', { name: 'Add to Lunch' }).click(); await pg.waitForTimeout(800); await esc();
+  await pg.getByRole('button', { name: 'Edit Jollof rice' }).click(); await pg.getByRole('radio', { name: 'More oil' }).waitFor(); ok(await pg.getByRole('radio', { name: 'More oil' }).getAttribute('aria-checked') === 'true', `${name} edit remembers the oil`); await esc();
+  // plan
+  await pg.getByRole('tab', { name: 'Plan', exact: true }).click(); const today = pg.getByRole('region', { name: 'Today', exact: true }); await today.waitFor(); await pg.getByRole('button', { name: 'Plan dinner for Today' }).click(); await pg.getByLabel('Search meals').fill('egusi'); await pg.waitForTimeout(700); await pg.getByRole('button', { name: /egusi/i }).last().click(); await today.getByText(/egusi/i).waitFor(); ok(true, `${name} dinner planned`);
+  const tm = pg.getByRole('region', { name: 'Tomorrow', exact: true }); await tm.getByRole('button', { name: 'Fill the empty meals' }).click(); await tm.getByRole('button', { name: /^Remove/ }).nth(3).waitFor(); ok(await tm.getByRole('button', { name: /^Remove/ }).count() === 4, `${name} a day is filled`);
+  await pg.getByRole('button', { name: 'What to cook or buy' }).click(); ok(await pg.getByRole('checkbox').count() > 5, `${name} cook and buy list`); ok(await wide(), `${name} plan fits`); await pg.screenshot({ path: `${OUT}plan-${name}.png`, fullPage: true });
+  await pg.getByRole('tab', { name: 'Today' }).click(); const pt = pg.getByRole('region', { name: 'Planned for today' }); await pt.getByRole('button', { name: 'I ate this' }).click(); await pt.waitFor({ state: 'detached' }); ok(await pg.getByRole('region', { name: 'Dinner' }).getByText(/egusi/i).isVisible(), `${name} planned meal lands in the diary`);
+  // recovery, pro
+  await home(); await go(/^Progress/); await seg('Recovery').click(); await pg.getByText('When each muscle is ready').waitFor(); ok(await pg.getByText(/Ready (in|by)/).first().isVisible() && await pg.getByText('Last 12 weeks').isVisible(), `${name} pro recovery map and history`); ok(await wide(), `${name} recovery fits`); await pg.waitForTimeout(400); await pg.screenshot({ path: `${OUT}recovery-${name}.png`, fullPage: true });
+  ok(errs.length === 0, `${name} no errors`, errs); await ctx.close();
+}
+await b.close(); console.log(fails ? 'FAILURES ' + fails : 'ALL OK'); process.exit(fails ? 1 : 0);

@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 import type { AuthedRequest } from '../auth.ts';
 import {
   getReadiness,
+  getRecoveryOverview,
   getTrainingInsights,
   getWeeklyReview,
   getRecommendationHistory,
@@ -41,4 +42,5 @@ adaptiveRouter.post('/recovery/checkin', requireUser, saveCheckIn);
 adaptiveRouter.get('/today', requireUser, getToday);
 adaptiveRouter.put('/today/layout', requireUser, updateLayout);
 adaptiveRouter.get('/recovery/readiness', requireUser, getReadiness);
+adaptiveRouter.get('/recovery/overview', requireUser, getRecoveryOverview);
 adaptiveRouter.get('/recovery/history', requireUser, requirePro('Recovery history'), getRecoveryHistory);

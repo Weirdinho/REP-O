@@ -16,7 +16,7 @@ const DIET_IDS = new Set<string>(DIET_OPTIONS.map((d) => d.id));
 const ALLERGEN_IDS = new Set<string>(ALLERGENS.map((a) => a.id));
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-async function loadPrefs(userId: string): Promise<MealPreferences> {
+export async function loadPrefs(userId: string): Promise<MealPreferences> {
   const doc = await MealPreferenceModel.findById(userId).lean();
   if (!doc) return { ...DEFAULT_PREFERENCES };
   return {
@@ -86,7 +86,7 @@ export const getMeal = route(async (req: AuthedRequest, res) => {
   res.json({ meal });
 });
 
-function goalFrom(objective: string | undefined, profileGoal: string): MealGoal {
+export function goalFrom(objective: string | undefined, profileGoal: string): MealGoal {
   if (objective === 'lose' || objective === 'gain' || objective === 'maintain') return objective;
   if (profileGoal === 'Fat loss') return 'lose';
   if (profileGoal === 'Muscle building' || profileGoal === 'Strength') return 'gain';

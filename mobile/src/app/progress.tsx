@@ -101,6 +101,17 @@ export default function ProgressScreen() {
         </Row>
       </Card>
 
+      <Card onPress={() => router.push('/training/recovery')}>
+        <Row>
+          <Icon name="pulse-outline" size={22} color={t.accentText} />
+          <View style={{ flex: 1 }}>
+            <Text v="bodyStrong">Recovery</Text>
+            <Text v="small" tone="muted">Whether to rest, and when each muscle is ready again</Text>
+          </View>
+          <Icon name="chevron-forward" size={18} color={t.muted} />
+        </Row>
+      </Card>
+
       <Card onPress={() => router.push('/training/weekly-review')}>
         <Row>
           <Icon name="clipboard-outline" size={22} color={t.accentText} />

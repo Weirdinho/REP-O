@@ -10,9 +10,9 @@ import type {
   NutritionSummaryDay,
   SavedMeal,
 } from '../../types/nutrition.ts';
-import { MEAL_TYPES } from '../../types/nutrition.ts';
+import { MEAL_TYPES, OIL_LEVELS, type OilLevel } from '../../types/nutrition.ts';
 import { SEED_FOODS, searchFoods } from '../../data/foods.ts';
-import { calculateTargets, macrosForPortion, shiftDate, sumMacros } from '../../utils/nutritionMath.ts';
+import { adjustForOil, calculateTargets, macrosForPortion, shiftDate, sumMacros } from '../../utils/nutritionMath.ts';
 import type { AuthedRequest } from '../auth.ts';
 import {
   CustomFoodModel,
@@ -238,6 +238,13 @@ export const getNutritionLog = route(async (req: AuthedRequest, res) => {
   res.json({ ...(await dayLog(user.id, date)), goals: await getGoals(user.id) });
 });
 
+/** 'less' or 'more', and only for dishes where it applies. */
+function oilOf(v: unknown, food: Food): Exclude<OilLevel, 'usual'> | undefined {
+  if (v === undefined || v === null || v === '') return undefined;
+  const level = oneOf(v, OIL_LEVELS, 'oil amount');
+  return level === 'usual' || !food.oilVaries ? undefined : level;
+}
+
 async function portionFromBody(userId: string, body: any, existingFood?: Food) {
   const food = existingFood ?? (await findFood(userId, body.foodId));
   const servingGrams = numberInRange(body.servingGrams, 0.1, 10000, 'Serving size (g)');
@@ -247,7 +254,8 @@ async function portionFromBody(userId: string, body: any, existingFood?: Food) {
     servingGrams,
     quantity,
     servingLabel: text(body.servingLabel, 80) || `${servingGrams} g`,
-    macros: macrosForPortion(food, servingGrams, quantity),
+    oil: oilOf(body.oil, food),
+    macros: macrosForPortion(adjustForOil(food, oilOf(body.oil, food)), servingGrams, quantity),
   };
 }
 
@@ -267,6 +275,7 @@ export const addNutritionEntry = route(async (req: AuthedRequest, res) => {
     servingGrams: p.servingGrams,
     quantity: p.quantity,
     grams: round1(p.servingGrams * p.quantity),
+    ...(p.oil ? { oil: p.oil } : {}),
     ...p.macros,
   });
   void afterNutritionLog(user.id);
@@ -282,10 +291,13 @@ export const updateNutritionEntry = route(async (req: AuthedRequest, res) => {
   const servingGrams = body.servingGrams !== undefined ? numberInRange(body.servingGrams, 0.1, 10000, 'Serving size (g)') : entry.servingGrams;
   const quantity = body.quantity !== undefined ? numberInRange(body.quantity, 0.05, 100, 'Quantity') : entry.quantity;
   if (body.servingLabel !== undefined) entry.servingLabel = text(body.servingLabel, 80) || entry.servingLabel;
-  if (servingGrams !== entry.servingGrams || quantity !== entry.quantity) {
+  const seedFood = entry.foodId ? SEED_BY_ID.get(entry.foodId) : undefined;
+  const oil = body.oil !== undefined && seedFood ? oilOf(body.oil, seedFood) : entry.oil ?? undefined;
+  const oilChanged = (oil ?? null) !== (entry.oil ?? null);
+  if (servingGrams !== entry.servingGrams || quantity !== entry.quantity || oilChanged) {
+    entry.oil = oil;
     let per100: Macros | null = null;
-    const seed = entry.foodId ? SEED_BY_ID.get(entry.foodId) : undefined;
-    if (seed) per100 = seed.per100g;
+    if (seedFood) per100 = adjustForOil(seedFood, oil).per100g;
     else if (entry.foodId) {
       const c = await CustomFoodModel.findOne({ _id: entry.foodId, userId: user.id });
       if (c) per100 = customFoodOut(c).per100g;
@@ -335,6 +347,7 @@ export const copyNutritionEntries = route(async (req: AuthedRequest, res) => {
       servingGrams: e.servingGrams,
       quantity: e.quantity,
       grams: e.grams,
+      ...(e.oil ? { oil: e.oil } : {}),
       kcal: e.kcal,
       proteinG: e.proteinG,
       carbsG: e.carbsG,

@@ -25,6 +25,7 @@ import {
   updateNutritionEntry,
   updateWater,
 } from '../controllers/nutritionController.ts';
+import { addPlannedMeal, deletePlannedMeal, fillPlanDay, getMealPlan, logPlannedMeal, updatePlannedMeal } from '../controllers/mealPlanController.ts';
 import { deleteScan, listScans, saveScan } from '../controllers/barcodeController.ts';
 import { requirePro, requireUser } from '../middleware/auth.ts';
 
@@ -58,6 +59,14 @@ nutritionRouter.get('/meals', proNutrition, getSavedMeals);
 nutritionRouter.post('/meals', proNutrition, createSavedMeal);
 nutritionRouter.delete('/meals/:id', proNutrition, deleteSavedMeal);
 nutritionRouter.post('/meals/:id/log', proNutrition, logSavedMeal);
+
+// Planning ahead. Free covers three days; two weeks, filling a day and the shopping list are Pro (checked in the controller).
+nutritionRouter.get('/plan', getMealPlan);
+nutritionRouter.post('/plan', addPlannedMeal);
+nutritionRouter.post('/plan/fill', proNutrition, fillPlanDay);
+nutritionRouter.put('/plan/:id', updatePlannedMeal);
+nutritionRouter.delete('/plan/:id', deletePlannedMeal);
+nutritionRouter.post('/plan/:id/log', logPlannedMeal);
 
 nutritionRouter.get('/summary', getNutritionSummary);
 
