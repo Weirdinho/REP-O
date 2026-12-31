@@ -224,7 +224,11 @@ export const FloatingCoachButton: React.FC<{ onOpen: () => void; hidden?: boolea
     origin.current = { ...pos.current };
     outcome.current = null;
     setGrab('pressed');
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // the pointer is already gone: a tap still works, only a drag that leaves the button would stop
+    }
     if (!touch) return;
     window.clearTimeout(holdTimer.current);
     holdTimer.current = window.setTimeout(() => {
