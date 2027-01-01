@@ -1,5 +1,6 @@
 import { isAvatarId } from '../../data/avatars.ts';
 import { GeneratorError } from '../../utils/workoutGen/index.ts';
+import { addStarterPlan } from '../services/savedPlans.ts';
 import { generateFor } from '../services/workoutGenerator.ts';
 import { isAvoidList, isDayList, isRestChoice, normalizeWorkoutPrefs } from '../../utils/preferences.ts';
 import { normalizeUnits } from '../../utils/units.ts';
@@ -76,7 +77,7 @@ export const updateProfile = route(async (req: AuthedRequest, res) => {
     // The starter follows every rule of the generator; if a very narrow profile leaves nothing suitable, the person can still build one later.
     const starter = await generateFor(me, {}).then((r) => r.sessions[0], (err) => { if (err instanceof GeneratorError || err instanceof HttpError) return null; throw err; });
     const expiresAt = await sampleExpiry(user);
-    if (starter) await WorkoutPlanModel.create({ ...starter, generation: { ...starter.generation, checks: [] }, userId: user.id, expiresAt });
+    if (starter) await addStarterPlan(user, { ...starter, generation: { ...starter.generation, checks: [] }, expiresAt });
     await BodyMeasurementModel.updateOne(
       { userId: user.id, date: today() },
       { $setOnInsert: { _id: `m-${user.id}-start`, weightKg: profile.weightKg, expiresAt } },

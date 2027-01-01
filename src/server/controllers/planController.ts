@@ -3,7 +3,7 @@ import type { AuthedRequest } from '../auth.ts';
 import { ExerciseModel, WorkoutPlanModel, toPlain } from '../models/index.ts';
 import { EXPERIENCE_LEVELS, FITNESS_GOALS, LOCATIONS, SPLITS } from '../models/shared.ts';
 import { listExercises, listUserPlans } from '../repository.ts';
-import { planLimits, proRequired } from '../services/entitlements.ts';
+import { addPlans } from '../services/savedPlans.ts';
 import { HttpError, numberInRange, route, text } from '../utils/http.ts';
 import { estimateSession, ROLE_ORDER } from '../../utils/workoutGen/index.ts';
 import { repsText, repsUnit } from '../../utils/setPlan.ts';
@@ -11,8 +11,6 @@ import { checkGeneratedPlan } from '../services/workoutGenerator.ts';
 import { sampleExpiry } from './helpers.ts';
 
 // ---------- WORKOUT PLANS ----------
-const FREE_PLAN_LIMIT = planLimits.savedPlans;
-
 const lines = (v: unknown, max: number): string[] => (Array.isArray(v) ? v.map((x) => text(x, 500)).filter(Boolean).slice(0, max) : []);
 /** Re-checks a generated plan against its settings and keeps only the explanation text; the length is calculated here, not trusted. */
 async function cleanGeneration(body: any, user: User, ids: string[], isNew: boolean): Promise<WorkoutPlan['generation']> {
@@ -118,11 +116,7 @@ export const getPlans = route(async (req: AuthedRequest, res) => {
 export const createPlan = route(async (req: AuthedRequest, res) => {
   const user = req.authUser!;
   const fields = await planFields(req.body, user);
-  const count = await WorkoutPlanModel.countDocuments({ userId: user.id });
-  if (user.planTier === 'free' && count >= FREE_PLAN_LIMIT) {
-    throw proRequired('saved_plans', `The free plan keeps up to ${FREE_PLAN_LIMIT} saved workouts. Delete one, or save as many as you like with REPWISE Pro.`);
-  }
-  const plan = await WorkoutPlanModel.create({ ...fields, userId: user.id, expiresAt: await sampleExpiry(user) });
+  const [plan] = await addPlans(user, [{ ...fields, expiresAt: await sampleExpiry(user) }]);
   res.status(201).json({ plan: toPlain(plan) });
 });
 
@@ -131,13 +125,9 @@ export const createPlans = route(async (req: AuthedRequest, res) => {
   const user = req.authUser!, list = Array.isArray(req.body?.plans) ? req.body.plans : [];
   if (list.length < 1 || list.length > 3) throw new HttpError(400, 'Send between 1 and 3 workouts to save.');
   const fields = await Promise.all(list.map((b: unknown) => planFields(b, user)));
-  const count = await WorkoutPlanModel.countDocuments({ userId: user.id });
-  if (user.planTier === 'free' && count + fields.length > FREE_PLAN_LIMIT) {
-    throw proRequired('saved_plans', `The free plan keeps up to ${FREE_PLAN_LIMIT} saved workouts and you have ${count}. Save one workout, delete an old one, or save them all with REPWISE Pro.`);
-  }
   const expiresAt = await sampleExpiry(user), now = Date.now();
   // Listed newest first, so the first session of the split gets the latest time and stays on top.
-  const saved = await WorkoutPlanModel.insertMany(fields.map((f, i) => ({ ...f, userId: user.id, expiresAt, createdAt: new Date(now - i) })));
+  const saved = await addPlans(user, fields.map((f, i) => ({ ...f, expiresAt, createdAt: new Date(now - i) as unknown as string })));
   res.status(201).json({ plans: saved.map((d) => toPlain(d)) });
 });
 

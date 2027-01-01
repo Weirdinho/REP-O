@@ -15,7 +15,7 @@ export interface PlanLimits {
 }
 
 export const DEFAULT_PLAN_LIMITS: PlanLimits = {
-  savedPlans: 3,
+  savedPlans: 5,
   strengthLifts: 3,
   mealIdeas: { free: 3, pro: 8 },
   mealPlanDays: { free: 3, pro: 14 },

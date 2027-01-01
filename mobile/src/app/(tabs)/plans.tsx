@@ -13,7 +13,8 @@ import { estimatePlanSeconds, formatEstimate, stationFromPlanned, targetLabel } 
 import { buildDuplicateBody } from '@shared/utils/planDuplicate';
 import { planDraftKey, readPlanDraft, setsLine, weightsLine } from '@shared/utils/setPlan';
 import { loadRaw, removeRaw } from '@/lib/storage';
-import { openPro } from '@/lib/pro';
+import { planUsage } from '@shared/utils/planUsage';
+import { gateOf, openPro } from '@/lib/pro';
 import { ProgrammeCard } from '@/components/training/ProgrammeCard';
 
 export default function PlansScreen() {
@@ -39,21 +40,8 @@ export default function PlansScreen() {
     }
   };
 
-  // Free accounts have a limit on saved plans (the server enforces it; this explains it before any work is lost).
-  const atFreeLimit = user?.planTier === 'free' && plans.length >= planLimits.savedPlans;
-  const guardLimit = () => {
-    if (!atFreeLimit) return false;
-    openPro('saved_plans');
-    return true;
-  };
-  const create = (path: '/plan/edit' | '/plan/ai') => {
-    if (guardLimit()) return;
-    router.push(path);
-  };
-  const newCircuit = () => {
-    if (guardLimit()) return;
-    router.push({ pathname: '/plan/edit', params: { kind: 'circuit' } });
-  };
+  // Free accounts have a limit on saved plans. The server decides; Pro is explained when someone saves one too many, not before.
+  const isPro = user?.planTier === 'pro', usage = planUsage(plans.length, isPro, planLimits.savedPlans);
   // A workout that was being made by hand and not saved yet.
   const [unfinished, setUnfinished] = useState(false);
   useFocusEffect(useCallback(() => {
@@ -63,7 +51,7 @@ export default function PlansScreen() {
   }, [user?.id]));
   const [duplicating, setDuplicating] = useState<string | null>(null);
   const duplicate = async (plan: WorkoutPlan) => {
-    if (guardLimit() || duplicating) return;
+    if (duplicating) return;
     setDuplicating(plan.id);
     try {
       const res = await api<{ plan: WorkoutPlan }>('/api/plans', { method: 'POST', body: buildDuplicateBody(plan) });
@@ -71,6 +59,8 @@ export default function PlansScreen() {
       notify('Circuit duplicated.', 'success');
     } catch (err) {
       notify(errorMessage(err, 'Could not duplicate the circuit.'), 'error');
+      const gate = gateOf(err);
+      if (gate) openPro(gate);
     } finally {
       setDuplicating(null);
     }
@@ -85,13 +75,19 @@ export default function PlansScreen() {
       </View>
       <ResumeWorkoutCard />
       <SyncStatusPill />
-      <Button title="Build a workout" icon="sparkles" onPress={() => create('/plan/ai')} />
+      <Button title="Build a workout" icon="sparkles" onPress={() => router.push('/plan/ai')} />
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button title={unfinished ? 'Continue plan' : 'Custom plan'} icon={unfinished ? 'create-outline' : 'add'} variant="secondary" onPress={() => create('/plan/edit')} style={{ flex: 1 }} />
-        <Button title="New circuit" icon="repeat" variant="secondary" onPress={newCircuit} style={{ flex: 1 }} />
+        <Button title={unfinished ? 'Continue plan' : 'Custom plan'} icon={unfinished ? 'create-outline' : 'add'} variant="secondary" onPress={() => router.push('/plan/edit')} style={{ flex: 1 }} />
+        <Button title="New circuit" icon="repeat" variant="secondary" onPress={() => router.push({ pathname: '/plan/edit', params: { kind: 'circuit' } })} style={{ flex: 1 }} />
       </View>
 
-      {plans.length > 0 ? <Text v="title" accessibilityRole="header">Saved plans ({plans.length})</Text> : null}
+      <View style={{ gap: 4 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12 }}>
+          <Text v="title" accessibilityRole="header">Saved plans{isPro && plans.length > 0 ? ` (${plans.length})` : ''}</Text>
+          {isPro ? null : <Text v="bodyStrong" style={{ fontFamily: fonts.mono, fontSize: 13 }}>{usage.label}</Text>}
+        </View>
+        {usage.note ? <Text v="small" tone="muted">{usage.note}</Text> : null}
+      </View>
       {plans.length === 0 ? (
         <EmptyState icon="calendar-outline" title="No saved plans yet" body="Build your first one above." />
       ) : (

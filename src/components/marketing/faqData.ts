@@ -1,15 +1,20 @@
+import { DEFAULT_PLAN_LIMITS } from '../../data/planFeatures.ts';
+
 /**
  * FAQ copy. The same questions/answers are mirrored as FAQPage JSON-LD in index.html —
  * keep both in sync when editing.
  */
+/** The number of saved plans on Free; the server enforces the same constant. `planFeatures.test.ts` checks that index.html says it too. */
+const PLANS = DEFAULT_PLAN_LIMITS.savedPlans;
+
 export const FAQ_ITEMS: Array<{ q: string; a: string }> = [
   {
     q: 'Is REPWISE really free to start?',
-    a: 'Yes. The free plan includes unlimited workout logging with a rest timer, personal-record detection and history, the workout generator, animated exercise demos, next-session targets, up to 3 saved workout plans, the AI coach, food, calorie, macro and water tracking, and basic analytics (weekly and monthly summaries, consistency, body-weight and goal tracking, measurements and a calendar). No card is needed to sign up.',
+    a: `Yes. The free plan includes unlimited workout logging with a rest timer, personal-record detection and history, the workout generator, animated exercise demos, next-session targets, up to ${PLANS} saved workout plans, the AI coach, food, calorie, macro and water tracking, and basic analytics (weekly and monthly summaries, consistency, body-weight and goal tracking, measurements and a calendar). No card is needed to sign up.`,
   },
   {
     q: 'What do I get with Pro?',
-    a: 'Pro removes the 3-plan limit, shows stalled lifts and what to change, and adds multi-week programmes, full strength history, muscle detail and recovery, cardio analytics and a monthly report. For food it adds saved meals, copying a day, pantry matching, a two-week meal plan with a shopping list and more meal and label photos a day. The AI coach can also read your own food log. The pricing table lists every difference.',
+    a: `Pro removes the ${PLANS}-plan limit, shows stalled lifts and what to change, and adds multi-week programmes, full strength history, muscle detail and recovery, cardio analytics and a monthly report. For food it adds saved meals, copying a day, pantry matching, a two-week meal plan with a shopping list and more meal and label photos a day. The AI coach can also read your own food log. The pricing table lists every difference.`,
   },
   {
     q: 'Is there a free trial, and how do I cancel?',

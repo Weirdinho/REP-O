@@ -5,6 +5,7 @@ import type { Exercise, PlannedExercise, WorkoutPlan } from '../../types/repwise
 import { apiRequest, type ApiError } from '../../utils/api';
 import { moveItem } from '../../utils/circuitLogic';
 import { restFor } from '../../utils/exercisePrefs';
+import { planUsage } from '../../utils/planUsage';
 import { plannedRest } from '../../utils/preferences';
 import { MAX_EXERCISES, bodyOnly, guideFor, planDraftKey, planMinutes, planName, plannedSets, readPlanDraft, setsLine, setsProblem, weightsLine, withSets, type PlanDraft } from '../../utils/setPlan';
 import { browserStorage } from '../../utils/workoutDraft';
@@ -116,7 +117,9 @@ export const PlanEditor: React.FC<{ initial?: WorkoutPlan | null; onDone: (plan:
     } finally { setSaving(false); }
   };
 
-  const atLimit = user?.planTier !== 'pro' && !initial && plans.length >= planLimits.savedPlans;
+  const usage = initial ? null : planUsage(plans.length, user?.planTier === 'pro', planLimits.savedPlans);
+  // A plan was deleted meanwhile: the refusal no longer applies.
+  useEffect(() => setUpgrade(null), [plans.length]);
   return (
     <section ref={root} aria-labelledby="pe-title" className="scroll-mt-24 space-y-5 rounded-2xl border border-black/10 bg-white p-3 min-[360px]:p-4 sm:p-6 dark:border-white/10 dark:bg-[#151917]">
       <div className="flex items-start justify-between gap-3">
@@ -133,7 +136,7 @@ export const PlanEditor: React.FC<{ initial?: WorkoutPlan | null; onDone: (plan:
           <button type="button" onClick={startOver} className="min-h-[44px] px-2 text-xs font-semibold underline underline-offset-4">{initial ? 'Undo the changes' : 'Start over'}</button>
         </div>
       )}
-      {atLimit && <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">You have {plans.length} saved plans, the free limit. To save this one, delete a plan or use REPWISE Pro.</p>}
+      {usage?.note && !upgrade && <p className={`text-xs ${MUTED}`}><span className="font-semibold">{usage.label}.</span> {usage.note}</p>}
 
       {items.length > 0 && (
         <ol className="space-y-2.5">

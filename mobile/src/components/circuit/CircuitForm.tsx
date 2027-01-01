@@ -13,6 +13,7 @@ import type { CircuitIntensity, Exercise, WorkoutPlan } from '@shared/types/repw
 import { fonts, useTheme } from '@/theme';
 import { Button, Card, Chip, ChipRow, ErrorBanner, Field, Icon, IconButton, ListRow, Segmented, Sheet, Text, success } from '@/components/ui';
 import { NumStepper } from '@/components/workout/SetInputs';
+import { planUsage } from '@shared/utils/planUsage';
 import { openPro } from '@/lib/pro';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -37,7 +38,7 @@ const Labelled: React.FC<{ text: string; children: React.ReactNode }> = ({ text,
 
 export const CircuitForm: React.FC<{ existing?: WorkoutPlan; header: React.ReactNode }> = ({ existing, header }) => {
   const t = useTheme();
-  const { user, plans, setPlans, exercises, notify } = useApp();
+  const { user, plans, setPlans, exercises, notify, planLimits } = useApp();
   const editing = !!existing;
   const [title, setTitle] = useState(existing?.title ?? '');
   const [stations, setStations] = useState<Draft[]>(() =>
@@ -112,15 +113,13 @@ export const CircuitForm: React.FC<{ existing?: WorkoutPlan; header: React.React
     }
   };
 
-  const atLimit = user?.planTier !== 'pro' && !editing && plans.length >= 3;
+  const usage = editing ? null : planUsage(plans.length, user?.planTier === 'pro', planLimits.savedPlans);
 
   return (
     <View style={{ gap: 16 }}>
       {header}
       <Field label="Circuit name" value={title} onChangeText={setTitle} placeholder="e.g. Full-body blast" maxLength={120} />
-      {atLimit ? (
-        <Text v="small" tone="muted">You have {plans.length} saved plans, the free limit. Saving a new circuit needs REPWISE Pro, or delete a plan first.</Text>
-      ) : null}
+      {usage?.note && !upgradePrompt ? <Text v="small" tone="muted">{usage.label}. {usage.note}</Text> : null}
 
       <Labelled text="Rounds (1–20)"><NumStepper label="Rounds" unit="1 round" value={rounds} onChange={setRounds} step={1} max={20} from={3} integer invalid={rounds === 0} /></Labelled>
       <View style={{ flexDirection: 'row', gap: 10 }}>

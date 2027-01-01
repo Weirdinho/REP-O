@@ -16,4 +16,5 @@
 - The AI Coach has the same hourly limit on both plans. The daily limit that differs is for meal and label photos.
 - Website payments are one payment for a month or a year and do not renew. App Store and Google Play subscriptions renew.
 - No exercise is locked. Every lift, including all deadlift variations, can be viewed, planned, generated, logged and followed on Free. There is no per-exercise Pro flag any more; older databases are unlocked once at start-up (`exercises-free-for-everyone` in `seed.ts`).
-- When Pro ends, nothing is deleted: saved plans above the limit stay usable, new ones cannot be added.
+- When Pro ends, nothing is deleted: saved plans above the limit stay usable and editable, new ones cannot be added.
+- **Saved plans: Free keeps 5 (3 until January 2027), Pro has no limit.** Strength plans, circuits and the starter plan all count; editing does not. The number is `savedPlans` in `planFeatures.ts` and nowhere else. Plans are added only through `src/server/services/savedPlans.ts`, which handles one save per person at a time and counts again afterwards, so parallel requests cannot pass the limit. The words people read ("2/5 plans saved") are in `src/utils/planUsage.ts`. Pro is offered only when a save is refused. Checks: `savedPlans.integration.test.ts`, `scripts/e2e-plan-limit.mjs`, `scripts/ui/plan-limit.mjs`.

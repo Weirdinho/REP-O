@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Save, Trash2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
+import { planUsage } from '../../utils/planUsage';
 import {
   CIRCUIT_LIMITS,
   INTENSITIES,
@@ -40,7 +41,7 @@ export const CircuitBuilder: React.FC<{
   initial?: WorkoutPlan | null;
   onDone: (plan: WorkoutPlan | null) => void;
 }> = ({ initial, onDone }) => {
-  const { user, plans, setPlans, notify, openPro } = useApp();
+  const { user, plans, setPlans, notify, openPro, planLimits } = useApp();
   const editing = !!initial;
 
   const [title, setTitle] = useState(initial?.title ?? '');
@@ -161,7 +162,9 @@ export const CircuitBuilder: React.FC<{
     }
   };
 
-  const atLimit = user?.planTier !== 'pro' && !editing && plans.length >= 3;
+  const usage = editing ? null : planUsage(plans.length, user?.planTier === 'pro', planLimits.savedPlans);
+  // A plan was deleted meanwhile: the refusal no longer applies.
+  useEffect(() => setUpgradePrompt(null), [plans.length]);
 
   return (
     <div ref={rootRef} className="rounded-2xl border border-[#B7F36B]/50 bg-white dark:bg-[#151917] p-4 sm:p-6 space-y-5">
@@ -193,10 +196,8 @@ export const CircuitBuilder: React.FC<{
         </button>
       </div>
 
-      {atLimit && (
-        <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
-          You have {plans.length} saved plans, the free limit. Saving a new circuit needs REPWISE Pro, or delete a plan first.
-        </p>
+      {usage?.note && !upgradePrompt && (
+        <p className="text-xs text-[#5A635C] dark:text-[#929B94]"><span className="font-semibold">{usage.label}.</span> {usage.note}</p>
       )}
 
       {/* Settings */}

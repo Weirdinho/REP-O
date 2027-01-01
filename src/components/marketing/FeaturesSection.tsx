@@ -1,4 +1,5 @@
 import React from 'react';
+import { DEFAULT_PLAN_LIMITS } from '../../data/planFeatures';
 import { fmtCount, type PublicStats } from './usePublicStats';
 
 interface Row {
@@ -25,7 +26,7 @@ export const FeaturesSection: React.FC<{ stats: PublicStats | null }> = ({ stats
       title: 'An exercise library you can filter',
       body: `${stats ? `${fmtCount(stats.exercises)} exercises` : 'A deep catalogue'} with front and side animations and anatomy highlighting. Filter by muscle, equipment and movement type, and find alternatives when a machine is taken.`,
       tag: 'Free',
-      points: ['Front and side camera angles', 'Primary and supporting muscles highlighted', 'Technique cues, common mistakes and safety tips', 'Up to 3 saved plans on Free, unlimited on Pro'],
+      points: ['Front and side camera angles', 'Primary and supporting muscles highlighted', 'Technique cues, common mistakes and safety tips', `Up to ${DEFAULT_PLAN_LIMITS.savedPlans} saved plans on Free, unlimited on Pro`],
     },
     {
       title: 'Analytics that answer “am I improving?”',

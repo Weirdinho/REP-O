@@ -7,6 +7,7 @@ import {
   defaultsFromProfile, draftBody, DURATIONS, ENVIRONMENT_OPTIONS, equipLabel, equipmentFromProfile, FOCUS_OPTIONS, GEN_GOALS, GEN_MUSCLES, generateOffline, GeneratorError, HOME_EQUIPMENT, LEVELS, needsText,
   replaceExercise, WEEKDAYS, withExercises, type Environment, type GenerationResult, type GeneratorInput, type SessionDraft, type SwapOption,
 } from '../../utils/workoutGen';
+import { planUsage } from '../../utils/planUsage';
 import { ModalSheet } from '../ModalSheet';
 import { SetRows } from '../workout/SetInputs';
 import { bodyOnly, guideFor, plannedSets, setsLine, setsProblem, weightsLine, withSets } from '../../utils/setPlan';
@@ -37,7 +38,8 @@ const toggle = <T,>(xs: T[], x: T) => (xs.includes(x) ? xs.filter((y) => y !== x
 
 /** Choose the settings, see the reasons, swap what you do not like, save. All rules run on the server (utils/workoutGen). */
 export const WorkoutGenerator: React.FC<{ onSaved: (plans: WorkoutPlan[]) => void }> = ({ onSaved }) => {
-  const { user, setUser, exercises, sessions, setPlans, openExerciseDetail, integrations, openPro, openTab, notify } = useApp();
+  const { user, setUser, exercises, sessions, plans: savedPlans, setPlans, openExerciseDetail, integrations, openPro, openTab, notify, planLimits } = useApp();
+  const usage = planUsage(savedPlans.length, user?.planTier === 'pro', planLimits.savedPlans);
   const defaults = useMemo(() => defaultsFromProfile(user?.profile), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [form, setForm] = useState(defaults);
   const [result, setResult] = useState<(GenerationResult & { ai?: boolean }) | null>(null);
@@ -55,6 +57,7 @@ export const WorkoutGenerator: React.FC<{ onSaved: (plans: WorkoutPlan[]) => voi
   const equipmentChanged = form.environment === 'home_equipment' && form.equipment.some((e) => e !== 'mat') && [...form.equipment].filter((e) => e !== 'mat').sort().join() !== [...savedEquipment].sort().join();
   const draft = result?.sessions[active];
 
+  useEffect(() => setUpgrade(null), [savedPlans.length]); // a plan was deleted meanwhile: the refusal no longer applies
   useEffect(() => { if (result) resultRef.current?.focus({ preventScroll: true }); }, [result && seed.current]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fail = (err: unknown, fallback: string) => {
@@ -292,6 +295,7 @@ export const WorkoutGenerator: React.FC<{ onSaved: (plans: WorkoutPlan[]) => voi
             <ul className="space-y-1.5 px-3.5 pb-3.5 text-sm">{draft.generation.checks.map((c) => <li key={c.id}><span className="font-semibold">{c.label}.</span> {c.id === 'duration' ? `About ${draft.generation.estimate.totalMin} of the ${draft.generation.input.durationMin} minutes you chose.` : c.detail}</li>)}</ul>
           </details>
 
+          {usage.note && !upgrade && <p className={`text-xs ${MUTED}`}><span className="font-semibold">{usage.label}.</span> {usage.note}</p>}
           {upgrade && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#5c8f1d]/50 bg-[#B7F36B]/10 p-4 dark:border-[#B7F36B]/50"><p className="flex-1 basis-60 text-sm">{upgrade}</p><button type="button" onClick={() => openPro('saved_plans')} className={PRIMARY}>See what Pro adds</button></div>}
           <div className="flex flex-wrap gap-2.5 border-t border-black/8 pt-4 dark:border-white/8">
             {result.sessions.length > 1 && <button type="button" onClick={() => save(true)} disabled={busy !== null} className={PRIMARY}><Save className="h-4 w-4" aria-hidden="true" />{busy === 'save' ? 'Saving…' : `Save all ${result.sessions.length}`}</button>}

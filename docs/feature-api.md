@@ -8,7 +8,7 @@ Errors: `{ error: string, ... }` with a 4xx/5xx status. Pro-only endpoints answe
 ## 1. Circuits (extends existing plans and workouts; FREE)
 - `POST/PUT /plans` accept `kind: 'strength'|'circuit'` and, for circuits, `circuit: { rounds 1-20, restBetweenExercisesSec 0-300, restBetweenRoundsSec 0-600, intensity }`.
   Each planned exercise may carry `durationSec` (1-3600, timed station) or `distanceM` (1-50000) instead of reps (`reps` string stays required, use "30s" or "200m" for display).
-  A circuit plan has 2-12 exercises. Circuit plans count toward the free limit of 3 saved plans (same as strength plans); they are the reusable circuit templates.
+  A circuit plan has 2-12 exercises. Circuit plans count toward the free limit of 5 saved plans (same as strength plans); they are the reusable circuit templates.
   "Programmes": a circuit plan is scheduled on days like any plan (`scheduledDays`).
 - `POST /workouts` accepts `kind: 'circuit'` and `circuit: { plannedRounds, completedRounds, intensity }`. Each logged exercise has one set per round (`setNumber` = round, `round` set); sets may include `durationSec`, `distanceM`.
   Timed-only sets (reps 0) count as completed sets but add no volume.

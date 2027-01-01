@@ -12,6 +12,7 @@ import { MAX_EXERCISES, planDraftKey, planMinutes, planName, plannedSets, readPl
 import { plannedRest } from '@shared/utils/preferences';
 import { restFor } from '@shared/utils/exercisePrefs';
 import { CircuitForm } from '@/components/circuit/CircuitForm';
+import { planUsage } from '@shared/utils/planUsage';
 import { gateOf, openPro } from '@/lib/pro';
 import { fonts } from '@/theme';
 
@@ -36,7 +37,8 @@ export default function EditPlanScreen() {
 
 function Editor({ draftKey, draft }: { draftKey: string; draft: PlanDraft | null }) {
   const { id, kind } = useLocalSearchParams<{ id?: string; kind?: string }>();
-  const { user, plans, setPlans, exercises, notify } = useApp();
+  const { user, plans, setPlans, exercises, notify, planLimits } = useApp();
+  const usage = id ? null : planUsage(plans.length, user?.planTier === 'pro', planLimits.savedPlans);
   const existing = id ? plans.find((p) => p.id === id) : undefined;
 
   // New plans can be started as a circuit (?kind=circuit) or switched with the toggle; saved plans keep their kind.
@@ -176,6 +178,7 @@ function Editor({ draftKey, draft }: { draftKey: string; draft: PlanDraft | null
           <LinkButton icon="refresh" label={existing ? 'Undo the changes' : 'Start over'} onPress={startOver} />
         </View>
       ) : null}
+      {usage?.note ? <Text v="small" tone="muted">{usage.label}. {usage.note}</Text> : null}
       {items.length === 0 ? <Text v="small" tone="muted">Choose the exercises, then tap how many sets, reps and how much weight. Kept on this phone until you save.</Text> : null}
       <PlanExerciseRows exercises={items} onChange={edit} removable open={open} onOpen={(i) => setOpen(i)} />
       <Button title={items.length ? 'Add more exercises' : 'Choose exercises'} icon="add" variant={items.length ? 'secondary' : 'primary'} disabled={items.length >= MAX_EXERCISES} onPress={() => setPicker(true)} />

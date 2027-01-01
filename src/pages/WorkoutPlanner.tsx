@@ -9,6 +9,7 @@ import { apiRequest } from '../utils/api';
 import { WorkoutGenerator } from '../components/planner/WorkoutGenerator';
 import { CircuitBuilder } from '../components/circuit/CircuitBuilder';
 import { PlanEditor } from '../components/planner/PlanEditor';
+import { planUsage } from '../utils/planUsage';
 import { planDraftKey, readPlanDraft, setsLine, weightsLine } from '../utils/setPlan';
 import { browserStorage } from '../utils/workoutDraft';
 import { buildPlanBody, estimatePlanSeconds, formatEstimate, stationsFromPlan, targetLabel } from '../utils/circuitLogic';
@@ -27,6 +28,7 @@ export const WorkoutPlanner: React.FC = () => {
     startWorkoutPlan,
     openExerciseDetail,
     openPro,
+    planLimits,
     notify,
   } = useApp();
 
@@ -41,6 +43,7 @@ export const WorkoutPlanner: React.FC = () => {
     try {
       await apiRequest(`/api/plans/${id}`, { method: 'DELETE' });
       setPlans((prev) => prev.filter((p) => p.id !== id));
+      setListUpgrade(null);
       if (selectedPlan?.id === id) setSelectedPlan(null);
       if (editing?.id === id) setEditing(null);
       browserStorage()?.removeItem(planDraftKey(user?.id ?? '', id));
@@ -77,6 +80,7 @@ export const WorkoutPlanner: React.FC = () => {
   };
 
   // The saved plans (the thing people open this page for) come first and the builder sits below them.
+  const isPro = user?.planTier === 'pro', usage = planUsage(plans.length, isPro, planLimits.savedPlans);
   const unfinished = planType === 'own' && !editing && !!readDraft(user?.id);
   const builderOrder = plans.length > 0 ? 'order-3' : '';
   return (
@@ -147,7 +151,11 @@ export const WorkoutPlanner: React.FC = () => {
       {/* Saved Workout Plans */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 order-2">
         <div className="lg:col-span-5 space-y-3">
-          <h2 id="saved-plans" className="scroll-mt-24 font-display text-lg font-bold">Saved plans{plans.length > 0 ? ` (${plans.length})` : ''}</h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h2 id="saved-plans" className="scroll-mt-24 font-display text-lg font-bold">Saved plans{isPro && plans.length > 0 ? ` (${plans.length})` : ''}</h2>
+            {!isPro && <p data-testid="plan-usage" className="font-mono-tabular text-sm font-semibold">{usage.label}</p>}
+          </div>
+          {usage.note && !listUpgrade && <p className="text-sm text-[#5A635C] dark:text-[#929B94]">{usage.note}</p>}
           {listUpgrade && (
             <div role="alert" className="rounded-xl border border-[#B7F36B]/50 bg-[#B7F36B]/10 p-4 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm">{listUpgrade}</p>

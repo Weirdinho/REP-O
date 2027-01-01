@@ -11,6 +11,7 @@ import {
 import type { PlannedExercise, User, WorkoutPlan } from '@shared/types/repwise';
 import { Button, Card, Chip, ChipRow, ErrorBanner, Field, Header, ListRow, Screen, Sheet, Text } from '@/components/ui';
 import { normalizeSupersets, PlanExerciseRows } from '@/components/planEditor';
+import { planUsage } from '@shared/utils/planUsage';
 import { gateOf, openPro } from '@/lib/pro';
 import { plannedSets, setsProblem } from '@shared/utils/setPlan';
 
@@ -23,7 +24,8 @@ const Lines: React.FC<{ title: string; items: string[] }> = ({ title, items }) =
 );
 
 export default function GeneratorScreen() {
-  const { user, setUser, exercises, sessions, integrations, setPlans, notify } = useApp();
+  const { user, setUser, exercises, sessions, integrations, plans, setPlans, notify, planLimits } = useApp();
+  const usage = planUsage(plans.length, user?.planTier === 'pro', planLimits.savedPlans);
   const defaults = useMemo(() => defaultsFromProfile(user?.profile), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [form, setForm] = useState(defaults);
   const [more, setMore] = useState(false);
@@ -161,6 +163,7 @@ export default function GeneratorScreen() {
           )}
           <Lines title={`Cooldown · ${draft.generation.estimate.cooldownMin} min`} items={draft.generation.cooldown} />
           <Lines title="How it progresses" items={[draft.generation.progression]} />
+          {usage.note ? <Text v="small" tone="muted">{usage.label}. {usage.note}</Text> : null}
           <View style={{ gap: 8 }}>
             {result.sessions.length > 1 ? <Button title={`Save all ${result.sessions.length}`} icon="save-outline" loading={busy === 'save'} disabled={busy !== null} onPress={() => void save(true)} /> : null}
             <Button title={result.sessions.length > 1 ? `Save ${draft.split} only` : 'Save workout'} variant={result.sessions.length > 1 ? 'secondary' : 'primary'} loading={busy === 'save' && result.sessions.length === 1} disabled={busy !== null || !draft.title.trim()} onPress={() => void save(false)} />
