@@ -147,7 +147,7 @@ export const GoalsTab: React.FC<{ onSaved: () => void }> = ({ onSaved }) => {
   );
 
   return (
-    <form onSubmit={save} className="grid gap-5 lg:grid-cols-2" noValidate>
+    <form onSubmit={save} className="grid grid-cols-1 gap-5 lg:grid-cols-2" noValidate>
       {!isNew && <AdaptiveCard refreshKey={ver} onChanged={() => { setVer((v) => v + 1); load(); }} />}
       <div className={`${CARD} p-5 space-y-5`}>
         <div>

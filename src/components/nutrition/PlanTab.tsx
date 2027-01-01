@@ -128,13 +128,13 @@ export function PlanTab({ onGoals }: { onGoals: () => void }) {
           {shop && (data.shopping?.length ? (
             <>
               <p className={`text-xs ${MUTED}`}>For everything planned and not eaten yet. Weights are for food ready to eat, so you need less dry rice, beans or pasta than shown.</p>
-              <ul className="mt-2 grid gap-x-6 sm:grid-cols-2">{data.shopping.map((i) => <li key={i.name}><label className="flex min-h-[44px] items-center gap-3 text-sm"><input type="checkbox" checked={got.includes(i.name)} onChange={() => setGot((g) => (g.includes(i.name) ? g.filter((x) => x !== i.name) : [...g, i.name]))} className="h-4 w-4 accent-[#B7F36B]" /><span className={`min-w-0 flex-1 ${got.includes(i.name) ? 'line-through opacity-60' : ''}`}>{i.name}</span><span className={`shrink-0 font-mono-tabular text-xs ${MUTED}`}>{grams(i.grams)}</span></label></li>)}</ul>
+              <ul className="mt-2 grid grid-cols-1 gap-x-6 sm:grid-cols-2">{data.shopping.map((i) => <li key={i.name}><label className="flex min-h-[44px] items-center gap-3 text-sm"><input type="checkbox" checked={got.includes(i.name)} onChange={() => setGot((g) => (g.includes(i.name) ? g.filter((x) => x !== i.name) : [...g, i.name]))} className="h-4 w-4 accent-[#B7F36B]" /><span className={`min-w-0 flex-1 ${got.includes(i.name) ? 'line-through opacity-60' : ''}`}>{i.name}</span><span className={`shrink-0 font-mono-tabular text-xs ${MUTED}`}>{grams(i.grams)}</span></label></li>)}</ul>
               {data.shoppingSkipped > 0 && <p className={`mt-2 text-xs ${MUTED}`}>{data.shoppingSkipped} saved {data.shoppingSkipped === 1 ? 'meal is' : 'meals are'} not included, because we do not know the ingredients.</p>}
             </>
           ) : <p className={`text-sm ${MUTED}`}>Nothing left. Everything planned is eaten, or comes from your saved meals.</p>)}
         </div>
       )}
-      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">{days.map(Day)}</div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">{days.map(Day)}</div>
       {data.days.length > days.length && <button type="button" onClick={() => setShowAll(true)} className={BTN_GHOST}>Show next week</button>}
       {!isPro && <div className={`${CARD} space-y-3 p-5`}><p className="text-sm font-semibold">Plan two weeks instead of three days</p><p className={`text-sm ${MUTED}`}>Pro also fills a day to match your goals, and lists everything you need to cook or buy.</p><button type="button" onClick={() => openPro('meal_plan')} className={BTN_PRIMARY}>See what Pro adds</button></div>}
       {error && <p role="status" className={`text-xs ${MUTED}`}>Could not refresh your plan.</p>}

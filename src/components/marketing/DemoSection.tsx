@@ -27,7 +27,7 @@ export const DemoSection: React.FC<Props> = ({ exercises, stats, onStart }) => {
 
   return (
     <section id="demo" aria-labelledby="demo-title" className="scroll-mt-16 border-t border-black/8 py-16 dark:border-white/8 lg:py-20">
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 lg:grid-cols-12 lg:items-start">
+      <div className="mx-auto grid grid-cols-1 max-w-6xl gap-10 px-5 lg:grid-cols-12 lg:items-start">
         <div className="space-y-6 lg:col-span-5">
           <div className="space-y-3">
             <p className="font-mono-tabular text-xs uppercase tracking-wider text-[#5A635C] dark:text-[#929B94]">

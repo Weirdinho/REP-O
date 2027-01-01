@@ -155,7 +155,7 @@ export const MobilityCard: React.FC = () => {
       {!sessions && !error && <Spinner />}
       {sessions && (
         <>
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {MOBILITY_ROUTINES.map((r) => (
               <li key={r.id} className="flex items-start justify-between gap-3 rounded-xl border border-black/10 dark:border-white/10 p-3">
                 <div>

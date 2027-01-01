@@ -166,7 +166,7 @@ export const ExplorePage: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-12 items-start">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
           {/* 9:16 Vertical Stick-Figure Reel Stage */}
           <div className="lg:col-span-5 mx-auto w-full max-w-[340px] space-y-3">
             {ex && (
@@ -237,7 +237,7 @@ export const ExplorePage: React.FC = () => {
             {/* Direct Ecosystem Bridge -> Related Exercise */}
             <div className="space-y-2.5">
               <h2 className="font-display text-base font-bold">Practice Inside REPWISE</h2>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {relatedExercises.map((rel) => (
                   <button
                     key={rel.id}
@@ -286,7 +286,7 @@ export const ExplorePage: React.FC = () => {
       </div>
 
       {/* 9:16 Vertical Cards Grid */}
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {filtered.length === 0 && (
           <p className="text-sm text-[#5A635C] dark:text-[#929B94] sm:col-span-2 lg:col-span-3">
             No videos in this category yet.

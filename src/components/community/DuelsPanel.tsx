@@ -152,7 +152,7 @@ export const DuelsPanel: React.FC<{ openId?: string | null }> = ({ openId }) => 
   const list = (title: string, items: DuelOut[], hint?: string) => items.length === 0 ? null : (
     <section className="space-y-2.5" aria-label={title}>
       <div><h2 className="font-display text-base font-bold">{title}</h2>{hint && <p className={`text-xs ${MUTED}`}>{hint}</p>}</div>
-      <ul className="grid gap-3 md:grid-cols-2">{items.map((d) => <DuelCard key={d.id} d={d} busy={busyId === d.id} onAct={act} open={openId === `duel-${d.id}`} />)}</ul>
+      <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">{items.map((d) => <DuelCard key={d.id} d={d} busy={busyId === d.id} onAct={act} open={openId === `duel-${d.id}`} />)}</ul>
     </section>
   );
   const nothing = data && !data.incoming.length && !data.outgoing.length && !data.active.length && !data.history.length;

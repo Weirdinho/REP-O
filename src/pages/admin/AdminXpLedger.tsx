@@ -168,7 +168,7 @@ export const AdminXpLedger: React.FC = () => {
 
       {view === 'ledger' && (
         <>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-6">
             <label className="relative lg:col-span-2"><span className="sr-only">Search by name, email or user id</span><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#929B94]" aria-hidden="true" /><input className={`${INPUT} w-full pl-9`} placeholder="Name, email or user id" value={q} onChange={(e) => setFilter(setQ)(e.target.value)} /></label>
             <select aria-label="Transaction type" className={INPUT} value={type} onChange={(e) => setFilter(setType)(e.target.value)}><option value="">All types</option><option value="award">Awards</option><option value="adjustment">Adjustments</option><option value="reversal">Reversals</option></select>
             <select aria-label="Activity" className={INPUT} value={source} onChange={(e) => setFilter(setSource)(e.target.value)}><option value="">All activity</option>{SOURCES.map((s) => <option key={s} value={s}>{label(s)}</option>)}</select>
@@ -176,7 +176,7 @@ export const AdminXpLedger: React.FC = () => {
             <input aria-label="To date" type="date" className={INPUT} value={to} onChange={(e) => setFilter(setTo)(e.target.value)} />
           </div>
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={flagged} onChange={(e) => setFilter(setFlagged)(e.target.checked)} /> Only rows with a review flag (on this page)</label>
-          <div className={`grid gap-4 ${userId ? 'xl:grid-cols-[1fr_380px]' : ''}`}>
+          <div className={`grid grid-cols-1 gap-4 ${userId ? 'xl:grid-cols-[1fr_380px]' : ''}`}>
             <div className="min-w-0 space-y-3">
               {loading && !data ? <Loader2 className="h-5 w-5 animate-spin text-[#B7F36B]" /> : data && data.rows.length === 0 ? <p className="rounded-2xl border border-white/10 p-6 text-center text-xs text-[#929B94]">No transactions match these filters.</p> : (
                 <ul className="space-y-2">

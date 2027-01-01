@@ -79,7 +79,7 @@ export function StrengthSection({ data, error, loading, retry, onAsk, onOpenExer
         </div>
       ) : (
         <>
-          <ul className="grid gap-4 lg:grid-cols-2 lg:items-start">{shown.map((l) => <Lift key={l.exerciseId} lift={l} onAsk={onAsk} onOpenExercise={onOpenExercise} />)}</ul>
+          <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">{shown.map((l) => <Lift key={l.exerciseId} lift={l} onAsk={onAsk} onOpenExercise={onOpenExercise} />)}</ul>
           {lifts.length > shown.length && <button type="button" onClick={() => setAll(true)} className={BTN_GHOST}>Show {lifts.length - shown.length} more</button>}
         </>
       )}

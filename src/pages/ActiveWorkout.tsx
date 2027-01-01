@@ -1099,7 +1099,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       </nav>
 
       {/* Main Execution Split */}
-      <div className="grid gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="order-2 min-w-0 lg:order-1 lg:col-span-5">
           {currentCatalog && (
             <div className="space-y-3">
@@ -1519,7 +1519,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
           </div>
 
           {/* Session Notes & Next Exercise Preview */}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-4 space-y-2">
               <label htmlFor="session-notes" className="text-xs font-semibold">
                 Session Notes

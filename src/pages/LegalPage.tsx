@@ -39,7 +39,7 @@ export const LegalPage: React.FC<{ slug: 'privacy' | 'terms' }> = ({ slug }) => 
         <p className="mt-6 text-base leading-relaxed">{doc.intro}</p>
 
         <nav aria-label="Contents" className="mt-6 rounded-xl border border-black/10 p-4 text-sm dark:border-white/10">
-          <ol className="grid gap-1.5 sm:grid-cols-2">
+          <ol className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {doc.sections.map((s, i) => (
               <li key={s.id}><a className={`${link} text-[#5A635C] dark:text-[#929B94]`} href={`#${s.id}`}>{i + 1}. {s.title}</a></li>
             ))}

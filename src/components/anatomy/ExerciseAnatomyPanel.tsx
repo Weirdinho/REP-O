@@ -133,7 +133,7 @@ export function ExerciseAnatomyPanel({ exercise, exercises = [], onOpenExercise,
                 {others.length === 0 ? (
                   <p className={`mt-1 text-xs ${MUTED}`}>No other exercises in the library list this muscle.</p>
                 ) : (
-                  <ul className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
+                  <ul className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                     {others.map(({ exercise: ex, role }) => (
                       <li key={ex.id}>
                         <button

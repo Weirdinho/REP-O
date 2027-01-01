@@ -64,7 +64,7 @@ export const LevelCard: React.FC<{ onOpenBadges?: () => void; onOpenChallenges?:
       {upcoming.length > 0 && (
         <div>
           <h3 className={`mb-2 text-[11px] font-semibold uppercase tracking-wide ${MUTED}`}>Coming up</h3>
-          <ul className="grid gap-2 sm:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {upcoming.map((u) => (
               <li key={u.id}>
                 <button type="button" onClick={u.kind === 'badge' ? onOpenBadges : u.kind === 'challenge' ? onOpenChallenges : undefined} disabled={u.kind === 'level'} className="flex min-h-[44px] w-full flex-col gap-1.5 rounded-xl border border-black/8 p-2.5 text-left dark:border-white/10 enabled:hover:border-[#B7F36B] focus-visible:outline-2 focus-visible:outline-[#B7F36B]">

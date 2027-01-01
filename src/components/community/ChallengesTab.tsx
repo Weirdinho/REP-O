@@ -169,7 +169,7 @@ export const ChallengesTab: React.FC<{ openId: string | null }> = ({ openId }) =
   const soon = useMemo(() => upcoming.filter((c) => matchesKind(c, kind) && (diff === 'all' || c.difficulty === diff)), [upcoming, kind, diff]);
 
   const grid = (list: Challenge[], reasons?: Map<string, string>) => (
-    <ul className="grid gap-3 md:grid-cols-2">
+    <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
       {list.map((c) => <ChallengeCard key={c.id} c={c} busy={busyId === c.id} reason={reasons?.get(c.id)} onOpen={() => setDetailId(c.id)} onJoin={() => void act(c, 'join')} onLeave={() => void act(c, 'leave')} />)}
     </ul>
   );

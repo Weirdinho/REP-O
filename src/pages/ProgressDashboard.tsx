@@ -72,7 +72,7 @@ export const ProgressDashboard: React.FC = () => {
         <div className="space-y-6">
           <RecommendationsSection explained={new Set(strength?.lifts.filter((l) => l.options.length).map((l) => l.exerciseId))} />
           <StrengthSection {...training} onAsk={(q) => { setCoachAsk(q); setConsumerTab('coach'); }} onOpenExercise={openExerciseDetail} onStart={() => setConsumerTab('workouts')} />
-          <div className={advanced ? 'grid gap-5 lg:grid-cols-2 lg:items-start' : ''}>
+          <div className={advanced ? 'grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start' : ''}>
             <RecordsCard records={personalRecords} onOpenExercise={openExerciseDetail} />
             {advanced && <ExerciseProgression exercises={advanced.trainedExercises} />}
           </div>
@@ -104,7 +104,7 @@ export const ProgressDashboard: React.FC = () => {
             <>
               <SummaryCard summary={insights.data.summary} sessions={sessions} mix={insights.data.workoutMix} />
               {fit?.suggestion && <ScheduleFitCard fit={fit} onChanged={training.retry} />}
-              <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
                 <ConsistencyCard c={insights.data.consistency} score={activity.data?.consistency} planned={fit && !fit.suggestion ? `You trained on ${fit.keptPlanned} of ${fit.plannedTotal} planned days in the last ${fit.weeks} weeks.` : undefined} />
                 <ActivityCalendar sessions={sessions} days={activity.data?.calendar} />
               </div>

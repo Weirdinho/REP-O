@@ -13,7 +13,7 @@ const link =
 
 export const MarketingFooter: React.FC<Props> = ({ onStart, onLogin, onAdmin, signedIn }) => (
   <footer className="border-t border-black/8 py-12 dark:border-white/8">
-    <div className="mx-auto grid max-w-6xl gap-10 px-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
+    <div className="mx-auto grid grid-cols-1 max-w-6xl gap-10 px-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
       <div className="space-y-3 sm:col-span-2">
         <BrandLogo />
         <p className="max-w-sm text-[#5A635C] dark:text-[#929B94]">Visual strength training: see the movement, log the work, understand the progress.</p>

@@ -183,7 +183,7 @@ export const SupplementEducationPage: React.FC = () => {
         return (
           <section key={cat} className="space-y-3">
             <CategoryBadge category={cat} />
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {topics.map((t) => (
                 <button
                   key={t.id}

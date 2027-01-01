@@ -52,7 +52,7 @@ export const PricingSection: React.FC<Props> = ({ pricing, onStartFree, onStartP
           </div>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="flex flex-col items-start gap-3 rounded-2xl border border-black/10 p-6 dark:border-white/10">
             <h3 className="font-display text-lg font-bold">Free</h3>
             <p className="font-display text-3xl tabular-nums font-bold">{currency === 'USD' ? '$0' : '₦0'}</p>

@@ -287,7 +287,7 @@ export const CreateChallengeSheet: React.FC<{ onClose: () => void; onCreated: ()
           <label htmlFor="cc-desc" className={`text-xs font-medium ${MUTED}`}>Description (optional)</label>
           <textarea id="cc-desc" rows={2} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} className="w-full rounded-xl border border-black/12 bg-transparent p-3 text-sm dark:border-white/12" />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label htmlFor="cc-metric" className={`text-xs font-medium ${MUTED}`}>What counts</label>
             <select id="cc-metric" value={metric} onChange={(e) => setMetric(e.target.value as ChallengeMetric)} className={`${INPUT} bg-white dark:bg-[#151917]`}>
@@ -311,7 +311,7 @@ export const CreateChallengeSheet: React.FC<{ onClose: () => void; onCreated: ()
             </select>
           </div>
         )}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label htmlFor="cc-start" className={`text-xs font-medium ${MUTED}`}>Starts</label>
             <input id="cc-start" type="date" min={today} value={start} onChange={(e) => { setStart(e.target.value); if (end < e.target.value) setEnd(e.target.value); }} className={INPUT} />

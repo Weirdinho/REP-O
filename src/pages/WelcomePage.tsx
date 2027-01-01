@@ -47,7 +47,7 @@ export const WelcomePage: React.FC = () => {
       <main id="main">
         {/* Hero */}
         <section aria-labelledby="hero-title" className="mx-auto max-w-6xl px-5 pb-16 pt-10 lg:pb-20 lg:pt-16">
-          <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center">
             <div className="space-y-7 lg:col-span-7">
               <h1 id="hero-title" className="font-display text-[clamp(2.5rem,5.2vw,4.4rem)] font-bold leading-[1.04] text-balance">
                 See every rep. Log every set. Know it’s working.

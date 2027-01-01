@@ -53,7 +53,7 @@ export function Milestones({ items }: { items: ActivityResponse['milestones'] })
       <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
         <span className="font-display text-lg font-bold">Milestones</span><span className="text-xs font-semibold"><span className="group-open:hidden">Show</span><span className="hidden group-open:inline">Hide</span></span>
       </summary>
-      <ul className="mt-3 grid gap-x-8 gap-y-5 sm:grid-cols-2">
+      <ul className="mt-3 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
         {items.map((m) => (
           <li key={m.id}>
             <p className="flex items-baseline justify-between gap-3 text-sm"><span className="font-semibold">{m.label}</span><span className="font-mono-tabular font-bold">{milestoneText(m.value, m.unit)}</span></p>

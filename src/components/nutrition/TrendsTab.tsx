@@ -99,7 +99,7 @@ export const TrendsTab: React.FC<{ onGoals: () => void }> = ({ onGoals }) => {
             <CaloriesTrendChart days={data.days} target={goals?.calorieTarget} />
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <div className={`${CARD} p-5 space-y-4`}>
               <h3 className="font-display text-lg font-bold">Average macros</h3>
               {logged === 0 ? (
@@ -129,7 +129,7 @@ export const TrendsTab: React.FC<{ onGoals: () => void }> = ({ onGoals }) => {
           {data.insights.length > 0 && (
             <div className="space-y-3">
               <h3 className="font-display text-lg font-bold">Insights</h3>
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {data.insights.map((ins, i) => {
                   const t = TONE[ins.tone] ?? TONE.info;
                   return (

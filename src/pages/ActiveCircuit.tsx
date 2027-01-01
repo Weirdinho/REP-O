@@ -366,7 +366,7 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
         <div className="h-full bg-[#B7F36B] transition-all duration-300" style={{ width: `${pct}%` }} />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="order-2 lg:order-1 lg:col-span-5">{focusCatalog && <StickFigurePlayer exercise={focusCatalog} />}</div>
 
         <div className="order-1 lg:order-2 lg:col-span-7 space-y-4 sm:space-y-5">

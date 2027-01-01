@@ -77,7 +77,7 @@ const Analytics: React.FC<{ data: CardioAnalytics; activity: CardioActivity | ''
   const paced = sel ? activityInfo(sel).paceStyle === 'pace' : false;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
       <section className={`${CARD} p-5 space-y-4`} aria-labelledby="by-act">
         <h3 id="by-act" className="font-display text-lg font-bold">Time by activity</h3>
         <ul className="space-y-3">

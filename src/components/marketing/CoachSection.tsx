@@ -9,7 +9,7 @@ const EXAMPLES = [
 
 export const CoachSection: React.FC<{ onStart: () => void }> = ({ onStart }) => (
   <section id="coach" aria-labelledby="coach-title" className="scroll-mt-16 border-t border-black/8 py-16 dark:border-white/8 lg:py-20">
-    <div className="mx-auto grid max-w-6xl gap-10 px-5 lg:grid-cols-12">
+    <div className="mx-auto grid grid-cols-1 max-w-6xl gap-10 px-5 lg:grid-cols-12">
       <div className="space-y-4 lg:col-span-5">
         <p className="font-mono-tabular text-xs uppercase tracking-wider text-[#5A635C] dark:text-[#929B94]">AI coach</p>
         <h2 id="coach-title" className="font-display text-3xl font-bold leading-tight text-balance">
@@ -41,7 +41,7 @@ export const CoachSection: React.FC<{ onStart: () => void }> = ({ onStart }) => 
           <p className="mt-2 text-xs text-[#5A635C] dark:text-[#929B94]">Example prompts, not real conversations.</p>
         </div>
 
-        <div className="grid gap-px overflow-hidden rounded-2xl border border-black/10 bg-black/10 dark:border-white/10 dark:bg-white/10 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-black/10 bg-black/10 dark:border-white/10 dark:bg-white/10 sm:grid-cols-2">
           <div className="bg-white p-5 dark:bg-[#151917]">
             <h3 className="font-display text-lg font-bold">Free</h3>
             <ul className="mt-3 space-y-2 text-sm text-[#3C443E] dark:text-[#C9D0CA]">

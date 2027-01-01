@@ -130,7 +130,7 @@ export const OnboardingFlow: React.FC = () => {
                 <Segment label="Weights in" value={units().weight} options={[{ id: 'kg', label: 'Kilograms' }, { id: 'lb', label: 'Pounds' }]} busy={savingUnits} onPick={(weight) => void pickUnits({ weight })} />
                 <Segment label="Height in" value={units().length} options={[{ id: 'cm', label: 'Centimetres' }, { id: 'in', label: 'Feet and inches' }]} busy={savingUnits} onPick={(length) => void pickUnits({ length })} />
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2 space-y-1.5">
                   <label htmlFor="ob-name" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
                     Name
@@ -237,7 +237,7 @@ export const OnboardingFlow: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="space-y-1.5">
                   <span className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">Location</span>
                   <div className="grid grid-cols-3 gap-1.5">

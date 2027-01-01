@@ -8,7 +8,7 @@ export const AnalyticsIllustration: React.FC = () => {
   const max = Math.max(...VOLUME);
   return (
     <section aria-labelledby="progress-title" className="border-t border-black/8 py-16 dark:border-white/8 lg:py-20">
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 lg:grid-cols-12 lg:items-center">
+      <div className="mx-auto grid grid-cols-1 max-w-6xl gap-10 px-5 lg:grid-cols-12 lg:items-center">
         <div className="space-y-4 lg:col-span-5">
           <p className="font-mono-tabular text-xs uppercase tracking-wider text-[#5A635C] dark:text-[#929B94]">Progress &amp; analytics</p>
           <h2 id="progress-title" className="font-display text-3xl font-bold leading-tight text-balance">
@@ -26,7 +26,7 @@ export const AnalyticsIllustration: React.FC = () => {
               <span className="rounded-full border border-dashed border-black/30 px-2.5 py-0.5 text-xs font-semibold dark:border-white/30">Illustration</span>
               <span className="text-xs text-[#5A635C] dark:text-[#929B94]">Sample data, not a real user</span>
             </div>
-            <div className="grid gap-6 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
               <div>
                 <p className="mb-2 text-sm font-semibold">Weekly volume (t)</p>
                 <svg viewBox="0 0 240 120" className="h-auto w-full" role="img" aria-label="Sample bar chart of weekly training volume rising over eight weeks">

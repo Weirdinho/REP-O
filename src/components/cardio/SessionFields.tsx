@@ -51,7 +51,7 @@ export const SessionFields: React.FC<{
           ))}
         </div>
       </fieldset>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {info.usesDistance && (
           <Field id={p('distance')} label="Distance (km)" hint={distanceHint ?? 'Optional. Used for pace or speed.'}>
             <input id={p('distance')} type="number" inputMode="decimal" min={0} step="0.01" value={values.distance} onChange={(e) => onChange({ distance: e.target.value })} className={`${INPUT} font-mono-tabular`} />

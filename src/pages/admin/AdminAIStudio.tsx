@@ -442,7 +442,7 @@ export const AdminAIStudio: React.FC<AdminAIStudioProps> = ({
         ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-12 items-start">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
         {/* Left: Active Workflow Step Workspace */}
         <div className="lg:col-span-7 rounded-2xl border border-white/10 bg-[#151917] p-6 space-y-5">
           {aiStatusMsg && (
@@ -464,7 +464,7 @@ export const AdminAIStudio: React.FC<AdminAIStudioProps> = ({
           {activeStep === 1 && (
             <div className="space-y-4">
               <h2 className="font-display text-lg font-bold">Step 1 — Content Input Brief</h2>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2 space-y-1">
                   <label htmlFor="st-title" className="text-xs text-[#929B94]">
                     Project Title
@@ -729,7 +729,7 @@ export const AdminAIStudio: React.FC<AdminAIStudioProps> = ({
                         <span>Regenerate Scene</span>
                       </button>
                     </div>
-                    <div className="grid gap-2.5 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                       <input
                         type="text"
                         value={sc.onScreenText}
@@ -845,7 +845,7 @@ export const AdminAIStudio: React.FC<AdminAIStudioProps> = ({
                 Voice synthesis is not available yet. Subtitle timing and voice profile are saved with the project.
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <label htmlFor="st-voice" className="text-xs text-[#929B94]">
                     Voice Style Profile

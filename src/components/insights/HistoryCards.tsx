@@ -17,7 +17,7 @@ export const WorkoutHistoryCard: React.FC<{ sessions: WorkoutSession[] }> = ({ s
     <section className={`${CARD} space-y-4 p-5`} aria-labelledby="wh-h">
       <h2 id="wh-h" className="font-display text-lg font-bold">Workout history</h2>
       {sessions.length === 0 ? <p className={`text-sm ${MUTED}`}>No completed workouts logged yet.</p> : (
-        <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
           {bars.length > 1 && <div className="space-y-2"><h3 className={`text-xs font-medium ${MUTED}`}>Volume of your last {bars.length} workouts ({wUnit()})</h3><ActivityBarChart data={bars} unit={` ${wUnit()}`} height={120} /></div>}
           <div className={`space-y-3 ${bars.length > 1 ? '' : 'lg:col-span-2'}`}>
             <ul className="divide-y divide-black/8 dark:divide-white/8">

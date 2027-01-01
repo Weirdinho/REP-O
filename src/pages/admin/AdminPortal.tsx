@@ -406,7 +406,7 @@ export const AdminPortal: React.FC = () => {
                 </button>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-2xl border border-white/10 bg-[#151917] p-5">
                   <p className="text-xs text-[#929B94]">Registered / Active Users</p>
                   <p className="font-mono-tabular text-2xl font-bold mt-1">
@@ -431,7 +431,7 @@ export const AdminPortal: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid gap-5 lg:grid-cols-12">
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
                 <div className="lg:col-span-7 rounded-2xl border border-white/10 bg-[#151917] p-6 space-y-4">
                   <h2 className="font-display text-lg font-bold">Content-to-Athlete Growth Trajectory</h2>
                   <TrendLineChart data={overview.growthTrend} unit=" users" />
@@ -619,7 +619,7 @@ export const AdminPortal: React.FC = () => {
           {section === 'programs' && (
             <div className="rounded-2xl border border-white/10 bg-[#151917] p-6 space-y-4">
               <h1 className="font-display text-2xl font-bold">Workout Program Templates</h1>
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {overview.programs.map((p) => (
                   <div key={p.id} className="rounded-xl border border-white/10 p-4 space-y-2">
                     <p className="text-xs text-[#B7F36B]">{p.split} · {p.goal}</p>
@@ -727,7 +727,7 @@ export const AdminPortal: React.FC = () => {
             <form onSubmit={handleSaveSettings} className="space-y-5">
               <div className="rounded-2xl border border-white/10 bg-[#151917] p-6 space-y-5">
                 <h1 className="font-display text-2xl font-bold">Platform Pricing & Configuration</h1>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div className="space-y-1">
                     <label className="text-xs text-[#929B94]">USD Monthly ($)</label>
                     <input
@@ -795,7 +795,7 @@ export const AdminPortal: React.FC = () => {
 
               <div className="rounded-2xl border border-white/10 bg-[#151917] p-6 space-y-3">
                 <h2 className="font-display text-lg font-bold">Connected Services & Environment Status</h2>
-                <div className="grid gap-3 sm:grid-cols-2 text-xs">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
                   {[
                     ['Gemini AI (Planner, Coach, Studio)', settingsDraft.integrations.geminiConfigured],
                     ['Stripe Payments (USD)', settingsDraft.integrations.stripeConfigured],

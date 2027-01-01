@@ -237,7 +237,7 @@ export const MealIdeas: React.FC<{ isPro: boolean; onGoals?: () => void }> = ({ 
           ) : items.length === 0 ? (
             <EmptyIdeas text="No ideas match your preferences for this meal. Loosen your allergen, diet or budget settings to see more." onPrefs={() => setPrefsOpen(true)} />
           ) : (
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               {items.map((rec) => (
                 <MealCard
                   key={rec.meal.id}
@@ -432,7 +432,7 @@ const BrowseView: React.FC<{ cardProps: CardProps; onPrefs: () => void }> = ({ c
           <p className={`text-xs ${MUTED}`} role="status">
             {meals.length} meal{meals.length === 1 ? '' : 's'}
           </p>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {meals.slice(0, limit).map((m) => (
               <MealCard key={m.id} {...cardProps(m, type)} />
             ))}
@@ -484,7 +484,7 @@ const FavoritesView: React.FC<{ cardProps: CardProps; favMap: Record<string, boo
       </div>
     );
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {visible.map((m) => (
         <MealCard key={m.id} {...cardProps(m)} />
       ))}

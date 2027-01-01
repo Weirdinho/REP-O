@@ -179,7 +179,7 @@ export function MuscleMapSection({ training, distribution }: { training?: Return
               <button key={p.days} type="button" aria-pressed={draftTo === today && draftFrom === shiftYmd(today, 1 - p.days)} onClick={() => { setDraftTo(today); setDraftFrom(shiftYmd(today, 1 - p.days)); }} className={`${BTN_GHOST} aria-pressed:border-[#6f9f34] aria-pressed:bg-[#B7F36B]/20`}>{p.label}</button>
             ))}
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-xs font-medium">
               <span>From</span>
               <input type="date" className={INPUT} value={draftFrom} max={draftTo || today} onChange={(e) => setDraftFrom(e.target.value)} />
@@ -253,7 +253,7 @@ export function MuscleMapSection({ training, distribution }: { training?: Return
             </div>
           )}
 
-          <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
             {/* Map first on phones */}
             <div className={`${CARD} space-y-3 p-4 sm:p-5 ${refetching ? 'opacity-80' : ''}`}>
               <div className="flex items-center justify-between gap-2">

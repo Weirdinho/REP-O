@@ -134,7 +134,7 @@ export const NotificationPreferences: React.FC = () => {
 
       <section className={`${CARD} p-5 space-y-4`} aria-labelledby="np-time">
         <h2 id="np-time" className="font-display text-lg font-bold">Reminder time and timezone</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label htmlFor="np-reminder" className={`text-xs font-medium ${MUTED}`}>Workout reminder time</label>
             <input id="np-reminder" type="time" value={prefs.reminderTime} onChange={(e) => setPrefs({ ...prefs, reminderTime: e.target.value })} className={`${INPUT} font-mono-tabular`} />
@@ -167,7 +167,7 @@ export const NotificationPreferences: React.FC = () => {
           <Toggle checked={prefs.quietHours.enabled} onChange={(v) => setPrefs({ ...prefs, quietHours: { ...prefs.quietHours, enabled: v } })} labelledBy="np-quiet-l" />
         </div>
         {prefs.quietHours.enabled && (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <label htmlFor="np-qs" className={`text-xs font-medium ${MUTED}`}>From</label>
               <input id="np-qs" type="time" value={prefs.quietHours.start} onChange={(e) => setPrefs({ ...prefs, quietHours: { ...prefs.quietHours, start: e.target.value } })} className={`${INPUT} font-mono-tabular`} />

@@ -262,7 +262,7 @@ export const ExerciseLibrary: React.FC = () => {
 
             {alternatives.length > 0 && (
               <Disclosure title="Alternatives" count={alternatives.length}>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {alternatives.map((alt) => (
                     <button
                       key={alt.exercise.id}
@@ -281,7 +281,7 @@ export const ExerciseLibrary: React.FC = () => {
 
             {related.length > 0 && (
               <Disclosure title="Variations" count={related.length}>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {related.map((rel) => (
                     <button
                       key={rel.id}
@@ -332,7 +332,7 @@ export const ExerciseLibrary: React.FC = () => {
           </button>
         </div>
         {filtersOpen && (
-          <div id="library-filters" className="grid gap-3 sm:grid-cols-3">
+          <div id="library-filters" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <select
             aria-label="Filter by difficulty"
             value={difficultyFilter}
@@ -546,7 +546,7 @@ export const ExerciseLibrary: React.FC = () => {
           </button>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {shown.slice(0, visible).map((ex) => (
             <div key={ex.id} className="relative">
             <button

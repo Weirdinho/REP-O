@@ -78,7 +78,7 @@ export const SummarySection: React.FC<{ summary: CardioSummary; onGoals: (g: Car
         </div>
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         <section className={`${CARD} p-5 space-y-4`} aria-labelledby="goals-heading">
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -164,7 +164,7 @@ const GoalsEditor: React.FC<{ goals: CardioGoals; onSaved: (g: CardioGoals) => v
 
   return (
     <form onSubmit={submit} className="space-y-3" noValidate>
-      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
         <Field id="goal-dist" label="Distance (km)">
           <input id="goal-dist" type="number" inputMode="decimal" min={0} step="0.5" value={dist} onChange={(e) => setDist(e.target.value)} className={`${INPUT} font-mono-tabular`} placeholder="No goal" />
         </Field>

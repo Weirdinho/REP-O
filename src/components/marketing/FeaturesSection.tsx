@@ -43,7 +43,7 @@ export const FeaturesSection: React.FC<{ stats: PublicStats | null }> = ({ stats
 
   return (
     <section id="features" aria-labelledby="features-title" className="scroll-mt-16 border-t border-black/8 py-16 dark:border-white/8 lg:py-20">
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 lg:grid-cols-12">
+      <div className="mx-auto grid grid-cols-1 max-w-6xl gap-10 px-5 lg:grid-cols-12">
         <div className="lg:col-span-4">
           <div className="lg:sticky lg:top-24 space-y-3">
             <p className="font-mono-tabular text-xs uppercase tracking-wider text-[#5A635C] dark:text-[#929B94]">What’s inside</p>
@@ -54,7 +54,7 @@ export const FeaturesSection: React.FC<{ stats: PublicStats | null }> = ({ stats
         </div>
         <ol className="divide-y divide-black/8 border-y border-black/8 dark:divide-white/8 dark:border-white/8 lg:col-span-8">
           {rows.map((r, i) => (
-            <li key={r.title} className="grid gap-4 py-7 sm:grid-cols-[3rem_1fr]">
+            <li key={r.title} className="grid grid-cols-1 gap-4 py-7 sm:grid-cols-[3rem_1fr]">
               <span className="font-mono-tabular text-sm text-[#5A635C] dark:text-[#929B94]" aria-hidden="true">
                 {String(i + 1).padStart(2, '0')}
               </span>
@@ -64,7 +64,7 @@ export const FeaturesSection: React.FC<{ stats: PublicStats | null }> = ({ stats
                   <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${tagCls(r.tag)}`}>{r.tag}</span>
                 </div>
                 <p className="text-base leading-relaxed text-[#5A635C] dark:text-[#929B94]">{r.body}</p>
-                <ul className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+                <ul className="grid grid-cols-1 gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
                   {r.points.map((p) => (
                     <li key={p} className="flex gap-2">
                       <span aria-hidden="true" className="mt-2 h-1 w-3 shrink-0 rounded-full bg-[#B7F36B]" />

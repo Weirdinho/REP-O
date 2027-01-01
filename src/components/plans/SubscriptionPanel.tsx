@@ -113,7 +113,7 @@ export const SubscriptionPanel: React.FC = () => {
           </div>
         </div>
         {message && <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-sm"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>{message}</span></div>}
-        <div className="grid gap-4 lg:grid-cols-[1fr_1.15fr]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_1.15fr]">
           <article className={`${CARD} order-2 space-y-4 p-5 sm:p-6 lg:order-1`}>
             <div className="flex items-center justify-between gap-3"><h3 className="font-display text-lg font-bold">Free</h3>{!isPro && <span className={`text-sm font-semibold ${MUTED}`}>Your plan</span>}</div>
             <p className="font-display text-3xl tabular-nums font-bold">{currency === 'NGN' ? '₦0' : '$0'}</p>

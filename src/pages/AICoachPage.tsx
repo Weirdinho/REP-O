@@ -223,7 +223,7 @@ export const AICoachPage: React.FC = () => {
         </div>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Conversation History */}
         <div className="lg:col-span-4 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-4 space-y-3 h-fit">
           <h2 className="font-display text-sm font-bold">Saved Coaching Threads</h2>
@@ -288,7 +288,7 @@ export const AICoachPage: React.FC = () => {
                     </p>
                   </div>
                 </div>
-                <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {(suggestions ?? FALLBACK_PROMPTS).map((p) => (
                     <button
                       key={p}

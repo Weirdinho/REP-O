@@ -29,7 +29,7 @@ export const CardHeading: React.FC<{ title: string; sub?: string; right?: React.
 
 export const InsightsSkeleton: React.FC = () => (
   <div className="space-y-5" role="status" aria-label="Loading your insights" aria-busy="true">
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {[0, 1].map((i) => (
         <div key={i} className={`${CARD} p-5 space-y-4 animate-pulse`}>
           <div className={`${SKEL} h-4 w-32`} />
@@ -204,7 +204,7 @@ export const BodyWeightGoalCard: React.FC<{ bw: BasicInsights['bodyweight']; mea
       <CardHeading
         title="Body weight"
       />
-      <div className={measurements.length > 1 ? 'grid gap-5 lg:grid-cols-2 lg:items-start' : ''}>
+      <div className={measurements.length > 1 ? 'grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start' : ''}>
       <div className="space-y-4">
       <div className="grid grid-cols-3 items-center gap-2 text-center">
         {[
@@ -484,7 +484,7 @@ export const MonthlyReport: React.FC<{ report: AdvancedInsights['report'] }> = (
       {empty ? (
         <p className={`text-sm ${MUTED}`}>Not enough training in this period to build a report yet.</p>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
           <div>
             <h3 className={`text-xs font-medium ${MUTED}`}>Top lifts</h3>
             {report.topLifts.length === 0 ? (

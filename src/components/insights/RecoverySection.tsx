@@ -70,7 +70,7 @@ export function RecoverySection({ refreshKey }: { refreshKey: string }) {
       )}
       {isPro ? (
         <>
-          <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
             <div className={`${CARD} space-y-3 p-5`}>
               <div><h3 className="font-display text-base font-bold">Muscle recovery</h3><p className={`text-xs ${MUTED}`}>Estimate from your last sessions</p></div>
               <AnatomyMap view={view} onViewChange={setView} mode="heatmap" intensity={intensity} selected={picked} onSelect={setPicked}
@@ -87,7 +87,7 @@ export function RecoverySection({ refreshKey }: { refreshKey: string }) {
           </div>
           <div className={`${CARD} space-y-6 p-5`}>
             <h3 className="font-display text-base font-bold">Last 12 weeks</h3>
-            <div className="grid gap-6 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
               {TRENDS.map((t) => { const pts = trendPoints(data.weeks, t.key); return <div key={t.key}><p className="text-sm font-semibold">{t.label}</p><p className={`mb-2 text-xs ${MUTED}`}>{KIND_LABEL[t.kind]}</p>{pts.some((p) => p.value) ? <WeekTrend points={pts} label={t.label} unit={t.unit} /> : <p className={`text-sm ${MUTED}`}>{t.empty}</p>}</div>; })}
             </div>
           </div>

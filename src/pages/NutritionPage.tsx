@@ -123,7 +123,7 @@ const TodayTab: React.FC<{ onGoals: () => void; isPro: boolean }> = ({ onGoals, 
           {/* Dashboard */}
           <div className={`${CARD} p-5`}>
             {goals ? (
-              <div className="grid gap-6 sm:grid-cols-[auto_1fr] sm:items-center">
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-[auto_1fr] sm:items-center">
                 <div className="flex flex-col items-center gap-3">
                   <CalorieRing consumed={log.totals.kcal} target={goals.calorieTarget} />
                   <div className="grid grid-cols-3 gap-5 text-center">
@@ -175,7 +175,7 @@ const TodayTab: React.FC<{ onGoals: () => void; isPro: boolean }> = ({ onGoals, 
           )}
 
           {/* Meals */}
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {MEAL_TYPES.map((meal) => {
               const items = grouped![meal];
               const sub = items.reduce((a, e) => a + e.kcal, 0);

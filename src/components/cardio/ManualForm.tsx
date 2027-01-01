@@ -46,7 +46,7 @@ export const ManualForm: React.FC<{
           <span>Manual sessions count toward your weekly totals and goals, but not toward challenges or leaderboards, because REPWISE cannot verify them.</span>
         </p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field id="man-activity" label="Activity">
           <select id="man-activity" value={activity} onChange={(e) => setActivity(e.target.value as CardioActivity)} className={INPUT}>
             {CARDIO_ACTIVITIES.map((a) => (

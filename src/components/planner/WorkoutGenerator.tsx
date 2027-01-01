@@ -144,7 +144,7 @@ export const WorkoutGenerator: React.FC<{ onSaved: (plans: WorkoutPlan[]) => voi
 
         <div className="space-y-2.5">
           <Heading>Where will you train?</Heading>
-          <div role="radiogroup" aria-label="Where will you train?" className="grid gap-2 sm:grid-cols-3">
+          <div role="radiogroup" aria-label="Where will you train?" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {ENVIRONMENT_OPTIONS.map((x) => {
               const Icon = ENV_ICON[x.id], on = form.environment === x.id;
               return (

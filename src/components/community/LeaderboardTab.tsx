@@ -73,7 +73,7 @@ const ProfileForm: React.FC<{ profile: LeaderboardProfile; joining: boolean; onS
 
   return (
     <form onSubmit={submit} className="space-y-3" noValidate>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <label htmlFor="lb-name" className={`text-xs font-medium ${MUTED}`}>Display name</label>
           <input ref={ref} id="lb-name" value={displayName} maxLength={24} onChange={(e) => setDisplayName(e.target.value)} className={INPUT} autoComplete="off" />

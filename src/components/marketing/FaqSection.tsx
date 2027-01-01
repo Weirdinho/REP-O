@@ -8,7 +8,7 @@ export const FaqSection: React.FC = () => {
   const base = useId();
   return (
     <section id="faq" aria-labelledby="faq-title" className="scroll-mt-16 border-t border-black/8 py-16 dark:border-white/8 lg:py-20">
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 lg:grid-cols-12">
+      <div className="mx-auto grid grid-cols-1 max-w-6xl gap-10 px-5 lg:grid-cols-12">
         <h2 id="faq-title" className="font-display text-3xl font-bold leading-tight text-balance lg:col-span-4">
           Straight answers
         </h2>

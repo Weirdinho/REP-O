@@ -63,7 +63,7 @@ const Row: React.FC<RowProps> = ({ id, label, editing, modified, saved, error, h
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <section className={`${CARD} p-4 sm:p-5`}>
     <h3 className="mb-1 px-3 font-display text-base font-bold">{title}</h3>
-    <div className="grid gap-x-4 gap-y-0.5 sm:grid-cols-2">{children}</div>
+    <div className="grid grid-cols-1 gap-x-4 gap-y-0.5 sm:grid-cols-2">{children}</div>
   </section>
 );
 

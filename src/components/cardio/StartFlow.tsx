@@ -49,7 +49,7 @@ export const StartFlow: React.FC<{ onStart: (activity: CardioActivity, method: S
       {activity && info && (
         <div className="space-y-3" aria-live="polite">
           <h3 className="text-sm font-semibold">How do you want to track {info.label.toLowerCase()}?</h3>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <MethodCard icon={<TimerIcon className="h-5 w-5" />} title="Timer" desc="Time it live. Add the distance at the end if you want." onClick={() => onStart(activity, 'timer')} />
             {info.gpsCapable &&
               (gpsOk ? (
