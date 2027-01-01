@@ -407,8 +407,8 @@ export const ErrorBanner: React.FC<{ message: string | null; onRetry?: () => voi
 };
 
 /** Bottom sheet with an optional title. */
-export const Sheet: React.FC<{ visible: boolean; onClose: () => void; title?: string; children: React.ReactNode }> = ({ visible, onClose, title, children }) => (
-  <BottomSheet visible={visible} onClose={onClose} header={title ? <Text v="title" accessibilityRole="header">{title}</Text> : undefined}>{children}</BottomSheet>
+export const Sheet: React.FC<{ visible: boolean; onClose: () => void; title?: string; footer?: React.ReactNode; children: React.ReactNode }> = ({ visible, onClose, title, footer, children }) => (
+  <BottomSheet visible={visible} onClose={onClose} footer={footer} header={title ? <Text v="title" accessibilityRole="header">{title}</Text> : undefined}>{children}</BottomSheet>
 );
 
 /** Simple confirm dialog built on Sheet (consistent on both platforms). */

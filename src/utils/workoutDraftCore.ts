@@ -7,7 +7,8 @@ import type { LoggedExercise, LoggedSet, LoggedSetType, WorkoutPlan } from '../t
 export const DRAFT_VERSION = 1;
 
 /** `LoggedSet` with the API-level set type (includes 'restpause'). `SetType` itself is left unchanged for the web UI. */
-export type DraftSet = Omit<LoggedSet, 'type'> & { type?: LoggedSetType };
+/** Repetitions and weight are missing until the person enters them. */
+export type DraftSet = Omit<LoggedSet, 'type' | 'reps' | 'weightKg'> & { type?: LoggedSetType; reps?: number; weightKg?: number };
 export type DraftItem = Omit<LoggedExercise, 'sets'> & { key: string; restSec: number; sets: DraftSet[] };
 
 export interface TimerState {
@@ -95,6 +96,13 @@ export function parseRir(raw: string): number | undefined {
   return Number.isFinite(n) && n >= 0 && n <= 10 ? Math.round(n) : undefined;
 }
 
+/** What a set still needs before it counts as done. 0 kg is fine; no weight at all is a question for the person, not a 0. */
+export function missingInSet(s: { reps?: number; weightKg?: number }): { field: 'reps' | 'weight'; message: string } | null {
+  if (s.reps === undefined || s.reps < 1) return { field: 'reps', message: 'enter your reps first.' };
+  if (s.weightKg === undefined) return { field: 'weight', message: 'enter the weight, or 0 if you used none.' };
+  return null;
+}
+
 // ---------- ids ----------
 export const CLIENT_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 export const isValidClientId = (id: unknown): id is string => typeof id === 'string' && CLIENT_ID_RE.test(id);
@@ -131,12 +139,15 @@ export function buildWorkoutBody(args: {
       ...(note?.trim() ? { note: note.trim().slice(0, 300) } : {}),
       sets: item.sets.map((st, si) => {
         const tempo = normalizeTempo(st.tempo);
+        const gap = st.completed ? missingInSet(st) : null;
+        if (gap) errors.push({ exerciseIndex: ei, setIndex: si, message: `${item.exerciseName}, set ${si + 1}: ${gap.message}` });
         if (!tempo.ok) errors.push({ exerciseIndex: ei, setIndex: si, message: `Tempo on ${item.exerciseName} set ${si + 1} should look like 3-1-1-0.` });
         const out: Record<string, unknown> = {
           setNumber: si + 1,
           type: st.type ?? 'normal',
-          reps: st.reps,
-          weightKg: st.weightKg,
+          // A set that was not done is stored without numbers of its own; a done one is checked below.
+          reps: st.reps ?? 0,
+          weightKg: st.weightKg ?? 0,
           completed: st.completed,
         };
         if (st.rpe && st.rpe >= 1 && st.rpe <= 10) out.rpe = st.rpe;
@@ -167,8 +178,8 @@ export function localSummary(items: DraftItem[]): { sets: number; reps: number; 
   for (const e of items) for (const s of e.sets) {
     if (!s.completed || isWarmup(s)) continue;
     sets += 1;
-    reps += s.reps;
-    volumeKg += s.reps * s.weightKg;
+    reps += s.reps ?? 0;
+    volumeKg += (s.reps ?? 0) * (s.weightKg ?? 0);
   }
   return { sets, reps, volumeKg: Math.round(volumeKg) };
 }

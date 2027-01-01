@@ -1,9 +1,10 @@
-import { fromW, toW, vol, wUnit, wt } from '../utils/units';
+import { fromW, maxW, stepW, toW, vol, wUnit, wt } from '../utils/units';
 import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Check, Pause, Play, Repeat, SkipForward, Timer, Trophy, Volume2, VolumeX, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { StickFigurePlayer } from '../components/StickFigurePlayer';
 import { ModalSheet } from '../components/ModalSheet';
+import { NumStepper } from '../components/workout/SetInputs';
 import { useCircuitCues } from '../components/circuit/useCircuitCues';
 import { apiRequest } from '../utils/api';
 import { announceBadges } from '../utils/badgeToast';
@@ -39,9 +40,10 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
   const [submitting, setSubmitting] = useState(false);
   const [saved, setSaved] = useState<WorkoutSession | null>(null);
   const [confirmExit, setConfirmExit] = useState(false);
-  const [reps, setReps] = useState('');
-  const [weight, setWeight] = useState('');
-  const [distance, setDistance] = useState('');
+  const [reps, setReps] = useState<number | undefined>();
+  const [weight, setWeight] = useState<number | undefined>();
+  const [distance, setDistance] = useState<number | undefined>();
+  const [missing, setMissing] = useState<string | null>(null);
 
   const { stations, config, phase, round, index } = state;
   const running = phase === 'work' || phase === 'rest';
@@ -106,9 +108,10 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       .map((r) => state.results[slotKey(r + 1, index)])
       .filter((r) => r?.status === 'done')
       .pop();
-    setReps(String(st.targetReps));
-    setWeight(String(toW(earlier?.weightKg ?? st.weightKg ?? 0)));
-    setDistance(String(st.distanceM));
+    setReps(st.targetReps);
+    setWeight(earlier?.weightKg ?? (st.weightKg || undefined));
+    setDistance(st.distanceM || undefined);
+    setMissing(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, round, index]);
 
@@ -486,67 +489,32 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
               {current.mode === 'reps' && (
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label htmlFor="cr-reps" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-                      Reps done
-                    </label>
-                    <input
-                      id="cr-reps"
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      max={1000}
-                      value={reps}
-                      onChange={(e) => setReps(e.target.value)}
-                      className="min-h-[48px] w-full rounded-xl border border-black/12 dark:border-white/12 bg-transparent px-3 font-mono-tabular text-lg focus:border-[#B7F36B] focus:outline-none"
-                    />
+                    <p aria-hidden="true" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">Reps done</p>
+                    <NumStepper label="Reps done" unit="1 rep" value={reps} onChange={(v) => { setReps(v); setMissing(null); }} step={1} max={1000} from={current.targetReps} placeholder={String(current.targetReps)} integer invalid={!!missing} />
                   </div>
                   <div className="space-y-1">
-                    <label htmlFor="cr-weight" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-                      Weight ({wUnit()}, optional)
-                    </label>
-                    <input
-                      id="cr-weight"
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      max={1000}
-                      step={0.5}
-                      value={weight}
-                      onChange={(e) => setWeight(e.target.value)}
-                      className="min-h-[48px] w-full rounded-xl border border-black/12 dark:border-white/12 bg-transparent px-3 font-mono-tabular text-lg focus:border-[#B7F36B] focus:outline-none"
-                    />
+                    <p aria-hidden="true" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">Weight ({wUnit()})</p>
+                    <NumStepper label={`Weight in ${wUnit()}, optional`} unit={`${stepW()} ${wUnit()}`} value={weight} onChange={setWeight} step={stepW()} max={maxW(1000)} floor={0} placeholder="none" show={toW} store={fromW} />
                   </div>
                 </div>
               )}
               {current.mode === 'distance' && (
                 <div className="space-y-1">
-                  <label htmlFor="cr-dist" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-                    Distance done (m)
-                  </label>
-                  <input
-                    id="cr-dist"
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={50000}
-                    value={distance}
-                    onChange={(e) => setDistance(e.target.value)}
-                    className="min-h-[48px] w-full rounded-xl border border-black/12 dark:border-white/12 bg-transparent px-3 font-mono-tabular text-lg focus:border-[#B7F36B] focus:outline-none sm:max-w-[12rem]"
-                  />
+                  <p aria-hidden="true" className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">Distance done (m)</p>
+                  <div className="sm:max-w-[14rem]"><NumStepper label="Distance done in metres" unit="50 metres" value={distance} onChange={(v) => { setDistance(v); setMissing(null); }} step={50} max={50000} from={current.distanceM} placeholder={String(current.distanceM)} integer invalid={!!missing} /></div>
                 </div>
               )}
 
+              {missing && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{missing}</p>}
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() =>
-                    dispatch({
-                      type: 'done',
-                      reps: Number(reps),
-                      weightKg: fromW(Number(weight) || 0),
-                      distanceM: Number(distance),
-                    })
-                  }
+                  onClick={() => {
+                    // An empty box is asked about, not counted as 0 repetitions.
+                    if (current.mode === 'reps' && reps === undefined) return setMissing('Enter how many reps you did, or 0.');
+                    if (current.mode === 'distance' && !distance) return setMissing('Enter the distance you did.');
+                    dispatch({ type: 'done', reps: reps ?? 0, weightKg: weight ?? 0, distanceM: distance ?? 0 });
+                  }}
                   className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#B7F36B] px-6 text-sm font-semibold text-[#0B0D0C] sm:flex-none"
                 >
                   <Check className="h-4 w-4" />

@@ -246,6 +246,8 @@ test('rep range defaults: 8-12, compound barbell 5-8, planned range wins', () =>
   assert.deepEqual(parseRepRange('8-12'), { min: 8, max: 12 });
   assert.deepEqual(parseRepRange('10'), { min: 10, max: 10 });
   assert.equal(parseRepRange('30s'), null);
+  assert.deepEqual(parseRepRange('12, 10, 8'), { min: 8, max: 12 });
+  assert.equal(parseRepRange('30, 45 sec'), null);
   const bb = rec([sess('2026-12-01', 100, [8, 8, 8]), sess('2026-12-04', 100, [8, 8, 8])], { equipment: 'Barbell', exerciseType: 'Compound', goal: 'hypertrophy' });
   assert.equal(bb.action, 'increase_weight');
   assert.equal(bb.nextWeightKg, 102.5);

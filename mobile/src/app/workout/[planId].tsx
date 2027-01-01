@@ -1,4 +1,7 @@
-import { fromW, localizeResponse, nudgeW, planW, startWeightKg, stepW, toW, vol, wUnit, wt } from '@shared/utils/units';
+import { fromW, localizeResponse, maxW, startWeightKg, stepW, toW, vol, wUnit, wt } from '@shared/utils/units';
+import { stepEntry } from '@shared/utils/numberEntry';
+import { guideFor, guideText, isTimed, openingSets, resizeRows, setsLine, weightSteps, weightsLine } from '@shared/utils/setPlan';
+import { LinkButton, NumEntry, SetCount } from '@/components/workout/SetInputs';
 import { plannedRest } from '@shared/utils/preferences';
 import { PushPrompt } from '@/components/PushPrompt';
 import { FeedbackCard } from '@/components/workout/FeedbackCard';
@@ -10,7 +13,7 @@ import { restFor } from '@shared/utils/exercisePrefs';
 import { calculateSessionMetrics } from '@shared/utils/fitnessMath';
 import { buildWorkoutSummary, type WorkoutSummary } from '@shared/utils/workoutSummary';
 import { resolveExerciseMuscles } from '@shared/data/anatomy/resolve';
-import { MAX_EXERCISE_NOTE, REST_CHOICES, SET_TYPE_HINT, SET_TYPE_LABEL, SET_TYPE_ORDER, adjustReps, currentSetIndex, nextInSuperset, shouldStartRest } from '@shared/utils/workoutLogic';
+import { MAX_EXERCISE_NOTE, REST_CHOICES, SET_TYPE_HINT, SET_TYPE_LABEL, SET_TYPE_ORDER, MAX_REPS, MAX_WEIGHT_KG, currentSetIndex, nextInSuperset, shouldStartRest } from '@shared/utils/workoutLogic';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, BackHandler, Pressable, ScrollView, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
@@ -29,13 +32,13 @@ import { announceBadges } from '@shared/utils/badgeToast';
 import { syncRunner } from '@shared/utils/syncQueue';
 import {
   DRAFT_VERSION, NO_REST, actualRestSince, addRest, buildWorkoutBody, elapsedSec, hasWorkingSet, isValidTempo, localSummary,
-  makeClientId, parseRir, pauseRest, pauseTimer, restLeftSec, resumeRest, resumeTimer, settleRestored, startRest,
+  makeClientId, missingInSet, pauseRest, pauseTimer, restLeftSec, resumeRest, resumeTimer, settleRestored, startRest,
   type DraftItem, type DraftSet, type RestState, type TimerState, type WorkoutDraft,
 } from '@shared/utils/workoutDraftCore';
 import {
   applySuggestionToSets, recommendationFor, suggestionView, type RecommendationRow,
 } from '@shared/utils/suggestion';
-import type { Exercise, LoggedSetType, WorkoutPlan, WorkoutSession, PersonalRecord } from '@shared/types/repwise';
+import type { Exercise, LoggedSetType, SetTarget, WorkoutPlan, WorkoutSession, PersonalRecord } from '@shared/types/repwise';
 import { StickFigure } from '@/components/StickFigure';
 import { PlateSheet } from '@/components/workout/PlateSheet';
 import { SuggestionCard } from '@/components/workout/SuggestionCard';
@@ -45,7 +48,10 @@ import {
 } from '@/components/ui';
 
 const clock = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
-const num = (v: string) => Math.max(0, Number(v.replace(',', '.')) || 0);
+/** Sets as the workout opens. A number nobody has given yet stays missing and its box stays empty. */
+const makeSets = (targets: SetTarget[]): DraftSet[] => targets.map((x, i) => ({ setNumber: i + 1, type: 'normal', reps: x.reps, weightKg: x.weightKg, completed: false }));
+/** "60 kg × 8" as far as it is known. */
+const setText = (s: DraftSet): string => [s.weightKg ? wt(s.weightKg) : '', s.reps ? (s.weightKg ? `${s.reps}` : `${s.reps} reps`) : ''].filter(Boolean).join(' × ');
 
 type Item = DraftItem;
 const SHORT: Record<LoggedSetType, string> = { normal: '', warmup: 'W', drop: 'D', backoff: 'B', failure: 'F', restpause: 'R' };
@@ -208,8 +214,6 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
       ? restored.items
       : normalizeGroups(plan.exercises.map((pe) => {
           const cat = exercises.find((e) => e.id === pe.exerciseId);
-          const reps = Number.parseInt(pe.reps, 10) || 10;
-          const weight = (pe.suggestedWeightKg === undefined ? undefined : planW(pe.suggestedWeightKg)) ?? lastWeight(sessions, pe.exerciseId) ?? startWeightKg(cat?.equipment);
           return {
             key: newKey(),
             restSec: plannedRest(user?.profile.workoutPrefs, pe.restSec) ?? 90,
@@ -217,11 +221,16 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
             exerciseId: pe.exerciseId,
             exerciseName: pe.exerciseName,
             muscleGroup: cat?.muscleGroup ?? pe.targetMuscles[0] ?? 'Full Body',
-            sets: Array.from({ length: pe.sets }, (_, i): DraftSet => ({ setNumber: i + 1, type: 'normal', reps, weightKg: weight, completed: false })),
+            sets: makeSets(openingSets(pe, lastWeight(sessions, pe.exerciseId), cat?.equipment)),
           };
         })),
   );
-  const [rev, setRev] = useState(0); // bumps input keys when values are changed programmatically
+  /** The set that cannot be ticked yet, and what it is missing. */
+  const [needs, setNeeds] = useState<{ key: string; set: number; field: 'reps' | 'weight'; message: string } | null>(null);
+  /** How much − and + change the weight, when the person picked another step than the usual one. */
+  const [steps, setSteps] = useState<Record<string, number>>({});
+  const [stepSheet, setStepSheet] = useState(false);
+  const spareSets = useRef<Record<string, DraftSet[]>>({});
   const [typeSheet, setTypeSheet] = useState<number | null>(null);
   const [detailsOpen, setDetailsOpen] = useState<string[]>(restored?.detailsOpen ?? []);
   const [plateFor, setPlateFor] = useState<number | null>(null);
@@ -416,9 +425,10 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
 
   const patchCur = (fn: (e: Item) => Item) =>
     setLogged((prev) => prev.map((e, i) => (i === exIndex ? fn(e) : e)));
-  const patchSet = (si: number, p: Partial<DraftSet>) =>
+  const patchSet = (si: number, p: Partial<DraftSet>) => {
+    setNeeds(null);
     patchCur((e) => ({ ...e, sets: e.sets.map((s, i) => (i === si ? { ...s, ...p } : s)) }));
-  const setField = (si: number, field: 'reps' | 'weightKg', v: number) => patchSet(si, { [field]: v });
+  };
 
   const respond = async (action: 'accept' | 'modify' | 'dismiss', kg?: number) => {
     if (!rec?.recommendationId || !sv) return;
@@ -432,8 +442,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
       setRecs((rs) => rs?.map((r) => (r.recommendationId === rec.recommendationId ? { ...r, status, userNextWeightKg: kg ?? r.userNextWeightKg } : r)) ?? rs);
       if (action !== 'dismiss') {
         patchCur((e) => ({ ...e, sets: applySuggestionToSets(e.sets, action === 'modify' ? kg ?? null : sv.weightKg, sv.reps) }));
-        setRev((r) => r + 1);
-        notify(action === 'accept' ? 'Suggestion applied to your remaining sets.' : 'Your weight is applied to your remaining sets.', 'success');
+            notify(action === 'accept' ? 'Suggestion applied to your remaining sets.' : 'Your weight is applied to your remaining sets.', 'success');
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -460,8 +469,10 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
   const toggle = (si: number) => {
     const was = cur.sets[si].completed;
     const n = Date.now();
-    if (!was && cur.sets[si].reps < 1) {
-      notify('Enter at least 1 rep before ticking the set.', 'error');
+    const gap = was ? null : missingInSet(cur.sets[si]);
+    if (gap) {
+      setNeeds({ key: cur.key, set: si, ...gap });
+      AccessibilityInfo.announceForAccessibility(`Set ${si + 1}: ${gap.message}`);
       return;
     }
     if (!was) {
@@ -492,10 +503,23 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
       .then(() => notify(`Rest for ${exerciseName} is now ${clock(sec)}. Remembered for next time.`, 'success'))
       .catch(() => notify('Rest changed for this workout. It could not be saved for next time (offline?).', 'info'));
   };
-  const nudge = (si: number, p: Partial<DraftSet>) => { tap(); patchSet(si, p); setRev((x) => x + 1); };
+  const plannedNow = plan.exercises.find((e) => e.exerciseId === cur?.exerciseId);
+  const guide = guideFor(plannedNow ?? { reps: '' }, catalog?.recommendedReps), timed = isTimed(guide);
+  const step = (cur && steps[cur.key]) || stepW(catalog?.equipment);
+  /** One press of a quick button. An empty box starts from the set above, then from last time, then from the plan. */
+  const nudge = (si: number, field: 'weight' | 'reps', dir: 1 | -1) => {
+    tap();
+    const s = cur.sets[si], above = cur.sets.slice(0, si).reverse(), last = prevSets[Math.min(si, prevSets.length - 1)];
+    if (field === 'reps') return patchSet(si, { reps: stepEntry(s.reps, dir, { step: 1, min: 1, max: MAX_REPS, from: above.find((x) => x.reps)?.reps ?? last?.reps ?? (Number.parseInt(guideText(guide), 10) || undefined) }) });
+    const from = above.find((x) => x.weightKg)?.weightKg || last?.weightKg || startWeightKg(catalog?.equipment);
+    const next = stepEntry(s.weightKg === undefined ? undefined : toW(s.weightKg), dir, { step, max: maxW(MAX_WEIGHT_KG), floor: 0, from: from ? toW(from) : undefined });
+    patchSet(si, { weightKg: next === undefined ? undefined : fromW(next) });
+  };
+  const copyDown = (si: number) =>
+    patchCur((e) => ({ ...e, sets: e.sets.map((s, i) => (i > si && !s.completed && typeOf(s) !== 'warmup' ? { ...s, reps: e.sets[si].reps, weightKg: e.sets[si].weightKg } : s)) }));
   const removeSet = (si: number) => {
+    delete spareSets.current[cur.key];
     patchCur((e) => ({ ...e, sets: e.sets.filter((_, i) => i !== si).map((x, i) => ({ ...x, setNumber: i + 1 })) }));
-    setRev((x) => x + 1);
   };
   const togglePause = () => {
     const n = Date.now();
@@ -503,15 +527,16 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
     else { setTimer((x) => pauseTimer(x, n)); setRest((r) => pauseRest(r, n)); }
     setNow(n);
   };
-  const addSet = () =>
-    patchCur((e) => {
-      const last = e.sets[e.sets.length - 1];
-      return { ...e, sets: [...e.sets, { setNumber: e.sets.length + 1, type: 'normal', reps: last?.reps ?? 10, weightKg: last?.weightKg ?? 0, completed: false }] };
-    });
+  /** Sets that are taken away come back with their values when the higher number is chosen again. */
+  const setCount = (n: number) => {
+    const { key, sets } = cur, spare = [...sets, ...(spareSets.current[key] ?? []).slice(sets.length)];
+    spareSets.current[key] = spare;
+    const rows = resizeRows(sets, n, (last): DraftSet => ({ setNumber: 0, type: 'normal', reps: last?.reps, weightKg: last?.weightKg, completed: false }), spare);
+    patchCur((e) => ({ ...e, sets: rows.map((x, i) => ({ ...x, setNumber: i + 1 })) }));
+  };
   const prefill = (si: number, p: { weightKg: number; reps: number }) => {
     tap();
     patchSet(si, { weightKg: p.weightKg, reps: p.reps });
-    setRev((r) => r + 1);
   };
   const toggleLink = () => {
     if (exIndex === 0) return;
@@ -531,7 +556,8 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
     });
   };
   const swapTo = (alt: Exercise) => {
-    const bw = alt.equipment === 'Bodyweight';
+    delete spareSets.current[cur.key];
+    setNeeds(null);
     patchCur((e) => ({
       ...e,
       exerciseId: alt.id,
@@ -539,9 +565,9 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
       muscleGroup: alt.muscleGroup,
       note: undefined,
       restSec: restFor(restPrefs.current, alt.id, e.restSec),
-      sets: e.sets.map((s) => ({ ...s, completed: false, rpe: undefined, rir: undefined, tempo: undefined, actualRestSec: undefined, weightKg: lastWeight(sessions, alt.id) ?? (bw ? 0 : s.weightKg) })),
+      // The same number of sets, started again for the new movement: a weight from another exercise says nothing about this one.
+      sets: makeSets(openingSets({ sets: e.sets.length, reps: alt.recommendedReps }, lastWeight(sessions, alt.id), alt.equipment)),
     }));
-    setRev((r) => r + 1);
     setSwapOpen(false);
     notify(`Swapped to ${alt.name}.`, 'success');
   };
@@ -552,9 +578,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
       exerciseId: ex.id,
       exerciseName: ex.name,
       muscleGroup: ex.muscleGroup,
-      sets: Array.from({ length: ex.recommendedSets }, (_, i): DraftSet => ({
-        setNumber: i + 1, type: 'normal', reps: Number.parseInt(ex.recommendedReps, 10) || 10, weightKg: lastWeight(sessions, ex.id) ?? startWeightKg(ex.equipment), completed: false,
-      })),
+      sets: makeSets(openingSets({ sets: ex.recommendedSets || 3, reps: ex.recommendedReps }, lastWeight(sessions, ex.id), ex.equipment)),
     }]);
     setExIndex(logged.length);
     setAddOpen(false);
@@ -568,7 +592,6 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
     }
     setLogged((prev) => normalizeGroups(prev.filter((_, i) => i !== exIndex)));
     setExIndex((i) => Math.max(0, Math.min(i, logged.length - 2)));
-    setRev((r) => r + 1);
   };
 
   const alternatives = useMemo(() => {
@@ -576,7 +599,6 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
     const owned = user?.profile.availableEquipment?.length ? userEquipmentTags(user.profile.availableEquipment) : undefined;
     return findAlternatives(catalog, exercises, { owned, canDo: homeCheck(plan, user?.profile), limit: 8 });
   }, [swapOpen, catalog, exercises, plan, user?.profile]);
-  const plannedNow = plan.exercises.find((e) => e.exerciseId === logged[exIndex]?.exerciseId);
   const addResults = useMemo(
     () => (addOpen ? filterExercises(exercises, { ...DEFAULT_FILTERS, query }).slice(0, 40) : []),
     [addOpen, exercises, query],
@@ -603,7 +625,10 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
     if (errors.length) {
       notify(errors[0].message, 'error');
       setExIndex(errors[0].exerciseIndex);
-      setDetailsOpen((o) => (o.includes(logged[errors[0].exerciseIndex].key) ? o : [...o, logged[errors[0].exerciseIndex].key]));
+      // A number that was cleared after the set was ticked, or a tempo that is not one: open the place where it can be put right.
+      const at = logged[errors[0].exerciseIndex], gap = missingInSet(at.sets[errors[0].setIndex] ?? {});
+      if (gap) setNeeds({ key: at.key, set: errors[0].setIndex, ...gap });
+      else setDetailsOpen((o) => (o.includes(at.key) ? o : [...o, at.key]));
       return;
     }
     setSubmitting(true);
@@ -757,11 +782,10 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
   }
 
   const nowSet = currentSetIndex(cur.sets);
-  const step = stepW(catalog?.equipment);
   const lastNote = lastNotes[cur.exerciseId];
   const showNote = noteOpen.includes(cur.key) || !!cur.note;
   nextLabel.current = nowSet >= 0
-    ? `Set ${nowSet + 1}: ${cur.sets[nowSet].weightKg > 0 ? `${wt(cur.sets[nowSet].weightKg)} × ${cur.sets[nowSet].reps}` : `${cur.sets[nowSet].reps} reps`}, ${cur.exerciseName}`
+    ? `Set ${nowSet + 1}: ${[setText(cur.sets[nowSet]), cur.exerciseName].filter(Boolean).join(', ')}`
     : next ? `Next: ${next.exerciseName}` : 'That was the last set';
 
   return (
@@ -804,7 +828,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
           <View style={{ flex: 1 }}>
             <Text v="small" tone="muted">Exercise {exIndex + 1} of {logged.length} · {cur.muscleGroup}</Text>
             <Text v="title">{cur.exerciseName}</Text>
-            {plannedNow ? <Text v="small" tone="muted">Plan: {plannedNow.sets} × {plannedNow.reps}.{plannedNow.notes ? ` ${plannedNow.notes}` : ''}</Text> : null}
+            {plannedNow ? <Text v="small" tone="muted">Plan: {setsLine(plannedNow)}{weightsLine(plannedNow) ? ` at ${weightsLine(plannedNow)}` : ''}.{plannedNow.notes ? ` ${plannedNow.notes}` : ''}</Text> : null}
           </View>
           <IconButton name="chevron-back" label="Previous exercise" onPress={() => exIndex > 0 && setExIndex(exIndex - 1)} color={exIndex === 0 ? t.muted : undefined} style={{ width: 44, height: 44 }} />
           <IconButton name="chevron-forward" label="Next exercise" onPress={() => exIndex < logged.length - 1 && setExIndex(exIndex + 1)} color={exIndex >= logged.length - 1 ? t.muted : undefined} style={{ width: 44, height: 44 }} />
@@ -860,7 +884,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
         <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 4 }}>
           <Text v="caption" tone="muted" style={{ width: 44 }}>Set</Text>
           <Text v="caption" tone="muted" style={{ flex: 1 }}>Weight ({wUnit()})</Text>
-          <Text v="caption" tone="muted" style={{ flex: 1 }}>Reps</Text>
+          <Text v="caption" tone="muted" style={{ flex: 1 }}>{timed ? 'Seconds' : 'Reps'}</Text>
           <Text v="caption" tone="muted" style={{ width: 44, textAlign: 'right' }}>Done</Text>
         </View>
         {cur.sets.map((s, si) => {
@@ -870,9 +894,16 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
           const workIdx = cur.sets.slice(0, si).filter((x) => typeOf(x) !== 'warmup').length;
           const label = meta.short || String(workIdx + 1);
           const prev = warm ? undefined : prevSets[workIdx];
-          const fk = `${cur.key}-${si}-${rev}`;
+          const need = needs?.key === cur.key && needs.set === si ? needs : null;
+          const canCopy = si === nowSet && (s.reps !== undefined || s.weightKg !== undefined) && cur.sets.some((x, j) => j > si && !x.completed && typeOf(x) !== 'warmup' && (x.reps !== s.reps || x.weightKg !== s.weightKg));
+          const quick = si === nowSet ? (
+            <View style={{ flex: prev ? undefined : 1, flexDirection: 'row', flexWrap: 'wrap' }}>
+              <LinkButton icon="options-outline" label={`Step ${step} ${wUnit()}`} a11y={`The − and + buttons change the weight by ${step} ${wUnit()}. Change`} onPress={() => setStepSheet(true)} />
+              {canCopy ? <LinkButton icon="copy-outline" label="Copy down" a11y="Copy down: use these numbers for the sets below" onPress={() => copyDown(si)} /> : null}
+            </View>
+          ) : null;
           return (
-            <View key={`${cur.key}-${si}`} style={{ gap: 2 }}>
+            <View key={`${cur.key}-${cur.exerciseId}-${si}`} style={{ gap: 2 }}>
               <View
                 style={{
                   flexDirection: 'row', alignItems: 'center', gap: 8, padding: 6, borderRadius: 12, borderWidth: 1,
@@ -890,26 +921,10 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
                   <Text v="bodyStrong" style={{ fontFamily: fonts.mono, color: st === 'normal' ? t.text : t.accentText }}>{label}</Text>
                 </Pressable>
                 <View style={{ flex: 1 }}>
-                  <Field
-                    keyboardType="decimal-pad"
-                    defaultValue={String(toW(s.weightKg))}
-                    key={`w-${fk}`}
-                    onChangeText={(v) => setField(si, 'weightKg', fromW(num(v)))}
-                    selectTextOnFocus
-                    accessibilityLabel={`Set ${si + 1} weight in ${wUnit()}`}
-                    style={{ minHeight: 44, fontFamily: fonts.mono }}
-                  />
+                  <NumEntry value={s.weightKg} onCommit={(weightKg) => patchSet(si, { weightKg })} max={maxW(MAX_WEIGHT_KG)} show={toW} store={fromW} placeholder={wUnit()} invalid={need?.field === 'weight'} label={`Set ${si + 1} weight in ${wUnit()}`} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Field
-                    keyboardType="number-pad"
-                    defaultValue={String(s.reps)}
-                    key={`r-${fk}`}
-                    onChangeText={(v) => setField(si, 'reps', Math.floor(num(v)))}
-                    selectTextOnFocus
-                    accessibilityLabel={`Set ${si + 1} repetitions`}
-                    style={{ minHeight: 44, fontFamily: fonts.mono }}
-                  />
+                  <NumEntry value={s.reps} onCommit={(reps) => patchSet(si, { reps })} max={MAX_REPS} integer placeholder={guideText(guide)} invalid={need?.field === 'reps'} label={`Set ${si + 1} repetitions`} />
                 </View>
                 <Pressable
                   onPress={() => toggle(si)}
@@ -921,15 +936,21 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
                   <Icon name="checkmark" color={s.completed ? t.onAccent : t.muted} />
                 </Pressable>
               </View>
+              {need ? (
+                <View accessibilityRole="alert" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 8 }}>
+                  <Text v="small" tone="danger" style={{ flex: 1 }}>{need.message.charAt(0).toUpperCase() + need.message.slice(1)}</Text>
+                  {need.field === 'weight' ? <LinkButton icon="remove-circle-outline" label="No weight (0)" onPress={() => patchSet(si, { weightKg: 0 })} /> : null}
+                </View>
+              ) : null}
               {si === nowSet ? (
                 <View style={{ flexDirection: 'row', gap: 8, paddingTop: 6 }}>
                   {([
-                    [`− ${step} ${wUnit()}`, { weightKg: nudgeW(s.weightKg, -1, catalog?.equipment) }, `${step} ${wUnit() === 'lb' ? 'pounds' : 'kilograms'} less`],
-                    [`+ ${step} ${wUnit()}`, { weightKg: nudgeW(s.weightKg, 1, catalog?.equipment) }, `${step} ${wUnit() === 'lb' ? 'pounds' : 'kilograms'} more`],
-                    ['− 1 rep', { reps: adjustReps(s.reps, -1) }, 'One rep less'],
-                    ['+ 1 rep', { reps: adjustReps(s.reps, 1) }, 'One rep more'],
-                  ] as Array<[string, Partial<DraftSet>, string]>).map(([label, patch, a11y]) => (
-                    <Pressable key={a11y} onPress={() => nudge(si, patch)} accessibilityRole="button" accessibilityLabel={a11y} style={({ pressed }) => ({ flex: 1, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceAlt, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
+                    [`− ${step} ${wUnit()}`, 'weight', -1, `${step} ${wUnit() === 'lb' ? 'pounds' : 'kilograms'} less`],
+                    [`+ ${step} ${wUnit()}`, 'weight', 1, `${step} ${wUnit() === 'lb' ? 'pounds' : 'kilograms'} more`],
+                    [timed ? '− 1 s' : '− 1 rep', 'reps', -1, timed ? 'One second less' : 'One rep less'],
+                    [timed ? '+ 1 s' : '+ 1 rep', 'reps', 1, timed ? 'One second more' : 'One rep more'],
+                  ] as Array<[string, 'weight' | 'reps', 1 | -1, string]>).map(([label, field, dir, a11y]) => (
+                    <Pressable key={a11y} onPress={() => nudge(si, field, dir)} accessibilityRole="button" accessibilityLabel={a11y} style={({ pressed }) => ({ flex: 1, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceAlt, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
                       <Text v="small" style={{ fontFamily: fonts.mono, fontSize: 12.5 }}>{label}</Text>
                     </Pressable>
                   ))}
@@ -952,7 +973,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
                       Last: <Text v="small" tone="accent" style={{ fontFamily: fonts.mono }}>{wt(prev.weightKg)} × {prev.reps}</Text>  · tap to copy
                     </Text>
                   </Pressable>
-                ) : <View style={{ flex: 1 }} />}
+                ) : quick ?? <View style={{ flex: 1 }} />}
                 {catalog?.equipment !== 'Bodyweight' ? (
                   <Pressable
                     onPress={() => { tap(); setPlateFor(si); }}
@@ -965,43 +986,22 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
                   </Pressable>
                 ) : null}
               </View>
+              {prev ? quick : null}
               {detailsOpen.includes(cur.key) ? (
                 <View style={{ paddingHorizontal: 4, paddingBottom: 6, gap: 6 }}>
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     <View style={{ flex: 1 }}>
-                      <Field
-                        label="RPE (1–10)"
-                        keyboardType="decimal-pad"
-                        defaultValue={s.rpe ? String(s.rpe) : ''}
-                        key={`p-${fk}`}
-                        placeholder="–"
-                        maxLength={4}
-                        onChangeText={(v) => {
-                          const n = Number(v.replace(',', '.'));
-                          patchSet(si, { rpe: v.trim() && Number.isFinite(n) && n >= 1 && n <= 10 ? n : undefined });
-                        }}
-                        accessibilityLabel={`Set ${si + 1} RPE`}
-                        style={{ minHeight: 44, fontFamily: fonts.mono }}
-                      />
+                      <Text v="caption" tone="soft">RPE (1–10)</Text>
+                      <NumEntry value={s.rpe} onCommit={(rpe) => patchSet(si, { rpe })} min={1} max={10} placeholder="–" label={`Set ${si + 1} RPE`} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Field
-                        label="RIR (0–10)"
-                        keyboardType="number-pad"
-                        defaultValue={s.rir !== undefined ? String(s.rir) : ''}
-                        key={`i-${fk}`}
-                        placeholder="–"
-                        maxLength={2}
-                        onChangeText={(v) => patchSet(si, { rir: parseRir(v) })}
-                        accessibilityLabel={`Set ${si + 1} reps in reserve`}
-                        style={{ minHeight: 44, fontFamily: fonts.mono }}
-                      />
+                      <Text v="caption" tone="soft">RIR (0–10)</Text>
+                      <NumEntry value={s.rir} onCommit={(rir) => patchSet(si, { rir })} max={10} integer placeholder="–" label={`Set ${si + 1} reps in reserve`} />
                     </View>
                     <View style={{ flex: 1.2 }}>
                       <Field
                         label="Tempo"
-                        defaultValue={s.tempo ?? ''}
-                        key={`t-${fk}`}
+                        value={s.tempo ?? ''}
                         placeholder="3-1-1-0"
                         maxLength={9}
                         autoCapitalize="characters"
@@ -1019,7 +1019,10 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
             </View>
           );
         })}
-        <Button title="Add Set" icon="add" variant="secondary" onPress={() => { tap(); addSet(); }} />
+        <View style={{ gap: 6 }}>
+          <Text v="caption" tone="muted">Number of sets</Text>
+          <SetCount name={cur.exerciseName} value={cur.sets.length} min={Math.max(1, cur.sets.map((x) => x.completed).lastIndexOf(true) + 1)} onChange={setCount} />
+        </View>
       </Card>
 
       {catalog ? <StickFigure exercise={catalog} maxHeight={240} autoPlay={!paused} /> : null}
@@ -1069,9 +1072,16 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
       <PlateSheet
         visible={plateFor !== null}
         onClose={() => setPlateFor(null)}
-        weightKg={plateFor !== null ? cur.sets[plateFor]?.weightKg ?? 0 : 0}
-        onUse={(kg) => { if (plateFor !== null) { patchSet(plateFor, { weightKg: kg }); setRev((r) => r + 1); } }}
+        weightKg={plateFor !== null ? cur.sets[plateFor]?.weightKg : undefined}
+        onUse={(kg) => { if (plateFor !== null) patchSet(plateFor, { weightKg: kg }); }}
       />
+
+      <Sheet visible={stepSheet} onClose={() => setStepSheet(false)} title="Weight step">
+        <Text v="small" tone="muted">How much − and + change the weight of {cur.exerciseName}.</Text>
+        {[...new Set([...weightSteps(), step])].sort((a, b) => a - b).map((n) => (
+          <ListRow key={n} icon={n === step ? 'checkmark-circle' : 'barbell-outline'} title={`${n} ${wUnit()}`} onPress={() => { setSteps((m) => ({ ...m, [cur.key]: n })); setStepSheet(false); }} />
+        ))}
+      </Sheet>
 
       <Sheet visible={swapOpen} onClose={() => setSwapOpen(false)} title={`Swap ${cur.exerciseName}`}>
         <Text v="small" tone="muted">Alternatives that train the same muscles{user?.profile.availableEquipment?.length ? ', ranked by the equipment you own' : ''}. Sets reset to not done.</Text>

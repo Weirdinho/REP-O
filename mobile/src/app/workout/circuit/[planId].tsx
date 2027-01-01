@@ -1,5 +1,5 @@
 /** Active circuit: stations in order, round after round, with work/rest timers, haptic cues and a saved summary. */
-import { fromW, toW, vol, wUnit, wt } from '@shared/utils/units';
+import { fromW, maxW, stepW, toW, vol, wUnit, wt } from '@shared/utils/units';
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { BackHandler, View, useWindowDimensions } from 'react-native';
 import { Redirect, Stack, router, useLocalSearchParams } from 'expo-router';
@@ -15,9 +15,10 @@ import { announceBadges } from '@shared/utils/badgeToast';
 import type { BadgeUnlock } from '@shared/types/engagement';
 import type { PersonalRecord, WorkoutPlan, WorkoutSession } from '@shared/types/repwise';
 import { StickFigure } from '@/components/StickFigure';
+import { NumStepper } from '@/components/workout/SetInputs';
 import { useCircuitCues } from '@/components/circuit/useCircuitCues';
 import {
-  Badge, Button, Card, ConfirmSheet, EmptyState, Field, Header, Icon, IconButton, ProgressBar, Screen, Text, success,
+  Badge, Button, Card, ConfirmSheet, EmptyState, Header, Icon, IconButton, ProgressBar, Screen, Text, success,
 } from '@/components/ui';
 
 export default function CircuitScreen() {
@@ -68,9 +69,10 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
   const [submitting, setSubmitting] = useState(false);
   const [saved, setSaved] = useState<WorkoutSession | null>(null);
   const [confirmExit, setConfirmExit] = useState(false);
-  const [reps, setReps] = useState('');
-  const [weight, setWeight] = useState('');
-  const [distance, setDistance] = useState('');
+  const [reps, setReps] = useState<number | undefined>();
+  const [weight, setWeight] = useState<number | undefined>();
+  const [distance, setDistance] = useState<number | undefined>();
+  const [missing, setMissing] = useState<string | null>(null);
 
   const { stations, config, phase, round, index } = state;
   const running = phase === 'work' || phase === 'rest';
@@ -137,9 +139,10 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
     if (phase !== 'work') return;
     const st = stations[index];
     const earlier = [...Array(round - 1).keys()].map((r) => state.results[slotKey(r + 1, index)]).filter((r) => r?.status === 'done').pop();
-    setReps(String(st.targetReps));
-    setWeight(String(toW(earlier?.weightKg ?? st.weightKg ?? 0)));
-    setDistance(String(st.distanceM));
+    setReps(st.targetReps);
+    setWeight(earlier?.weightKg ?? (st.weightKg || undefined));
+    setDistance(st.distanceM || undefined);
+    setMissing(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, round, index]);
 
@@ -274,14 +277,12 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
     <Button
       title={timed ? 'Done early' : 'Done'}
       icon="checkmark"
-      onPress={() =>
-        dispatch({
-          type: 'done',
-          reps: reps.trim() === '' ? undefined : Number(reps),
-          weightKg: fromW(Number(weight.replace(',', '.')) || 0),
-          distanceM: distance.trim() === '' ? undefined : Number(distance),
-        })
-      }
+      onPress={() => {
+        // An empty box is asked about, not filled in with the target.
+        if (current.mode === 'reps' && reps === undefined) return setMissing('Enter how many reps you did, or 0.');
+        if (current.mode === 'distance' && !distance) return setMissing('Enter the distance you did.');
+        dispatch({ type: 'done', reps: reps ?? 0, weightKg: weight ?? 0, distanceM: distance ?? 0 });
+      }}
     />
   );
 
@@ -365,17 +366,23 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
           </View>
           {current.mode === 'reps' ? (
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              <View style={{ flex: 1 }}>
-                <Field label="Reps done" value={reps} onChangeText={(v) => setReps(v.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" selectTextOnFocus style={{ fontFamily: fonts.mono, fontSize: 18 }} />
+              <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+                <Text v="caption" tone="soft">Reps done</Text>
+                <View style={{ flexDirection: 'row' }}><NumStepper label="Reps done" unit="1 rep" value={reps} onChange={(v) => { setReps(v); setMissing(null); }} step={1} max={1000} from={current.targetReps} placeholder={String(current.targetReps)} integer invalid={!!missing} /></View>
               </View>
-              <View style={{ flex: 1 }}>
-                <Field label={`Weight (${wUnit()}, optional)`} value={weight} onChangeText={(v) => setWeight(v.replace(/[^0-9.,]/g, '').slice(0, 6))} keyboardType="decimal-pad" selectTextOnFocus style={{ fontFamily: fonts.mono, fontSize: 18 }} />
+              <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+                <Text v="caption" tone="soft">Weight ({wUnit()})</Text>
+                <View style={{ flexDirection: 'row' }}><NumStepper label={`Weight in ${wUnit()}, optional`} unit={`${stepW()} ${wUnit()}`} value={weight} onChange={setWeight} step={stepW()} max={maxW(1000)} floor={0} placeholder="none" show={toW} store={fromW} /></View>
               </View>
             </View>
           ) : null}
           {current.mode === 'distance' ? (
-            <Field label="Distance done (m)" value={distance} onChangeText={(v) => setDistance(v.replace(/\D/g, '').slice(0, 5))} keyboardType="number-pad" selectTextOnFocus style={{ fontFamily: fonts.mono, fontSize: 18 }} />
+            <View style={{ gap: 6 }}>
+              <Text v="caption" tone="soft">Distance done (m)</Text>
+              <View style={{ flexDirection: 'row' }}><NumStepper label="Distance done in metres" unit="50 metres" value={distance} onChange={(v) => { setDistance(v); setMissing(null); }} step={50} max={50000} from={current.distanceM} placeholder={String(current.distanceM)} integer invalid={!!missing} /></View>
+            </View>
           ) : null}
+          {missing ? <Text v="small" tone="danger" accessibilityRole="alert">{missing}</Text> : null}
           {state.paused ? <Text v="small" tone="muted" accessibilityRole="alert">Paused. The timer is stopped. Press Resume to continue.</Text> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <Button title="Skip exercise" icon="play-skip-forward" variant="secondary" small onPress={() => dispatch({ type: 'skip' })} />

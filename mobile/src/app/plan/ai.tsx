@@ -12,6 +12,7 @@ import type { PlannedExercise, User, WorkoutPlan } from '@shared/types/repwise';
 import { Button, Card, Chip, ChipRow, ErrorBanner, Field, Header, ListRow, Screen, Sheet, Text } from '@/components/ui';
 import { normalizeSupersets, PlanExerciseRows } from '@/components/planEditor';
 import { gateOf, openPro } from '@/lib/pro';
+import { plannedSets, setsProblem } from '@shared/utils/setPlan';
 
 const toggle = <T,>(xs: T[], x: T) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x]);
 const Group: React.FC<{ title: string; hint?: string; children: React.ReactNode }> = ({ title, hint, children }) => (
@@ -77,6 +78,8 @@ export default function GeneratorScreen() {
   };
   const save = async (all: boolean) => {
     if (!result || !draft) return;
+    const bad = (all ? result.sessions : [draft]).flatMap((d) => d.exercises).map((e) => setsProblem(e.exerciseName, plannedSets(e))).find(Boolean);
+    if (bad) return notify(bad, 'error');
     setBusy('save');
     try {
       const plans = (all ? result.sessions : [draft]).map((d) => draftBody({ ...d, exercises: normalizeSupersets(d.exercises) }));
@@ -154,7 +157,7 @@ export default function GeneratorScreen() {
               ))}
             </>
           ) : (
-            <PlanExerciseRows exercises={draft.exercises} onChange={(exs) => change(withExercises(draft, exs, exercises))} onReplace={(ex) => void openSwap(ex)} needs={(ex) => needsText(exercises.find((e) => e.id === ex.exerciseId), draft.generation.input)} />
+            <PlanExerciseRows key={active} exercises={draft.exercises} onChange={(exs) => change(withExercises(draft, exs, exercises))} onReplace={(ex) => void openSwap(ex)} needs={(ex) => needsText(exercises.find((e) => e.id === ex.exerciseId), draft.generation.input)} />
           )}
           <Lines title={`Cooldown · ${draft.generation.estimate.cooldownMin} min`} items={draft.generation.cooldown} />
           <Lines title="How it progresses" items={[draft.generation.progression]} />

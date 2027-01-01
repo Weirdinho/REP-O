@@ -1,10 +1,11 @@
 /** Small shared pieces for the nutrition screens. */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { IconButton, Text, tap } from './ui';
 import { fonts, radius, useTheme } from '@/theme';
 import { shiftDate, todayLocal } from '@shared/utils/nutritionMath';
+import { readEntry } from '@shared/utils/numberEntry';
 import type { Macros } from '@shared/types/nutrition';
 
 export function parseLocalDate(date: string): Date {
@@ -59,7 +60,9 @@ export const QuantityStepper: React.FC<{ value: number; onChange: (n: number) =>
 }) => {
   const t = useTheme();
   const [text, setText] = useState(String(value));
-  useEffect(() => { setText(String(value)); }, [value]);
+  // Text that was typed here stays as typed ("1." on the way to 1.5). A value from a button replaces it.
+  const own = useRef(value), before = useRef(value);
+  useEffect(() => { if (own.current !== value) { own.current = value; setText(String(value)); } }, [value]);
   const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n * 100) / 100));
   const btn = (name: 'remove' | 'add', delta: number, label: string) => (
     <Pressable
@@ -77,12 +80,18 @@ export const QuantityStepper: React.FC<{ value: number; onChange: (n: number) =>
       <TextInput
         value={text}
         onChangeText={(s) => {
-          const clean = s.replace(',', '.').replace(/[^0-9.]/g, '');
-          setText(clean);
-          const n = Number(clean);
-          if (clean && Number.isFinite(n) && n > 0) onChange(Math.min(max, n));
+          const next = readEntry(s, { max });
+          if (!next) return;
+          setText(next.text);
+          if (next.value) { own.current = clamp(next.value); onChange(own.current); }
         }}
-        onBlur={() => setText(String(value))}
+        onFocus={() => { before.current = value; }}
+        onBlur={() => {
+          // Food always has an amount. Left empty, it is the amount from before the edit, not the last digit that was erased.
+          const kept = readEntry(text, { max })?.value ? value : before.current;
+          if (kept !== value) { own.current = kept; onChange(kept); }
+          setText(String(kept));
+        }}
         keyboardType="decimal-pad"
         selectTextOnFocus
         accessibilityLabel="Quantity"

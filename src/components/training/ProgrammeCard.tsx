@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
 import type { ProgrammeWeek, ProgrammeStatus } from '../../utils/programme';
+import { setsLine } from '../../utils/setPlan';
 import { ProNote } from '../plans/ProNote';
 import { BTN_GHOST, BTN_PRIMARY, CARD, MUTED } from '../nutrition/ui';
 
@@ -77,7 +78,7 @@ export const ProgrammeCard: React.FC = () => {
           <p className="text-sm font-semibold">Week {w.week} of {data.programme.weeks}: {w.label}</p>
           <p className={`text-sm ${MUTED}`}>{w.guidance}</p>
           <ul className="divide-y divide-black/8 text-sm dark:divide-white/8">
-            {w.exercises.map((e) => <li key={e.exerciseId} className="flex justify-between py-2"><span>{e.exerciseName}</span><span className="font-mono">{e.sets} × {e.reps}</span></li>)}
+            {w.exercises.map((e) => <li key={e.exerciseId} className="flex justify-between py-2"><span>{e.exerciseName}</span><span className="font-mono">{setsLine(e)}</span></li>)}
           </ul>
         </div>
       )}

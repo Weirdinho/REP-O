@@ -22,14 +22,15 @@ const readBar = (): number => {
 const plateHeight = (size: number) => 28 + Math.min(size / (wUnit() === 'lb' ? 1.8 : 1), 25) * 1.9;
 
 export const PlateCalculatorModal: React.FC<{
-  initialKg: number;
+  /** Missing when the set has no weight yet. */
+  initialKg?: number;
   exerciseName?: string;
   onClose: () => void;
   onUse: (kg: number) => void;
 }> = ({ initialKg, exerciseName, onClose, onUse }) => {
   // Everything in this sheet is in the person's unit; only the result is converted back.
   const unit = wUnit(), { bars, plates } = plateSet(unit);
-  const [target, setTarget] = useState<number>(initialKg > 0 ? toW(initialKg) : bars[0]);
+  const [target, setTarget] = useState<number | undefined>(initialKg ? toW(initialKg) : bars[0]);
   const [bar, setBar] = useState<number>(readBar);
 
   useEffect(() => {
@@ -40,7 +41,8 @@ export const PlateCalculatorModal: React.FC<{
     }
   }, [bar]);
 
-  const result = useMemo(() => calculatePlates(target, bar, plates), [target, bar, plates]);
+  // An empty box asks for nothing, so the sheet shows the empty bar until a weight is typed.
+  const result = useMemo(() => calculatePlates(target ?? bar, bar, plates), [target, bar, plates]);
 
   return (
     <ModalSheet
@@ -52,7 +54,7 @@ export const PlateCalculatorModal: React.FC<{
         <div className="grid grid-cols-2 gap-3">
           <label className="space-y-1 text-xs font-semibold">
             Target weight ({unit})
-            <NumField value={target} max={maxW(MAX_WEIGHT_KG)} label={`Target barbell weight in ${unit}`} onCommit={(v) => setTarget(v ?? 0)} />
+            <NumField value={target} max={maxW(MAX_WEIGHT_KG)} label={`Target barbell weight in ${unit}`} onCommit={setTarget} />
           </label>
           <fieldset className="space-y-1">
             <legend className="text-xs font-semibold">Bar</legend>
@@ -109,7 +111,7 @@ export const PlateCalculatorModal: React.FC<{
 
         {!result.exact && !result.belowBar && (
           <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-200" role="status">
-            {fmt(target)} {unit} can't be loaded exactly with these plates. Nearest loadable: {fmt(result.lowerKg)} {unit} or {fmt(result.upperKg)} {unit}; showing {fmt(result.achievedKg)} {unit}.
+            {fmt(target ?? bar)} {unit} can't be loaded exactly with these plates. Nearest loadable: {fmt(result.lowerKg)} {unit} or {fmt(result.upperKg)} {unit}; showing {fmt(result.achievedKg)} {unit}.
           </p>
         )}
 

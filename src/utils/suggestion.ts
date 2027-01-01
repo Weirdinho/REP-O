@@ -68,7 +68,7 @@ export function recommendationFor(rows: RecommendationRow[] | null | undefined, 
 }
 
 /** Fills the sets that are still to do; warm-ups and finished sets are untouched. */
-export function applySuggestionToSets<S extends { completed: boolean; type?: string; weightKg: number; reps: number }>(
+export function applySuggestionToSets<S extends { completed: boolean; type?: string; weightKg?: number; reps?: number }>(
   sets: S[],
   weightKg: number | null,
   reps: number | null,

@@ -1,4 +1,4 @@
-import { fromW, toW, wUnit } from '../../utils/units';
+import { fromW, maxW, stepW, toW, wUnit } from '../../utils/units';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Save, Trash2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -7,16 +7,18 @@ import {
   CIRCUIT_LIMITS,
   INTENSITIES,
   buildPlanBody,
-  clampInt,
   estimateCircuitSeconds,
   formatEstimate,
   moveItem,
+  stationDraft,
+  stationFromDraft,
   stationsFromPlan,
   validateCircuitDraft,
-  type Station,
+  type StationDraft,
   type StationMode,
 } from '../../utils/circuitLogic';
 import { ExercisePickerModal } from './ExercisePickerModal';
+import { NumStepper } from '../workout/SetInputs';
 import type { ApiError } from '../../utils/api';
 import type { CircuitIntensity, Exercise, WorkoutPlan } from '../../types/repwise';
 
@@ -27,17 +29,11 @@ const MODES: Array<{ id: StationMode; label: string }> = [
   { id: 'distance', label: 'Metres' },
 ];
 
-const inputCls =
-  'min-h-[44px] w-full rounded-xl border border-black/12 dark:border-white/12 bg-transparent px-3 font-mono-tabular text-sm focus:border-[#B7F36B] focus:outline-none';
 const labelCls = 'text-xs font-medium text-[#5A635C] dark:text-[#929B94]';
 
-interface DraftStation extends Station {
-  uid: string;
-}
+type DraftStation = StationDraft & { uid: string };
 let uidCounter = 0;
 const uid = () => `st-${Date.now().toString(36)}-${uidCounter++}`;
-
-const num = (v: string): number => (v === '' ? 0 : Number(v));
 
 export const CircuitBuilder: React.FC<{
   /** Existing circuit to edit (PUT). Omit to create a new one (POST). */
@@ -49,11 +45,11 @@ export const CircuitBuilder: React.FC<{
 
   const [title, setTitle] = useState(initial?.title ?? '');
   const [stations, setStations] = useState<DraftStation[]>(() =>
-    initial ? stationsFromPlan(initial).map((s) => ({ ...s, uid: uid() })) : []
+    initial ? stationsFromPlan(initial).map((s) => ({ ...stationDraft(s), uid: uid() })) : []
   );
-  const [rounds, setRounds] = useState(initial?.circuit?.rounds ?? 3);
-  const [restEx, setRestEx] = useState(initial?.circuit?.restBetweenExercisesSec ?? 15);
-  const [restRound, setRestRound] = useState(initial?.circuit?.restBetweenRoundsSec ?? 60);
+  const [rounds, setRounds] = useState<number | undefined>(initial?.circuit?.rounds ?? 3);
+  const [restEx, setRestEx] = useState<number | undefined>(initial?.circuit?.restBetweenExercisesSec ?? 15);
+  const [restRound, setRestRound] = useState<number | undefined>(initial?.circuit?.restBetweenRoundsSec ?? 60);
   const [intensity, setIntensity] = useState<CircuitIntensity>(initial?.circuit?.intensity ?? 'moderate');
   const [days, setDays] = useState<string[]>(initial?.scheduledDays ?? []);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -77,12 +73,12 @@ export const CircuitBuilder: React.FC<{
   }, [stations]);
 
   const config = useMemo(
-    () => ({ rounds, restBetweenExercisesSec: restEx, restBetweenRoundsSec: restRound, intensity }),
+    () => ({ rounds: rounds ?? 0, restBetweenExercisesSec: restEx ?? 0, restBetweenRoundsSec: restRound ?? 0, intensity }),
     [rounds, restEx, restRound, intensity]
   );
-  const estimate = estimateCircuitSeconds(stations, config);
+  const estimate = estimateCircuitSeconds(stations.map(stationFromDraft), config);
 
-  const update = (id: string, patch: Partial<Station>) =>
+  const update = (id: string, patch: Partial<DraftStation>) =>
     setStations((prev) => prev.map((s) => (s.uid === id ? { ...s, ...patch } : s)));
 
   const addExercise = (ex: Exercise) => {
@@ -100,7 +96,6 @@ export const CircuitBuilder: React.FC<{
         targetReps: 10,
         durationSec: 30,
         distanceM: 200,
-        weightKg: 0,
         muscleGroup: ex.muscleGroup,
       },
     ]);
@@ -123,9 +118,9 @@ export const CircuitBuilder: React.FC<{
   const save = async () => {
     setUpgradePrompt(null);
     const draftError =
-      validateCircuitDraft({ title, stations, rounds }) ??
-      (restEx < 0 || restEx > CIRCUIT_LIMITS.maxRestExercise ? 'Rest between exercises must be 0–300 seconds.' : null) ??
-      (restRound < 0 || restRound > CIRCUIT_LIMITS.maxRestRound ? 'Rest between rounds must be 0–600 seconds.' : null);
+      validateCircuitDraft({ title, stations: stations.map(stationFromDraft), rounds: rounds ?? 0 }) ??
+      (restEx === undefined ? 'Enter the rest between exercises, or 0 for none.' : null) ??
+      (restRound === undefined ? 'Enter the rest between rounds, or 0 for none.' : null);
     if (draftError) {
       setError(draftError);
       return;
@@ -135,7 +130,7 @@ export const CircuitBuilder: React.FC<{
     try {
       const body = buildPlanBody({
         title,
-        stations,
+        stations: stations.map(stationFromDraft),
         circuit: config,
         scheduledDays: DAYS.filter((d) => days.includes(d)),
         base: user
@@ -207,51 +202,16 @@ export const CircuitBuilder: React.FC<{
       {/* Settings */}
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
         <div className="space-y-1.5">
-          <label htmlFor="cb-rounds" className={labelCls}>
-            Rounds (1–20)
-          </label>
-          <input
-            id="cb-rounds"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={20}
-            value={rounds || ''}
-            onChange={(e) => setRounds(clampInt(num(e.target.value), 0, 20, 0))}
-            className={inputCls}
-          />
+          <p aria-hidden="true" className={labelCls}>Rounds (1–20)</p>
+          <NumStepper label="Rounds" unit="1 round" value={rounds} onChange={setRounds} step={1} max={20} integer from={3} invalid={rounds === 0} />
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="cb-rest-ex" className={labelCls}>
-            Rest between exercises (s)
-          </label>
-          <input
-            id="cb-rest-ex"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={300}
-            step={5}
-            value={restEx}
-            onChange={(e) => setRestEx(clampInt(num(e.target.value), 0, 300, 0))}
-            className={inputCls}
-          />
+          <p aria-hidden="true" className={labelCls}>Rest between exercises (s)</p>
+          <NumStepper label="Rest between exercises in seconds" unit="5 seconds" value={restEx} onChange={setRestEx} step={5} max={CIRCUIT_LIMITS.maxRestExercise} integer floor={0} />
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="cb-rest-round" className={labelCls}>
-            Rest between rounds (s)
-          </label>
-          <input
-            id="cb-rest-round"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={600}
-            step={5}
-            value={restRound}
-            onChange={(e) => setRestRound(clampInt(num(e.target.value), 0, 600, 0))}
-            className={inputCls}
-          />
+          <p aria-hidden="true" className={labelCls}>Rest between rounds (s)</p>
+          <NumStepper label="Rest between rounds in seconds" unit="15 seconds" value={restRound} onChange={setRestRound} step={15} max={CIRCUIT_LIMITS.maxRestRound} integer floor={0} />
         </div>
         <div className="space-y-1.5">
           <label htmlFor="cb-intensity" className={labelCls}>
@@ -354,43 +314,15 @@ export const CircuitBuilder: React.FC<{
                       </button>
                     ))}
                   </div>
-                  <div className="w-24 space-y-1">
-                    <label htmlFor={`${s.uid}-target`} className={labelCls}>
-                      {s.mode === 'reps' ? 'Reps' : s.mode === 'time' ? 'Seconds' : 'Metres'}
-                    </label>
-                    <input
-                      id={`${s.uid}-target`}
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      max={s.mode === 'time' ? 3600 : s.mode === 'distance' ? 50000 : 1000}
-                      value={(s.mode === 'time' ? s.durationSec : s.mode === 'distance' ? s.distanceM : s.targetReps) || ''}
-                      onChange={(e) => {
-                        const v = clampInt(num(e.target.value), 0, s.mode === 'time' ? 3600 : s.mode === 'distance' ? 50000 : 1000, 0);
-                        update(
-                          s.uid,
-                          s.mode === 'time' ? { durationSec: v } : s.mode === 'distance' ? { distanceM: v } : { targetReps: v }
-                        );
-                      }}
-                      className={inputCls}
-                    />
+                  <div className="min-w-0 max-w-44 flex-1 basis-32 space-y-1">
+                    <p aria-hidden="true" className={labelCls}>{s.mode === 'reps' ? 'Reps' : s.mode === 'time' ? 'Seconds' : 'Metres'}</p>
+                    {s.mode === 'reps' && <NumStepper key="reps" label={`Reps for ${s.name}`} unit="1 rep" value={s.targetReps} onChange={(targetReps) => update(s.uid, { targetReps })} step={1} max={1000} from={10} integer invalid={s.targetReps === 0} />}
+                    {s.mode === 'time' && <NumStepper key="time" label={`Seconds for ${s.name}`} unit="5 seconds" value={s.durationSec} onChange={(durationSec) => update(s.uid, { durationSec })} step={5} max={3600} from={30} integer invalid={s.durationSec === 0} />}
+                    {s.mode === 'distance' && <NumStepper key="distance" label={`Metres for ${s.name}`} unit="50 metres" value={s.distanceM} onChange={(distanceM) => update(s.uid, { distanceM })} step={50} max={50000} from={200} integer invalid={s.distanceM === 0} />}
                   </div>
-                  <div className="w-32 space-y-1">
-                    <label htmlFor={`${s.uid}-weight`} className={labelCls}>
-                      Weight ({wUnit()})
-                    </label>
-                    <input
-                      id={`${s.uid}-weight`}
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      max={1000}
-                      step={0.5}
-                      value={s.weightKg ? toW(s.weightKg) : ''}
-                      placeholder="optional"
-                      onChange={(e) => update(s.uid, { weightKg: Math.min(1000, Math.max(0, fromW(num(e.target.value)))) })}
-                      className={inputCls}
-                    />
+                  <div className="min-w-0 max-w-44 flex-1 basis-32 space-y-1">
+                    <p aria-hidden="true" className={labelCls}>Weight ({wUnit()})</p>
+                    <NumStepper label={`Weight for ${s.name} in ${wUnit()}`} unit={`${stepW()} ${wUnit()}`} value={s.weightKg} onChange={(weightKg) => update(s.uid, { weightKg })} step={stepW()} max={maxW(1000)} floor={0} placeholder="none" show={toW} store={fromW} />
                   </div>
                 </div>
               </li>
@@ -446,7 +378,7 @@ export const CircuitBuilder: React.FC<{
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/8 dark:border-white/8 pt-4">
         <p className="font-mono-tabular text-xs text-[#5A635C] dark:text-[#929B94]" aria-live="polite">
-          {stations.length} exercises × {rounds} rounds · {stations.length ? `${formatEstimate(estimate)} estimated` : 'no estimate yet'}
+          {stations.length} exercises × {rounds ?? '–'} rounds · {stations.length && rounds ? `${formatEstimate(estimate)} estimated` : 'no estimate yet'}
         </p>
         <div className="flex items-center gap-2">
           <button

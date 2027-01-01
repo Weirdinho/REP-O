@@ -5,7 +5,7 @@ REPWISE has eight places. They are the same, in the same order, on the website, 
 | Place | What it holds |
 | --- | --- |
 | Home | What to do today, this week, coach insight, recovery, food, water, coming up, next targets, level. Recent workouts, recent records and form drills are off until someone turns them on in Customise Home; layouts people saved are not changed. |
-| Workouts | **Plans**: saved plans first, then the builder (strength, circuit) and multi-week programmes. **Cardio & mobility**: start or log a session, this week, stretching, history. |
+| Workouts | **Plans**: saved plans first, then the builder (built for you, your own, circuit) and multi-week programmes. **Cardio & mobility**: start or log a session, this week, stretching, history. |
 | Progress | **Overview**: totals for a week, month, 3 months or year; consistency; one calendar (month or year); body weight and measurements; workout history; milestones. **Strength**: next session targets, lifts, records. **Body map**: sets per muscle. **Recovery**: train or rest. **Review**: last week. |
 | Nutrition | Diary, plan, meal ideas, trends, goals, and the supplements guide. |
 | Exercises | **Library** and **Videos**. An exercise page also lists the person's own logged sets for it. |

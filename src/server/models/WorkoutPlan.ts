@@ -9,6 +9,8 @@ import {
   subSchema,
 } from './shared.ts';
 
+const setTargetSchema = subSchema({ reps: { type: Number, min: 1, max: 999 }, weightKg: { type: Number, min: 0, max: 1000 } });
+
 const plannedExerciseSchema = subSchema({
   supersetGroup: { type: Number, min: 1, max: 20 },
   exerciseId: { type: String, ref: 'Exercise', required: true },
@@ -18,6 +20,8 @@ const plannedExerciseSchema = subSchema({
   reps: { type: String, required: true, maxlength: 30 },
   restSec: { type: Number, required: true, min: 0, max: 900 },
   suggestedWeightKg: { type: Number, min: 0, max: 1000 },
+  /** One entry per set when the sets differ. Absent on plans that only have a count and a range. */
+  setTargets: { type: [setTargetSchema], default: undefined },
   notes: { type: String, maxlength: 500 },
   durationSec: { type: Number, min: 1, max: 3600 },
   distanceM: { type: Number, min: 1, max: 50_000 },

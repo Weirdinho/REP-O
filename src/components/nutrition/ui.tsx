@@ -1,3 +1,4 @@
+import { readEntry } from '../../utils/numberEntry';
 import { ModalSheet } from '../ModalSheet';
 import React, { useEffect } from 'react';
 import { Loader2, Lock } from 'lucide-react';
@@ -76,8 +77,12 @@ export const QuantityStepper: React.FC<{
 }> = ({ value, onChange, id, step = 0.5, min = 0.25, max = 100, label = 'Quantity in servings' }) => {
   const noun = label === 'Quantity in servings' ? 'quantity' : label.toLowerCase();
   const [text, setText] = React.useState(String(value));
+  // Text that was typed here stays as typed. A value that came from a button or another serving replaces it.
+  const own = React.useRef(value), before = React.useRef(value);
   useEffect(() => {
-    setText((t) => (Number(t) === value ? t : String(value)));
+    if (own.current === value) return;
+    own.current = value;
+    setText(String(value));
   }, [value]);
   const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n * 100) / 100));
   const stepBtn =
@@ -93,11 +98,18 @@ export const QuantityStepper: React.FC<{
         aria-label={label}
         value={text}
         onChange={(e) => {
-          setText(e.target.value);
-          const n = Number(e.target.value.replace(',', '.'));
-          if (Number.isFinite(n) && n > 0) onChange(clamp(n));
+          const next = readEntry(e.target.value, { max });
+          if (!next) return;
+          setText(next.text);
+          if (next.value) { own.current = clamp(next.value); onChange(own.current); }
         }}
-        onBlur={() => setText(String(value))}
+        onFocus={(e) => { before.current = value; e.currentTarget.select(); }}
+        onBlur={() => {
+          // Food always has an amount. Left empty, it is the amount from before the edit, not the last digit that was erased.
+          const kept = readEntry(text, { max })?.value ? value : before.current;
+          if (kept !== value) { own.current = kept; onChange(kept); }
+          setText(String(kept));
+        }}
         className={`${INPUT} w-20 text-center font-mono-tabular`}
       />
       <button type="button" aria-label={`Increase ${noun}`} className={stepBtn} onClick={() => onChange(clamp(value + step))}>

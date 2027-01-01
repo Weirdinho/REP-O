@@ -154,6 +154,11 @@ export function goalFromProfile(goal: string | undefined): ProgressionGoal {
 
 /** Parses "8-12", "10", "8–12 reps" into a range; anything else (e.g. "30s", "AMRAP") gives null. */
 export function parseRepRange(reps: string | undefined | null): RepRange | null {
+  // "12, 10, 8": a plan with its own number for each set.
+  if (/^\s*\d{1,3}(\s*,\s*\d{1,3})+\s*(per (side|arm|leg))?\s*$/i.test(String(reps ?? ''))) {
+    const list = String(reps).match(/\d+/g)!.map(Number).filter((n) => n > 0);
+    return list.length ? { min: Math.min(...list), max: Math.max(...list) } : null;
+  }
   const m = /^\s*(\d{1,3})\s*(?:[-–to]+\s*(\d{1,3}))?\s*(?:reps?)?\s*(?:per (?:side|arm|leg))?\s*$/i.exec(String(reps ?? ''));
   if (!m) return null;
   const a = Number(m[1]);

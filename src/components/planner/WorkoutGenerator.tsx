@@ -2,14 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeftRight, Check, ChevronDown, Clock, Dumbbell, EyeOff, Home, Link2, Link2Off, RefreshCw, Save, Sparkles } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest, type ApiError } from '../../utils/api';
-import { planW, wt } from '../../utils/units';
-import { normalizeGroups, toggleSupersetWithNext } from '../../utils/workoutLogic';
 import type { MuscleGroup, PlannedExercise, User, WorkoutPlan } from '../../types/repwise';
 import {
   defaultsFromProfile, draftBody, DURATIONS, ENVIRONMENT_OPTIONS, equipLabel, equipmentFromProfile, FOCUS_OPTIONS, GEN_GOALS, GEN_MUSCLES, generateOffline, GeneratorError, HOME_EQUIPMENT, LEVELS, needsText,
   replaceExercise, WEEKDAYS, withExercises, type Environment, type GenerationResult, type GeneratorInput, type SessionDraft, type SwapOption,
 } from '../../utils/workoutGen';
 import { ModalSheet } from '../ModalSheet';
+import { SetRows } from '../workout/SetInputs';
+import { bodyOnly, guideFor, plannedSets, setsLine, setsProblem, weightsLine, withSets } from '../../utils/setPlan';
+import { REST_CHOICES, normalizeGroups, toggleSupersetWithNext } from '../../utils/workoutLogic';
 
 const MUTED = 'text-[#5A635C] dark:text-[#929B94]';
 const CARD = 'rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917]';
@@ -81,7 +82,8 @@ export const WorkoutGenerator: React.FC<{ onSaved: (plans: WorkoutPlan[]) => voi
     catch (err) { fail(err, 'The AI planner is not available right now.'); } finally { setBusy(null); }
   };
   const change = (next: SessionDraft) => setResult((r) => (r ? { ...r, sessions: r.sessions.map((s, i) => (i === active ? next : s)) } : r));
-  const edit = (idx: number, patch: Partial<PlannedExercise>) => draft && change(withExercises(draft, draft.exercises.map((e, i) => (i === idx ? { ...e, ...patch } : e)), exercises));
+  const edit = (idx: number, next: PlannedExercise) => draft && change(withExercises(draft, draft.exercises.map((e, i) => (i === idx ? next : e)), exercises));
+  const [openRow, setOpenRow] = useState<string | null>(null);
   const link = (idx: number) => {
     if (!draft) return;
     const g = toggleSupersetWithNext(draft.exercises.map((e) => e.supersetGroup), idx);
@@ -117,6 +119,8 @@ export const WorkoutGenerator: React.FC<{ onSaved: (plans: WorkoutPlan[]) => voi
   };
   const save = async (all: boolean) => {
     if (!result || !draft) return;
+    const bad = (all ? result.sessions : [draft]).flatMap((d) => d.exercises).map((e) => setsProblem(e.exerciseName, plannedSets(e))).find(Boolean);
+    if (bad) return notify(bad, 'error');
     setBusy('save'); setUpgrade(null);
     try {
       const plans = (all ? result.sessions : [draft]).map((d) => { const g = normalizeGroups(d.exercises.map((e) => e.supersetGroup)); return draftBody({ ...d, exercises: d.exercises.map(({ supersetGroup: _g, ...e }, i) => (g[i] ? { ...e, supersetGroup: g[i] } : e)) }); });
@@ -254,20 +258,21 @@ export const WorkoutGenerator: React.FC<{ onSaved: (plans: WorkoutPlan[]) => voi
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1 basis-52">
                       <button type="button" onClick={() => openExerciseDetail(ex.exerciseId)} className="min-h-[28px] text-left font-display text-base font-bold underline-offset-4 hover:underline">{i + 1}. {ex.exerciseName}</button>
-                      <p className={`text-xs ${MUTED}`}>{ex.targetMuscles.join(' · ')} · {needsText(cat, draft.generation.input)}{ex.suggestedWeightKg ? ` · ${wt(planW(ex.suggestedWeightKg))}` : ''}</p>
+                      <p className={`text-xs ${MUTED}`}>{ex.targetMuscles.join(' · ')} · {needsText(cat, draft.generation.input)}{weightsLine(ex) ? ` · ${weightsLine(ex)}` : ''}</p>
                     </div>
                     {draft.kind === 'circuit' ? <p className="font-mono-tabular text-sm font-semibold">{ex.durationSec} s</p> : (
-                      <div className="flex items-end gap-2">
-                        {([['Sets', 'sets', 'w-14'], ['Reps', 'reps', 'w-32'], ['Rest (s)', 'restSec', 'w-16']] as const).map(([label, key, w]) => (
-                          <label key={key} className={`text-xs ${MUTED}`}>{label}
-                            <input type={key === 'reps' ? 'text' : 'number'} inputMode={key === 'reps' ? undefined : 'numeric'} min={key === 'sets' ? 1 : 0} max={key === 'sets' ? 10 : 900} value={ex[key]} aria-label={`${label} for ${ex.exerciseName}`}
-                              onChange={(e) => edit(i, { [key]: key === 'reps' ? e.target.value.slice(0, 30) : Math.max(key === 'sets' ? 1 : 0, Math.min(key === 'sets' ? 10 : 900, Number(e.target.value) || 0)) })}
-                              className={`mt-1 block ${w} min-h-[44px] rounded-lg border border-black/12 bg-transparent px-2 font-mono-tabular text-sm text-[#111412] dark:border-white/12 dark:text-[#F4F6F2]`} />
-                          </label>
-                        ))}
-                      </div>
+                      <button type="button" aria-expanded={openRow === ex.exerciseId} onClick={() => setOpenRow(openRow === ex.exerciseId ? null : ex.exerciseId)} aria-label={`Change sets, reps and weight of ${ex.exerciseName}. Now ${setsLine(ex)}`} className={`${GHOST} font-mono-tabular`}>
+                        <span>{setsLine(ex)}</span><ChevronDown className={`h-4 w-4 transition ${openRow === ex.exerciseId ? 'rotate-180' : ''}`} aria-hidden="true" />
+                      </button>
                     )}
                   </div>
+                  {openRow === ex.exerciseId && draft.kind !== 'circuit' && (
+                    <div className="max-w-md space-y-3 rounded-xl bg-black/[0.03] p-3 dark:bg-white/[0.04]">
+                      <SetRows name={ex.exerciseName} rows={plannedSets(ex)} guide={guideFor(ex, cat?.recommendedReps)} equipment={cat?.equipment} weighted={!bodyOnly(cat?.equipment)} onChange={(rows) => edit(i, withSets(ex, rows, guideFor(ex, cat?.recommendedReps)))} />
+                      <label className={`flex items-center justify-between gap-3 text-xs ${MUTED}`}>Rest between sets
+                        <select value={ex.restSec} aria-label={`Rest for ${ex.exerciseName}`} onChange={(e) => edit(i, { ...ex, restSec: Number(e.target.value) })} className={`${SELECT} !w-auto`}>{[...new Set([...REST_CHOICES, ex.restSec])].sort((x, y) => x - y).map((n) => <option key={n} value={n}>{n} s</option>)}</select></label>
+                    </div>
+                  )}
                   {ex.notes && <p className="text-sm">{ex.notes}</p>}
                   {ex.why && <p className={`text-sm ${MUTED}`}><span className="font-semibold">Why: </span>{ex.why}</p>}
                   <div className="flex flex-wrap gap-2">

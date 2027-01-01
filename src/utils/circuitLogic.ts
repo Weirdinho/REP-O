@@ -50,6 +50,14 @@ export function stationFromPlanned(pe: PlannedExercise): Station {
   };
 }
 
+type Target = 'targetReps' | 'durationSec' | 'distanceM' | 'weightKg';
+/** A station being edited: a number that was cleared is missing until the person gives another. */
+export type StationDraft = Omit<Station, Target> & Partial<Pick<Station, Target>>;
+/** The two modes that are not in use start from the same numbers as a new exercise. */
+export const stationDraft = (s: Station): StationDraft => ({ ...s, targetReps: s.targetReps || 10, durationSec: s.durationSec || 30, distanceM: s.distanceM || 200, weightKg: s.weightKg || undefined });
+/** Missing numbers become 0, which validateCircuitDraft explains. They never become a made-up target. */
+export const stationFromDraft = (s: StationDraft): Station => ({ ...s, targetReps: s.targetReps ?? 0, durationSec: s.durationSec ?? 0, distanceM: s.distanceM ?? 0, weightKg: s.weightKg ?? 0 });
+
 export function stationsFromPlan(plan: Pick<WorkoutPlan, 'exercises'>): Station[] {
   return plan.exercises.map(stationFromPlanned);
 }

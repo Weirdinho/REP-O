@@ -19,8 +19,8 @@ export const units = (): UnitPrefs => current;
 export const wUnit = (): WeightUnit => current.weight;
 export const lUnit = (): LengthUnit => current.length;
 
-/** 61.23 kg is 134.99 lb because kilograms are stored with two decimals; the person entered 135. */
-const tidyLb = (lb: number): number => { const one = r(lb, 1); return Math.abs(one - Math.round(one)) <= 0.1 ? Math.round(one) : one; };
+/** 61.23 kg is 134.99 lb because kilograms are stored with two decimals; the person entered 135. The same goes for 61.25 with micro plates. */
+const tidyLb = (lb: number): number => { const quarter = Math.round(lb * 4) / 4; if (Math.abs(lb - quarter) <= 0.0115) return quarter; const one = r(lb, 1); return Math.abs(one - Math.round(one)) <= 0.1 ? Math.round(one) : one; };
 export const weightIn = (kg: number, unit: WeightUnit): number => (unit === 'lb' ? tidyLb(kg / KG_PER_LB) : r(kg, 2));
 
 /** Kilograms as the number to show. */

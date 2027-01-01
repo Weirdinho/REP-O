@@ -1,5 +1,5 @@
 import { plannedRest } from '../utils/preferences';
-import { fromW, localizeResponse, maxW, nudgeW, planW, startWeightKg, stepW, toW, vol, wUnit, wt } from '../utils/units';
+import { fromW, localizeResponse, maxW, startWeightKg, stepW, toW, vol, wUnit, wt } from '../utils/units';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calculator,
@@ -13,6 +13,7 @@ import {
   Play,
   Plus,
   Repeat,
+  Copy,
   Search,
   Timer,
   Minus,
@@ -26,6 +27,7 @@ import { StickFigurePlayer } from '../components/StickFigurePlayer';
 import { ExerciseAnatomyPanel } from '../components/anatomy/ExerciseAnatomyPanel';
 import { ModalSheet } from '../components/ModalSheet';
 import { NumField } from '../components/workout/NumField';
+import { SetCount } from '../components/workout/SetInputs';
 import { PlateCalculatorModal } from '../components/workout/PlateCalculatorModal';
 import { SuggestedTarget } from '../components/workout/SuggestedTarget';
 import { apiRequest } from '../utils/api';
@@ -37,13 +39,16 @@ import { announceRestDone, primeRestSound } from '../utils/restAlert';
 import { restFor } from '../utils/exercisePrefs';
 import { buildWorkoutSummary, type WorkoutSummary } from '../utils/workoutSummary';
 import { resolveExerciseMuscles } from '../data/anatomy/resolve';
+import { stepEntry } from '../utils/numberEntry';
+import { guideFor, guideText, isTimed, openingSets, resizeRows, setsLine, weightSteps, weightsLine } from '../utils/setPlan';
+import { missingInSet } from '../utils/workoutDraftCore';
 import type { ApiError } from '../utils/api';
 import type { PreviousPerformance as ApiPreviousPerformance } from '../utils/progressionEngine';
 import { newClientId, syncRunner } from '../utils/syncQueue';
 import {
   addRest, browserStorage, clearDraft, completeSet, elapsedSec, endRest, loadDraft, markNextSetStarted, newTimers,
   pauseRest, pauseTimers, restRemainingSec, resumeRest, resumeTimers, saveDraft, startRest, timersOnResume, DRAFT_VERSION,
-  type DraftTimers, type WorkoutDraft,
+  type DraftExercise, type DraftTimers, type OpenSet, type WorkoutDraft,
 } from '../utils/workoutDraft';
 import { clearResumeRequest, peekResumeRequest } from '../utils/workoutResume';
 import { applyTarget, parseSuggestions, type Suggestion } from '../utils/workoutSuggest';
@@ -61,10 +66,8 @@ import {
   SET_TYPE_HINT,
   SET_TYPE_LABEL,
   SET_TYPE_ORDER,
-  adjustReps,
   currentSetIndex,
   buildPreviousMap,
-  clampNumber,
   isValidTempo,
   nextInSuperset,
   normalizeGroups,
@@ -76,14 +79,14 @@ import {
 import type {
   Exercise,
   LoggedExercise,
-  LoggedSet,
   PersonalRecord,
+  SetTarget,
   SetType,
   WorkoutPlan,
   WorkoutSession,
 } from '../types/repwise';
 
-type SessionExercise = LoggedExercise & { key: string; restSec: number };
+type SessionExercise = DraftExercise;
 
 let keyCounter = 0;
 const newKey = () => `ex-${Date.now().toString(36)}-${keyCounter++}`;
@@ -96,14 +99,11 @@ const formatClock = (sec: number) => {
 
 const fmtKg = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, ''));
 
-const makeSets = (count: number, reps: number, weightKg: number): LoggedSet[] =>
-  Array.from({ length: Math.max(1, count) }, (_, i) => ({
-    setNumber: i + 1,
-    type: 'normal' as SetType,
-    reps,
-    weightKg,
-    completed: false,
-  }));
+/** Sets as the workout opens. A number nobody has given yet stays missing and its box stays empty. */
+const makeSets = (targets: SetTarget[]): OpenSet[] =>
+  targets.map((t, i) => ({ setNumber: i + 1, type: 'normal' as SetType, reps: t.reps, weightKg: t.weightKg, completed: false }));
+/** "60 kg × 8" as far as it is known. */
+const setText = (s: OpenSet): string => [s.weightKg ? wt(s.weightKg) : '', s.reps ? (s.weightKg ? `${s.reps}` : `${s.reps} reps`) : ''].filter(Boolean).join(' × ');
 
 const SET_CHIP_STYLE: Record<SetType, string> = {
   normal: 'border-black/15 dark:border-white/15',
@@ -181,6 +181,10 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
   const [suggestions, setSuggestions] = useState<Map<string, Suggestion>>(new Map());
   const [sugBusy, setSugBusy] = useState(false);
   const [typeFor, setTypeFor] = useState<number | null>(null);
+  /** The set that cannot be ticked yet, and what it is missing. */
+  const [needs, setNeeds] = useState<{ key: string; set: number; field: 'reps' | 'weight'; message: string } | null>(null);
+  /** How much − and + change the weight, when the person picked another step than the usual one. */
+  const [steps, setSteps] = useState<Record<string, number>>({});
   const [restOpen, setRestOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState<Record<string, boolean>>({});
   /** Exercises whose rest was changed in this workout; a late reply from the server must not undo that. */
@@ -200,10 +204,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
     const groups = normalizeGroups(plan.exercises.map((pe) => pe.supersetGroup));
     return plan.exercises.map((pe, i) => {
       const cat = exercises.find((e) => e.id === pe.exerciseId);
-      const parsedReps = clampNumber(Number.parseInt(pe.reps, 10) || 10, 1, MAX_REPS, true);
       const prevFirst = previousMap.get(pe.exerciseId)?.sets.find((s) => s.type !== 'warmup');
-      const defaultWeight =
-        (pe.suggestedWeightKg === undefined ? undefined : planW(pe.suggestedWeightKg)) ?? prevFirst?.weightKg ?? startWeightKg(cat?.equipment);
       return {
         key: newKey(),
         restSec: plannedRest(user?.profile.workoutPrefs, pe.restSec) || 90,
@@ -211,7 +212,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
         exerciseId: pe.exerciseId,
         exerciseName: pe.exerciseName,
         muscleGroup: cat?.muscleGroup ?? pe.targetMuscles[0] ?? 'Full Body',
-        sets: makeSets(pe.sets, parsedReps, defaultWeight),
+        sets: makeSets(openingSets(pe, prevFirst?.weightKg, cat?.equipment)),
       };
     });
   });
@@ -391,6 +392,9 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
   const safeIndex = Math.min(exIndex, Math.max(0, loggedExercises.length - 1));
   const currentLogged = loggedExercises[safeIndex];
   const currentCatalog: Exercise | undefined = exercises.find((e) => e.id === currentLogged?.exerciseId);
+  const plannedNow = plan.exercises.find((e) => e.exerciseId === currentLogged?.exerciseId);
+  const guide = guideFor(plannedNow ?? { reps: '' }, currentCatalog?.recommendedReps), timed = isTimed(guide);
+  const step = (currentLogged && steps[currentLogged.key]) || stepW(currentCatalog?.equipment);
   const nextExercise = loggedExercises[safeIndex + 1];
   const groups = loggedExercises.map((e) => e.supersetGroup);
 
@@ -414,15 +418,21 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
   const patchCurrent = (fn: (ex: SessionExercise) => SessionExercise) =>
     setLoggedExercises((list) => list.map((ex, i) => (i === safeIndex ? fn(ex) : ex)));
 
-  const patchSet = (setIdx: number, patch: Partial<LoggedSet>) =>
+  const patchSet = (setIdx: number, patch: Partial<OpenSet>) => {
+    setNeeds(null);
     patchCurrent((ex) => ({ ...ex, sets: ex.sets.map((s, si) => (si === setIdx ? { ...s, ...patch } : s)) }));
+  };
+  /** Shows which number a set is missing. With a mouse or keyboard the box is also ready to type in; on a phone the keyboard stays away, because + and − are right there. */
+  const ask = (exKey: string, setIdx: number, gap: { field: 'reps' | 'weight'; message: string }) => {
+    setNeeds({ key: exKey, set: setIdx, ...gap });
+    if (window.matchMedia('(pointer: fine)').matches) requestAnimationFrame(() => document.getElementById(`${exKey}-${setIdx}-${gap.field}`)?.focus());
+  };
 
   const toggleSetCompleted = (setIdx: number) => {
     const target = currentLogged.sets[setIdx];
-    if (!target.completed && target.reps < 1) {
-      notify('Enter at least 1 rep before ticking the set.', 'error');
-      return;
-    }
+    const gap = target.completed ? null : missingInSet(target);
+    if (gap) return ask(currentLogged.key, setIdx, gap);
+    setNeeds(null);
     const nowCompleted = !target.completed;
     const tickMs = Date.now();
     primeRestSound();
@@ -457,34 +467,34 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
     if (next !== null) setExIndex(next);
   };
 
-  const addSet = () =>
-    patchCurrent((ex) => {
-      const last = ex.sets[ex.sets.length - 1];
-      return {
-        ...ex,
-        sets: [
-          ...ex.sets,
-          {
-            setNumber: ex.sets.length + 1,
-            type: 'normal',
-            reps: last?.reps ?? 10,
-            weightKg: last?.weightKg ?? 0,
-            completed: false,
-          },
-        ],
-      };
-    });
+  /** Sets that were taken away in this workout, so choosing the higher number again brings their values back. */
+  const spareSets = useRef<Record<string, OpenSet[]>>({});
+  const setCount = (n: number) => {
+    const { key, sets } = currentLogged, spare = [...sets, ...(spareSets.current[key] ?? []).slice(sets.length)];
+    spareSets.current[key] = spare;
+    const next = resizeRows(sets, n, (last) => ({ setNumber: 0, type: 'normal' as SetType, reps: last?.reps, weightKg: last?.weightKg, completed: false }), spare);
+    patchCurrent((ex) => ({ ...ex, sets: next.map((s, i) => ({ ...s, setNumber: i + 1 })) }));
+  };
 
-  const removeSet = (setIdx: number) =>
+  const removeSet = (setIdx: number) => {
+    delete spareSets.current[currentLogged.key];
     patchCurrent((ex) => ({
       ...ex,
       sets: ex.sets.filter((_, i) => i !== setIdx).map((s, i) => ({ ...s, setNumber: i + 1 })),
     }));
-
-  const nudge = (setIdx: number, patch: Partial<LoggedSet>) => {
-    startNextSet();
-    patchSet(setIdx, patch);
   };
+
+  /** One press of a quick button. An empty box starts from the set above, then from last time, then from the plan. */
+  const nudge = (setIdx: number, field: 'weight' | 'reps', dir: 1 | -1) => {
+    startNextSet();
+    const s = currentLogged.sets[setIdx], above = currentLogged.sets.slice(0, setIdx).reverse(), last = previousForSet(prev, currentLogged.sets, setIdx);
+    if (field === 'reps') return patchSet(setIdx, { reps: stepEntry(s.reps, dir, { step: 1, min: 1, max: MAX_REPS, from: above.find((x) => x.reps)?.reps ?? last?.reps ?? (Number.parseInt(guideText(guide), 10) || undefined) }) });
+    const from = above.find((x) => x.weightKg)?.weightKg || last?.weightKg || startWeightKg(currentCatalog?.equipment);
+    const next = stepEntry(s.weightKg === undefined ? undefined : toW(s.weightKg), dir, { step, max: maxW(MAX_WEIGHT_KG), floor: 0, from: from ? toW(from) : undefined });
+    patchSet(setIdx, { weightKg: next === undefined ? undefined : fromW(next) });
+  };
+  const copyDown = (setIdx: number) =>
+    patchCurrent((ex) => ({ ...ex, sets: ex.sets.map((s, i) => (i > setIdx && !s.completed && (s.type ?? 'normal') !== 'warmup' ? { ...s, reps: ex.sets[setIdx].reps, weightKg: ex.sets[setIdx].weightKg } : s)) }));
 
   const changeRest = (sec: number) => {
     const id = currentLogged.exerciseId;
@@ -588,15 +598,14 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
     });
   };
 
-  const sessionDefaults = (cat: Exercise) => {
+  const newSets = (cat: Exercise, count: number) => {
     const prevFirst = previousMap.get(cat.id)?.sets.find((s) => s.type !== 'warmup');
-    const reps = clampNumber(Number.parseInt(cat.recommendedReps, 10) || 10, 1, MAX_REPS, true);
-    const weight = prevFirst?.weightKg ?? startWeightKg(cat.equipment);
-    return { reps, weight };
+    return makeSets(openingSets({ sets: count, reps: cat.recommendedReps }, prevFirst?.weightKg, cat.equipment));
   };
 
   const swapExercise = (cat: Exercise) => {
-    const { reps, weight } = sessionDefaults(cat);
+    delete spareSets.current[currentLogged.key];
+    setNeeds(null);
     patchCurrent((ex) => ({
       ...ex,
       exerciseId: cat.id,
@@ -605,21 +614,20 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       note: undefined,
       restSec: restFor(restPrefs.current, cat.id, ex.restSec),
       // keep the planned number of sets, restart them for the new movement
-      sets: makeSets(ex.sets.length, reps, weight),
+      sets: newSets(cat, ex.sets.length),
     }));
     setSwapOpen(false);
     notify(`Swapped to ${cat.name}.`, 'success');
   };
 
   const addExercise = (cat: Exercise) => {
-    const { reps, weight } = sessionDefaults(cat);
     const entry: SessionExercise = {
       key: newKey(),
       restSec: restFor(restPrefs.current, cat.id, plannedRest(user?.profile.workoutPrefs, cat.recommendedRestSec)),
       exerciseId: cat.id,
       exerciseName: cat.name,
       muscleGroup: cat.muscleGroup,
-      sets: makeSets(cat.recommendedSets || 3, reps, weight),
+      sets: newSets(cat, cat.recommendedSets || 3),
     };
     setLoggedExercises((list) => [...list, entry]);
     setExIndex(loggedExercises.length);
@@ -667,11 +675,19 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
 
   const handleFinishWorkout = async () => {
     // Only sets the athlete actually ticked are recorded; warm-ups don't count towards totals.
-    if (calculateSessionMetrics(loggedExercises).totalSets === 0) {
+    if (!loggedExercises.some((ex) => ex.sets.some((s) => s.completed && s.type !== 'warmup'))) {
       notify('Mark at least one working set (not a warm-up) as done before finishing.', 'error');
       return;
     }
-    for (const ex of loggedExercises) {
+    for (const [at, ex] of loggedExercises.entries()) {
+      // A number that was cleared after the set was ticked: ask for it instead of saving a 0 the person never entered.
+      const open = ex.sets.findIndex((s) => s.completed && missingInSet(s));
+      if (open >= 0) {
+        setExIndex(at);
+        ask(ex.key, open, missingInSet(ex.sets[open])!);
+        notify(`${ex.exerciseName}, set ${open + 1}: ${missingInSet(ex.sets[open])!.message}`, 'error');
+        return;
+      }
       const bad = ex.sets.findIndex((s) => s.tempo && !isValidTempo(s.tempo));
       if (bad >= 0) {
         notify(`${ex.exerciseName}, set ${bad + 1}: tempo must look like 3-1-1-0 (four parts, each 0-9 or X).`, 'error');
@@ -693,8 +709,9 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
           sets: ex.sets.map((s, i) => ({
             setNumber: i + 1,
             type: s.type ?? 'normal',
-            reps: s.reps,
-            weightKg: s.weightKg,
+            // Sets that were not done are stored as not done, with whatever numbers they had.
+            reps: s.reps ?? 0,
+            weightKg: s.weightKg ?? 0,
             completed: s.completed,
             ...(s.rpe !== undefined ? { rpe: s.rpe } : {}),
             ...(s.rir !== undefined ? { rir: s.rir } : {}),
@@ -955,11 +972,10 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
   const linkedWithNext = inSuperset && nextExercise?.supersetGroup === currentLogged.supersetGroup;
   const rpeOpen = !!showRpe[currentLogged.key];
   const nowSet = currentSetIndex(currentLogged.sets);
-  const step = stepW(currentCatalog?.equipment);
   const lastNote = apiPrev[currentLogged.exerciseId]?.note;
   const showNote = noteOpen[currentLogged.key] ?? !!currentLogged.note;
   nextLabelRef.current = nowSet >= 0
-    ? `Set ${nowSet + 1}: ${currentLogged.sets[nowSet].weightKg > 0 ? `${wt(currentLogged.sets[nowSet].weightKg)} × ` : ''}${currentLogged.sets[nowSet].reps}${currentLogged.sets[nowSet].weightKg > 0 ? '' : ' reps'}, ${currentLogged.exerciseName}`
+    ? `Set ${nowSet + 1}: ${[setText(currentLogged.sets[nowSet]), currentLogged.exerciseName].filter(Boolean).join(', ')}`
     : nextExercise ? `Next: ${nextExercise.exerciseName}` : 'That was the last set';
   const restHint =
     inSuperset && !shouldStartRest(groups, safeIndex)
@@ -976,7 +992,6 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
     else segments.push({ group: ex.supersetGroup, items: [i] });
   });
 
-  const plannedNow = plan.exercises.find((e) => e.exerciseId === currentLogged.exerciseId);
   const alternatives = currentCatalog
     ? findAlternatives(currentCatalog, exercises, { owned: ownedEquipment, canDo: homeCheck(plan, user?.profile), limit: 8 })
     : [];
@@ -1126,7 +1141,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                   Exercise {safeIndex + 1} of {loggedExercises.length} · {currentLogged.muscleGroup}
                 </p>
                 <h2 className="font-display text-xl sm:text-2xl font-bold break-words">{currentLogged.exerciseName}</h2>
-                {plannedNow && <p className="mt-0.5 text-sm text-[#5A635C] dark:text-[#929B94]"><span className="font-semibold">Plan: {plannedNow.sets} × {plannedNow.reps}.</span>{plannedNow.notes ? ` ${plannedNow.notes}` : ''}</p>}
+                {plannedNow && <p className="mt-0.5 text-sm text-[#5A635C] dark:text-[#929B94]"><span className="font-semibold">Plan: {setsLine(plannedNow)}{weightsLine(plannedNow) ? ` at ${weightsLine(plannedNow)}` : ''}.</span>{plannedNow.notes ? ` ${plannedNow.notes}` : ''}</p>}
                 {inSuperset && (
                   <p className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-[#B7F36B]/20 px-2 py-0.5 text-[11px] font-bold text-[#3d6b0f] dark:text-[#B7F36B]">
                     <Link2 className="h-3 w-3" aria-hidden="true" />
@@ -1306,7 +1321,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
               <div className="grid grid-cols-[3.5rem_1fr_1fr_3rem] gap-2 px-1 text-[11px] font-medium text-[#5A635C] dark:text-[#929B94]">
                 <span>Set</span>
                 <span>Weight ({wUnit()})</span>
-                <span>Reps</span>
+                <span>{timed ? 'Seconds' : 'Reps'}</span>
                 <span className="text-right">Done</span>
               </div>
 
@@ -1315,9 +1330,11 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                 const p = previousForSet(prev, currentLogged.sets, si);
                 const detailKey = `${currentLogged.key}:${si}`;
                 const detailsOpen = openDetails[detailKey] ?? (s.rir !== undefined || !!s.tempo);
+                const need = needs?.key === currentLogged.key && needs.set === si ? needs : null;
+                const canCopy = si === nowSet && currentLogged.sets.some((x, j) => j > si && !x.completed && x.type !== 'warmup' && (x.reps !== s.reps || x.weightKg !== s.weightKg)) && (s.reps !== undefined || s.weightKg !== undefined);
                 return (
                   <div
-                    key={si}
+                    key={`${currentLogged.key}:${currentLogged.exerciseId}:${si}`}
                     aria-current={si === nowSet ? 'step' : undefined}
                     className={`rounded-xl border px-2 py-2 transition ${
                       s.completed
@@ -1340,19 +1357,27 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                         <span className={`font-semibold ${type === 'restpause' ? 'text-[9px]' : 'text-[10px]'}`}>{SET_TYPE_LABEL[type]}</span>
                       </button>
                       <NumField
-                        value={toW(s.weightKg)}
+                        id={`${currentLogged.key}-${si}-weight`}
+                        value={s.weightKg}
+                        show={toW}
+                        store={fromW}
+                        placeholder={wUnit()}
+                        invalid={need?.field === 'weight'}
                         max={maxW(MAX_WEIGHT_KG)}
                         label={`Set ${si + 1} weight in ${wUnit()}`}
                         onFocusField={s.completed ? undefined : startNextSet}
-                        onCommit={(v) => patchSet(si, { weightKg: fromW(v ?? 0) })}
+                        onCommit={(weightKg) => patchSet(si, { weightKg })}
                       />
                       <NumField
+                        id={`${currentLogged.key}-${si}-reps`}
                         value={s.reps}
                         max={MAX_REPS}
                         integer
+                        placeholder={guideText(guide)}
+                        invalid={need?.field === 'reps'}
                         label={`Set ${si + 1} repetitions`}
                         onFocusField={s.completed ? undefined : startNextSet}
-                        onCommit={(v) => patchSet(si, { reps: v ?? 0 })}
+                        onCommit={(reps) => patchSet(si, { reps })}
                       />
                       <button
                         type="button"
@@ -1369,15 +1394,22 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                       </button>
                     </div>
 
+                    {need && (
+                      <div role="alert" className="mt-2 flex flex-wrap items-center justify-between gap-2 pl-1 text-sm font-semibold text-red-700 dark:text-red-300">
+                        <span>{need.message.charAt(0).toUpperCase() + need.message.slice(1)}</span>
+                        {need.field === 'weight' && <button type="button" onClick={() => patchSet(si, { weightKg: 0 })} className="min-h-[44px] rounded-lg bg-black/5 px-3 text-xs text-[#111412] dark:bg-white/[0.07] dark:text-[#F4F6F2]">No weight (0)</button>}
+                      </div>
+                    )}
+
                     {si === nowSet && (
                       <div className="mt-2 grid grid-cols-4 gap-2" role="group" aria-label={`Quick adjust set ${si + 1}`}>
                         {([
-                          [`${step} ${wUnit()}`, -1, { weightKg: nudgeW(s.weightKg, -1, currentCatalog?.equipment) }, `${step} ${wUnit()} less`],
-                          [`${step} ${wUnit()}`, 1, { weightKg: nudgeW(s.weightKg, 1, currentCatalog?.equipment) }, `${step} ${wUnit()} more`],
-                          ['1 rep', -1, { reps: adjustReps(s.reps, -1) }, '1 rep less'],
-                          ['1 rep', 1, { reps: adjustReps(s.reps, 1) }, '1 rep more'],
-                        ] as Array<[string, number, Partial<LoggedSet>, string]>).map(([label, dir, patch, aria]) => (
-                          <button key={aria} type="button" aria-label={aria} onClick={() => nudge(si, patch)} className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-lg bg-black/5 dark:bg-white/[0.07] font-mono-tabular text-xs font-semibold transition hover:bg-black/10 dark:hover:bg-white/[0.12] active:scale-95">
+                          [`${step} ${wUnit()}`, -1, 'weight', `${step} ${wUnit()} less`],
+                          [`${step} ${wUnit()}`, 1, 'weight', `${step} ${wUnit()} more`],
+                          [timed ? '1 s' : '1 rep', -1, 'reps', timed ? '1 second less' : '1 rep less'],
+                          [timed ? '1 s' : '1 rep', 1, 'reps', timed ? '1 second more' : '1 rep more'],
+                        ] as Array<[string, 1 | -1, 'weight' | 'reps', string]>).map(([label, dir, field, aria]) => (
+                          <button key={aria} type="button" aria-label={aria} onClick={() => nudge(si, field, dir)} className="inline-flex min-h-[44px] items-center justify-center gap-0.5 whitespace-nowrap rounded-lg bg-black/5 dark:bg-white/[0.07] font-mono-tabular text-[11px] font-semibold transition min-[360px]:gap-1 min-[360px]:text-xs hover:bg-black/10 dark:hover:bg-white/[0.12] active:scale-95">
                             {dir < 0 ? <Minus className="h-3.5 w-3.5" aria-hidden="true" /> : <Plus className="h-3.5 w-3.5" aria-hidden="true" />}{label}
                           </button>
                         ))}
@@ -1419,6 +1451,19 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                         <span>Details</span>
                         <ChevronDown className={`h-3.5 w-3.5 transition-transform ${detailsOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
                       </button>
+                      {si === nowSet && (
+                        <label className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-[#5A635C] dark:text-[#929B94]">
+                          <span>Step</span>
+                          <select value={step} aria-label="Weight step for the − and + buttons" onChange={(e) => { const v = Number(e.target.value); setSteps((m) => ({ ...m, [currentLogged.key]: v })); }} className="min-h-[44px] rounded-lg bg-white px-1 font-mono-tabular text-[#111412] dark:bg-[#151917] dark:text-[#F4F6F2]">
+                            {[...new Set([...weightSteps(), step])].sort((x, y) => x - y).map((n) => <option key={n} value={n}>{n} {wUnit()}</option>)}
+                          </select>
+                        </label>
+                      )}
+                      {canCopy && (
+                        <button type="button" onClick={() => copyDown(si)} aria-label="Copy down: use these numbers for the sets below" className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold text-[#111412] dark:text-[#B7F36B]">
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />Copy down
+                        </button>
+                      )}
                       {type === 'warmup' && (
                         <span className="text-[11px] text-amber-700 dark:text-amber-300">
                           Warm-up — not counted in volume or PRs
@@ -1434,7 +1479,6 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                             value={s.rpe}
                             min={1}
                             max={10}
-                            allowEmpty
                             placeholder="1–10"
                             label={`Set ${si + 1} RPE, 1 to 10`}
                             onCommit={(v) => patchSet(si, { rpe: v })}
@@ -1446,10 +1490,8 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                               RIR
                               <NumField
                                 value={s.rir}
-                                min={0}
                                 max={10}
                                 integer
-                                allowEmpty
                                 placeholder="0–10"
                                 label={`Set ${si + 1} reps in reserve, 0 to 10`}
                                 onCommit={(v) => patchSet(si, { rir: v })}
@@ -1497,24 +1539,9 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
               Tap a set's number to change its type or remove it. Warm-up sets don't count toward volume, set totals or personal records.
             </p>
 
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={addSet}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-black/12 dark:border-white/12 px-3.5 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/5"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Add Set</span>
-              </button>
-              {currentLogged.sets.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => removeSet(currentLogged.sets.length - 1)}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-black/12 dark:border-white/12 px-3.5 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/5"
-                >
-                  <span>Remove last set</span>
-                </button>
-              )}
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold" aria-hidden="true">Number of sets</p>
+              <SetCount name={currentLogged.exerciseName} value={currentLogged.sets.length} min={Math.max(1, currentLogged.sets.map((s) => s.completed).lastIndexOf(true) + 1)} onChange={setCount} />
             </div>
           </div>
 

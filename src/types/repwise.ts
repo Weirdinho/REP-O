@@ -196,6 +196,9 @@ export interface User {
   createdAt: string;
 }
 
+/** One set of a planned exercise. A missing value means the person left it open; 0 kg is a real answer. */
+export interface SetTarget { reps?: number; weightKg?: number }
+
 export interface PlannedExercise {
   supersetGroup?: number;
   exerciseId: string;
@@ -205,6 +208,8 @@ export interface PlannedExercise {
   reps: string;
   restSec: number;
   suggestedWeightKg?: number;
+  /** Different repetitions or weights per set, one entry per set. `sets`, `reps` and `suggestedWeightKg` are derived from it (utils/setPlan). */
+  setTargets?: SetTarget[];
   notes?: string;
   /** Circuit stations only: a timed station (seconds) replaces `reps`. */
   durationSec?: number;

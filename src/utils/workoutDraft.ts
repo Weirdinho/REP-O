@@ -9,7 +9,7 @@
  * workout, any exercise) until the athlete starts the next one: pressing "Skip rest" or focusing the next set's
  * inputs ends the rest; otherwise the moment the next set is ticked. Gaps over 30 minutes are not recorded.
  */
-import type { LoggedExercise, WorkoutPlan } from '../types/repwise.ts';
+import type { LoggedExercise, LoggedSet, WorkoutPlan } from '../types/repwise.ts';
 
 export const DRAFT_VERSION = 1;
 export const MAX_REST_SEC = 1800;
@@ -22,7 +22,9 @@ export interface StorageLike {
   removeItem(key: string): void;
 }
 
-export type DraftExercise = LoggedExercise & { key: string; restSec: number };
+/** A set that is being filled in: repetitions and weight are missing until the person enters them. */
+export type OpenSet = Omit<LoggedSet, 'reps' | 'weightKg'> & { reps?: number; weightKg?: number };
+export type DraftExercise = Omit<LoggedExercise, 'sets'> & { key: string; restSec: number; sets: OpenSet[] };
 
 export interface DraftTimers {
   startedAtMs: number;
@@ -67,7 +69,7 @@ export function validateDraft(raw: unknown, userId: string): WorkoutDraft | null
   for (const ex of raw.exercises) {
     if (!isObj(ex) || typeof ex.exerciseId !== 'string' || typeof ex.key !== 'string' || !Array.isArray(ex.sets)) return null;
     for (const s of ex.sets) {
-      if (!isObj(s) || !isNum(s.reps) || !isNum(s.weightKg) || typeof s.completed !== 'boolean') return null;
+      if (!isObj(s) || !(s.reps === undefined || isNum(s.reps)) || !(s.weightKg === undefined || isNum(s.weightKg)) || typeof s.completed !== 'boolean') return null;
     }
   }
   const t = raw.timers;

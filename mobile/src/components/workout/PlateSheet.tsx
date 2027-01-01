@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { fonts, useTheme } from '@/theme';
-import { Button, Chip, ChipRow, Field, Sheet, Text } from '@/components/ui';
-import { fromW, toW, wUnit } from '@shared/utils/units';
+import { Button, Chip, ChipRow, Sheet, Text } from '@/components/ui';
+import { NumEntry } from '@/components/workout/SetInputs';
+import { fromW, maxW, toW, wUnit } from '@shared/utils/units';
 import { calculatePlates, plateSet } from '@shared/utils/plateCalc';
 
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
@@ -11,16 +12,18 @@ const fmt = (n: number) => String(Math.round(n * 100) / 100);
 export const PlateSheet: React.FC<{
   visible: boolean;
   onClose: () => void;
-  weightKg: number;
+  /** Missing when the set has no weight yet. */
+  weightKg?: number;
   onUse: (kg: number) => void;
 }> = ({ visible, onClose, weightKg, onUse }) => {
   const t = useTheme();
   // Everything in this sheet is in the person's unit; only the result is converted back.
   const unit = wUnit(), { bars, plates } = plateSet(unit);
   const [bar, setBar] = useState<number>(plateSet(wUnit()).bars[0]);
-  const [raw, setRaw] = useState(String(toW(weightKg)));
-  useEffect(() => { if (visible) setRaw(String(toW(weightKg))); }, [visible, weightKg]);
-  const target = Number(raw.replace(',', '.')) || 0;
+  const [asked, setAsked] = useState<number | undefined>(undefined);
+  useEffect(() => { if (visible) setAsked(weightKg ? toW(weightKg) : undefined); }, [visible, weightKg]);
+  // An empty box asks for nothing, so the sheet shows the empty bar until a weight is typed.
+  const target = asked ?? bar;
   const r = useMemo(() => calculatePlates(target, bar, plates), [target, bar, plates]);
 
   return (
@@ -28,7 +31,10 @@ export const PlateSheet: React.FC<{
       <ChipRow>
         {bars.map((b) => <Chip key={b} label={`${b} ${unit} bar`} selected={bar === b} onPress={() => setBar(b)} />)}
       </ChipRow>
-      <Field label={`Total weight (${unit})`} keyboardType="decimal-pad" value={raw} onChangeText={setRaw} selectTextOnFocus style={{ fontFamily: fonts.mono }} accessibilityLabel={`Total weight in ${unit}`} />
+      <View style={{ gap: 6 }}>
+        <Text v="caption" tone="soft">Total weight ({unit})</Text>
+        <NumEntry value={asked} onCommit={setAsked} max={maxW(1000)} placeholder={String(bar)} label={`Total weight in ${unit}`} />
+      </View>
       {r.belowBar ? (
         <Text tone="soft">That is lighter than the {bar} {unit} bar. The empty bar is the lightest load.</Text>
       ) : r.perSide.length === 0 ? (

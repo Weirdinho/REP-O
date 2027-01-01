@@ -1,7 +1,7 @@
 import { planW, wt } from '@shared/utils/units';
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import { fonts } from '@/theme';
@@ -11,6 +11,8 @@ import { ResumeWorkoutCard } from '@/components/ResumeWorkoutCard';
 import { SyncStatusPill } from '@/components/SyncStatus';
 import { estimatePlanSeconds, formatEstimate, stationFromPlanned, targetLabel } from '@shared/utils/circuitLogic';
 import { buildDuplicateBody } from '@shared/utils/planDuplicate';
+import { planDraftKey, readPlanDraft, setsLine, weightsLine } from '@shared/utils/setPlan';
+import { loadRaw, removeRaw } from '@/lib/storage';
 import { openPro } from '@/lib/pro';
 import { ProgrammeCard } from '@/components/training/ProgrammeCard';
 
@@ -27,6 +29,7 @@ export default function PlansScreen() {
     try {
       await api(`/api/plans/${toDelete.id}`, { method: 'DELETE' });
       setPlans((prev) => prev.filter((p) => p.id !== toDelete.id));
+      void removeRaw(planDraftKey(user?.id ?? '', toDelete.id));
       notify('Workout plan deleted.', 'info');
       setToDelete(null);
     } catch (err) {
@@ -51,6 +54,13 @@ export default function PlansScreen() {
     if (guardLimit()) return;
     router.push({ pathname: '/plan/edit', params: { kind: 'circuit' } });
   };
+  // A workout that was being made by hand and not saved yet.
+  const [unfinished, setUnfinished] = useState(false);
+  useFocusEffect(useCallback(() => {
+    let live = true;
+    void loadRaw(planDraftKey(user?.id ?? '')).then((raw) => { if (live) setUnfinished(!!readPlanDraft(raw)); });
+    return () => { live = false; };
+  }, [user?.id]));
   const [duplicating, setDuplicating] = useState<string | null>(null);
   const duplicate = async (plan: WorkoutPlan) => {
     if (guardLimit() || duplicating) return;
@@ -77,7 +87,7 @@ export default function PlansScreen() {
       <SyncStatusPill />
       <Button title="Build a workout" icon="sparkles" onPress={() => create('/plan/ai')} />
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button title="Custom plan" icon="add" variant="secondary" onPress={() => create('/plan/edit')} style={{ flex: 1 }} />
+        <Button title={unfinished ? 'Continue plan' : 'Custom plan'} icon={unfinished ? 'create-outline' : 'add'} variant="secondary" onPress={() => create('/plan/edit')} style={{ flex: 1 }} />
         <Button title="New circuit" icon="repeat" variant="secondary" onPress={newCircuit} style={{ flex: 1 }} />
       </View>
 
@@ -128,12 +138,13 @@ export default function PlansScreen() {
                         <Text v="bodyStrong" onPress={() => router.push(`/exercise/${ex.exerciseId}`)}>{i + 1}. {ex.exerciseName}</Text>
                         <Text v="small" tone="muted">{ex.targetMuscles.join(' · ')}{ex.notes ? ` — ${ex.notes}` : ''}</Text>
                       </View>
-                      <View style={{ alignItems: 'flex-end' }}>
+                      <View style={{ alignItems: 'flex-end', maxWidth: '50%' }}>
                         {circuit ? (
                           <Text v="small" style={{ fontFamily: fonts.mono }}>{targetLabel(stationFromPlanned(ex))}{ex.suggestedWeightKg ? ` · ${wt(planW(ex.suggestedWeightKg))}` : ''}</Text>
                         ) : (
                           <>
-                            <Text v="small" style={{ fontFamily: fonts.mono }}>{ex.sets} × {ex.reps}</Text>
+                            <Text v="small" style={{ fontFamily: fonts.mono, textAlign: 'right' }}>{setsLine(ex)}</Text>
+                            {weightsLine(ex) ? <Text v="small" tone="muted" style={{ fontFamily: fonts.mono, textAlign: 'right' }}>{weightsLine(ex)}</Text> : null}
                             <Text v="small" tone="muted" style={{ fontFamily: fonts.mono }}>{ex.restSec}s rest</Text>
                           </>
                         )}

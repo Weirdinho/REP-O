@@ -71,7 +71,7 @@ export function formatTarget(weightKg: number | null, reps: number): string {
   return weightKg !== null && weightKg > 0 ? `${wt(weightKg)} × ${reps}` : `${reps} reps`;
 }
 
-export interface SetLike { completed: boolean; type?: string; weightKg: number; reps: number }
+export interface SetLike { completed: boolean; type?: string; weightKg?: number; reps?: number }
 
 /** Prefill the not-yet-completed working sets (warm-ups and ticked sets are left alone). */
 export function applyTarget<T extends SetLike>(sets: T[], weightKg: number | null, reps: number): T[] {

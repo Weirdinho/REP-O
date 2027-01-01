@@ -11,7 +11,7 @@ import { radius, useTheme } from '@/theme';
 
 const PAD = 20;
 
-interface Props { visible: boolean; onClose: () => void; header?: React.ReactNode; children: React.ReactNode }
+interface Props { visible: boolean; onClose: () => void; header?: React.ReactNode; /** Stays visible under the scrolling content. */ footer?: React.ReactNode; children: React.ReactNode }
 
 /** Keeps showing what was there while it fades out, because the screen usually clears its data in the same moment it closes the sheet. */
 export const BottomSheet: React.FC<Props> = (props) => {
@@ -21,7 +21,7 @@ export const BottomSheet: React.FC<Props> = (props) => {
   return last.current ? <Open key={opened.current} {...last.current} visible={props.visible} /> : null;
 };
 
-const Open: React.FC<Props> = ({ visible, onClose, header, children }) => {
+const Open: React.FC<Props> = ({ visible, onClose, header, footer, children }) => {
   const t = useTheme(), insets = useSafeAreaInsets(), screen = useWindowDimensions();
   const [drag, setDrag] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
@@ -110,11 +110,12 @@ const Open: React.FC<Props> = ({ visible, onClose, header, children }) => {
                   onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; lastScroll.current = Date.now(); }}
                   keyboardShouldPersistTaps="handled"
                   showsVerticalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 14, paddingHorizontal: PAD, paddingTop: 2, paddingBottom: keyboard ? 16 : Math.max(PAD, insets.bottom) }}
+                  contentContainerStyle={{ gap: 14, paddingHorizontal: PAD, paddingTop: 2, paddingBottom: keyboard || footer ? 16 : Math.max(PAD, insets.bottom) }}
                 >
                   {children}
                 </ScrollView>
               </GestureDetector>
+              {footer ? <View style={{ paddingHorizontal: PAD, paddingTop: 12, paddingBottom: keyboard ? 12 : Math.max(PAD, insets.bottom), borderTopWidth: 1, borderTopColor: t.border }}>{footer}</View> : null}
               {/* The sheet's colour runs on below the screen edge, so the spring back never shows a strip. */}
               <View pointerEvents="none" style={{ position: 'absolute', top: '100%', left: -1, right: -1, height: 400, backgroundColor: t.surface }} />
             </Animated.View>

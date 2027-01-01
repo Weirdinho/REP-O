@@ -4,6 +4,7 @@ import { Button, Card, Chip, ChipRow, Divider, Row, Text } from '@/components/ui
 import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import type { ProgrammeStatus, ProgrammeWeek } from '@shared/utils/programme';
+import { setsLine } from '@shared/utils/setPlan';
 import { ProNote } from '@/components/plans/ProNote';
 
 interface ProgrammeResponse {
@@ -57,7 +58,7 @@ export function ProgrammeCard() {
         <View style={{ gap: 6 }}>
           <Text v="bodyStrong">Week {w.week} of {data.programme.weeks}: {w.label}</Text>
           <Text v="small" tone="muted">{w.guidance}</Text>
-          {w.exercises.map((e, i) => <View key={e.exerciseId}>{i > 0 ? <Divider /> : null}<Row><Text style={{ flex: 1 }}>{e.exerciseName}</Text><Text v="small">{e.sets} × {e.reps}</Text></Row></View>)}
+          {w.exercises.map((e, i) => <View key={e.exerciseId}>{i > 0 ? <Divider /> : null}<Row><Text style={{ flex: 1 }}>{e.exerciseName}</Text><Text v="small">{setsLine(e)}</Text></Row></View>)}
         </View>
       ) : null}
       {data.schedule ? <ChipRow wrap>{data.schedule.map((s) => <Chip key={s.week} label={`W${s.week} ${s.phase === 'deload' ? 'Deload' : 'Build'} ${s.totalSets}`} selected={w?.week === s.week} />)}</ChipRow> : null}

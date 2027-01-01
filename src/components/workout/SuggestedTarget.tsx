@@ -18,8 +18,8 @@ export const SuggestedTarget: React.FC<{
 }> = ({ suggestion, busy, onAccept, onModify, onDismiss }) => {
   const [why, setWhy] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [w, setW] = useState<number>(toW(suggestion.weightKg ?? 0));
-  const [r, setR] = useState<number>(suggestion.reps);
+  const [w, setW] = useState<number | undefined>(suggestion.weightKg === null ? 0 : toW(suggestion.weightKg));
+  const [r, setR] = useState<number | undefined>(suggestion.reps);
   const answered = suggestion.status !== 'pending';
   const [first, ...rest] = suggestion.reasons;
 
@@ -59,18 +59,19 @@ export const SuggestedTarget: React.FC<{
           {suggestion.weightKg !== null && (
             <label className="w-24 text-[11px] font-semibold">
               Weight ({wUnit()})
-              <NumField value={w} max={maxW(MAX_WEIGHT_KG)} label={`Your target weight in ${wUnit()}`} onCommit={(v) => setW(v ?? 0)} />
+              <NumField value={w} max={maxW(MAX_WEIGHT_KG)} label={`Your target weight in ${wUnit()}`} onCommit={setW} />
             </label>
           )}
           <label className="w-20 text-[11px] font-semibold">
             Reps
-            <NumField value={r} max={MAX_REPS} integer label="Your target reps" onCommit={(v) => setR(v ?? 1)} />
+            <NumField value={r} max={MAX_REPS} integer label="Your target reps" onCommit={setR} />
           </label>
           <button
             type="button"
-            disabled={busy || r < 1}
+            disabled={busy || w === undefined || !r}
             onClick={() => {
-              onModify(suggestion.weightKg === null ? 0 : fromW(w), Math.max(1, r));
+              if (w === undefined || !r) return;
+              onModify(suggestion.weightKg === null ? 0 : fromW(w), r);
               setEditing(false);
             }}
             className="min-h-[44px] rounded-lg bg-[#B7F36B] px-3.5 text-xs font-semibold text-[#0B0D0C] disabled:opacity-60"

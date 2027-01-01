@@ -1,4 +1,4 @@
-import type { CircuitConfig, User, WorkoutKind, WorkoutPlan } from '../../types/repwise.ts';
+import type { CircuitConfig, SetTarget, User, WorkoutKind, WorkoutPlan } from '../../types/repwise.ts';
 import type { AuthedRequest } from '../auth.ts';
 import { ExerciseModel, WorkoutPlanModel, toPlain } from '../models/index.ts';
 import { EXPERIENCE_LEVELS, FITNESS_GOALS, LOCATIONS, SPLITS } from '../models/shared.ts';
@@ -6,6 +6,7 @@ import { listExercises, listUserPlans } from '../repository.ts';
 import { planLimits, proRequired } from '../services/entitlements.ts';
 import { HttpError, numberInRange, route, text } from '../utils/http.ts';
 import { estimateSession, ROLE_ORDER } from '../../utils/workoutGen/index.ts';
+import { repsText, repsUnit } from '../../utils/setPlan.ts';
 import { checkGeneratedPlan } from '../services/workoutGenerator.ts';
 import { sampleExpiry } from './helpers.ts';
 
@@ -22,6 +23,21 @@ async function cleanGeneration(body: any, user: User, ids: string[], isNew: bool
     version: 1, input: { environment: p.environment, equipment: p.equipment, surfaces: p.surfaces, level: p.level, goal: p.goal, focus: p.focus, targetMuscles: p.targetMuscles, durationMin: p.durationMin, daysPerWeek: p.daysPerWeek, lowImpact: p.lowImpact },
     summary: text(g.summary, 500), highlights: lines(g.highlights, 12), limitations: lines(g.limitations, 8), warmup: lines(g.warmup, 8), cooldown: lines(g.cooldown, 8), progression: text(g.progression, 500), estimate, checks: [],
   };
+}
+
+/** Repetitions and weight of each set. Left-out values stay left out; anything else must be a real number, so nothing is silently changed. */
+function setTargets(item: any, name: string): SetTarget[] | undefined {
+  if (!Array.isArray(item?.setTargets) || item.setTargets.length === 0) return undefined;
+  if (item.setTargets.length > 20) throw new HttpError(400, 'An exercise can have up to 20 sets.');
+  const given = (v: unknown) => v !== undefined && v !== null && v !== '';
+  const rows: SetTarget[] = item.setTargets.map((t: any, i: number) => ({
+    ...(given(t?.reps) ? { reps: Math.round(numberInRange(t.reps, 1, 999, `${name}, set ${i + 1}: reps`)) } : {}),
+    ...(given(t?.weightKg) ? { weightKg: Math.round(numberInRange(t.weightKg, 0, 1000, `${name}, set ${i + 1}: weight (kg)`) * 100) / 100 } : {}),
+  }));
+  // An older version of the app changes only `sets` and `reps` and sends the rest back as it came. Its change wins over the old targets.
+  const text = repsText(rows, repsUnit(item.reps));
+  const edited = (given(item.sets) && Number(item.sets) !== rows.length) || (text !== undefined && given(item.reps) && String(item.reps).trim() !== text);
+  return edited ? undefined : rows;
 }
 
 /** Validates client-submitted plan fields and takes exercise names from the catalogue. */
@@ -44,7 +60,7 @@ async function planFields(body: any, user: User, isNew = true): Promise<Partial<
     };
   }
   const catalog = await ExerciseModel.find({ _id: { $in: items.map((e: any) => text(e?.exerciseId, 120)) } })
-    .select('name muscleGroup secondaryMuscles')
+    .select('name muscleGroup secondaryMuscles recommendedReps')
     .lean();
   const byId = new Map(catalog.map((e) => [String(e._id), e]));
 
@@ -68,7 +84,10 @@ async function planFields(body: any, user: User, isNew = true): Promise<Partial<
       if (!found) throw new HttpError(400, 'One of the exercises is no longer in the library.');
       const timed = kind === 'circuit' && Number(item.durationSec) > 0 ? Math.round(numberInRange(item.durationSec, 1, 3600, 'Station time (seconds)')) : undefined;
       const distance = kind === 'circuit' && !timed && Number(item.distanceM) > 0 ? Math.round(numberInRange(item.distanceM, 1, 50_000, 'Station distance (m)')) : undefined;
+      const own = kind === 'strength' ? setTargets(item, String(found.name)) : undefined;
+      const weight = own ? own.find((t) => (t.weightKg ?? 0) > 0)?.weightKg : item.suggestedWeightKg;
       return {
+        ...(own ? { setTargets: own } : {}),
         ...(timed ? { durationSec: timed } : {}),
         ...(distance ? { distanceM: distance } : {}),
         ...(Number.isInteger(item?.supersetGroup) && item.supersetGroup >= 1 && item.supersetGroup <= 20
@@ -77,11 +96,10 @@ async function planFields(body: any, user: User, isNew = true): Promise<Partial<
         exerciseId: String(found._id),
         exerciseName: found.name,
         targetMuscles: [found.muscleGroup, ...found.secondaryMuscles.slice(0, 1)],
-        sets: circuit ? circuit.rounds : numberInRange(item.sets, 1, 20, 'Sets'),
-        reps: timed ? `${timed}s` : distance ? `${distance}m` : text(item.reps, 30) || '10',
+        sets: circuit ? circuit.rounds : own ? own.length : Math.round(numberInRange(item.sets, 1, 20, 'Sets')),
+        reps: timed ? `${timed}s` : distance ? `${distance}m` : (own && repsText(own, repsUnit(item.reps || found.recommendedReps))) || text(item.reps, 30) || String(found.recommendedReps ?? '').slice(0, 30) || '8-12',
         restSec: numberInRange(item.restSec, 0, 900, 'Rest (seconds)'),
-        suggestedWeightKg:
-          Number(item.suggestedWeightKg) > 0 ? Math.min(1000, Number(item.suggestedWeightKg)) : undefined,
+        suggestedWeightKg: Number(weight) > 0 ? Math.min(1000, Number(weight)) : undefined,
         notes: text(item.notes, 500) || undefined,
         ...(generation ? {
           why: text(item.why, 500) || undefined, role: ROLE_ORDER.includes(item.role) ? item.role : undefined, surface: text(item.surface, 120) || undefined,
