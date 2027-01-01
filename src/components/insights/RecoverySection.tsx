@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Lock } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
 import { KIND_LABEL, TRENDS, readyText, recoveryIntensity, recoveryOf, sortRecovery, trendPoints, type RecoveryOverviewResponse } from '../../utils/recoveryClient';
@@ -8,7 +7,8 @@ import type { BodyView } from '../../data/anatomy/body.ts';
 import { AnatomyMap, IntensityLegend } from '../anatomy/AnatomyMap';
 import { shortDay } from '../../utils/muscleMapClient';
 import { ReadinessCard } from '../training/ReadinessCard';
-import { BTN_PRIMARY, CARD, ErrorState, MUTED } from '../nutrition/ui';
+import { ProNote } from '../plans/ProNote';
+import { CARD, ErrorState, MUTED } from '../nutrition/ui';
 
 /** Weekly values as bars; weeks without data stay visibly empty instead of being drawn as zero. */
 function WeekTrend({ points, label, unit }: { points: Array<{ start: string; value: number | null }>; label: string; unit: string }) {
@@ -26,7 +26,7 @@ function WeekTrend({ points, label, unit }: { points: Array<{ start: string; val
 }
 
 /** Rest advice, build-up signs, muscle recovery and history. Says for every number whether it was logged, entered or estimated. */
-export function RecoverySection({ refreshKey, onUpgrade }: { refreshKey: string; onUpgrade: () => void }) {
+export function RecoverySection({ refreshKey }: { refreshKey: string }) {
   const { user } = useApp();
   const [data, setData] = useState<RecoveryOverviewResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -92,13 +92,7 @@ export function RecoverySection({ refreshKey, onUpgrade }: { refreshKey: string;
             </div>
           </div>
         </>
-      ) : (
-        <div className={`${CARD} space-y-3 p-5`}>
-          <p className="flex items-start gap-2 text-sm font-semibold"><Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />See when each muscle is ready again</p>
-          <p className={`text-sm ${MUTED}`}>Pro adds a recovery map of your body and 12 weeks of training, tiredness and sleep.</p>
-          <button type="button" onClick={onUpgrade} className={BTN_PRIMARY}>See what Pro adds <ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
-        </div>
-      )}
+      ) : null}
       <div className={`${CARD} overflow-x-auto p-5`}>
         <h3 className="font-display text-base font-bold">Day by day</h3>
         <table className="mt-2 w-full min-w-[320px] text-left text-sm">
@@ -111,6 +105,7 @@ export function RecoverySection({ refreshKey, onUpgrade }: { refreshKey: string;
       </div>
       <details className={`text-xs leading-relaxed ${MUTED}`}><summary className="min-h-[44px] cursor-pointer py-3 font-semibold underline underline-offset-2">How this is worked out</summary><p>{data.method}</p></details>
       {error && <p role="status" className={`text-xs ${MUTED}`}>Could not refresh. Showing the last numbers. <button type="button" onClick={reload} className="font-semibold underline">Retry</button></p>}
+      {!isPro && <ProNote feature="muscle_recovery" title="See when each muscle is ready again" text="Pro adds a recovery map of your body and 12 weeks of training, tiredness and sleep." />}
     </section>
   );
 }

@@ -861,7 +861,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
               }}
               className="flex-1 min-h-[44px] rounded-xl bg-[#B7F36B] px-5 text-sm font-semibold text-[#0B0D0C]"
             >
-              View Progress Analytics
+              See progress
             </button>
             <button
               type="button"

@@ -1,6 +1,9 @@
 import { planW, wt } from '../utils/units';
 import React, { useState } from 'react';
-import { Copy, Link2, Pencil, Play, Repeat, Trash2 } from 'lucide-react';
+import { Copy, Link2, Pencil, Play, Plus, Repeat, Trash2 } from 'lucide-react';
+import { AreaHeader } from '../components/AreaTabs';
+import { BTN_GHOST } from '../components/nutrition/ui';
+import { ProgrammeCard } from '../components/training/ProgrammeCard';
 import { useApp } from '../context/AppContext';
 import { apiRequest } from '../utils/api';
 import { WorkoutGenerator } from '../components/planner/WorkoutGenerator';
@@ -16,7 +19,6 @@ export const WorkoutPlanner: React.FC = () => {
     startWorkoutPlan,
     openExerciseDetail,
     openPro,
-    openTab,
     notify,
   } = useApp();
 
@@ -63,46 +65,21 @@ export const WorkoutPlanner: React.FC = () => {
     }
   };
 
-  // On phones the saved routines (the thing people open this page for) come first and the builder sits below them.
-  const builderOrder = plans.length > 0 ? 'max-lg:order-3' : '';
+  // The saved plans (the thing people open this page for) come first and the builder sits below them.
+  const builderOrder = plans.length > 0 ? 'order-3' : '';
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 max-lg:order-1">
-        <div>
-          <p className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-            {plans.length} Saved Plans
-          </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold">Workout Planner</h1>
-        </div>
-        {plans.length > 0 && (
-          <button
-            type="button"
-            onClick={() => document.getElementById('routine-builder')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-            className="min-h-[44px] rounded-xl border border-black/15 px-3.5 text-xs font-semibold dark:border-white/15 lg:hidden"
-          >
-            + New routine
-          </button>
-        )}
-        <div role="group" aria-label="Workout area" className="inline-flex rounded-xl bg-black/5 dark:bg-white/5 p-1">
-          <button
-            type="button"
-            aria-pressed="true"
-            className="min-h-[44px] rounded-lg bg-[#B7F36B] px-3.5 text-xs font-semibold text-[#0B0D0C]"
-          >
-            Strength &amp; circuits
-          </button>
-          <button
-            type="button"
-            aria-pressed="false"
-            onClick={() => openTab('cardio')}
-            className="min-h-[44px] rounded-lg px-3.5 text-xs font-semibold text-[#5A635C] dark:text-[#929B94]"
-          >
-            Cardio
-          </button>
-        </div>
+      <div className="order-1">
+        <AreaHeader area="workouts" title="Workouts" current="workouts">
+          {plans.length > 0 && (
+            <button type="button" onClick={() => document.getElementById('plan-builder')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className={BTN_GHOST}>
+              <Plus className="h-4 w-4" aria-hidden="true" />New plan
+            </button>
+          )}
+        </AreaHeader>
       </div>
 
-      <div id="routine-builder" role="radiogroup" aria-label="New plan type" className={`inline-flex self-start rounded-xl bg-black/5 dark:bg-white/5 p-1 ${builderOrder}`}>
+      <div id="plan-builder" role="radiogroup" aria-label="New plan type" className={`inline-flex self-start rounded-xl bg-black/5 dark:bg-white/5 p-1 ${builderOrder}`}>
         {(['strength', 'circuit'] as const).map((k) => (
           <button
             key={k}
@@ -143,9 +120,9 @@ export const WorkoutPlanner: React.FC = () => {
       )}
 
       {/* Saved Workout Plans */}
-      <div className="grid gap-5 lg:grid-cols-12 max-lg:order-2">
+      <div className="grid gap-5 lg:grid-cols-12 order-2">
         <div className="lg:col-span-5 space-y-3">
-          <h2 className="font-display text-lg font-bold">Saved Routines</h2>
+          <h2 className="font-display text-lg font-bold">Saved plans{plans.length > 0 ? ` (${plans.length})` : ''}</h2>
           {listUpgrade && (
             <div role="alert" className="rounded-xl border border-[#B7F36B]/50 bg-[#B7F36B]/10 p-4 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm">{listUpgrade}</p>
@@ -160,7 +137,7 @@ export const WorkoutPlanner: React.FC = () => {
           )}
           {plans.length === 0 ? (
             <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-6 text-sm text-[#5A635C] dark:text-[#929B94]">
-              No saved routines yet. Build or generate one above.
+              No saved plans yet. Make your first one with the builder on this page.
             </div>
           ) : (
             plans.map((plan) => {
@@ -349,6 +326,8 @@ export const WorkoutPlanner: React.FC = () => {
           )}
         </div>
       </div>
+
+      {plans.length > 0 && <div className="order-4"><ProgrammeCard /></div>}
     </div>
   );
 };

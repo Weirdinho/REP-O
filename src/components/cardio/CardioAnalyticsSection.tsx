@@ -1,71 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, Lock, Minus } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { CardioActivity, CardioAnalytics } from '../../types/cardio';
 import { activityInfo, formatPace } from '../../utils/cardioMath';
 import { apiRequest } from '../../utils/api';
 import type { ApiError } from '../../utils/api';
 import { TrendLineChart } from '../Charts';
-import { BTN_GHOST, BTN_PRIMARY, CARD, INPUT, MUTED, Spinner, errMsg } from '../nutrition/ui';
+import { BTN_GHOST, CARD, INPUT, MUTED, Spinner, errMsg } from '../nutrition/ui';
+import { ProNote } from '../plans/ProNote';
 import { fmtMinutes } from './shared';
 
-const Heading: React.FC<{ title: string; sub?: string; pro?: boolean }> = ({ title, sub, pro }) => (
-  <div className="flex items-start justify-between gap-3">
-    <div>
-      <h3 className="font-display text-lg font-bold">{title}</h3>
-      {sub && <p className={`text-xs ${MUTED}`}>{sub}</p>}
-    </div>
-    {pro && (
-      <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-black/12 dark:border-white/12 px-2 py-1 text-[11px] font-semibold">
-        <Lock className="h-3 w-3" aria-hidden="true" /> Pro
-      </span>
-    )}
-  </div>
-);
-
-const LockedCard: React.FC<{ title: string; desc: string; children: React.ReactNode }> = ({ title, desc, children }) => (
-  <section className={`${CARD} p-5 space-y-4`} aria-label={`${title} (Pro)`}>
-    <Heading title={title} sub={desc} pro />
-    <div className="pointer-events-none select-none opacity-60" aria-hidden="true">{children}</div>
-  </section>
-);
-
-const Skel = 'rounded-md bg-black/6 dark:bg-white/8';
-
-const AnalyticsLocked: React.FC = () => (
-  <div className="grid gap-4 lg:grid-cols-2">
-    <LockedCard title="Time by activity" desc="How your minutes and distance split across activities.">
-      <div className="space-y-3">
-        {['80%', '56%', '34%', '18%'].map((w) => (
-          <div key={w} className={`${Skel} h-4`} style={{ width: w }} />
-        ))}
-      </div>
-    </LockedCard>
-    <LockedCard title="Personal bests" desc="Longest sessions and fastest paces or speeds from your own logs.">
-      <div className="space-y-3">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="flex justify-between gap-6"><div className={`${Skel} h-4 w-1/2`} /><div className={`${Skel} h-4 w-16`} /></div>
-        ))}
-      </div>
-    </LockedCard>
-    <LockedCard title="Pace and speed trend" desc="See whether you are getting faster over your last sessions.">
-      <div className="relative h-36 rounded-xl border border-black/8 dark:border-white/8">
-        <svg viewBox="0 0 300 120" className="h-full w-full" preserveAspectRatio="none">
-          <polyline points="10,100 70,85 130,88 190,55 250,40 290,28" fill="none" strokeWidth="3" strokeLinecap="round" className="stroke-black/12 dark:stroke-white/15" />
-        </svg>
-      </div>
-    </LockedCard>
-    <LockedCard title="4-week change" desc="Your average weekly minutes against the four weeks before.">
-      <div className="space-y-3">
-        <div className={`${Skel} h-8 w-1/3`} />
-        <div className={`${Skel} h-4 w-2/3`} />
-      </div>
-    </LockedCard>
-  </div>
-);
-
 export const CardioAnalyticsSection: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
-  const { user, openPro } = useApp();
+  const { user } = useApp();
   const isPro = user?.planTier === 'pro';
   const [data, setData] = useState<CardioAnalytics | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -92,20 +38,12 @@ export const CardioAnalyticsSection: React.FC<{ refreshKey: number }> = ({ refre
     };
   }, [isPro, refreshKey, nonce]);
 
-  const locked = !isPro || lockedByServer;
+  if (!isPro || lockedByServer) return <ProNote feature="cardio_analytics" title="See whether you are getting faster" text="Pro adds your personal bests, pace trend, time by activity and the change over 4 weeks." />;
 
   return (
     <section className="space-y-4" aria-labelledby="cardio-adv-heading">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className={`text-xs font-medium ${MUTED}`}>REPWISE Pro</p>
-          <h2 id="cardio-adv-heading" className="font-display text-xl font-bold">Advanced cardio analytics</h2>
-        </div>
-        {locked && <button type="button" onClick={() => openPro('cardio_analytics')} className={BTN_PRIMARY}>See what Pro adds</button>}
-      </div>
-      {locked ? (
-        <AnalyticsLocked />
-      ) : error && !data ? (
+      <h2 id="cardio-adv-heading" className="font-display text-xl font-bold">Cardio analytics</h2>
+      {error && !data ? (
         <div className={`${CARD} p-6 text-center space-y-3`} role="alert">
           <p className="text-sm font-semibold">{error}</p>
           <button type="button" onClick={() => setNonce((n) => n + 1)} className={BTN_GHOST}>Try again</button>

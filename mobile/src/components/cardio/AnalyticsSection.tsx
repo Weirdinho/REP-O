@@ -1,4 +1,4 @@
-/** Advanced cardio analytics (Pro). Free accounts see a locked preview; a 403 PRO_REQUIRED also locks it. */
+/** Advanced cardio analytics (Pro). Free accounts see one note about it; a 403 PRO_REQUIRED does the same. */
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { api, errorMessage } from '@/lib/api';
@@ -9,36 +9,8 @@ import { fonts, radius, useTheme } from '@/theme';
 import { Badge, Button, Card, Chip, ChipRow, ErrorBanner, Icon, Loading, ProgressBar, Text } from '@/components/ui';
 import { TrendLineChart } from '@/components/Charts';
 import { fmtMinutes } from './shared';
-import { gateOf, openPro } from '@/lib/pro';
-
-const Locked: React.FC = () => {
-  const t = useTheme();
-  return (
-    <Card alt>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <View style={{ width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surface }}>
-          <Icon name="lock-closed-outline" size={18} color={t.accentText} />
-        </View>
-        <Text v="heading" style={{ flex: 1 }}>Advanced cardio analytics are part of Pro</Text>
-      </View>
-      {['Time and distance by activity', 'Personal bests from your own logs', 'Pace and speed trend over your last sessions', '4-week change in weekly minutes'].map((b) => (
-        <View key={b} style={{ flexDirection: 'row', gap: 8 }}>
-          <Icon name="checkmark" size={16} color={t.accentText} />
-          <Text v="small" tone="soft" style={{ flex: 1 }}>{b}</Text>
-        </View>
-      ))}
-      <View style={{ opacity: 0.55, gap: 8, marginVertical: 4 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {[0.8, 0.56, 0.34, 0.18].map((f) => (
-          <View key={f} style={{ height: 8, borderRadius: 4, backgroundColor: t.surface }}>
-            <View style={{ width: `${f * 100}%`, height: 8, borderRadius: 4, backgroundColor: t.border }} />
-          </View>
-        ))}
-        <View style={{ height: 56, borderRadius: 6, backgroundColor: t.surface }} />
-      </View>
-      <Button title="See what Pro adds" icon="arrow-forward" onPress={() => openPro('cardio_analytics')} />
-    </Card>
-  );
-};
+import { gateOf } from '@/lib/pro';
+import { ProNote } from '@/components/plans/ProNote';
 
 export const AnalyticsSection: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
   const { user } = useApp();
@@ -63,14 +35,11 @@ export const AnalyticsSection: React.FC<{ refreshKey: number }> = ({ refreshKey 
     return () => { off = true; };
   }, [isPro, refreshKey, nonce]);
 
-  const locked = !isPro || lockedByServer;
+  if (!isPro || lockedByServer) return <ProNote feature="cardio_analytics" title="See whether you are getting faster" text="Pro adds your personal bests, pace trend, time by activity and the change over 4 weeks." />;
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Text v="title" accessibilityRole="header">Advanced analytics</Text>
-        <Badge label="Pro" />
-      </View>
-      {locked ? <Locked /> : error && !data ? (
+      <Text v="title" accessibilityRole="header">Cardio analytics</Text>
+      {error && !data ? (
         <ErrorBanner message={error} onRetry={() => setNonce((n) => n + 1)} />
       ) : !data ? (
         <View style={{ height: 120 }}><Loading label="Loading analytics…" /></View>

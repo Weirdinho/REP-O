@@ -8,6 +8,7 @@ import { ArrowLeft, CheckCircle2, Heart, Plus, Search, ShieldAlert, SlidersHoriz
 import { useApp } from '../context/AppContext';
 import { apiRequest } from '../utils/api';
 import { StickFigurePlayer } from '../components/StickFigurePlayer';
+import { AreaHeader } from '../components/AreaTabs';
 import { Disclosure, FormGuide } from '../components/FormGuide';
 import { ExerciseLog } from '../components/ExerciseLog';
 import { ExerciseAnatomyPanel } from '../components/anatomy/ExerciseAnatomyPanel';
@@ -303,14 +304,7 @@ export const ExerciseLibrary: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-            Visual Form Database · {exercises.length} Exercises
-          </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold">Exercise Library</h1>
-        </div>
-      </div>
+      {signedIn ? <AreaHeader area="exercises" title="Exercises" current="exercises" /> : <h1 className="font-display text-2xl sm:text-3xl font-bold">Exercises</h1>}
 
       {/* Search & Filter Bar */}
       <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-4 space-y-4">

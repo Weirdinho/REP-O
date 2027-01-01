@@ -58,7 +58,7 @@ export function planCategories(l: PlanLimits = DEFAULT_PLAN_LIMITS): PlanCategor
         both('workout_generator', 'Workout generator', 'Workouts built from your level, equipment, time and injuries, with a reason for each exercise'),
         both('exercise_library', 'Exercise library', 'Every exercise, including all deadlift variations, with animated demos, technique cues and alternatives. Use and track any of them'),
         both('next_targets', 'Progressive overload targets', 'Next weight, reps and sets for each lift, based on what you logged'),
-        proOnly('stalled_lifts', 'Stalled lifts and deload advice', 'Flags lifts that stopped moving, suggests when to go lighter, offers swaps and counts weekly hard sets', 'Know when a lift has stopped improving and what to change, instead of repeating the same weight for weeks.', 'You see the next target only'),
+        proOnly('stalled_lifts', 'Stalled lifts and deload advice', 'Flags lifts that stopped moving, suggests when to go lighter and offers swaps', 'Know when a lift has stopped improving and what to change, instead of repeating the same weight for weeks.', 'You see the next target only'),
         proOnly('programmes', 'Multi-week programmes', '3 to 12 weeks built on one of your plans, with build-up and lighter weeks', 'Follow a planned build-up with lighter weeks placed for you, rather than the same session every week.'),
         both('cardio', 'Cardio tracking', '12 activities with timer, GPS in the phone app or manual entry, weekly goals and history'),
         proOnly('cardio_analytics', 'Cardio analytics', 'Time and distance by activity, personal bests, pace trend and 4-week change', 'See whether you are getting faster or just going further, from your own sessions.'),

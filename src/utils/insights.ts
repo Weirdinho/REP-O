@@ -145,6 +145,35 @@ export function basicInsights(
   };
 }
 
+/** Sessions in the last 30 days by type. A superset session is a strength session that used supersets. */
+export interface WorkoutMix { strength: number; circuit: number; superset: number; cardio: number }
+export function mixLine(m?: WorkoutMix): string | null {
+  if (!m) return null;
+  const parts = [[m.strength, 'strength'], [m.circuit, m.circuit === 1 ? 'circuit' : 'circuits'], [m.cardio, 'cardio']].filter(([n]) => n as number > 0).map(([n, l]) => `${n} ${l}`);
+  return parts.length ? `${parts.join(', ')}${m.superset > 0 ? ` (${m.superset} with supersets)` : ''}.` : null;
+}
+
+export type SummaryPeriod = 'week' | 'month' | 'quarter' | 'year';
+export const SUMMARY_PERIODS: ReadonlyArray<{ id: SummaryPeriod; label: string; title: string; vs: string }> = [
+  { id: 'week', label: 'Week', title: 'This week', vs: 'last week' },
+  { id: 'month', label: 'Month', title: 'This month', vs: 'last month' },
+  { id: 'quarter', label: '3 months', title: 'Last 3 months', vs: 'the 3 months before' },
+  { id: 'year', label: 'Year', title: 'Last 12 months', vs: 'the 12 months before' },
+];
+
+/**
+ * Totals for one period and the one before it. The long periods are counted from the workouts the app has loaded; `pageSize` is how many it
+ * loads at most, so when older ones may be missing `prev` is null and no comparison is made up.
+ */
+export function periodTotals(summary: BasicInsights['summary'], sessions: WorkoutSession[], period: SummaryPeriod, now = new Date(), pageSize = 500): { cur: PeriodTotals; prev: PeriodTotals | null } {
+  if (period === 'week') return { cur: summary.week, prev: summary.previousWeek };
+  if (period === 'month') return { cur: summary.month, prev: summary.previousMonth };
+  const end = now.getTime() + 1, span = (period === 'quarter' ? 91 : 365) * DAY;
+  const oldest = Math.min(...sessions.map((s) => Date.parse(s.completedAt)));
+  const complete = sessions.length < pageSize || oldest <= end - 2 * span;
+  return { cur: totals(sessions, end - span, end), prev: complete ? totals(sessions, end - 2 * span, end - span) : null };
+}
+
 /** Pro analytics: muscle distribution, trained-exercise list and a rule-based monthly report (last 30 days). */
 export function advancedInsights(
   sessions: WorkoutSession[],

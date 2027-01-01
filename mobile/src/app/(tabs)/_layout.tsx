@@ -7,9 +7,8 @@ import { fonts, useTheme } from '@/theme';
 const ICONS: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof Ionicons.glyphMap]> = {
   index: ['home-outline', 'home'],
   plans: ['calendar-outline', 'calendar'],
+  progress: ['stats-chart-outline', 'stats-chart'],
   nutrition: ['nutrition-outline', 'nutrition'],
-  library: ['barbell-outline', 'barbell'],
-  explore: ['play-circle-outline', 'play-circle'],
   profile: ['menu-outline', 'menu'],
 };
 
@@ -18,6 +17,7 @@ export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   return (
     <Tabs
+      backBehavior="history"
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: t.accentText,
@@ -39,11 +39,12 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
       <Tabs.Screen name="plans" options={{ title: 'Workouts' }} />
+      <Tabs.Screen name="progress" options={{ title: 'Progress' }} />
       <Tabs.Screen name="nutrition" options={{ title: 'Nutrition' }} />
-      <Tabs.Screen name="library" options={{ title: 'Exercises' }} />
-      {/* Explore stays reachable (More list, deep links) but no longer crowds the tab bar. */}
-      <Tabs.Screen name="explore" options={{ title: 'Explore', href: null }} />
-      <Tabs.Screen name="profile" options={{ title: 'More', tabBarAccessibilityLabel: 'More: profile, progress, settings and other features' }} />
+      {/* Exercises (library and videos) opens from Workouts and More and keeps the tab bar. The five tabs are the same as on the website. */}
+      <Tabs.Screen name="library" options={{ title: 'Exercises', href: null }} />
+      <Tabs.Screen name="explore" options={{ title: 'Videos', href: null }} />
+      <Tabs.Screen name="profile" options={{ title: 'More', tabBarAccessibilityLabel: 'More: exercises, coach, community and settings' }} />
     </Tabs>
   );
 }

@@ -31,10 +31,7 @@ export const CommunityPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-5xl space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">Community</p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold">Challenges, badges & leaderboard</h1>
-        </div>
+        <h1 className="font-display text-2xl sm:text-3xl font-bold">Community</h1>
         <SegmentedControl
           label="Community sections"
           value={tab}

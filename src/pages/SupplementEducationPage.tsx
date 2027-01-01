@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AlertTriangle, ArrowLeft, ChevronDown, ChevronRight, ExternalLink, Info } from 'lucide-react';
+import { useApp } from '../context/AppContext';
 import {
   GENERAL_DISCLAIMER,
   HOW_TO_READ,
@@ -160,6 +161,7 @@ const TopicDetail: React.FC<{ topic: SupplementTopic; onBack: () => void }> = ({
 export const SupplementEducationPage: React.FC = () => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const topic = getTopic(selectedId);
+  const { setConsumerTab } = useApp();
 
   if (topic) {
     return <TopicDetail topic={topic} onBack={() => setSelectedId(null)} />;
@@ -168,7 +170,7 @@ export const SupplementEducationPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <p className={`text-xs font-medium ${MUTED}`}>Learn</p>
+        <button type="button" onClick={() => setConsumerTab('nutrition')} className="mb-3 inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-black/12 dark:border-white/12 px-3.5 text-xs font-semibold"><ArrowLeft className="h-4 w-4" aria-hidden="true" />Nutrition</button>
         <h1 className="font-display text-2xl sm:text-3xl font-bold">Supplements & performance drugs</h1>
         <p className={`mt-1 text-sm ${MUTED}`}>{HOW_TO_READ.intro}</p>
       </div>

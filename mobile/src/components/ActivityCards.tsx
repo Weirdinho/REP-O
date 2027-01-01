@@ -1,22 +1,37 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Svg, { Rect, Text as SvgText } from 'react-native-svg';
-import { changeLine, dayLine, dayText, milestoneFraction, milestoneText, monthLabels, yearLine, type ActivityResponse } from '@shared/utils/activityClient';
+import { dayLine, dayText, milestoneFraction, milestoneText, monthLabels, yearLine, type ActivityResponse } from '@shared/utils/activityClient';
 import type { CalendarDay } from '@shared/utils/consistency';
-import { Card, ErrorBanner, ProgressBar, SkeletonCard, Text } from '@/components/ui';
+import { ProgressBar, Text } from '@/components/ui';
+import { Collapse } from '@/components/Collapse';
 import { api, errorMessage } from '@/lib/api';
 import { useTheme } from '@/theme';
 
 const CELL = 14, STEP = 17, TOP = 18;
 
-const Year: React.FC<{ days: CalendarDay[] }> = ({ days }) => {
+/** GET /api/progress/activity: the consistency score, a year of active days and the next milestones. */
+export function useActivity(refreshKey: string | number) {
+  const [data, setData] = useState<ActivityResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(() => { setError(null); api<ActivityResponse>('/api/progress/activity').then(setData).catch((e) => setError(errorMessage(e, 'Could not load your activity.'))); }, []);
+  useEffect(load, [load, refreshKey]);
+  return { data, error, load };
+}
+
+export const useDayColors = () => {
+  const t = useTheme();
+  return { workout: t.isDark ? t.accent : '#7BB32E', cardio: t.isDark ? '#5E8F2E' : '#33691E', mobility: t.isDark ? '#6E7A71' : '#9AA59C' };
+};
+
+/** A year of active days, one square each. */
+export const YearMap: React.FC<{ days: CalendarDay[] }> = ({ days }) => {
   const t = useTheme();
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [picked, setPicked] = useState<CalendarDay | null>(null);
-  const fill = { workout: t.isDark ? t.accent : '#7BB32E', cardio: t.isDark ? '#5E8F2E' : '#33691E', mobility: t.isDark ? '#6E7A71' : '#9AA59C' };
+  const fill = useDayColors();
   return (
-    <Card>
-      <Text v="heading">Your year</Text>
+    <>
       <Text v="small" tone="muted">{yearLine(days)}</Text>
       <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
         <View
@@ -32,56 +47,20 @@ const Year: React.FC<{ days: CalendarDay[] }> = ({ days }) => {
           </View>
         </View>
       </ScrollView>
-      <View style={{ flexDirection: 'row', gap: 14 }}>
-        {([['workout', 'Workout'], ['cardio', 'Cardio'], ['mobility', 'Mobility only']] as const).map(([k, l]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: fill[k] }} /><Text v="caption" tone="muted">{l}</Text></View>)}
-      </View>
       <Text v="small" tone={picked ? undefined : 'muted'} accessibilityLiveRegion="polite">{picked ? dayLine(picked) : 'Tap a day to see what you did.'}</Text>
-    </Card>
-  );
-};
-
-/** Consistency score, a year of active days and the next milestones, all counted from saved sessions. */
-export const ActivityCards: React.FC<{ refreshKey: string | number }> = ({ refreshKey }) => {
-  const t = useTheme();
-  const [data, setData] = useState<ActivityResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => { setError(null); api<ActivityResponse>('/api/progress/activity').then(setData).catch((e) => setError(errorMessage(e, 'Could not load your activity.'))); }, []);
-  useEffect(load, [load, refreshKey]);
-  if (!data) return error ? <ErrorBanner message={error} onRetry={load} /> : <SkeletonCard lines={4} label="Loading your activity" />;
-  const c = data.consistency, change = changeLine(c);
-  return (
-    <>
-      <Card>
-        <Text v="heading">Consistency score</Text>
-        {c.score === null ? <Text v="small" tone="muted">{c.note}</Text> : (
-          <>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-              <Text v="display">{c.score}</Text><Text v="small" tone="muted" style={{ flex: 1 }}>of 100</Text><Text v="bodyStrong">{c.label}</Text>
-            </View>
-            <View style={{ flexDirection: 'row', gap: 6, height: 60 }}>
-              {c.weeks.map((w) => (
-                <View key={w.start} accessible accessibilityLabel={`Week of ${dayText(w.start)}: ${w.days} of ${c.target} days`} style={{ flex: 1, borderRadius: 6, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: t.surfaceAlt }}>
-                  <View style={{ height: `${w.pct}%`, backgroundColor: t.isDark ? t.accent : '#7BB32E' }} />
-                </View>
-              ))}
-            </View>
-            <Text v="small">{c.note}</Text>
-            {change ? <Text v="small" tone="muted">{change}</Text> : null}
-          </>
-        )}
-        <Text v="caption" tone="muted">The share of your weekly target you trained, averaged over up to eight full weeks. Training more than your target does not raise it, so rest days never cost you.</Text>
-      </Card>
-      <Year days={data.calendar} />
-      <Card style={{ gap: 16 }}>
-        <Text v="heading">Milestones</Text>
-        {data.milestones.map((m) => (
-          <View key={m.id} accessible style={{ gap: 6 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text v="bodyStrong">{m.label}</Text><Text v="bodyStrong">{milestoneText(m.value, m.unit)}</Text></View>
-            <ProgressBar value={milestoneFraction(m)} />
-            <Text v="caption" tone="muted">{m.value >= m.next ? '' : `Next: ${milestoneText(m.next, m.unit)}. `}{m.reached !== null && m.reachedOn ? `Reached ${milestoneText(m.reached, m.unit)} on ${dayText(m.reachedOn)}.` : ''}</Text>
-          </View>
-        ))}
-      </Card>
     </>
   );
 };
+
+/** The next round numbers, counted from saved sessions. Closed until asked for. */
+export const Milestones: React.FC<{ items: ActivityResponse['milestones'] }> = ({ items }) => (
+  <Collapse title="Milestones">
+    {items.map((m) => (
+      <View key={m.id} accessible style={{ gap: 6 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text v="bodyStrong">{m.label}</Text><Text v="bodyStrong">{milestoneText(m.value, m.unit)}</Text></View>
+        <ProgressBar value={milestoneFraction(m)} />
+        <Text v="caption" tone="muted">{m.value >= m.next ? '' : `Next: ${milestoneText(m.next, m.unit)}. `}{m.reached !== null && m.reachedOn ? `Reached ${milestoneText(m.reached, m.unit)} on ${dayText(m.reachedOn)}.` : ''}</Text>
+      </View>
+    ))}
+  </Collapse>
+);

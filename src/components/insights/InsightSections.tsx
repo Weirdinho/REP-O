@@ -1,11 +1,16 @@
-import { toW, vol, wUnit, wt } from '../../utils/units';
+import { lUnit, toLen, toW, vol, wUnit, wt } from '../../utils/units';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Dumbbell, Flame, Lock, Minus, Plus, Target } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Dumbbell, Flame, Minus, Plus, Target } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
-import type { AdvancedInsights, BasicInsights, PeriodTotals } from '../../utils/insights';
-import type { WorkoutSession } from '../../types/repwise';
+import { changeLine, KIND_LABEL } from '../../utils/activityClient';
+import type { CalendarDay, Consistency } from '../../utils/consistency';
+import { mixLine, periodTotals, SUMMARY_PERIODS, type AdvancedInsights, type BasicInsights, type SummaryPeriod, type WorkoutMix } from '../../utils/insights';
+import type { BodyMeasurement, WorkoutSession } from '../../types/repwise';
+import { TrendLineChart } from '../Charts';
+import { SegmentedControl } from '../community/common';
 import { BTN_GHOST, BTN_PRIMARY, CARD, MUTED, Spinner } from '../nutrition/ui';
+import { YearMap } from './ActivitySection';
 import { MultiLineChart, SrOnly, WeeklyConsistencyChart } from './InsightCharts';
 
 const SKEL = 'rounded-full bg-black/8 dark:bg-white/10';
@@ -73,39 +78,43 @@ const Change: React.FC<{ cur: number; prev: number; vs: string }> = ({ cur, prev
   );
 };
 
-const PeriodCard: React.FC<{ title: string; vs: string; cur: PeriodTotals; prev: PeriodTotals }> = ({ title, vs, cur, prev }) => {
-  const metrics: Array<{ label: string; c: number; p: number; show: string }> = [
-    { label: 'Workouts', c: cur.workouts, p: prev.workouts, show: fmtN(cur.workouts) },
-    { label: 'Volume', c: cur.volumeKg, p: prev.volumeKg, show: vol(cur.volumeKg) },
-    { label: 'Sets', c: cur.sets, p: prev.sets, show: fmtN(cur.sets) },
-    { label: 'Time', c: cur.durationMin, p: prev.durationMin, show: fmtTime(cur.durationMin) },
-    { label: 'PRs', c: cur.prs, p: prev.prs, show: fmtN(cur.prs) },
+/** One card for how much was trained, for the period the person picks, against the one before. */
+export const SummaryCard: React.FC<{ summary: BasicInsights['summary']; sessions: WorkoutSession[]; mix?: WorkoutMix }> = ({ summary, sessions, mix }) => {
+  const [period, setPeriod] = useState<SummaryPeriod>('week');
+  const info = SUMMARY_PERIODS.find((p) => p.id === period)!;
+  const { cur, prev } = useMemo(() => periodTotals(summary, sessions, period), [summary, sessions, period]);
+  const metrics: Array<{ label: string; c: number; p?: number; show: string }> = [
+    { label: 'Workouts', c: cur.workouts, p: prev?.workouts, show: fmtN(cur.workouts) },
+    { label: 'Volume', c: cur.volumeKg, p: prev?.volumeKg, show: vol(cur.volumeKg) },
+    { label: 'Sets', c: cur.sets, p: prev?.sets, show: fmtN(cur.sets) },
+    { label: 'Time', c: cur.durationMin, p: prev?.durationMin, show: fmtTime(cur.durationMin) },
+    { label: 'Records', c: cur.prs, p: prev?.prs, show: fmtN(cur.prs) },
   ];
+  const mixed = mixLine(mix);
   return (
-    <section className={`${CARD} p-5`} aria-label={`${title} compared with ${vs}`}>
-      <CardHeading title={title} sub={`Compared with ${vs}`} />
+    <section className={`${CARD} p-5`} aria-label={`${info.title} compared with ${info.vs}`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <CardHeading title={info.title} sub={`Compared with ${info.vs}`} />
+        <SegmentedControl label="Period" value={period} onChange={setPeriod} options={SUMMARY_PERIODS.map((p) => ({ id: p.id, label: p.label }))} />
+      </div>
       <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3">
         {metrics.map((m) => (
           <div key={m.label} className="min-w-0">
             <dt className={`text-xs ${MUTED}`}>{m.label}</dt>
-            <dd className="mt-0.5"><span className="block truncate font-mono-tabular text-xl font-bold">{m.show}</span><Change cur={m.c} prev={m.p} vs={vs} /></dd>
+            <dd className="mt-0.5"><span className="block truncate font-mono-tabular text-xl font-bold">{m.show}</span>{m.p !== undefined && <Change cur={m.c} prev={m.p} vs={info.vs} />}</dd>
           </div>
         ))}
       </dl>
+      {mixed && <p className={`mt-4 border-t border-black/8 pt-3 text-xs dark:border-white/8 ${MUTED}`}>Last 30 days: {mixed}</p>}
     </section>
   );
 };
 
-export const SummaryCards: React.FC<{ summary: BasicInsights['summary'] }> = ({ summary }) => (
-  <div className="grid gap-4 lg:grid-cols-2">
-    <PeriodCard title="This week" vs="last week" cur={summary.week} prev={summary.previousWeek} />
-    <PeriodCard title="This month" vs="last month" cur={summary.month} prev={summary.previousMonth} />
-  </div>
-);
-
 /* ───────────── Consistency ───────────── */
 
-export const ConsistencyCard: React.FC<{ c: BasicInsights['consistency'] }> = ({ c }) => {
+/** Score, this week, streak and the last 12 weeks in one place. */
+export const ConsistencyCard: React.FC<{ c: BasicInsights['consistency']; score?: Consistency; planned?: string }> = ({ c, score, planned }) => {
+  const change = score ? changeLine(score) : null;
   const stats = [
     { label: 'This week', value: `${c.thisWeekWorkouts} of ${c.targetPerWeek}`, icon: Target },
     { label: 'Week streak', value: `${c.weekStreak} wk${c.weekStreak === 1 ? '' : 's'}`, icon: Flame },
@@ -116,33 +125,54 @@ export const ConsistencyCard: React.FC<{ c: BasicInsights['consistency'] }> = ({
     },
   ];
   return (
-    <section className={`${CARD} p-5 space-y-4`} aria-label="Sessions per week">
-      <CardHeading title="Sessions per week" sub={`Last 12 weeks · average ${c.avgPerWeek.toFixed(1)} per completed week`} />
+    <section className={`${CARD} p-5 space-y-4`} aria-labelledby="cs-h">
+      <div>
+        <h2 id="cs-h" className="font-display text-lg font-bold">Consistency</h2>
+        {score && score.score !== null && <p className="mt-1 flex items-baseline gap-2"><strong className="font-display text-4xl font-extrabold">{score.score}</strong><span className={`text-sm ${MUTED}`}>of 100</span><span className="ml-auto text-sm font-semibold">{score.label}</span></p>}
+        {score && <p className="mt-1 text-sm">{score.note}{change ? <span className={MUTED}> {change}</span> : null}</p>}
+        {planned && <p className={`mt-1 text-sm ${MUTED}`}>{planned}</p>}
+      </div>
       <dl className="grid grid-cols-3 gap-3">
         {stats.map((s) => (
           <div key={s.label} className="rounded-xl bg-black/4 dark:bg-white/5 p-3 min-w-0">
             <dt className={`flex items-center gap-1 text-[11px] ${MUTED}`}>
-              <s.icon className="h-3 w-3 text-[#B7F36B]" aria-hidden="true" />
-              <span className="truncate">{s.label}</span>
+              <s.icon className="h-3 w-3 shrink-0 text-[#B7F36B] max-sm:hidden" aria-hidden="true" />
+              <span>{s.label}</span>
             </dt>
             <dd className="font-mono-tabular text-base sm:text-lg font-bold mt-0.5">{s.value}</dd>
           </div>
         ))}
       </dl>
-      <WeeklyConsistencyChart weeks={c.weeks} target={c.targetPerWeek} />
-      <p className={`text-[11px] ${MUTED}`}>Solid bars met your weekly target; faded bars fell short. The dashed outline is the current week.</p>
+      <div>
+        <h3 className="text-sm font-semibold">Workouts per week</h3>
+        <p className={`text-xs ${MUTED}`}>Last 12 weeks, {c.avgPerWeek.toFixed(1)} on average</p>
+        <WeeklyConsistencyChart weeks={c.weeks} target={c.targetPerWeek} />
+      </div>
+      <details className={`text-xs leading-relaxed ${MUTED}`}>
+        <summary className="min-h-[44px] cursor-pointer content-center font-semibold underline underline-offset-2">How this is counted</summary>
+        <p>The score is the share of your weekly target you trained, averaged over up to eight full weeks. Training more than your target does not raise it, so rest days never cost you. Solid bars met the target, faded bars fell short, and the dashed outline is the current week.</p>
+      </details>
     </section>
   );
 };
 
 /* ───────────── Body weight & goal ───────────── */
 
-export const BodyWeightGoalCard: React.FC<{ bw: BasicInsights['bodyweight']; targetKg?: number; onLog: () => void }> = ({ bw, targetKg, onLog }) => {
+const TAPE = [['waistCm', 'Waist'], ['chestCm', 'Chest'], ['armCm', 'Arm'], ['thighCm', 'Thigh']] as const;
+const RANGES = [{ id: '30', label: '1M' }, { id: '90', label: '3M' }, { id: '365', label: '1Y' }, { id: 'all', label: 'All' }] as const;
+type RangeId = (typeof RANGES)[number]['id'];
+
+/** Body weight against the goal, its history, and the latest tape measurements. */
+export const BodyWeightGoalCard: React.FC<{ bw: BasicInsights['bodyweight']; measurements: BodyMeasurement[]; targetKg?: number; onLog: () => void }> = ({ bw, measurements, targetKg, onLog }) => {
   const { setConsumerTab } = useApp();
+  const [range, setRange] = useState<RangeId>('90');
+  const cutoff = range === 'all' ? 0 : Date.now() - Number(range) * 86_400_000;
+  const shown = measurements.filter((m) => Date.parse(m.date) >= cutoff);
+  const tape = TAPE.map(([key, label]) => { const last = [...measurements].reverse().find((m) => m[key]); return last ? { label, value: `${toLen(last[key]!)} ${lUnit()}`, date: last.date.slice(0, 10) } : null; }).filter((x) => x !== null);
   if (!bw) {
     return (
       <section className={`${CARD} p-5 space-y-3`} aria-label="Body weight and goal">
-        <CardHeading title="Body weight & goal" sub="Start → current → target" />
+        <CardHeading title="Body weight" />
         <p className={`text-sm ${MUTED}`}>No weigh-ins yet. Log your weight to start tracking progress toward a goal.</p>
         <button type="button" onClick={onLog} className={BTN_PRIMARY}>
           <Plus className="h-4 w-4" aria-hidden="true" /> Log a measurement
@@ -172,23 +202,19 @@ export const BodyWeightGoalCard: React.FC<{ bw: BasicInsights['bodyweight']; tar
   return (
     <section className={`${CARD} p-5 space-y-4`} aria-label="Body weight and goal">
       <CardHeading
-        title="Body weight & goal"
-        sub="Start → current → target"
-        right={
-          <button type="button" onClick={onLog} className={`${BTN_GHOST} !min-h-[40px]`}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Log a measurement
-          </button>
-        }
+        title="Body weight"
       />
+      <div className={measurements.length > 1 ? 'grid gap-5 lg:grid-cols-2 lg:items-start' : ''}>
+      <div className="space-y-4">
       <div className="grid grid-cols-3 items-center gap-2 text-center">
         {[
           ['Start', wt(bw.startKg)],
           ['Current', wt(bw.currentKg)],
           ['Target', tgt !== undefined ? wt(tgt) : '–'],
         ].map(([l, v], i) => (
-          <div key={l} className={`rounded-xl p-3 ${i === 1 ? 'bg-[#B7F36B]/15 border border-[#B7F36B]/40' : 'bg-black/4 dark:bg-white/5'}`}>
+          <div key={l} className={`rounded-xl px-1 py-3 ${i === 1 ? 'bg-[#B7F36B]/15 border border-[#B7F36B]/40' : 'bg-black/4 dark:bg-white/5'}`}>
             <p className={`text-[11px] ${i === 1 ? 'text-[#111412] dark:text-[#F4F6F2]' : MUTED}`}>{l}</p>
-            <p className="font-mono-tabular text-lg font-bold">{v}</p>
+            <p className="whitespace-nowrap font-mono-tabular text-base font-bold sm:text-lg">{v}</p>
           </div>
         ))}
       </div>
@@ -210,16 +236,48 @@ export const BodyWeightGoalCard: React.FC<{ bw: BasicInsights['bodyweight']; tar
           </button>
         </div>
       )}
+      </div>
+      {measurements.length > 1 && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">History ({wUnit()})</h3><SegmentedControl label="Weight history range" value={range} onChange={setRange} options={RANGES.map((r) => ({ id: r.id, label: r.label }))} /></div>
+          <TrendLineChart data={shown.map((m) => ({ label: m.date.slice(5), value: toW(m.weightKg) }))} unit={` ${wUnit()}`} />
+        </div>
+      )}
+      </div>
+      {tape.length > 0 && (
+        <dl className="grid grid-cols-2 gap-3 border-t border-black/8 pt-4 sm:grid-cols-4 dark:border-white/8">
+          {tape.map((t) => <div key={t.label}><dt className={`text-xs ${MUTED}`}>{t.label}</dt><dd className="font-mono-tabular text-base font-bold">{t.value}</dd></div>)}
+        </dl>
+      )}
     </section>
   );
 };
 
-/* ───────────── Month calendar ───────────── */
+/* ───────────── Calendar: a month in detail, or the whole year ───────────── */
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-export const WorkoutCalendar: React.FC<{ sessions: WorkoutSession[] }> = ({ sessions }) => {
+const DOT = { workout: 'bg-[#7BB32E] dark:bg-[#B7F36B]', cardio: 'bg-[#33691E] dark:bg-[#5E8F2E]', mobility: 'bg-[#9AA59C] dark:bg-[#6E7A71]' } as const;
+
+export const ActivityCalendar: React.FC<{ sessions: WorkoutSession[]; days?: CalendarDay[] }> = ({ sessions, days }) => {
+  const [view, setView] = useState<'month' | 'year'>('month');
+  return (
+    <section className={`${CARD} min-w-0 p-5 space-y-4`} aria-labelledby="cal-h">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="cal-h" className="font-display text-lg font-bold">Calendar</h2>
+        {days && <SegmentedControl label="Calendar view" value={view} onChange={setView} options={[{ id: 'month', label: 'Month' }, { id: 'year', label: 'Year' }]} />}
+      </div>
+      {view === 'year' && days ? <YearMap days={days} /> : <MonthView sessions={sessions} days={days} />}
+      <ul className={`flex flex-wrap gap-x-4 gap-y-1 text-xs ${MUTED}`}>
+        {([['workout', 'Workout'], ['cardio', 'Cardio'], ['mobility', 'Mobility only']] as const).map(([k, l]) => <li key={k} className="flex items-center gap-1.5"><span aria-hidden="true" className={`h-2.5 w-2.5 rounded-sm ${DOT[k]}`} />{l}</li>)}
+      </ul>
+    </section>
+  );
+};
+
+const MonthView: React.FC<{ sessions: WorkoutSession[]; days?: CalendarDay[] }> = ({ sessions, days }) => {
   const now = new Date();
+  const kinds = useMemo(() => new Map((days ?? []).map((d) => [d.date, d])), [days]);
   const [month, setMonth] = useState(new Date(now.getFullYear(), now.getMonth(), 1));
   const [selected, setSelected] = useState<string>(dayKey(now));
 
@@ -244,25 +302,23 @@ export const WorkoutCalendar: React.FC<{ sessions: WorkoutSession[] }> = ({ sess
   const monthLabel = month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   const activeDays = Array.from(byDay.keys()).filter((k) => k.startsWith(`${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`)).length;
   const picked = byDay.get(selected) ?? [];
+  const pickedKind = kinds.get(selected)?.kind ? kinds.get(selected) : undefined;
   const pickedLabel = new Date(`${selected}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
-    <section className={`${CARD} p-5 space-y-4`} aria-label="Workout calendar">
-      <CardHeading
-        title="Workout calendar"
-        sub={`${activeDays} day${activeDays === 1 ? '' : 's'} trained in ${monthLabel}`}
-        right={
-          <div className="flex items-center gap-1">
-            <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className={`${BTN_GHOST} !px-2.5`}>
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span className="min-w-[110px] text-center text-xs font-semibold" aria-live="polite">{monthLabel}</span>
-            <button type="button" aria-label="Next month" disabled={isCurrentMonth} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className={`${BTN_GHOST} !px-2.5`}>
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        }
-      />
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <p className={`text-xs ${MUTED}`}>{activeDays} day{activeDays === 1 ? '' : 's'} trained</p>
+        <div className="flex items-center gap-1">
+          <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className={`${BTN_GHOST} !px-2.5`}>
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <span className="min-w-[110px] text-center text-xs font-semibold" aria-live="polite">{monthLabel}</span>
+          <button type="button" aria-label="Next month" disabled={isCurrentMonth} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className={`${BTN_GHOST} !px-2.5`}>
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
       <div className="grid grid-cols-7 gap-1 text-center" role="group" aria-label={monthLabel}>
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
           <span key={i} aria-hidden="true" className={`text-[11px] font-medium ${MUTED}`}>{d}</span>
@@ -271,6 +327,7 @@ export const WorkoutCalendar: React.FC<{ sessions: WorkoutSession[] }> = ({ sess
           if (n === null) return <span key={`e${i}`} />;
           const k = dayKey(new Date(month.getFullYear(), month.getMonth(), n));
           const count = byDay.get(k)?.length ?? 0;
+          const kind = count > 0 ? 'workout' : kinds.get(k)?.kind ?? null;
           const isSel = k === selected;
           const isToday = k === dayKey(now);
           return (
@@ -279,7 +336,7 @@ export const WorkoutCalendar: React.FC<{ sessions: WorkoutSession[] }> = ({ sess
               type="button"
               onClick={() => setSelected(k)}
               aria-pressed={isSel}
-              aria-label={`${new Date(`${k}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}, ${count === 0 ? 'no workouts' : `${count} workout${count === 1 ? '' : 's'}`}`}
+              aria-label={`${new Date(`${k}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}, ${count > 0 ? `${count} workout${count === 1 ? '' : 's'}` : kind ? KIND_LABEL[kind].toLowerCase() : 'nothing logged'}`}
               className={`relative flex min-h-[44px] flex-col items-center justify-center rounded-lg text-xs font-mono-tabular transition focus-visible:outline-2 focus-visible:outline-[#B7F36B] ${
                 isSel ? 'bg-[#B7F36B] text-[#0B0D0C] font-bold' : isToday ? 'border border-[#B7F36B]/70' : 'hover:bg-black/5 dark:hover:bg-white/5'
               }`}
@@ -287,7 +344,7 @@ export const WorkoutCalendar: React.FC<{ sessions: WorkoutSession[] }> = ({ sess
               {n}
               <span
                 aria-hidden="true"
-                className={`mt-0.5 h-1.5 w-1.5 rounded-full ${count > 0 ? (isSel ? 'bg-[#0B0D0C]' : 'bg-[#B7F36B]') : 'bg-transparent'}`}
+                className={`mt-0.5 h-1.5 w-1.5 rounded-full ${kind ? (isSel ? 'bg-[#0B0D0C]' : DOT[kind]) : 'bg-transparent'}`}
               />
             </button>
           );
@@ -296,7 +353,7 @@ export const WorkoutCalendar: React.FC<{ sessions: WorkoutSession[] }> = ({ sess
       <div className="border-t border-black/8 dark:border-white/8 pt-3" aria-live="polite">
         <p className="text-xs font-semibold">{pickedLabel}</p>
         {picked.length === 0 ? (
-          <p className={`mt-1 text-xs ${MUTED}`}>No workouts logged this day.</p>
+          <p className={`mt-1 text-xs ${MUTED}`}>{pickedKind ? `${KIND_LABEL[pickedKind.kind!]}, ${pickedKind.minutes} min.` : 'Nothing logged this day.'}</p>
         ) : (
           <ul className="mt-2 space-y-2">
             {picked.map((s) => (
@@ -310,76 +367,18 @@ export const WorkoutCalendar: React.FC<{ sessions: WorkoutSession[] }> = ({ sess
           </ul>
         )}
       </div>
-    </section>
+    </>
   );
 };
 
-/* ───────────── Advanced analytics (Pro) ───────────── */
-
-const Bars: React.FC<{ widths: string[]; h?: string }> = ({ widths, h = 'h-2.5' }) => (
-  <div className="space-y-2.5" aria-hidden="true">
-    {widths.map((w, i) => (
-      <div key={i} className="flex items-center gap-3">
-        <div className={`${SKEL} h-2.5 w-14 shrink-0`} />
-        <div className={`${SKEL} ${h}`} style={{ width: w }} />
-      </div>
-    ))}
-  </div>
-);
-
-const LockedCard: React.FC<{ title: string; desc: string; children: React.ReactNode }> = ({ title, desc, children }) => (
-  <section className={`${CARD} p-5 space-y-4`} aria-label={`${title} (Pro)`}>
-    <CardHeading
-      title={title}
-      sub={desc}
-      right={
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-black/12 dark:border-white/12 px-2 py-1 text-[11px] font-semibold">
-          <Lock className="h-3 w-3" aria-hidden="true" /> Pro
-        </span>
-      }
-    />
-    <div className="pointer-events-none select-none opacity-60" aria-hidden="true">{children}</div>
-  </section>
-);
-
-const AdvancedLocked: React.FC = () => (
-  <div className="grid gap-4 lg:grid-cols-2">
-    <LockedCard title="Muscle-group distribution" desc="Your share of training sets for each muscle group.">
-      <Bars widths={['80%', '62%', '48%', '35%', '22%']} />
-    </LockedCard>
-    <LockedCard title="Exercise progression" desc="Top weight and estimated 1RM over time for any lift you train.">
-      <div className="space-y-3">
-        <div className={`${SKEL} h-9 w-1/2 !rounded-xl`} />
-        <div className="relative h-36 rounded-xl border border-black/8 dark:border-white/8">
-          <svg viewBox="0 0 300 120" className="h-full w-full" preserveAspectRatio="none">
-            <polyline points="10,100 70,85 130,88 190,55 250,40 290,28" fill="none" strokeWidth="3" strokeLinecap="round" className="stroke-black/12 dark:stroke-white/15" />
-            <polyline points="10,112 70,100 130,98 190,80 250,64 290,55" fill="none" strokeWidth="3" strokeDasharray="6 5" strokeLinecap="round" className="stroke-black/10 dark:stroke-white/10" />
-          </svg>
-        </div>
-      </div>
-    </LockedCard>
-    <div className="lg:col-span-2">
-      <LockedCard title="Monthly report" desc="Top lifts, most-trained muscle, undertrained target muscles and coaching notes.">
-        <div className="grid gap-5 sm:grid-cols-3">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="space-y-2">
-              <div className={`${SKEL} h-3 w-24`} />
-              <div className="h-4 w-full rounded-md bg-black/6 dark:bg-white/8" />
-              <div className="h-4 w-4/5 rounded-md bg-black/6 dark:bg-white/8" />
-            </div>
-          ))}
-        </div>
-      </LockedCard>
-    </div>
-  </div>
-);
+/* ───────────── Pro analytics, each shown in the section it belongs to ───────────── */
 
 interface ExerciseResponse {
   exerciseId: string;
   points: Array<{ date: string; topWeightKg: number; bestE1RM: number; volumeKg: number; bestSetReps: number }>;
 }
 
-const ExerciseProgression: React.FC<{ exercises: AdvancedInsights['trainedExercises'] }> = ({ exercises }) => {
+export const ExerciseProgression: React.FC<{ exercises: AdvancedInsights['trainedExercises'] }> = ({ exercises }) => {
   const sorted = useMemo(() => [...exercises].sort((a, b) => b.sessions - a.sessions || (a.lastTrained < b.lastTrained ? 1 : -1)), [exercises]);
   const [id, setId] = useState(sorted[0]?.exerciseId ?? '');
   const [points, setPoints] = useState<ExerciseResponse['points'] | null>(null);
@@ -449,12 +448,12 @@ const ExerciseProgression: React.FC<{ exercises: AdvancedInsights['trainedExerci
   );
 };
 
-const MuscleDistribution: React.FC<{ rows: AdvancedInsights['muscleDistribution'] }> = ({ rows }) => {
+export const MuscleDistribution: React.FC<{ rows: AdvancedInsights['muscleDistribution'] }> = ({ rows }) => {
   const sorted = [...rows].sort((a, b) => b.pct - a.pct);
   const max = Math.max(1, ...sorted.map((r) => r.pct));
   return (
     <section className={`${CARD} p-5 space-y-4`} aria-label="Muscle-group distribution">
-      <CardHeading title="Muscle-group distribution" sub="Share of your working sets by muscle group" />
+      <CardHeading title="Share of your sets" sub="By muscle group, last 30 days" />
       {sorted.length === 0 ? (
         <p className={`text-sm ${MUTED}`}>Complete a few workouts to see how your sets are distributed.</p>
       ) : (
@@ -477,7 +476,7 @@ const MuscleDistribution: React.FC<{ rows: AdvancedInsights['muscleDistribution'
   );
 };
 
-const MonthlyReport: React.FC<{ report: AdvancedInsights['report'] }> = ({ report }) => {
+export const MonthlyReport: React.FC<{ report: AdvancedInsights['report'] }> = ({ report }) => {
   const empty = report.topLifts.length === 0 && !report.mostTrained && report.notes.length === 0;
   return (
     <section className={`${CARD} p-5 space-y-4`} aria-label="Monthly report">
@@ -524,37 +523,6 @@ const MonthlyReport: React.FC<{ report: AdvancedInsights['report'] }> = ({ repor
                 {report.notes.map((n, i) => <li key={i}>{n}</li>)}
               </ul>
             )}
-          </div>
-        </div>
-      )}
-    </section>
-  );
-};
-
-export const AdvancedAnalytics: React.FC<{ plan: 'free' | 'pro'; advanced: AdvancedInsights | null }> = ({ plan, advanced }) => {
-  const { setConsumerTab, openPro } = useApp();
-  const locked = plan === 'free' || !advanced;
-  return (
-    <section className="space-y-4" aria-labelledby="adv-heading">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className={`text-xs font-medium ${MUTED}`}>REPWISE Pro</p>
-          <h2 id="adv-heading" className="font-display text-xl font-bold">Advanced analytics</h2>
-        </div>
-        {locked && (
-          <button type="button" onClick={() => openPro('advanced_analytics')} className={BTN_PRIMARY}>
-            See what Pro adds
-          </button>
-        )}
-      </div>
-      {locked ? (
-        <AdvancedLocked />
-      ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <MuscleDistribution rows={advanced.muscleDistribution} />
-          <ExerciseProgression exercises={advanced.trainedExercises} />
-          <div className="lg:col-span-2">
-            <MonthlyReport report={advanced.report} />
           </div>
         </div>
       )}

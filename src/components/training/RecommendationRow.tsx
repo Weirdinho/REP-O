@@ -112,28 +112,28 @@ export const RecommendationRow: React.FC<{ item: RecItem; onChanged: (next: RecI
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 max-sm:gap-1.5">
         <button
           type="button"
           aria-expanded={why}
           aria-controls={`${uid}-why`}
           onClick={() => setWhy((v) => !v)}
-          className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-xs font-semibold underline-offset-2 hover:underline"
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 max-sm:px-1 text-xs font-semibold underline-offset-2 hover:underline"
         >
           Why? <ChevronDown className={`h-3.5 w-3.5 transition-transform ${why ? 'rotate-180' : ''}`} aria-hidden="true" />
         </button>
         {answerable && (
           <>
-            <button type="button" disabled={busy || item.status === 'accepted'} onClick={() => send('accept')} className={BTN_PRIMARY}>
-              <Check className="h-4 w-4" aria-hidden="true" /> {item.status === 'accepted' ? 'Accepted' : 'Accept'}
+            <button type="button" disabled={busy || item.status === 'accepted'} onClick={() => send('accept')} className={`${BTN_PRIMARY} max-sm:!px-3.5 max-sm:!text-xs`}>
+              <Check className="h-4 w-4 max-sm:hidden" aria-hidden="true" /> {item.status === 'accepted' ? 'Accepted' : 'Accept'}
             </button>
             {hasWeight && (
-              <button type="button" disabled={busy} aria-expanded={modifying} onClick={() => { setModifying((v) => !v); setWeight(String(shown ?? '')); setWeightError(null); }} className={BTN_GHOST}>
-                <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Modify
+              <button type="button" disabled={busy} aria-expanded={modifying} onClick={() => { setModifying((v) => !v); setWeight(String(shown ?? '')); setWeightError(null); }} className={`${BTN_GHOST} max-sm:!px-3`}>
+                <Pencil className="h-3.5 w-3.5 max-sm:hidden" aria-hidden="true" /> Modify
               </button>
             )}
-            <button type="button" disabled={busy || item.status === 'dismissed'} onClick={() => send('dismiss')} className={BTN_GHOST}>
-              <X className="h-3.5 w-3.5" aria-hidden="true" /> {item.status === 'dismissed' ? 'Dismissed' : 'Dismiss'}
+            <button type="button" disabled={busy || item.status === 'dismissed'} onClick={() => send('dismiss')} className={`${BTN_GHOST} max-sm:!px-3`}>
+              <X className="h-3.5 w-3.5 max-sm:hidden" aria-hidden="true" /> {item.status === 'dismissed' ? 'Dismissed' : 'Dismiss'}
             </button>
           </>
         )}

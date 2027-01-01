@@ -1,6 +1,7 @@
 import { MobilityCard } from '../components/mobility/MobilityCard';
 import React, { useCallback, useEffect, useState } from 'react';
-import { HeartPulse, Keyboard, Play } from 'lucide-react';
+import { Keyboard, Play } from 'lucide-react';
+import { AreaHeader } from '../components/AreaTabs';
 import { useApp } from '../context/AppContext';
 import type { CardioActivity, CardioSession, CardioSummary } from '../types/cardio';
 import { apiRequest } from '../utils/api';
@@ -29,7 +30,7 @@ type View =
   | { name: 'saved'; session: CardioSession };
 
 export const CardioPage: React.FC = () => {
-  const { setConsumerTab, notify } = useApp();
+  const { notify } = useApp();
   const [active, setActiveState] = useState<ActiveCardio | null>(() => loadActive());
   const [view, setView] = useState<View>(() => (loadActive() ? { name: 'active', recovered: true } : { name: 'home' }));
   const [summary, setSummary] = useState<CardioSummary | null>(null);
@@ -91,24 +92,8 @@ export const CardioPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="mb-2 inline-flex rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-1" role="group" aria-label="Training type">
-            <button
-              type="button"
-              onClick={() => setConsumerTab('workouts')}
-              className="min-h-[36px] rounded-lg px-3 text-xs font-semibold text-[#5A635C] dark:text-[#929B94] hover:text-[#111412] dark:hover:text-[#F4F6F2]"
-            >
-              Strength &amp; circuits
-            </button>
-            <button type="button" aria-current="page" className="min-h-[36px] rounded-lg bg-[#B7F36B] px-3 text-xs font-semibold text-[#0B0D0C]">
-              Cardio
-            </button>
-          </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold flex items-center gap-2">
-            <HeartPulse className="h-6 w-6 text-[#B7F36B]" aria-hidden="true" /> Cardio
-          </h1>
-        </div>
+      <AreaHeader area="workouts" title="Workouts" current="cardio" />
+      <div className="flex flex-wrap items-center justify-between gap-4 empty:hidden">
         {!focusFlow && view.name !== 'pick' && view.name !== 'manual' && (
           <div className="flex flex-wrap gap-2.5">
             <button type="button" onClick={() => setView({ name: 'pick' })} className={BTN_PRIMARY}>
@@ -128,7 +113,6 @@ export const CardioPage: React.FC = () => {
         <FinishReview finished={view.finished} onSaved={saved} onResume={() => backToSession(view.finished)} onDiscard={discard} />
       )}
       {view.name === 'pick' && <StartFlow onStart={startFrom} onCancel={() => setView({ name: 'home' })} />}
-      {view.name === 'home' && <MobilityCard />}
       {view.name === 'manual' && <ManualForm initialActivity={view.activity} onSaved={saved} onCancel={() => setView({ name: 'home' })} />}
       {view.name === 'saved' && (
         <SavedSummary session={view.session} onDone={() => setView({ name: 'home' })} onAnother={() => setView({ name: 'pick' })} />
@@ -143,6 +127,7 @@ export const CardioPage: React.FC = () => {
           ) : (
             <SummarySection summary={summary} onGoals={() => setNonce((n) => n + 1)} />
           )}
+          {view.name === 'home' && <MobilityCard />}
           <History refreshKey={dataKey} onDeleted={() => setDataKey((k) => k + 1)} onLogFirst={() => setView({ name: 'pick' })} />
           <CardioAnalyticsSection refreshKey={dataKey} />
         </>

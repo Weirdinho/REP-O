@@ -22,7 +22,7 @@ export const TodayHero: React.FC<{ today: TodayResponse | null; error: boolean; 
             <Text v="small" style={{ color: '#C8CFC9' }}>Check your connection. Your plans and history are safe.</Text>
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Button title="Try again" icon="refresh" onPress={onRetry} style={{ flex: 1 }} />
-              <Button title="My workouts" variant="secondary" onPress={() => router.navigate('/plans')} />
+              <Button title="See my plans" variant="secondary" onPress={() => router.navigate('/plans')} />
             </View>
           </>
         ) : (
@@ -53,13 +53,13 @@ export const TodayHero: React.FC<{ today: TodayResponse | null; error: boolean; 
       </View>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {d.action === 'set_up' ? (
-          <Button title={/plan/i.test(d.headline) ? 'Open Workout Planner' : 'Finish setup'} icon="arrow-forward" onPress={() => router.navigate(/plan/i.test(d.headline) ? '/plans' : '/onboarding')} style={{ flex: 1 }} />
+          <Button title={/plan/i.test(d.headline) ? 'Open Workouts' : 'Finish setup'} icon="arrow-forward" onPress={() => router.navigate(/plan/i.test(d.headline) ? '/plans' : '/onboarding')} style={{ flex: 1 }} />
         ) : null}
         {plan && (d.action === 'train' || d.action === 'train_lighter' || d.action === 'optional') ? (
           <Button title={d.action === 'optional' ? 'Do it anyway' : d.action === 'train_lighter' ? 'Start lighter workout' : 'Start Workout'} icon="play" onPress={() => start(plan.id)} style={{ flex: 1 }} />
         ) : null}
         {plan && d.action === 'rest' ? <Button title="Train lighter instead" variant="secondary" onPress={() => start(plan.id)} style={{ flex: 1 }} /> : null}
-        {d.action !== 'set_up' ? <Button title="View Routine" variant="secondary" onPress={() => router.navigate('/plans')} /> : null}
+        {d.action !== 'set_up' ? <Button title="See my plans" variant="secondary" onPress={() => router.navigate('/plans')} /> : null}
       </View>
       {d.alternatives.length > 0 && d.action !== 'set_up' && d.action !== 'done' ? (
         <View style={{ gap: 6 }}>

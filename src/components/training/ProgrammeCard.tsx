@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
 import type { ProgrammeWeek, ProgrammeStatus } from '../../utils/programme';
+import { ProNote } from '../plans/ProNote';
 import { BTN_GHOST, BTN_PRIMARY, CARD, MUTED } from '../nutrition/ui';
 
 interface ProgrammeResponse {
@@ -33,14 +34,13 @@ export const ProgrammeCard: React.FC = () => {
   };
   if (!data) return null;
 
+  if (!data.programme && !isPro) return <ProNote feature="programmes" title="Turn a plan into a multi-week programme" text="Pro builds 3 to 12 weeks on one of your plans: build weeks that add sets, then an easier week." />;
   if (!data.programme) {
     return (
       <div className={`${CARD} space-y-3 p-5`}>
         <h3 className="font-display text-base font-bold">Multi-week programme</h3>
         <p className={`text-sm ${MUTED}`}>Turn one of your plans into a few weeks of structured training: three build weeks that add sets, then an easier week.</p>
-        {!isPro ? (
-          <p className="text-sm font-semibold">Multi-week programmes are a Pro feature.</p>
-        ) : strength.length === 0 ? (
+        {strength.length === 0 ? (
           <p className={`text-sm ${MUTED}`}>Create a strength plan first.</p>
         ) : (
           <div className="flex flex-wrap items-end gap-3">

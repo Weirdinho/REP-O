@@ -4,7 +4,7 @@ import { Button, Card, Chip, ChipRow, Divider, Row, Text } from '@/components/ui
 import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import type { ProgrammeStatus, ProgrammeWeek } from '@shared/utils/programme';
-import { openPro } from '@/lib/pro';
+import { ProNote } from '@/components/plans/ProNote';
 
 interface ProgrammeResponse {
   programme: { id: string; title: string; weeks: number; startDate: string } | null;
@@ -30,12 +30,13 @@ export function ProgrammeCard() {
     try { await fn(); await load(); notify(done, 'success'); } catch (err) { notify(errorMessage(err), 'error'); } finally { setBusy(false); }
   };
   if (!data) return null;
+  if (!data.programme && !isPro) return <ProNote feature="programmes" title="Turn a plan into a multi-week programme" text="Pro builds 3 to 12 weeks on one of your plans: build weeks that add sets, then an easier week." />;
   if (!data.programme) {
     return (
       <Card>
         <Text v="heading">Multi-week programme</Text>
         <Text v="small" tone="muted">Turn one of your plans into structured weeks: three build weeks that add sets, then an easier week.</Text>
-        {!isPro ? <Button title="See what Pro adds" icon="lock-closed" small variant="secondary" onPress={() => openPro('programmes')} /> : strength.length === 0 ? <Text v="small" tone="muted">Create a strength plan first.</Text> : (
+        {strength.length === 0 ? <Text v="small" tone="muted">Create a strength plan first.</Text> : (
           <>
             <ChipRow wrap>{strength.map((p) => <Chip key={p.id} label={p.title} selected={(planId || strength[0].id) === p.id} onPress={() => setPlanId(p.id)} />)}</ChipRow>
             <ChipRow wrap>{[3, 4, 6, 8, 12].map((n) => <Chip key={n} label={`${n} weeks`} selected={weeks === n} onPress={() => setWeeks(n)} />)}</ChipRow>

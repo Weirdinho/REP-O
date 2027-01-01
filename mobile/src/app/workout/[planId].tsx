@@ -749,7 +749,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
           {summary.id.startsWith('local-') ? null : <FeedbackCard sessionId={summary.id} />}
           {summary.id.startsWith('local-') ? null : <ShareWorkout sessionId={summary.id} />}
           <PushPrompt />
-          <Button title="View Progress Analytics" onPress={() => { setActivePlan(null); router.replace('/progress'); }} />
+          <Button title="See progress" onPress={() => { setActivePlan(null); router.replace('/progress'); }} />
           <Button title="Done" variant="secondary" onPress={exit} />
         </Card>
       </Screen>

@@ -26,7 +26,7 @@ for (const [name, vp, scheme] of [['phone', { width: 390, height: 844 }, 'dark']
   const wide = () => pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   await open();
   // Free
-  await seg('Strength').click(); await pg.getByRole('heading', { name: 'Strength', exact: true }).waitFor(); await pg.waitForTimeout(500);
+  await seg('Strength').click(); await pg.getByRole('heading', { name: 'Your lifts' }).waitFor(); await pg.waitForTimeout(500);
   ok(await pg.getByText('Plateau', { exact: true }).count() === 0 && await pg.getByRole('button', { name: /See what Pro adds/ }).isVisible(), `${name} free sees lifts, no plateau, and what Pro adds`); await pg.screenshot({ path: `${OUT}strength-free-${name}.png`, fullPage: true });
   await seg('Body map').click(); await pg.getByRole('heading', { name: 'Weekly sets by muscle' }).waitFor({ timeout: 10000 }); ok(await pg.getByText('Could use more').count() === 0, `${name} free volume check has no flags`);
   // Pro

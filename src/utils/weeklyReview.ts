@@ -102,7 +102,7 @@ export function buildWeeklyReview(i: ReviewInput): WeeklyReview {
   if (i.feedback.responses >= 2 && ((i.feedback.avgEffort ?? 0) >= 4.5 || i.feedback.maximalSessions >= 2)) {
     focus.push({ id: 'effort_high', text: `${plural(i.feedback.hardSessions, 'session')} felt hard or maximal (average ${i.feedback.avgEffort} out of 5). Keep loads steady next week, or drop a set from your hardest exercises.` });
   } else if (i.feedback.responses >= 2 && (i.feedback.avgEffort ?? 5) <= 2 && i.progression.ready > 0) {
-    focus.push({ id: 'effort_low', text: `Sessions felt easy (average ${i.feedback.avgEffort} out of 5) and ${plural(i.progression.ready, 'lift')} ${i.progression.ready === 1 ? 'is' : 'are'} ready to progress. Check your recommendations and add load or reps.` });
+    focus.push({ id: 'effort_low', text: `Sessions felt easy (average ${i.feedback.avgEffort} out of 5) and ${plural(i.progression.ready, 'lift')} ${i.progression.ready === 1 ? 'is' : 'are'} ready to progress. Check your next session targets in Strength and add load or reps.` });
   }
   if ((recovery.avgFatigue !== null && recovery.avgFatigue >= 4) || recovery.severeSorenessDays >= 2) {
     focus.push({ id: 'recovery', text: `Recovery check-ins looked tight (average fatigue ${recovery.avgFatigue ?? 'n/a'} out of 5, ${plural(recovery.severeSorenessDays, 'day')} with severe soreness). Plan a lighter session or a rest day.` });
@@ -112,9 +112,9 @@ export function buildWeeklyReview(i: ReviewInput): WeeklyReview {
   const highs = muscles.filter((m) => m.status === 'high');
   if (highs.length) focus.push({ id: 'high_volume', text: `${highs.slice(0, 2).map((m) => `${m.muscle} (${m.hardSets})`).join(', ')} reached ${HIGH_HARD_SETS}+ hard sets. That is a lot for one week; check that recovery keeps up.` });
   if (setsChangePct !== null && setsChangePct > BIG_JUMP_PCT) focus.push({ id: 'jump', text: `Sets rose ${setsChangePct}% on last week (${sets} vs ${prevSets}). Big jumps tend to bring more soreness; hold steady before adding more.` });
-  if (i.progression.deload > 0) focus.push({ id: 'deload', text: `${plural(i.progression.deload, 'lift')} ${i.progression.deload === 1 ? 'has' : 'have'} a lighter-week suggestion in your recommendations.` });
-  else if (i.progression.ready > 0 && !focus.some((f) => f.id === 'effort_low')) focus.push({ id: 'progress', text: `${plural(i.progression.ready, 'lift')} ${i.progression.ready === 1 ? 'is' : 'are'} ready to progress. See your recommendations for the exact weight or reps.` });
-  if (i.progression.stalled > 0) focus.push({ id: 'stalled', text: `${plural(i.progression.stalled, 'lift')} ${i.progression.stalled === 1 ? 'has' : 'have'} stalled over recent sessions. The recommendations list options.` });
+  if (i.progression.deload > 0) focus.push({ id: 'deload', text: `${plural(i.progression.deload, 'lift')} ${i.progression.deload === 1 ? 'has' : 'have'} a lighter-week suggestion in Strength.` });
+  else if (i.progression.ready > 0 && !focus.some((f) => f.id === 'effort_low')) focus.push({ id: 'progress', text: `${plural(i.progression.ready, 'lift')} ${i.progression.ready === 1 ? 'is' : 'are'} ready to progress. Strength has the exact weight or reps.` });
+  if (i.progression.stalled > 0) focus.push({ id: 'stalled', text: `${plural(i.progression.stalled, 'lift')} ${i.progression.stalled === 1 ? 'has' : 'have'} stalled over recent sessions. Strength has ways to get moving again.` });
 
   const dataNotes: string[] = [];
   if (!hasData) dataNotes.push('Nothing was logged this week, so there is nothing to compare. A review appears after your next logged session.');

@@ -19,6 +19,7 @@ for (const P of PROFILES) {
   const esc = async () => { for (let i = 0; i < 10 && await pg.getByRole('dialog').first().isVisible().catch(() => false); i++) { await pg.keyboard.press('Escape'); await wait(300); } };
   const home = async () => { await pg.goto(BASE + '/app'); await pg.getByTestId('floating-coach').waitFor(); await wait(1500); await esc(); };
   const nav = async (re) => { const find = () => pg.locator('nav, aside, [role=dialog]').getByRole('button', { name: re }).locator('visible=true').first(); let l = find(); if (!(await l.isVisible().catch(() => false))) { await pg.getByRole('button', { name: /^More/ }).locator('visible=true').first().click(); await wait(500); l = find(); } await l.click(); await wait(900); await esc(); };
+  const cardio = async () => { await nav(/^Workouts/); await pg.locator('main').getByRole('button', { name: 'Cardio & mobility' }).click(); await wait(900); await esc(); };
   const fits = async (m) => ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${N}: ${m} needs no sideways scrolling`);
   const D = pg.getByRole('dialog');
   /** The explanation is about this very feature, sits on top of the screen, and closing it changes nothing underneath. */
@@ -37,7 +38,7 @@ for (const P of PROFILES) {
   // Locked features, each where the person meets it
   await nav(/^Progress/); await wait(1200); const see = (scope = pg) => scope.getByRole('button', { name: /See what Pro adds/ }).locator('visible=true').first();
   await pg.getByRole('group', { name: 'Progress sections' }).getByRole('button', { name: 'Recovery' }).click(); await wait(1500); await explains('muscle_recovery', () => see().click());
-  await nav(/^Cardio/); await explains('cardio_analytics', () => see().click());
+  await cardio(); await explains('cardio_analytics', () => see().click());
   await nav(/^Community/); await explains('custom_challenges', () => see().click());
   await nav(/^AI Coach/); await explains('coach_nutrition', () => pg.getByRole('button', { name: 'Learn more' }).click());
 
@@ -53,7 +54,7 @@ for (const P of PROFILES) {
 
   // Pro member
   await join('p', true); await home(); await nav(/^Profile/); await pg.getByRole('button', { name: 'Subscription', exact: true }).click(); await pg.getByRole('heading', { name: /REPWISE Pro/ }).first().waitFor(); await wait(600); const pt = await body(); ok(/Free trial/.test(pt) && /Trial ends/.test(pt) && !/Get Pro for/.test(pt) && /Cancel Pro/.test(pt), `${N}: a Pro member sees the active plan and its end date, not an upgrade button`, pt.slice(0, 400)); await shot('pro', { fullPage: true });
-  await nav(/^Cardio/); ok(!(await see().isVisible().catch(() => false)), `${N}: Pro members see no upgrade prompt on a Pro feature`);
+  await cardio(); ok(!(await see().isVisible().catch(() => false)), `${N}: Pro members see no upgrade prompt on a Pro feature`);
   ok(errs.length === 0, `${N}: no page errors`, errs); await ctx.close();
 }
 { const ctx = await engines.chromium.newContext({ ...devices['Pixel 7'] }), pg = await ctx.newPage(); await pg.goto(BASE + '/#pricing'); await pg.getByTestId('plan-comparison').scrollIntoViewIfNeeded(); const t = await pg.locator('body').innerText(); ok(/Both plans\./.test(t) && !/barcode/i.test(t) && await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'website: the pricing section shows the same comparison and fits a phone'); await pg.locator('#pricing').screenshot({ path: '/tmp/repwise-ui-plans-website.png' }); await ctx.close(); }

@@ -12,6 +12,7 @@ import { filterByFineMuscle } from '@shared/utils/muscleMapClient';
 import type { MuscleGroup } from '@shared/types/repwise';
 import { EQUIPMENT_FILTERS, equipmentTags, categoryOptions, patternOptions, primaryMuscleOptions, filterExercises, userEquipmentTags } from '@shared/utils/exerciseFilters';
 import { MUSCLES } from '@shared/utils/anatomy';
+import { ExercisesHeader } from '@/components/ExercisesHeader';
 
 const MUSCLE_GROUPS: Array<'All' | MuscleGroup> = [
   'All', 'Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Abs & Core',
@@ -85,10 +86,7 @@ export default function LibraryScreen() {
 
   const header = (
     <View style={{ gap: 14, paddingBottom: 12 }}>
-      <View>
-        <Text v="small" tone="muted">Visual Form Database · {exercises.length} Exercises</Text>
-        <Text v="display">Exercise Library</Text>
-      </View>
+      <ExercisesHeader current="library" />
       <Field
         value={search}
         onChangeText={setSearch}

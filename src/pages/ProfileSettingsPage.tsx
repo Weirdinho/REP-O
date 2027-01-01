@@ -97,13 +97,13 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
 
       {tab === 'settings' && (
         <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-6 space-y-5">
-          <h2 className="font-display text-lg font-bold">Settings, notifications & privacy</h2>
+          <h2 className="font-display text-lg font-bold">Settings & privacy</h2>
 
           <div className="border-b border-black/8 pb-4 dark:border-white/8"><PreferencesPanel /></div>
 
           <div className="flex items-center justify-between border-b border-black/8 dark:border-white/8 pb-4">
             <div>
-              <p className="text-sm font-semibold">Install REPWISE PWA</p>
+              <p className="text-sm font-semibold">Install REPWISE</p>
               <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
                 Add to your mobile home screen or desktop dock
               </p>

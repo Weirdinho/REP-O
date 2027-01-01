@@ -221,7 +221,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
           ) : (
             <Text v="small" tone="muted">No new personal records this session.</Text>
           )}
-          <Button title="View Progress Analytics" onPress={() => { setActivePlan(null); router.replace('/progress'); }} />
+          <Button title="See progress" onPress={() => { setActivePlan(null); router.replace('/progress'); }} />
           <Button title="Done" variant="secondary" onPress={exit} />
         </Card>
       </Screen>

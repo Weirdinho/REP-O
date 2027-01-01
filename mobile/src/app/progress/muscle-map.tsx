@@ -24,7 +24,9 @@ import {
   setsLabel as effectiveSetsLabel, shiftYmd as shiftYmdRaw, todayYmd, trainedMuscleIds, periodLabel,
   type MapPeriod, type MuscleDetailResponse, type MuscleMapResponse as MuscleMapOverview,
 } from '@shared/utils/muscleMapClient';
+import { Collapse } from '@/components/Collapse';
 import { openPro } from '@/lib/pro';
+import { MuscleDistribution, useInsights } from '@/components/ProgressInsights';
 
 /** Step a YYYY-MM-DD field; unparseable text is left alone. */
 function shiftYmd(v: string, days: number): string {
@@ -60,7 +62,7 @@ function useMuscleMapData(query: string | null) {
     } catch (e) {
       if (mine !== seq.current) return;
       if (isLocked(e)) setLockedFor(query);
-      else setError(errorMessage(e, 'Could not load your muscle map.'));
+      else setError(errorMessage(e, 'Could not load your body map.'));
     } finally {
       if (mine === seq.current) setLoading(false);
     }
@@ -351,6 +353,7 @@ export default function MuscleMapScreen() {
     if (!err) setApplied({ from: f, to });
   };
 
+  const insights = useInsights();
   const openDetailPro = useCallback(() => { setSelected(null); openPro('muscle_detail'); }, []);
   const openRangePro = useCallback(() => openPro('muscle_map_range'), []);
   const openExercise = useCallback((id: string) => router.push(`/exercise/${id}`), []);
@@ -379,7 +382,7 @@ export default function MuscleMapScreen() {
 
   return (
     <Screen onRefresh={load}>
-      <Header title="Muscle map" subtitle="Training volume · from your logged sets" onBack={() => router.back()} />
+      <Header title="Body map" subtitle="Sets for each muscle, from your logs" onBack={() => router.back()} />
       <Segmented
         options={[{ value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }, { value: 'custom', label: isPro ? 'Custom' : 'Custom 🔒' }]}
         value={period}
@@ -412,7 +415,7 @@ export default function MuscleMapScreen() {
         <>
           <ErrorBanner message={error} onRetry={() => void load()} />
           {!data && loading ? (
-            <Card><Text v="small" tone="muted" accessibilityLiveRegion="polite">Loading your muscle map…</Text></Card>
+            <Card><Text v="small" tone="muted" accessibilityLiveRegion="polite">Loading your body map…</Text></Card>
           ) : null}
           {period === 'custom' && !applied ? (
             <Card alt><Text v="small" tone="muted">Choose a start and end date, then tap “Show this range”.</Text></Card>
@@ -423,7 +426,7 @@ export default function MuscleMapScreen() {
               <EmptyState
                 icon="body-outline"
                 title="No completed sets in this period"
-                body="Finish a workout and your muscle map will fill in from the sets you log. Warm-up sets and sets not marked done are not counted."
+                body="Finish a workout and your body map will fill in from the sets you log. Warm-up sets and sets not marked done are not counted."
                 action={{ label: 'Find a workout', onPress: () => router.push('/plans') }}
               />
               {rangeText ? <Text v="caption" tone="muted" style={{ textAlign: 'center' }}>{rangeText}</Text> : null}
@@ -492,8 +495,7 @@ export default function MuscleMapScreen() {
                 })}
               </Card>
 
-              <Card>
-                <Text v="heading">Least and not trained</Text>
+              <Collapse title="Least and not trained">
                 <Text v="small" tone="muted">{lows.untrained.length} of {FINE_MUSCLE_IDS.length} muscles had no counted sets in this period.</Text>
                 {lows.least.length > 0 ? (
                   <View style={{ gap: 2 }}>
@@ -519,7 +521,7 @@ export default function MuscleMapScreen() {
                   </View>
                 ) : null}
                 <Text v="caption" tone="muted">This is not a target. How much each muscle needs depends on your own goals.</Text>
-              </Card>
+              </Collapse>
 
               {data.derivedExercises.length > 0 ? (
                 <Card alt>
@@ -533,6 +535,7 @@ export default function MuscleMapScreen() {
           ) : null}
 
           <VolumeCheck state={training} onOpenExercise={openExercise} />
+          {insights.data?.advanced ? <MuscleDistribution rows={insights.data.advanced.muscleDistribution} /> : null}
 
           {data ? (
             <Card>

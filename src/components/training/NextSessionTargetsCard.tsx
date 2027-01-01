@@ -5,9 +5,9 @@ import { CARD, MUTED } from '../nutrition/ui';
 import { ACTION_LABEL, ACTION_TONE, effectiveWeight, formatTarget, topChanges } from '../../utils/trainingClient';
 import { useRecommendations } from './useRecommendations';
 
-/** Compact Home card: the top three changes for the next session, with a link to the full list in Progress. */
+/** Compact Home card: the top three changes for the next session, with a link to the full list in Progress, Strength. */
 export const NextSessionTargetsCard: React.FC = () => {
-  const { setConsumerTab, openExerciseDetail, sessions } = useApp();
+  const { openTab, openExerciseDetail, sessions } = useApp();
   const { data, error, loading, retry } = useRecommendations(sessions.length);
 
   return (
@@ -19,7 +19,7 @@ export const NextSessionTargetsCard: React.FC = () => {
         </div>
         <button
           type="button"
-          onClick={() => setConsumerTab('progress')}
+          onClick={() => openTab('progress', { section: 'strength' })}
           className="inline-flex min-h-[44px] items-center gap-1 px-1 text-xs font-semibold text-[#111412] dark:text-[#B7F36B] hover:underline"
         >
           See all <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

@@ -105,7 +105,6 @@ function Gate() {
           <Stack.Screen name="plan/ai" options={{ presentation: 'modal' }} />
           <Stack.Screen name="exercise/[id]" />
           <Stack.Screen name="video/[id]" />
-          <Stack.Screen name="progress" />
           <Stack.Screen name="progress/muscle-map" />
           <Stack.Screen name="progress/strength" />
           <Stack.Screen name="training/recommendations" />

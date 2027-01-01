@@ -45,7 +45,7 @@ for (const P of PROFILES) {
 
   // ---------- every kind of popup sits on the bottom edge ----------
   const SHEETS = [
-    ['More menu', async () => { await pg.getByRole('button', { name: 'More', exact: true }).click(); }, !wide], ['Customise Home', async () => { await go(/^(Home|Overview)$/); await pg.getByRole('button', { name: /Customi[sz]e/ }).first().click(); }, true],
+    ['More menu', async () => { await pg.getByRole('button', { name: 'More', exact: true }).click(); }, !wide], ['Customise Home', async () => { await go('Home'); await pg.getByRole('button', { name: /Customi[sz]e/ }).first().click(); }, true],
     ['Find by muscle', async () => { await go(/^Exercise/); await pg.getByRole('button', { name: /by muscle|muscle map/i }).first().click(); }, true], ['Add food', async () => { await go('Nutrition'); await pg.getByRole('button', { name: /^Add/ }).first().click(); }, true],
     ['Log measurements', async () => { await go('Progress'); await pg.getByRole('button', { name: /^Log/ }).first().click(); }, true],
     ['Discard changes', async () => { await go('Profile'); await pg.getByRole('button', { name: /^Edit/ }).first().click(); await pg.locator('#pf-name').fill('Ada Changed'); await pg.getByRole('button', { name: /^Cancel$/ }).first().click(); }, true],

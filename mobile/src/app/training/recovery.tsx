@@ -11,7 +11,7 @@ import type { BodyView, FineMuscleId } from '@shared/data/anatomy/body';
 import { FINE_MUSCLE_BY_ID } from '@shared/data/anatomy/muscles';
 import { shortDay } from '@shared/utils/muscleMapClient';
 import { KIND_LABEL, TRENDS, readyText, recoveryIntensity, recoveryOf, sortRecovery, trendPoints, type RecoveryOverviewResponse } from '@shared/utils/recoveryClient';
-import { openPro } from '@/lib/pro';
+import { ProNote } from '@/components/plans/ProNote';
 
 const WARN = '#E0A526';
 
@@ -90,7 +90,7 @@ export default function RecoveryScreen() {
               </Card>
             </>
           ) : (
-            <Card><Text v="heading">See when each muscle is ready again</Text><Text v="small" tone="muted">Pro adds a recovery map of your body and 12 weeks of training, tiredness and sleep.</Text><Button title="See what Pro adds" icon="lock-closed" onPress={() => openPro('muscle_recovery')} /></Card>
+            <ProNote feature="muscle_recovery" title="See when each muscle is ready again" text="Pro adds a recovery map of your body and 12 weeks of training, tiredness and sleep." />
           )}
           <Card style={{ gap: 8 }}>
             <Text v="heading">Day by day</Text>

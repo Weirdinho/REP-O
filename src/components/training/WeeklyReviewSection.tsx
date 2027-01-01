@@ -4,9 +4,10 @@ import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { apiRequest } from '../../utils/api';
 import type { WeeklyReview } from '../../utils/weeklyReview';
 import { BTN_GHOST, CARD, MUTED } from '../nutrition/ui';
-import { LockedProPanel } from './ProPanels';
+import { ProNote } from '../plans/ProNote';
+import { MonthlyReport } from '../insights/InsightSections';
+import type { AdvancedInsights } from '../../utils/insights';
 import { RichResponse } from '../RichResponse';
-import { ProgrammeCard } from './ProgrammeCard';
 
 interface ReviewResponse {
   plan: 'free' | 'pro';
@@ -21,7 +22,7 @@ interface ReviewResponse {
 const STATUS_LABEL = { low: 'Low', on_track: 'On track', high: 'High' } as const;
 
 /** Weekly training review: rule-built from the person's own logs; Pro can ask for AI wording of the same facts. */
-export const WeeklyReviewSection: React.FC<{ refreshKey?: number }> = ({ refreshKey = 0 }) => {
+export const WeeklyReviewSection: React.FC<{ refreshKey?: number; monthly?: AdvancedInsights['report'] }> = ({ refreshKey = 0, monthly }) => {
   const [week, setWeek] = useState<string>('last');
   const [explain, setExplain] = useState(false);
   const [data, setData] = useState<ReviewResponse | null>(null);
@@ -56,8 +57,6 @@ export const WeeklyReviewSection: React.FC<{ refreshKey?: number }> = ({ refresh
           </div>
         )}
       </div>
-
-      <ProgrammeCard />
 
       {loading && !data ? <div className={`${CARD} h-40 animate-pulse`} role="status" aria-label="Loading weekly review" /> : null}
       {error && !data ? (
@@ -97,14 +96,14 @@ export const WeeklyReviewSection: React.FC<{ refreshKey?: number }> = ({ refresh
                 </div>
               )}
               {r.muscles.length > 0 && (
-                <div className={`${CARD} space-y-2 p-5`}>
-                  <h3 className="font-display text-base font-bold">Hard sets per muscle</h3>
+                <details className={`${CARD} p-5`}>
+                  <summary className="min-h-[44px] cursor-pointer content-center font-display text-base font-bold">Hard sets per muscle</summary>
                   <ul className="divide-y divide-black/8 text-sm dark:divide-white/8">
                     {r.muscles.map((m) => (
                       <li key={m.muscle} className="flex items-center justify-between py-2"><span>{m.muscle}</span><span className="font-mono">{m.hardSets} · {STATUS_LABEL[m.status]}</span></li>
                     ))}
                   </ul>
-                </div>
+                </details>
               )}
               {r.feedback.responses > 0 && (
                 <p className={`text-sm ${MUTED}`}>Your feedback: {r.feedback.responses} {r.feedback.responses === 1 ? 'response' : 'responses'}, average effort {r.feedback.avgEffort} out of 5.</p>
@@ -126,10 +125,11 @@ export const WeeklyReviewSection: React.FC<{ refreshKey?: number }> = ({ refresh
               )}
             </div>
           ) : null}
-          {data.plan === 'free' ? <LockedProPanel locked={data.proLocked} /> : null}
           <p className={`text-xs ${MUTED}`}><span className="font-semibold">How this is calculated: </span>{r.method}</p>
         </>
       ) : null}
+      {monthly && <MonthlyReport report={monthly} />}
+      {data?.plan === 'free' && <ProNote feature="advanced_analytics" title="Look back at the whole month" text="Pro adds a monthly report with your top lifts and the target muscles that got too little work, and can put each weekly review into plain words." />}
     </section>
   );
 };

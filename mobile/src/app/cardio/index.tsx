@@ -61,7 +61,7 @@ export default function CardioScreen() {
 
   return (
     <Screen onRefresh={refresh}>
-      <Header title="Cardio" subtitle="Runs, rides, rows and more" onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      <Header title="Cardio & mobility" subtitle="Runs, rides, rows and stretching" onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
 
       {active ? (
         <Card style={{ borderColor: t.accent }}>

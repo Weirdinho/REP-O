@@ -3,19 +3,14 @@ import { RichResponse } from '@/components/RichResponse';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
-import { Badge, Button, Card, Divider, EmptyState, ErrorBanner, Header, Loading, ProgressBar, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Divider, EmptyState, ErrorBanner, Header, Loading, Screen, Text } from '@/components/ui';
 import { RecommendationRow } from '@/components/training/RecommendationRow';
-import { ActionBadge, ProLockedPanel } from '@/components/training/ui';
+import { ActionBadge } from '@/components/training/ui';
+import { Collapse } from '@/components/Collapse';
+import { ProNote } from '@/components/plans/ProNote';
 import { RATING_LABEL, kg, targetLine } from '@/components/training/labels';
 import { useLoad } from '@/components/training/hooks';
 import type { HistoryResponse, RecItem, RecommendationsResponse } from '@/components/training/types';
-
-const LOCKED_ITEMS = [
-  'Stalled lifts with equipment-aware substitutions',
-  'Deload advice from your own log',
-  'Weekly hard sets per muscle, with how they are counted',
-  'Plain-language explanation of your targets',
-];
 
 export default function RecommendationsScreen() {
   const { data, setData, error, loading, reload } = useLoad<RecommendationsResponse>('/api/training/recommendations');
@@ -60,9 +55,6 @@ export default function RecommendationsScreen() {
     }
   };
 
-  const weekly = data?.weeklyHardSets;
-  const maxSets = Math.max(1, ...(weekly?.byMuscle.map((m) => m.hardSets) ?? [1]));
-
   return (
     <Screen onRefresh={refresh}>
       <Header title="Next session targets" subtitle={data?.activePlan ? `Plan: ${data.activePlan.title}` : 'From your own logged sessions'} onBack={() => router.back()} />
@@ -81,7 +73,7 @@ export default function RecommendationsScreen() {
           )}
 
           {!isPro ? (
-            <ProLockedPanel title="Deeper training analysis" items={LOCKED_ITEMS} feature="stalled_lifts" />
+            <ProNote title="Know when a lift has stopped" text="Pro flags stalled lifts, suggests when to go lighter, offers swaps for your equipment, and can put your targets into plain words." feature="stalled_lifts" />
           ) : (
             <>
               {data.deloadAdvice && data.deloadAdvice.length > 0 ? (
@@ -96,10 +88,10 @@ export default function RecommendationsScreen() {
                 </Card>
               ) : null}
 
+              {data.stalledLifts?.length ? (
               <Card>
                 <Text v="heading">Stalled lifts</Text>
-                {data.stalledLifts && data.stalledLifts.length > 0 ? (
-                  data.stalledLifts.map((s, i) => (
+                  {data.stalledLifts.map((s, i) => (
                     <View key={s.exerciseId} style={{ gap: 4 }}>
                       {i > 0 ? <Divider /> : null}
                       <Text v="bodyStrong">{s.exerciseName ?? 'Exercise'}</Text>
@@ -115,30 +107,8 @@ export default function RecommendationsScreen() {
                         </View>
                       ) : null}
                     </View>
-                  ))
-                ) : (
-                  <Text v="small" tone="muted">No stalled lifts found in your log.</Text>
-                )}
-              </Card>
-
-              {weekly ? (
-                <Card>
-                  <Text v="heading">Weekly hard sets</Text>
-                  <Text v="small" tone="muted">{weekly.from} to {weekly.to} · {weekly.totalHardSets} hard sets in total</Text>
-                  {weekly.byMuscle.length === 0 ? <Text v="small" tone="muted">No hard sets logged in the last {weekly.windowDays} days.</Text> : null}
-                  {weekly.byMuscle.map((m) => (
-                    <View key={m.muscle} accessible accessibilityLabel={`${m.muscle}: ${m.hardSets} hard sets, ${m.primarySets} primary, ${m.secondarySets} secondary`} style={{ gap: 3 }}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                        <Text v="small">{m.muscle}</Text>
-                        <Text v="small" tone="muted">{m.hardSets} ({m.primarySets} primary · {m.secondarySets} secondary)</Text>
-                      </View>
-                      <ProgressBar value={m.hardSets / maxSets} />
-                    </View>
                   ))}
-                  {weekly.flagged ? <Text v="small" tone="muted">Many sets had no effort (RPE/RIR) logged, so the count is less precise.</Text> : null}
-                  <Text v="label" tone="muted" style={{ marginTop: 4 }}>How this is counted</Text>
-                  <Text v="small" tone="muted">{weekly.method}</Text>
-                </Card>
+              </Card>
               ) : null}
 
               <Card>
@@ -162,8 +132,7 @@ export default function RecommendationsScreen() {
         </>
       ) : null}
 
-      <View style={{ gap: 10 }}>
-        <Text v="heading">History</Text>
+      <Collapse title="Earlier targets">
         {histError ? <ErrorBanner message={histError} onRetry={() => void loadHistory()} /> : null}
         {history.length === 0 && !histLoading && !histError ? <Text v="small" tone="muted">Past targets will be listed here once you have some.</Text> : null}
         {history.map((h) => (
@@ -181,7 +150,7 @@ export default function RecommendationsScreen() {
         ))}
         {histLoading && history.length === 0 ? <Text v="small" tone="muted">Loading history…</Text> : null}
         {next ? <Button title="Load more" variant="secondary" small loading={histLoading} onPress={() => void loadHistory(next)} /> : null}
-      </View>
+      </Collapse>
     </Screen>
   );
 }

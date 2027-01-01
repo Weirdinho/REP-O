@@ -267,11 +267,10 @@ export const NutritionPage: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className={`text-xs font-medium ${MUTED}`}>Food log & calories</p>
           <h1 className="font-display text-2xl font-bold tracking-tight">Nutrition</h1>
         </div>
         <button type="button" onClick={() => setConsumerTab('learn')} className={BTN_GHOST}>
-          <Pill className="h-4 w-4 text-[#B7F36B]" /> Supplements education <ArrowRight className="h-3.5 w-3.5" />
+          <Pill className="h-4 w-4 text-[#B7F36B]" /> Supplements guide <ArrowRight className="h-3.5 w-3.5" />
         </button>
       </div>
 

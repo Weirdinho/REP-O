@@ -1,6 +1,6 @@
 import { amount, toW, unitName } from '../../utils/units';
 import { useState } from 'react';
-import { ArrowRight, Dumbbell, Lock, MessageCircle } from 'lucide-react';
+import { Dumbbell, MessageCircle } from 'lucide-react';
 import { STATUS_LABEL, askAboutLift, milestoneText, type TrainingInsightsResponse } from '../../utils/insightsClient';
 import type { LiftTrend } from '../../utils/strengthTrends';
 import { shortDay } from '../../utils/muscleMapClient';
@@ -61,15 +61,15 @@ function Lift({ lift, onAsk, onOpenExercise }: { lift: LiftTrend; onAsk: (q: str
 }
 
 /** Where each lift is heading over the last 12 weeks, and what to do about the ones that stopped. */
-export function StrengthSection({ data, error, loading, retry, onUpgrade, onAsk, onOpenExercise, onStart }: {
-  data: TrainingInsightsResponse | null; error: string | null; loading: boolean; retry: () => void; onUpgrade: () => void; onAsk: (q: string) => void; onOpenExercise: (id: string) => void; onStart: () => void;
+export function StrengthSection({ data, error, loading, retry, onAsk, onOpenExercise, onStart }: {
+  data: TrainingInsightsResponse | null; error: string | null; loading: boolean; retry: () => void; onAsk: (q: string) => void; onOpenExercise: (id: string) => void; onStart: () => void;
 }) {
   const [all, setAll] = useState(false);
   if (!data) return loading ? <div className={`${CARD} h-56 animate-pulse`} role="status" aria-label="Loading strength" /> : <ErrorState message={error ?? 'Could not load your training insights.'} onRetry={retry} />;
-  const { lifts, total } = data.strength, isPro = data.plan === 'pro', shown = all ? lifts : lifts.slice(0, 6);
+  const { lifts } = data.strength, shown = all ? lifts : lifts.slice(0, 6);
   return (
     <section className="space-y-4" aria-labelledby="st-h" aria-busy={loading}>
-      <div><h2 id="st-h" className="font-display text-xl font-bold">Strength</h2><p className={`text-sm ${MUTED}`}>The last 12 weeks. Estimated one-rep max is worked out from your best set.</p></div>
+      <div><h2 id="st-h" className="font-display text-xl font-bold">Your lifts</h2><p className={`text-sm ${MUTED}`}>The last 12 weeks. Estimated one-rep max is worked out from your best set.</p></div>
       {!lifts.length ? (
         <div className={`${CARD} space-y-3 p-8 text-center`}>
           <Dumbbell className="mx-auto h-7 w-7 text-[#3d6b0f] dark:text-[#B7F36B]" aria-hidden="true" />
@@ -81,13 +81,6 @@ export function StrengthSection({ data, error, loading, retry, onUpgrade, onAsk,
         <>
           <ul className="grid gap-4 lg:grid-cols-2 lg:items-start">{shown.map((l) => <Lift key={l.exerciseId} lift={l} onAsk={onAsk} onOpenExercise={onOpenExercise} />)}</ul>
           {lifts.length > shown.length && <button type="button" onClick={() => setAll(true)} className={BTN_GHOST}>Show {lifts.length - shown.length} more</button>}
-          {!isPro && (
-            <div className={`${CARD} space-y-3 p-5`}>
-              <p className="flex items-start gap-2 text-sm font-semibold"><Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />See every lift, and catch a plateau early</p>
-              <p className={`text-sm ${MUTED}`}>{total > lifts.length ? `You have ${total} lifts with history. ` : ''}Pro adds the full history of each lift, your next milestone, and what to change when progress stops.</p>
-              <button type="button" onClick={onUpgrade} className={BTN_PRIMARY}>See what Pro adds <ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
-            </div>
-          )}
         </>
       )}
       {error && <p role="status" className={`text-xs ${MUTED}`}>Could not refresh. Showing the last numbers. <button type="button" onClick={retry} className="font-semibold underline">Retry</button></p>}

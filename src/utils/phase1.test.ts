@@ -110,7 +110,7 @@ test('dashboard layout: unknown and duplicate ids are dropped, new widgets appea
 });
 test('dashboard layout: move and toggle', () => {
   const l = moveWidget(DEFAULT_LAYOUT, 'coach', -1); assert.equal(l.order[0], 'coach');
-  assert.equal(moveWidget(l, 'coach', -1), l, 'already first'); assert.deepEqual(toggleWidget(toggleWidget(l, 'water'), 'water').hidden, []);
+  assert.equal(moveWidget(l, 'coach', -1), l, 'already first'); assert.deepEqual(toggleWidget(toggleWidget(l, 'water'), 'water').hidden, DEFAULT_LAYOUT.hidden);
 });
 
 const plan = { id: 'p', title: 'Push', scheduledDays: ['Wed', 'Fri'], exerciseCount: 4, durationMin: 45, muscles: ['Chest'] };

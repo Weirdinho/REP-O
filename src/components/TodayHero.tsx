@@ -60,7 +60,7 @@ export const TodayHero: React.FC<Props> = ({ today, error, onRetry, plans, onSta
       <div className="relative z-10 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           {d.action === 'set_up' ? (
-            <button type="button" onClick={onOpenPlanner} className={btnPrimary}><span>{/plan/i.test(d.headline) ? 'Open Workout Planner' : 'Finish setup'}</span><ArrowRight className="h-4 w-4" /></button>
+            <button type="button" onClick={onOpenPlanner} className={btnPrimary}><span>{/plan/i.test(d.headline) ? 'Open Workouts' : 'Finish setup'}</span><ArrowRight className="h-4 w-4" /></button>
           ) : null}
           {plan && (d.action === 'train' || d.action === 'train_lighter' || d.action === 'optional') ? (
             <button type="button" onClick={() => onStart(plan)} className={btnPrimary}><Play className="h-4 w-4 fill-current" /><span>{d.action === 'optional' ? 'Do it anyway' : d.action === 'train_lighter' ? 'Start lighter workout' : 'Start Workout'}</span></button>
@@ -69,7 +69,7 @@ export const TodayHero: React.FC<Props> = ({ today, error, onRetry, plans, onSta
             <button type="button" onClick={() => onStart(plan)} className={btnGhost}><Moon className="h-4 w-4" /><span>Train lighter instead</span></button>
           ) : null}
           {d.action !== 'set_up' ? (
-            <button type="button" onClick={onOpenWorkouts} className={btnGhost}><span>View Routine</span><ArrowRight className="h-3.5 w-3.5" /></button>
+            <button type="button" onClick={onOpenWorkouts} className={btnGhost}><span>See my plans</span><ArrowRight className="h-3.5 w-3.5" /></button>
           ) : null}
         </div>
         {d.alternatives.length > 0 && d.action !== 'set_up' && d.action !== 'done' ? (

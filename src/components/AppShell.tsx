@@ -3,20 +3,18 @@ import React, { useState } from 'react';
 import {
   Activity,
   Bot,
-  HeartPulse,
   Trophy,
-  Compass,
   Dumbbell,
   Home,
   Library,
   Menu,
-  Pill,
   Utensils,
   Moon,
   Sun,
   User as UserIcon,
 } from 'lucide-react';
 import { useApp, type ConsumerTab } from '../context/AppContext';
+import { menuItemOf } from './AreaTabs';
 import { BrandLogo } from './BrandLogo';
 import { ModalSheet } from './ModalSheet';
 import { NotificationBell } from './NotificationBell';
@@ -32,41 +30,27 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
 }
 
-const DESKTOP_NAV: NavItem[] = [
-  { id: 'home', label: 'Overview', icon: Home },
-  { id: 'workouts', label: 'Workouts', icon: Dumbbell },
-  { id: 'cardio', label: 'Cardio', icon: HeartPulse },
-  { id: 'exercises', label: 'Exercise Library', icon: Library },
-  { id: 'explore', label: 'Explore', icon: Compass },
-  { id: 'progress', label: 'Progress', icon: Activity },
-  { id: 'community', label: 'Community', icon: Trophy },
-  { id: 'nutrition', label: 'Nutrition', icon: Utensils },
-  { id: 'learn', label: 'Supplements', icon: Pill },
-  { id: 'coach', label: 'AI Coach', icon: Bot },
-  { id: 'profile', label: 'Profile', icon: UserIcon },
-];
-
-// Four everyday destinations plus "More". Everything else lives one tap away in the More sheet, so labels never truncate.
-const MOBILE_BOTTOM_NAV: NavItem[] = [
+// The same eight places, in the same order, on a computer and on a phone. Pages without their own entry are one tap inside one of these:
+// Cardio and mobility in Workouts, Videos in Exercises, the supplements guide in Nutrition (see AreaTabs).
+const EVERYDAY: NavItem[] = [
   { id: 'home', label: 'Home', icon: Home },
   { id: 'workouts', label: 'Workouts', icon: Dumbbell },
   { id: 'progress', label: 'Progress', icon: Activity },
   { id: 'nutrition', label: 'Nutrition', icon: Utensils },
 ];
 const MORE_NAV: NavItem[] = [
+  { id: 'exercises', label: 'Exercises', icon: Library },
   { id: 'coach', label: 'AI Coach', icon: Bot },
-  { id: 'exercises', label: 'Exercise Library', icon: Library },
-  { id: 'explore', label: 'Explore', icon: Compass },
-  { id: 'cardio', label: 'Cardio', icon: HeartPulse },
   { id: 'community', label: 'Community', icon: Trophy },
-  { id: 'learn', label: 'Supplements', icon: Pill },
   { id: 'profile', label: 'Profile & settings', icon: UserIcon },
 ];
+const DESKTOP_NAV: NavItem[] = [...EVERYDAY, ...MORE_NAV];
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { consumerTab, setConsumerTab, theme, toggleTheme, user, setView, activeWorkoutPlan } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
-  const moreActive = MORE_NAV.some((i) => i.id === consumerTab);
+  const here = menuItemOf(consumerTab);
+  const moreActive = MORE_NAV.some((i) => i.id === here);
 
   return (
     <div className="status-strip min-h-[100dvh] bg-[#F6F7F4] text-[#111412] dark:bg-[#0B0D0C] dark:text-[#F4F6F2] flex flex-col lg:flex-row">
@@ -96,7 +80,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1" aria-label="Main navigation">
           {DESKTOP_NAV.map((item) => {
             const Icon = item.icon;
-            const active = consumerTab === item.id;
+            const active = here === item.id;
             return (
               <button
                 key={item.id}
@@ -150,25 +134,17 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           <button
             type="button"
             onClick={() => setConsumerTab('exercises')}
-            aria-label="Exercise Library"
-            className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl px-0 min-[440px]:px-3 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
-              consumerTab === 'exercises'
+            aria-current={here === 'exercises' ? 'page' : undefined}
+            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
+              here === 'exercises'
                 ? 'bg-[#B7F36B] text-[#0B0D0C]'
                 : 'border border-black/12 dark:border-white/12 text-[#111412] dark:text-[#F4F6F2]'
             }`}
           >
-            <Library className={`h-3.5 w-3.5 ${consumerTab === 'exercises' ? 'text-[#0B0D0C]' : 'text-[#5A635C] dark:text-[#B7F36B]'}`} />
-            <span className="hidden min-[440px]:inline">Library</span>
+            <Library className={`h-3.5 w-3.5 ${here === 'exercises' ? 'text-[#0B0D0C]' : 'text-[#5A635C] dark:text-[#B7F36B]'}`} aria-hidden="true" />
+            Exercises
           </button>
           <NotificationBell />
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-black/12 dark:border-white/12 text-[#5A635C] dark:text-[#929B94]"
-          >
-            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
         </div>
       </header>
 
@@ -191,13 +167,14 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-black/10 dark:border-white/10 bg-white dark:bg-[#101311] pb-safe pl-[var(--sal)] pr-[var(--sar)]"
         >
           <div className="grid grid-cols-5 h-[56px] items-center">
-            {MOBILE_BOTTOM_NAV.map((item) => {
+            {EVERYDAY.map((item) => {
               const Icon = item.icon;
-              const active = consumerTab === item.id;
+              const active = here === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => setConsumerTab(item.id)}
                   className={`flex flex-col items-center justify-center min-h-[44px] min-w-0 gap-0.5 px-0.5 text-[10px] min-[380px]:text-[11px] tracking-tight font-medium transition ${
                     active
@@ -231,7 +208,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           <ul className="grid grid-cols-2 gap-2">
             {MORE_NAV.map((item) => {
               const Icon = item.icon;
-              const active = consumerTab === item.id;
+              const active = here === item.id;
               return (
                 <li key={item.id}>
                   <button

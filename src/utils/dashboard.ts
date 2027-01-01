@@ -19,6 +19,10 @@ const IDS = DASHBOARD_WIDGETS.map((w) => w.id) as DashboardWidgetId[];
 const known = (v: unknown): v is DashboardWidgetId => typeof v === 'string' && (IDS as string[]).includes(v);
 const list = (v: unknown): DashboardWidgetId[] => (Array.isArray(v) ? [...new Set(v.filter(known))] : []);
 
+/** Shown in full elsewhere (Progress and Exercises), so they are off until someone turns them on in Customise Home. Saved layouts are not touched. */
+const OFF_BY_DEFAULT: DashboardWidgetId[] = ['records', 'recent', 'drills'];
+export const DEFAULT_LAYOUT: DashboardLayout = { order: [...IDS], hidden: [...OFF_BY_DEFAULT] };
+
 /** Unknown ids are dropped, duplicates removed, and widgets added in a later version appear at their default place. */
 export function normalizeLayout(raw: { order?: unknown; hidden?: unknown } | null | undefined): DashboardLayout {
   const order = list(raw?.order);
@@ -29,9 +33,8 @@ export function normalizeLayout(raw: { order?: unknown; hidden?: unknown } | nul
     for (let k = i - 1; k >= 0; k--) { const p = order.indexOf(IDS[k]); if (p >= 0) { at = p + 1; break; } }
     order.splice(at, 0, id);
   }
-  return { order, hidden: list(raw?.hidden) };
+  return { order, hidden: raw && Array.isArray(raw.hidden) ? list(raw.hidden) : [...OFF_BY_DEFAULT] };
 }
-export const DEFAULT_LAYOUT: DashboardLayout = { order: [...IDS], hidden: [] };
 export const visibleWidgets = (l: DashboardLayout): DashboardWidgetId[] => l.order.filter((id) => !l.hidden.includes(id));
 
 /** Swaps a widget with its neighbour (dir -1 = up, 1 = down). */

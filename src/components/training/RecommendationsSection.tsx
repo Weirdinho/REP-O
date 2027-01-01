@@ -6,7 +6,7 @@ import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, MUTED, errMsg } from '../nutr
 import { RATING_LABEL, effectiveWeight, formatTarget, type RecItem } from '../../utils/trainingClient';
 import { useRecommendations } from './useRecommendations';
 import { ActionBadge, RecommendationRow, StatusPill } from './RecommendationRow';
-import { DeloadBanner, ExplanationPanel, LockedProPanel, StalledLifts, WeeklyHardSetsPanel } from './ProPanels';
+import { DeloadBanner, ExplanationPanel, StalledLifts } from './ProPanels';
 
 const HistoryList: React.FC = () => {
   const { openExerciseDetail } = useApp();
@@ -40,14 +40,14 @@ const HistoryList: React.FC = () => {
   return (
     <div className={`${CARD} p-5 space-y-3`}>
       <button type="button" onClick={toggle} aria-expanded={open} className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left">
-        <span className="flex items-center gap-2 font-display text-base font-bold"><History className="h-4 w-4 text-[#B7F36B]" aria-hidden="true" />Recommendation history</span>
+        <span className="flex items-center gap-2 font-display text-base font-bold"><History className="h-4 w-4 text-[#B7F36B]" aria-hidden="true" />Earlier targets</span>
         <span className="text-xs font-semibold">{open ? 'Hide' : 'Show'}</span>
       </button>
       {open && (
         <>
           {error && <ErrorState message={error} onRetry={() => load(null)} />}
           {items === null && loading && <p className={`text-sm ${MUTED}`} role="status">Loading history…</p>}
-          {items && items.length === 0 && <p className={`text-sm ${MUTED}`}>No past recommendations yet.</p>}
+          {items && items.length === 0 && <p className={`text-sm ${MUTED}`}>No earlier targets yet.</p>}
           {items && items.length > 0 && (
             <ul className="divide-y divide-black/8 dark:divide-white/8">
               {items.map((h, i) => (
@@ -74,8 +74,8 @@ const HistoryList: React.FC = () => {
   );
 };
 
-/** Full 'Training recommendations' section for the Progress page. */
-export const RecommendationsSection: React.FC = () => {
+/** What to lift next, and the history of earlier suggestions. Shown in Progress, Strength. Weekly sets per muscle live in the body map. `explained`: lifts whose stall is already shown with its own way out below. */
+export const RecommendationsSection: React.FC<{ explained?: ReadonlySet<string> }> = ({ explained }) => {
   const { sessions, setConsumerTab } = useApp();
   const [explain, setExplain] = useState(false);
   const { data, setData, error, loading, retry } = useRecommendations(sessions.length, explain);
@@ -87,7 +87,7 @@ export const RecommendationsSection: React.FC = () => {
     <section className="space-y-4" aria-labelledby="rec-h" aria-busy={loading}>
       <div>
         <p className={`text-xs font-medium ${MUTED}`}>Built from your own logged sets{data?.activePlan ? ` · ${data.activePlan.title}` : ''}</p>
-        <h2 id="rec-h" className="font-display text-xl font-bold">Training recommendations</h2>
+        <h2 id="rec-h" className="font-display text-xl font-bold">Next session targets</h2>
       </div>
 
       {loading && !data ? (
@@ -101,7 +101,7 @@ export const RecommendationsSection: React.FC = () => {
           {data.recommendations.length === 0 ? (
             <div className={`${CARD} p-6 text-center space-y-3`}>
               <TrendingUp className="mx-auto h-6 w-6 text-[#B7F36B]" aria-hidden="true" />
-              <p className="text-sm font-semibold">No recommendations yet</p>
+              <p className="text-sm font-semibold">No targets yet</p>
               <p className={`mx-auto max-w-md text-sm ${MUTED}`}>Log strength workouts with weights and reps. After two sessions of an exercise, REPWISE suggests your next weight and reps.</p>
               <button type="button" onClick={() => setConsumerTab('workouts')} className={BTN_PRIMARY}>Start a workout</button>
             </div>
@@ -131,12 +131,8 @@ export const RecommendationsSection: React.FC = () => {
           )}
           {data.method && <p className={`text-xs ${MUTED}`}><span className="font-semibold">How targets are chosen: </span>{data.method}</p>}
 
-          {data.plan === 'free' || data.proLocked.length > 0 ? (
-            <LockedProPanel locked={data.proLocked} />
-          ) : null}
           {data.deloadAdvice && <DeloadBanner advice={data.deloadAdvice} />}
-          {data.stalledLifts && <StalledLifts lifts={data.stalledLifts} />}
-          {data.weeklyHardSets && <WeeklyHardSetsPanel data={data.weeklyHardSets} />}
+          {data.stalledLifts && <StalledLifts lifts={data.stalledLifts.filter((l) => !explained?.has(l.exerciseId))} />}
           {data.plan === 'pro' && data.explanationSource !== undefined && (
             <ExplanationPanel source={data.explanationSource} text={data.explanation} loading={loading} requested={explain} onRequest={() => setExplain(true)} />
           )}

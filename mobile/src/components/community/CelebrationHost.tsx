@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api, onXpChanged } from '@/lib/api';
 import { useTheme } from '@/theme';
 import { Button, Sheet, Text, success } from '@/components/ui';
+import { celebrationLabel, groupCelebrations, seenBatches } from '@shared/utils/celebrations';
 import { RARITY_STYLE } from '@shared/data/badgeArt';
 import { BadgeArt, RARITY_COLOR } from './BadgeArt';
 import { LevelRing } from './LevelCard';
@@ -12,7 +13,7 @@ import type { Celebration } from '@shared/types/engagement';
 
 /**
  * Shows badge, challenge and level-up celebrations the server queued. Never while a workout screen is open; it
- * waits until the person is somewhere else. One at a time, marked seen on dismissal so it never repeats.
+ * waits until the person is somewhere else. Everything earned since the last visit is one sheet, closed once.
  */
 export const CelebrationHost: React.FC<{ userId: string }> = ({ userId }) => {
   const t = useTheme();
@@ -30,20 +31,21 @@ export const CelebrationHost: React.FC<{ userId: string }> = ({ userId }) => {
 
   useEffect(() => onXpChanged(() => { if (!inWorkout) setTimeout(fetchQueue, 400); }), [fetchQueue, inWorkout]);
 
-  const current = !inWorkout ? queue[0] : undefined;
+  const group = !inWorkout ? groupCelebrations(queue) : null;
+  const current = group?.main;
   useEffect(() => { if (current) success(); }, [current?.id]);
   const dismiss = () => {
-    if (!current) return;
-    seen.current.add(current.id);
-    setQueue((q) => q.filter((c) => c.id !== current.id));
-    api('/api/gamification/celebrations/seen', { method: 'POST', body: { ids: [current.id] } }).catch(() => {});
+    const ids = queue.map((c) => c.id);
+    ids.forEach((id) => seen.current.add(id));
+    setQueue([]);
+    for (const batch of seenBatches(ids)) api('/api/gamification/celebrations/seen', { method: 'POST', body: { ids: batch } }).catch(() => {});
   };
-  if (!current) return null;
+  if (!group || !current) return null;
   const label = current.type === 'badge' ? 'Badge unlocked' : current.type === 'level' ? 'Level up' : 'Challenge complete';
   const line = current.type === 'badge' ? `I just earned the “${current.title}” badge on REPWISE.` : current.type === 'level' ? `I just reached level ${current.level} on REPWISE.` : `I just completed “${current.title}” on REPWISE.`;
   const rc = current.rarity ? (t.isDark ? RARITY_COLOR[current.rarity].dark : RARITY_COLOR[current.rarity].light) : t.accentText;
   return (
-    <Sheet key={current.id} visible onClose={dismiss}>
+    <Sheet key={current.id} visible onClose={dismiss} title={group.count > 1 ? `You earned ${group.count} things` : undefined}>
         <View style={{ gap: 14, alignItems: 'center' }}>
           {current.type === 'badge' && current.icon && current.rarity ? <BadgeArt glyph={current.icon} rarity={current.rarity} size={140} />
             : current.type === 'level' ? <LevelRing level={current.level ?? 1} fraction={1} size={124} />
@@ -55,8 +57,19 @@ export const CelebrationHost: React.FC<{ userId: string }> = ({ userId }) => {
             {current.xp > 0 ? <Text v="bodyStrong" tone="accent">+{current.xp} XP</Text> : null}
           </View>
           {current.next ? <Text v="small" tone="muted" style={{ textAlign: 'center' }}>{current.next}</Text> : null}
+          {group.others.length ? (
+            <View style={{ alignSelf: 'stretch', borderWidth: 1, borderColor: t.border, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 6 }}>
+              {group.others.map((c, i) => (
+                <View key={c.id} style={{ flexDirection: 'row', gap: 10, paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: t.border }}>
+                  <Text v="small" style={{ flex: 1 }} numberOfLines={1}>{celebrationLabel(c)}: {c.title}</Text>
+                  {c.xp > 0 ? <Text v="mono" tone="muted" style={{ fontSize: 12 }}>+{c.xp} XP</Text> : null}
+                </View>
+              ))}
+              {group.hidden > 0 ? <Text v="caption" tone="muted" style={{ paddingVertical: 8 }}>and {group.hidden} more, in Community under Badges. +{group.totalXp} XP in total.</Text> : null}
+            </View>
+          ) : null}
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button title={queue.length > 1 ? `Next (${queue.length - 1} more)` : 'Nice'} onPress={dismiss} />
+            <Button title="Nice" onPress={dismiss} />
             <Button title="Share" icon="share-outline" variant="secondary" onPress={() => void Share.share({ message: line }).catch(() => {})} />
           </View>
         </View>

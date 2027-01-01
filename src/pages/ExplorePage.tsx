@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Bookmark, ChevronRight, Eye, Share2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { AreaHeader } from '../components/AreaTabs';
 import { StickFigurePlayer } from '../components/StickFigurePlayer';
 import { apiRequest } from '../utils/api';
 import type { ContentCategory, ContentVideo } from '../types/repwise';
@@ -18,6 +19,7 @@ const CATEGORIES: Array<'All' | ContentCategory> = [
 
 export const ExplorePage: React.FC = () => {
   const {
+    user,
     videos,
     setVideos,
     favoriteVideoIds,
@@ -138,7 +140,7 @@ export const ExplorePage: React.FC = () => {
             className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-black/12 dark:border-white/12 px-3.5 text-xs font-semibold"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span>Back to Explore</span>
+            <span>All videos</span>
           </button>
           <div className="flex items-center gap-2">
             <button
@@ -263,12 +265,7 @@ export const ExplorePage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-          Short-Form Visual Education · 9:16 Stick-Figure Reels
-        </p>
-        <h1 className="font-display text-2xl sm:text-3xl font-bold">Explore</h1>
-      </div>
+      {user ? <AreaHeader area="exercises" title="Exercises" current="explore" /> : <h1 className="font-display text-2xl sm:text-3xl font-bold">Videos</h1>}
 
       {/* Category Filter */}
       <div className="flex flex-wrap gap-1.5">

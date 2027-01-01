@@ -27,6 +27,8 @@ import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED } from '../nutri
 import { MuscleDetailPanel } from './MuscleDetailPanel';
 import { useMuscleMap } from './useMuscleMap';
 import { VolumeCheck } from '../insights/VolumeCheck';
+import { MuscleDistribution } from '../insights/InsightSections';
+import type { AdvancedInsights } from '../../utils/insights';
 import type { useTrainingInsights } from '../insights/useTrainingInsights';
 import { groupOfMuscle } from '../../utils/muscleVolume.ts';
 
@@ -76,7 +78,7 @@ function RankList({ title, items, empty, onPick, selected }: { title: string; it
 }
 
 /** Training volume body map: heatmap of your completed sets per muscle, with detail on tap. */
-export function MuscleMapSection({ training }: { training?: ReturnType<typeof useTrainingInsights> }) {
+export function MuscleMapSection({ training, distribution }: { training?: ReturnType<typeof useTrainingInsights>; distribution?: AdvancedInsights['muscleDistribution'] }) {
   const { user, sessions, exercises, setConsumerTab, openPro, openExerciseDetail } = useApp();
   const [period, setPeriod] = useState<MapPeriod>('week');
   const today = todayYmd();
@@ -313,6 +315,7 @@ export function MuscleMapSection({ training }: { training?: ReturnType<typeof us
           </div>
 
           {training && <VolumeCheck {...training} onUpgrade={() => openPro('volume_check')} onOpenExercise={openExerciseDetail} />}
+          {distribution && <MuscleDistribution rows={distribution} />}
 
           {trained && ranking.untrained.length > 0 && (
             <div className={`${CARD} p-4`}>

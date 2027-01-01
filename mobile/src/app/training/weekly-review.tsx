@@ -4,8 +4,9 @@ import { RichResponse } from '@/components/RichResponse';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { Badge, Button, Card, Divider, ErrorBanner, Header, Loading, Row, Screen, Text } from '@/components/ui';
-import { ProLockedPanel } from '@/components/training/ui';
-import { ProgrammeCard } from '@/components/training/ProgrammeCard';
+import { Collapse } from '@/components/Collapse';
+import { ProNote } from '@/components/plans/ProNote';
+import { MonthlyReport, useInsights } from '@/components/ProgressInsights';
 import { api, errorMessage } from '@/lib/api';
 import type { WeeklyReview } from '@shared/utils/weeklyReview';
 
@@ -21,6 +22,7 @@ interface ReviewResponse {
 const STATUS = { low: 'Low', on_track: 'On track', high: 'High' } as const;
 
 export default function WeeklyReviewScreen() {
+  const insights = useInsights();
   const [week, setWeek] = useState('last');
   const [data, setData] = useState<ReviewResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +62,6 @@ export default function WeeklyReviewScreen() {
   return (
     <Screen onRefresh={() => load(week)}>
       <Header title="Weekly review" subtitle={r ? `${r.weekStart} to ${r.weekEnd}${r.complete ? '' : ' (in progress)'}` : 'Built from your own logs'} onBack={() => router.back()} />
-      <ProgrammeCard />
       {loading && !data ? <Loading label="Loading weekly review…" /> : null}
       {error ? <ErrorBanner message={error} onRetry={() => load(week)} /> : null}
       {data && r ? (
@@ -92,15 +93,14 @@ export default function WeeklyReviewScreen() {
                 </Card>
               ) : null}
               {r.muscles.length > 0 ? (
-                <Card>
-                  <Text v="heading">Hard sets per muscle</Text>
+                <Collapse title="Hard sets per muscle">
                   {r.muscles.map((m, i) => (
                     <View key={m.muscle} style={{ gap: 4 }}>
                       {i > 0 ? <Divider /> : null}
                       <Row><Text v="bodyStrong" style={{ flex: 1 }}>{m.muscle}</Text><Text v="small">{m.hardSets}</Text><Badge label={STATUS[m.status]} tone={m.status === 'high' ? 'danger' : m.status === 'low' ? 'muted' : 'accent'} /></Row>
                     </View>
                   ))}
-                </Card>
+                </Collapse>
               ) : null}
               {r.feedback.responses > 0 ? <Text v="small" tone="muted">Your feedback: {r.feedback.responses} {r.feedback.responses === 1 ? 'response' : 'responses'}, average effort {r.feedback.avgEffort} out of 5.</Text> : null}
             </>
@@ -115,10 +115,11 @@ export default function WeeklyReviewScreen() {
               <Button title={data.explanation ? 'Refresh explanation' : 'Explain with AI'} icon="sparkles" variant="secondary" small loading={explaining} onPress={explain} />
             </Card>
           ) : null}
-          {data.plan === 'free' ? <ProLockedPanel feature="ai_summaries" title="Plain-language AI summary" items={['Your weekly review reworded by AI, using only the numbers above']} /> : null}
           <Text v="small" tone="muted">{r.method}</Text>
         </>
       ) : null}
+      {insights.data?.advanced ? <MonthlyReport report={insights.data.advanced.report} /> : null}
+      {data?.plan === 'free' ? <ProNote feature="advanced_analytics" title="Look back at the whole month" text="Pro adds a monthly report with your top lifts and the target muscles that got too little work, and can put each weekly review into plain words." /> : null}
     </Screen>
   );
 }

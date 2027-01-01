@@ -10,7 +10,7 @@ for (const [name,vp] of [['phone',{width:390,height:844}],['desktop',{width:1280
   await api('post','/auth/signup',{name:'Ada Obi',email:`p1${name}${Date.now()}@t.com`,password:pw,confirmPassword:pw});
   await api('put','/profile',{experience:'Intermediate',goal:'Muscle building',location:'Gym',daysPerWeek:3,sessionDurationMin:45,onboardingCompleted:true});
   for (const p of (await api('get','/plans')).plans) await ctx.request.delete(BASE+'/api/plans/'+p.id,{headers:H});
-  const ex=(await api('get','/exercises')).exercises; const pick=(id)=>ex.find(e=>e.id===id)??ex[0]; const sq=pick('barbell-back-squat'), bp=ex.find(e=>/bench press/i.test(e.name)&&!e.isPro)??ex[1];
+  const ex=(await api('get','/exercises')).exercises; const pick=(id)=>ex.find(e=>e.id===id)??ex[0]; const sq=pick('barbell-back-squat'), bp=ex.find(e=>/bench press/i.test(e.name))??ex[1];
   const wd=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], day=new Date().getDay();
   const plan=(await api('post','/plans',{title:'Lower and push',scheduledDays:[wd[day],wd[(day+2)%7]],exercises:[{exerciseId:sq.id,sets:3,reps:'8',restSec:60,suggestedWeightKg:60},{exerciseId:bp.id,sets:2,reps:'8',restSec:90,suggestedWeightKg:40}]})).plan;
   const log=(d,r,kg,note)=>api('post','/workouts',{clientId:`p1${name}-${d}-${Date.now()}`,planId:plan.id,title:plan.title,durationSec:2700,completedAt:ago(d,2),exercises:[{exerciseId:sq.id,exerciseName:sq.name,muscleGroup:sq.muscleGroup,...(note?{note}:{}),sets:[1,2,3].map(()=>({weightKg:kg,reps:r,completed:true,type:'normal',rpe:7}))},{exerciseId:bp.id,exerciseName:bp.name,muscleGroup:bp.muscleGroup,sets:[1,2].map(()=>({weightKg:40,reps:8,completed:true,type:'normal'}))}]});
@@ -18,13 +18,14 @@ for (const [name,vp] of [['phone',{width:390,height:844}],['desktop',{width:1280
   await api('put','/nutrition/goals',{sex:'female',age:28,heightCm:168,weightKg:66,activity:'moderate',objective:'maintain'});
   await pg.goto(BASE+'/app'); await pg.getByRole('heading',{name:'Ada Obi'}).waitFor({timeout:20000}); await pg.waitForTimeout(1500);
   const esc=async()=>{for(let i=0;i<8;i++){ if(!(await pg.getByRole('dialog').first().isVisible().catch(()=>false))) break; await pg.keyboard.press('Escape'); await pg.waitForTimeout(400);}}; await esc();
-  for (const l of ['This week','Coach insight','Nutrition today','Water today','Coming up','Recent records']) ok(await pg.getByRole('region',{name:l}).isVisible().catch(()=>false), `${name} home shows "${l}"`);
+  for (const l of ['This week','Coach insight','Nutrition today','Water today','Coming up']) ok(await pg.getByRole('region',{name:l}).isVisible().catch(()=>false), `${name} home shows "${l}"`);
+  ok(await pg.getByRole('region',{name:'Recent records'}).count()===0,`${name} home leaves out what Progress shows in full`);
   await pg.screenshot({path:`${OUT}home-${name}.png`,fullPage:true});
   await pg.getByRole('button',{name:'500 ml'}).click(); await pg.waitForTimeout(700); ok((await api('get','/nutrition/water?date='+(await api('get','/today')).date)).ml===500,`${name} water quick add is saved`);
   // customise
-  await pg.getByRole('button',{name:'Customise Home'}).click(); await pg.getByRole('button',{name:'Move Water up'}).click(); await pg.getByRole('checkbox',{name:/Level and rewards/}).uncheck(); await pg.screenshot({path:`${OUT}customise-${name}.png`}); await pg.getByRole('button',{name:'Save',exact:true}).click(); await pg.waitForTimeout(900);
+  await pg.getByRole('button',{name:'Customise Home'}).click(); await pg.getByRole('button',{name:'Move Water up'}).click(); await pg.getByRole('checkbox',{name:/Level and rewards/}).uncheck(); await pg.getByRole('checkbox',{name:/Recent records/}).check(); await pg.screenshot({path:`${OUT}customise-${name}.png`}); await pg.getByRole('button',{name:'Save',exact:true}).click(); await pg.waitForTimeout(900);
   const lay=(await api('get','/today')).layout; ok(lay.hidden.includes('level')&&lay.order.indexOf('water')<lay.order.indexOf('nutrition'),`${name} layout saved to the account`,lay);
-  await pg.reload(); await pg.getByRole('region',{name:'Water today'}).waitFor({timeout:20000}); await esc(); ok(await pg.getByRole('checkbox').count()===0,`${name} home reloads with own layout`);
+  await pg.reload(); await pg.getByRole('region',{name:'Water today'}).waitFor({timeout:20000}); await esc(); ok(await pg.getByRole('checkbox').count()===0&&await pg.getByRole('region',{name:'Recent records'}).isVisible(),`${name} home reloads with own layout, and a card can be turned back on`);
   // workout
   await pg.getByRole('button',{name:/Start (Workout|lighter workout)|Do it anyway/}).first().click(); await pg.getByRole('heading',{name:sq.name}).waitFor({timeout:8000}); await pg.waitForTimeout(900);
   ok(await pg.getByText('Heels on small plates').isVisible(),`${name} last time's note is shown`);

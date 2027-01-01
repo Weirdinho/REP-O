@@ -39,10 +39,10 @@ for (const [name, vp, theme] of [['phone', { width: 390, height: 844 }, 'dark'],
 
   // progress
   await home(); ok((await kgLeft()).length === 0, `${name} home has no kilograms left`, await kgLeft());
-  await go(/^Progress/); const cs = pg.getByRole('region', { name: 'Consistency score' }); await cs.waitFor();
+  await go(/^Progress/); const cs = pg.getByRole('region', { name: 'Consistency', exact: true }); await cs.getByText('of 100').waitFor();
   ok(await cs.getByText('88', { exact: true }).isVisible() && await cs.getByText('You reached 3 days in 7 of the last 8 full weeks.').isVisible(), `${name} consistency score`, await cs.innerText());
-  ok(await pg.getByRole('img', { name: /Activity calendar\. 30 active days/ }).isVisible() && await pg.getByRole('region', { name: 'Milestones' }).getByText(/Reached 25 on/).isVisible(), `${name} year and milestones`);
-  const cal = pg.getByRole('region', { name: 'Your year' }); await pg.waitForTimeout(1200); await esc(); await cal.locator('rect[class*="B7F36B"]').nth(20).click(); ok(/Workout, 45 min/.test(await cal.innerText()), `${name} a day tells what was done`);
+  const cal = pg.getByRole('region', { name: 'Calendar', exact: true }); await esc(); await cal.getByRole('button', { name: 'Year', exact: true }).click(); await pg.getByText('Milestones', { exact: true }).click(); ok(await pg.getByRole('img', { name: /Activity calendar\. 30 active days/ }).isVisible() && await pg.getByText(/Reached 25 on/).isVisible(), `${name} year and milestones`);
+  await pg.waitForTimeout(1200); await esc(); await cal.locator('rect[class*="B7F36B"]').nth(20).click(); ok(/Workout, 45 min/.test(await cal.innerText()), `${name} a day tells what was done`);
   ok((await kgLeft()).length === 0, `${name} progress has no kilograms left`, await kgLeft()); ok(await wide(), `${name} progress fits`); await pg.screenshot({ path: `${OUT}progress-${name}.png`, fullPage: true });
   await pg.getByRole('group', { name: 'Progress sections' }).getByRole('button', { name: 'Strength' }).click(); await pg.waitForTimeout(700); ok((await kgLeft()).length === 0 && await pg.getByText(/ lb/).first().isVisible(), `${name} strength in pounds`, await kgLeft()); await pg.screenshot({ path: `${OUT}strength-${name}.png` });
 

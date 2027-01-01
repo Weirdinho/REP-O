@@ -6,6 +6,7 @@ import { useApp } from '@/state/AppContext';
 import { useTheme, radius } from '@/theme';
 import { StickFigure } from '@/components/StickFigure';
 import { Card, Chip, ChipRow, EmptyState, Field, Icon, Screen, Text } from '@/components/ui';
+import { ExercisesHeader } from '@/components/ExercisesHeader';
 import type { ContentCategory } from '@shared/types/repwise';
 
 const CATEGORIES: Array<'All' | ContentCategory> = [
@@ -52,11 +53,8 @@ export default function ExploreScreen() {
 
   return (
     <Screen onRefresh={refreshUserData}>
-      <View>
-        <Text v="caption" tone="muted">Short-Form Visual Education · 9:16 Stick-Figure Reels</Text>
-        <Text v="display">Explore</Text>
-      </View>
-      <Field value={query} onChangeText={setQuery} placeholder="Search reels, muscles…" autoCapitalize="none" returnKeyType="search" />
+      <ExercisesHeader current="explore" />
+      <Field value={query} onChangeText={setQuery} placeholder="Search videos, muscles" autoCapitalize="none" returnKeyType="search" />
       <ChipRow wrap>
         {CATEGORIES.map((c) => (
           <Chip key={c} label={c} selected={category === c} onPress={() => setCategory(c)} />

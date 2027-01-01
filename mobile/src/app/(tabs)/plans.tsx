@@ -12,6 +12,7 @@ import { SyncStatusPill } from '@/components/SyncStatus';
 import { estimatePlanSeconds, formatEstimate, stationFromPlanned, targetLabel } from '@shared/utils/circuitLogic';
 import { buildDuplicateBody } from '@shared/utils/planDuplicate';
 import { openPro } from '@/lib/pro';
+import { ProgrammeCard } from '@/components/training/ProgrammeCard';
 
 export default function PlansScreen() {
   const { plans, setPlans, user, notify, refreshUserData, planLimits } = useApp();
@@ -67,23 +68,22 @@ export default function PlansScreen() {
 
   return (
     <Screen onRefresh={refreshUserData}>
-      <View>
-        <Text v="small" tone="muted">Personalized Routine Builder · {plans.length} Saved Plans</Text>
-        <Text v="display">Workout Planner</Text>
+      <Text v="display">Workouts</Text>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button title="Exercises" icon="barbell-outline" variant="secondary" small onPress={() => router.navigate('/library')} style={{ flex: 1 }} />
+        <Button title="Cardio & mobility" icon="heart-outline" variant="secondary" small onPress={() => router.push('/cardio')} style={{ flex: 1 }} />
       </View>
       <ResumeWorkoutCard />
       <SyncStatusPill />
+      <Button title="Build a workout" icon="sparkles" onPress={() => create('/plan/ai')} />
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button title="Build a workout" icon="sparkles" onPress={() => create('/plan/ai')} style={{ flex: 1 }} />
         <Button title="Custom plan" icon="add" variant="secondary" onPress={() => create('/plan/edit')} style={{ flex: 1 }} />
-      </View>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button title="New circuit" icon="repeat" variant="secondary" onPress={newCircuit} style={{ flex: 1 }} />
-        <Button title="Cardio" icon="heart-outline" variant="secondary" onPress={() => router.push('/cardio')} style={{ flex: 1 }} />
       </View>
 
+      {plans.length > 0 ? <Text v="title" accessibilityRole="header">Saved plans ({plans.length})</Text> : null}
       {plans.length === 0 ? (
-        <EmptyState icon="calendar-outline" title="No saved routines yet" body="Build or generate one above." />
+        <EmptyState icon="calendar-outline" title="No saved plans yet" body="Build your first one above." />
       ) : (
         plans.map((plan) => {
           const isOpen = expanded === plan.id;
@@ -148,6 +148,7 @@ export default function PlansScreen() {
           );
         })
       )}
+      {plans.length > 0 ? <ProgrammeCard /> : null}
       <Text v="small" tone="muted">Training routines are informational guidance—not medical prescriptions or guaranteed fitness outcomes.</Text>
 
       <ConfirmSheet
