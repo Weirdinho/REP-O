@@ -130,6 +130,8 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
   // Both decide on which day a workout falls and what was already paid, so they come before it is stored. Neither may stop a workout from being saved.
   await seedTimezone(user.id, req.get('x-timezone'));
   await userTimezone(user.id).then((tz) => ensureBackfilled(user.id, tz)).catch((err) => console.error('backfill failed:', String((err as Error)?.message ?? err)));
+  // A time that is missing or not a number is the shortest there is, so it can never pass the minimum for rewards.
+  const sent = Number(req.body?.durationSec), duration = Number.isFinite(sent) ? sent : 0;
   let session;
   try {
   session = await WorkoutSessionModel.create({
@@ -139,7 +141,7 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
     title,
     kind,
     ...(circuit ? { circuit } : {}),
-    durationSec: Math.min(86_400, Math.max(60, Number(req.body?.durationSec) || 60)),
+    durationSec: Math.min(86_400, Math.max(60, duration)),
     ...metrics,
     exercises,
     notes: text(req.body?.notes, 2000),

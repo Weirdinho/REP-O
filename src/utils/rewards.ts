@@ -1,22 +1,19 @@
 /**
  * What a finished session earned, in words. Shared by the server, which decides and stores it (services/rewards.ts), and both apps, which
- * only show it. The rule for earning is in utils/engagement.ts (rewardableWorkouts).
+ * only show it. The rule for earning is isQualifyingWorkout in utils/engagement.ts.
  */
 import type { Celebration, RewardSummary } from '../types/engagement.ts';
 import type { PersonalRecord } from '../types/repwise.ts';
-import { MIN_WORKOUT_SEC, REWARD_MIN_SETS } from './engagement.ts';
+import { MIN_WORKOUT_SEC, MIN_WORKOUT_SETS, isQualifyingWorkout } from './engagement.ts';
 import { totalIn, unitName } from './units.ts';
 import { XP } from './xp.ts';
 
-export type NoXpReason = 'few_sets' | 'already_today' | 'too_old' | 'manual_cardio' | 'short_cardio' | 'cardio_today';
-
-const sets = (n: number) => `${n} working ${n === 1 ? 'set' : 'sets'}`;
+export type NoXpReason = 'already_today' | 'too_old' | 'manual_cardio' | 'short_cardio' | 'cardio_today';
 
 /** Why a session earned no session XP. Somebody who trained and got nothing is always told the reason. */
-export function rewardNote(reason: NoXpReason, done = 0): string {
+export function rewardNote(reason: NoXpReason): string {
   switch (reason) {
-    case 'few_sets': return `This workout has ${sets(done)}. From ${REWARD_MIN_SETS} working sets a workout earns XP and counts toward badges. It is in your history either way.`;
-    case 'already_today': return `You already earned the ${XP.workout} XP for training on this day. This workout is in your history too, and what you lifted counts toward your badges.`;
+    case 'already_today': return `You already earned the ${XP.workout} XP for training on this day. This workout is in your history too, and it counts toward your badges.`;
     case 'too_old': return `This workout is from more than ${XP.windowDays} days ago. It counts toward your badges and history, but XP is only given for recent training.`;
     case 'cardio_today': return `You already earned the ${XP.cardio} XP for cardio on this day. This session is saved too, and it counts toward your distance and time.`;
     case 'manual_cardio': return 'Cardio you type in is kept in your history. XP needs the timer or GPS.';
@@ -24,13 +21,27 @@ export function rewardNote(reason: NoXpReason, done = 0): string {
   }
 }
 
-/** Asked before finishing, while there is still time to do something about it. Null when the workout will count. */
-export const fewSetsWarning = (done: number): { title: string; body: string } | null =>
-  done > 0 && done < REWARD_MIN_SETS ? { title: `Finish with ${sets(done)}?`, body: `A workout needs ${REWARD_MIN_SETS} working sets to earn XP and count toward badges. Do ${REWARD_MIN_SETS - done} more, or finish now and keep it in your history.` } : null;
+// ---------- the minimum for a workout ----------
+const MINUTES = MIN_WORKOUT_SEC / 60;
+const sets = (n: number) => `${n} completed ${n === 1 ? 'set' : 'sets'}`;
+/** To the second and never rounded up: 4:59 must not read as the 5 minutes it missed. */
+const lasted = (sec: number) => { const t = Math.max(0, Math.floor(sec)), m = Math.floor(t / 60), s = t % 60; return [m > 0 || s === 0 ? `${m} min` : '', s > 0 ? `${s} s` : ''].filter(Boolean).join(' '); };
+type Size = { durationSec: number; totalSets: number };
+const short = (w: Size) => w.durationSec < MIN_WORKOUT_SEC, few = (w: Size) => w.totalSets < MIN_WORKOUT_SETS;
 
-/** Challenges and the leaderboard compare people with each other, so they have a stricter rule than XP. */
-export const competitionNote = (durationSec: number): string | null =>
-  durationSec < MIN_WORKOUT_SEC ? `Challenges and the leaderboard count workouts of ${MIN_WORKOUT_SEC / 60} minutes or more.` : null;
+/** One sentence for each minimum a finished workout did not meet. Empty exactly when isQualifyingWorkout() is true. */
+export const missedMinimums = (w: Size): string[] => [
+  ...(short(w) ? [`It lasted ${lasted(w.durationSec)}. A workout needs at least ${MINUTES} minutes.`] : []),
+  ...(few(w) ? [`It has ${sets(w.totalSets)}, warm-ups not counted. A workout needs at least ${MIN_WORKOUT_SETS}.`] : []),
+];
+export const KEPT = 'Your workout is saved in your history with every exercise, set, rep and weight.';
+
+/** Asked before finishing, while there is still time to do something about it. Null when the workout will count. */
+export const minimumWarning = (w: Size): { title: string; body: string } | null =>
+  isQualifyingWorkout(w) ? null : {
+    title: 'Finish without XP?',
+    body: `To earn XP and count toward badges, a workout needs ${[...(short(w) ? [`at least ${MINUTES} minutes (so far ${lasted(w.durationSec)})`] : []), ...(few(w) ? [`at least ${MIN_WORKOUT_SETS} completed sets (so far ${w.totalSets})`] : [])].join(' and ')}. Keep going, or finish now and keep it in your history.`,
+  };
 
 // ---------- what the finish screens show ----------
 /** Heading above the records of a workout. A first lift is called that, not a record: it beat nothing and earns no record XP. */
@@ -40,6 +51,9 @@ export function recordsTitle(prs: ReadonlyArray<Pick<PersonalRecord, 'first'>>):
   return beaten === 0 ? `Your ${firsts}` : `${beaten === 1 ? 'New personal record!' : `${beaten} new personal records!`}${first ? ` And ${first} ${firsts}.` : ''}`;
 }
 
+/** Headline of a workout below the minimum. */
+export const NOTHING = 'No XP or badge progress';
+
 export interface RewardView {
   /** "+60 XP", or what it says when there is none. */
   headline: string;
@@ -48,17 +62,18 @@ export interface RewardView {
   levelUp: string | null;
   toNext: string;
   next: { name: string; detail: string; count: string; fraction: number } | null;
-  /** Small print: the reason there was no XP, or that it was too short for challenges. */
-  notes: string[];
+  /** The reasons there was no XP. */
+  reasons: string[];
+  /** What happened to the workout itself when it did not count. */
+  kept: string | null;
 }
 
 /** Both apps show the same words and numbers. Everything comes from the server's answer; nothing is worked out again here. Null while it is still owed. */
-export function rewardView(r: RewardSummary, opts: { durationSec?: number; number?: (n: number) => string } = {}): RewardView | null {
+export function rewardView(r: RewardSummary, opts: { number?: (n: number) => string } = {}): RewardView | null {
   if (r.status !== 'done' || !r.level) return null;
   const n = opts.number ?? ((x: number) => x.toLocaleString()), l = r.level, up = r.levelAfter > r.levelBefore;
-  const short = r.xpGained > 0 && opts.durationSec !== undefined ? competitionNote(opts.durationSec) : null;
   return {
-    headline: r.xpGained > 0 ? `+${n(r.xpGained)} XP` : 'No XP this time',
+    headline: r.xpGained > 0 ? `+${n(r.xpGained)} XP` : r.missed?.length ? NOTHING : 'No XP this time',
     from: up || l.maxed ? 0 : Math.max(0, (l.xpIntoLevel - r.xpGained) / Math.max(1, l.xpForLevel)),
     levelUp: up ? `Level up! You are now level ${r.levelAfter}, ${l.title}.` : null,
     toNext: l.maxed ? 'Top level reached' : `${n(l.nextLevelXp - l.xp)} XP to level ${l.level + 1}`,
@@ -66,7 +81,8 @@ export function rewardView(r: RewardSummary, opts: { durationSec?: number; numbe
       name: r.next.name, detail: r.next.detail, fraction: r.next.fraction,
       count: r.next.progress !== undefined && r.next.target !== undefined ? `${n(totalIn(r.next.progress, r.next.unit ?? ''))} of ${n(totalIn(r.next.target, r.next.unit ?? ''))}${r.next.unit ? ` ${unitName(r.next.unit)}` : ''}` : '',
     } : null,
-    notes: [r.note, short].filter((x): x is string => !!x),
+    reasons: r.missed?.length ? r.missed : r.note ? [r.note] : [],
+    kept: r.missed?.length ? KEPT : null,
   };
 }
 

@@ -101,7 +101,7 @@ export const LevelCard: React.FC<{ onOpenBadges?: () => void; onOpenChallenges?:
             </ul>
           )
         )}
-        <p className={`pt-2 text-[11px] ${MUTED}`}>XP comes only from activity REPWISE has verified: workouts of at least 3 working sets, tracked cardio and your food log, once per day for each. It never changes your strength or nutrition numbers.</p>
+        <p className={`pt-2 text-[11px] ${MUTED}`}>XP comes only from activity REPWISE has verified: workouts of at least 5 minutes and 3 completed sets, tracked cardio and your food log, once per day for each. It never changes your strength or nutrition numbers.</p>
       </div>
     </section>
   );

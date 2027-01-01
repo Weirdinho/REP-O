@@ -28,8 +28,7 @@ import type { SavedWorkoutResult } from '@/lib/syncQueue';
 import { findAlternatives } from '@shared/utils/alternatives';
 import { homeCheck } from '@shared/utils/workoutGen/metadata';
 import { DEFAULT_FILTERS, filterExercises, userEquipmentTags } from '@shared/utils/exerciseFilters';
-import { countWorkSets } from '@shared/utils/engagement';
-import { fewSetsWarning, onFinishScreen, recordsTitle } from '@shared/utils/rewards';
+import { minimumWarning, missedMinimums, onFinishScreen, recordsTitle } from '@shared/utils/rewards';
 import type { RewardSummary } from '@shared/types/engagement';
 import { RewardPanel } from '@/components/workout/RewardPanel';
 import { syncRunner } from '@shared/utils/syncQueue';
@@ -241,7 +240,8 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
   const [addOpen, setAddOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [confirmRemove, setConfirmRemove] = useState(false);
-  const [confirmFew, setConfirmFew] = useState(false);
+  // The text stays while the sheet slides away.
+  const [below, setBelow] = useState({ open: false, title: 'Finish workout?', body: '' });
   const [rewards, setRewards] = useState<RewardSummary | null>(null);
   const [heartbeat, setHeartbeat] = useState(0);
   const [restSheet, setRestSheet] = useState(false);
@@ -643,8 +643,9 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
       else setDetailsOpen((o) => (o.includes(at.key) ? o : [...o, at.key]));
       return;
     }
-    // Said while there is still time to do another set, not afterwards.
-    if (!evenIfShort && fewSetsWarning(countWorkSets(logged))) { setConfirmFew(true); return; }
+    // Said while there is still time to do something about it, not only afterwards.
+    const warning = evenIfShort ? null : minimumWarning({ durationSec, totalSets: calculateSessionMetrics(logged as WorkoutSession['exercises']).totalSets });
+    if (warning) { setBelow({ open: true, ...warning }); return; }
     setSubmitting(true);
     if (latest.current) await saveDraft({ ...latest.current, clientId });
     submittingNow.add(clientId);
@@ -723,7 +724,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
                   : 'Your workout is stored on this device and uploads by itself when you are back online. You can close the app.'}
             </Text>
           </View>
-          {stillQueued?.status === 'rejected' ? null : <RewardPanel rewards={rewards} durationSec={offline.durationSec} waiting={!synced} />}
+          {stillQueued?.status === 'rejected' ? null : <RewardPanel rewards={rewards} missed={missedMinimums(offline.session)} waiting={!synced} />}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             {([
               ['Duration', clock(offline.durationSec)],
@@ -757,7 +758,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
             <Text v="display">{summary.title}</Text>
             <Text v="small" tone="muted">{summary.exercises.length} {summary.exercises.length === 1 ? 'exercise' : 'exercises'} done and saved.</Text>
           </View>
-          <RewardPanel rewards={rewards} sessionId={summary.id} durationSec={summary.durationSec} />
+          <RewardPanel rewards={rewards} sessionId={summary.id} missed={missedMinimums(summary)} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             {([
               ['Duration', clock(summary.durationSec)],
@@ -1129,7 +1130,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
         onClose={() => setConfirmRemove(false)}
       />
 
-      <ConfirmSheet visible={confirmFew} {...(fewSetsWarning(countWorkSets(logged)) ?? { title: 'Finish workout?' })} confirmLabel="Finish now" cancelLabel="Keep going" onConfirm={() => { setConfirmFew(false); void finish(true); }} onClose={() => setConfirmFew(false)} />
+      <ConfirmSheet visible={below.open} title={below.title} body={below.body} confirmLabel="Finish now" cancelLabel="Keep going" onConfirm={() => { setBelow((b) => ({ ...b, open: false })); void finish(true); }} onClose={() => setBelow((b) => ({ ...b, open: false }))} />
       <Sheet visible={confirmExit} onClose={() => setConfirmExit(false)} title="Leave this workout?">
         <Text tone="soft">Save it to carry on later (it stays on this device), or discard the sets you logged.</Text>
         <Button title="Save for later" icon="bookmark-outline" onPress={() => void saveForLater()} />

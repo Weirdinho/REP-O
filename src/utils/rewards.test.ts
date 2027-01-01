@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Celebration, RewardSummary } from '../types/engagement.ts';
-import { badgeStats, countWorkSets, indexActivity, rewardableWorkouts, type SessionLite } from './engagement.ts';
+import { badgeStats, indexActivity, isQualifyingWorkout, type SessionLite } from './engagement.ts';
 import { detectNewPersonalRecords } from './fitnessMath.ts';
-import { competitionNote, fewSetsWarning, markCelebrated, notYetCelebrated, pollRewards, recordsTitle, rewardNote, rewardView } from './rewards.ts';
+import { KEPT, NOTHING, markCelebrated, minimumWarning, missedMinimums, notYetCelebrated, pollRewards, recordsTitle, rewardView } from './rewards.ts';
 import { setUnits } from './units.ts';
 import { levelInfo } from './xp.ts';
 import { activityAwards } from './xpAwards.ts';
@@ -12,35 +12,40 @@ const sess = (id: string, at: string, over: Partial<SessionLite> = {}): SessionL
 const NONE = { logged: new Set<string>(), protein: new Set<string>(), calories: new Set<string>(), mobility: [] } as any;
 const done = (over: Partial<RewardSummary> = {}): RewardSummary => ({ status: 'done', xpGained: 60, items: [], xpTotal: 60, level: levelInfo(60), levelBefore: 1, levelAfter: 1, badges: [], challengesCompleted: [], note: null, next: null, celebrations: [], ...over });
 
-test('which workouts count: three working sets, and a quick one only on a day without a longer one', () => {
-  const ids = (l: SessionLite[]) => rewardableWorkouts(l, 'UTC').map((s) => s.id).join();
-  assert.equal(ids([sess('a', '2026-12-20T10:00:00Z', { durationSec: 60 })]), 'a'); assert.equal(ids([sess('a', '2026-12-20T10:00:00Z', { totalSets: 2 })]), ''); assert.equal(ids([sess('a', '2026-12-20T10:00:00Z', { totalSets: 5, workSets: 2 })]), '');
-  assert.equal(ids([sess('a', '2026-12-20T10:00:00Z', { durationSec: 60 }), sess('b', '2026-12-20T11:00:00Z', { durationSec: 60 }), sess('c', '2026-12-21T11:00:00Z', { durationSec: 60 })]), 'a,c');
-  assert.equal(ids([sess('a', '2026-12-20T10:00:00Z', { durationSec: 60 }), sess('b', '2026-12-20T18:00:00Z')]), 'b', 'the full workout is the one that counts'); assert.equal(ids([sess('a', '2026-12-20T10:00:00Z'), sess('b', '2026-12-20T18:00:00Z')]), 'a,b');
+/** The rule as it was asked for: minutes, completed sets, counts. */
+const TABLE: Array<[number, number, boolean]> = [[4, 3, false], [5, 3, true], [10, 2, false], [10, 3, true], [4, 2, false], [5, 5, true]];
+test('the minimum: five minutes and three completed sets, both', () => {
+  for (const [min, n, counts] of TABLE) {
+    const w = sess('a', '2026-12-20T10:00:00Z', { durationSec: min * 60, totalSets: n, prCount: 1 }), tag = `${min} min, ${n} sets`;
+    assert.equal(isQualifyingWorkout(w), counts, tag); assert.equal(missedMinimums(w).length === 0, counts, `${tag}: a reason exactly when it does not count`); assert.equal(minimumWarning(w) === null, counts, `${tag}: and a question before finishing`);
+    assert.equal(activityAwards([w], [], NONE, 'UTC', '2026-12-20', 7).length, counts ? 2 : 0, `${tag}: XP for the workout and its record`);
+    const b = badgeStats([w], [], 0, 'UTC'); assert.deepEqual([b.workouts, b.streakDays, b.prs, b.liftedKg], counts ? [1, 1, 1, 1000] : [0, 0, 0, 0], `${tag}: badges`); assert.equal(indexActivity([w], [], 'UTC').workouts.length, counts ? 1 : 0, `${tag}: challenges, by the same rule`);
+  }
+  assert.equal(isQualifyingWorkout({ durationSec: 299, totalSets: 3 }), false); assert.equal(isQualifyingWorkout({ durationSec: 300, totalSets: 3 }), true);
 });
-test('badges follow that rule; challenges keep the five minutes', () => {
-  const quick = [sess('a', '2026-12-20T10:00:00Z', { durationSec: 60 })]; assert.equal(badgeStats(quick, [], 0, 'UTC').workouts, 1); assert.equal(indexActivity(quick, [], 'UTC').workouts.length, 0);
-  // Two exercises logged as two quick workouts: one workout, but everything that was lifted.
-  const both = badgeStats([...quick, sess('b', '2026-12-20T10:05:00Z', { durationSec: 60, prCount: 1 }), sess('c', '2026-12-20T10:07:00Z', { durationSec: 60, totalSets: 2 })], [], 0, 'UTC'); assert.deepEqual([both.workouts, both.liftedKg, both.prs], [1, 2000, 1]);
-});
-test('working sets: no warm-ups, nothing unfinished, nothing empty; time and distance count', () => {
-  assert.equal(countWorkSets([{ sets: [{ completed: true, reps: 5 }, { completed: true, type: 'warmup', reps: 5 }, { completed: false, reps: 5 }, { completed: true, reps: 0 }, { completed: true, reps: 0, durationSec: 30 }, { completed: true, distanceM: 100 }] }, {}]), 3); assert.equal(countWorkSets(undefined), 0);
+test('the reasons: each one on its own, both together, and never rounded up to the minimum', () => {
+  assert.deepEqual(missedMinimums({ durationSec: 240, totalSets: 3 }), ['It lasted 4 min. A workout needs at least 5 minutes.']);
+  assert.deepEqual(missedMinimums({ durationSec: 600, totalSets: 2 }), ['It has 2 completed sets, warm-ups not counted. A workout needs at least 3.']);
+  assert.deepEqual(missedMinimums({ durationSec: 299, totalSets: 1 }), ['It lasted 4 min 59 s. A workout needs at least 5 minutes.', 'It has 1 completed set, warm-ups not counted. A workout needs at least 3.']);
+  assert.match(missedMinimums({ durationSec: 42.9, totalSets: 3 })[0], /^It lasted 42 s\./);
+  const q = (durationSec: number, totalSets: number) => minimumWarning({ durationSec, totalSets })!.body;
+  assert.match(q(130, 5), /needs at least 5 minutes \(so far 2 min 10 s\)\. Keep going/); assert.match(q(900, 2), /needs at least 3 completed sets \(so far 2\)\./); assert.match(q(60, 1), /5 minutes \(so far 1 min\) and at least 3 completed sets \(so far 1\)/);
 });
 test('every award knows the session that earned it', () => {
-  const a = activityAwards([sess('a', '2026-12-21T10:00:00Z'), sess('a2', '2026-12-21T18:00:00Z', { prCount: 1 }), sess('b', '2026-12-22T10:00:00Z'), sess('c', '2026-12-23T10:00:00Z', { durationSec: 60 })], [{ id: 'run', startedAt: '2026-12-23T07:00:00Z', date: '2026-12-23', durationSec: 1200, verified: true } as any], NONE, 'UTC', '2026-12-23', 7);
+  const a = activityAwards([sess('a', '2026-12-21T10:00:00Z'), sess('a2', '2026-12-21T18:00:00Z', { prCount: 1 }), sess('b', '2026-12-22T10:00:00Z'), sess('c', '2026-12-23T10:00:00Z', { durationSec: 300 }), sess('short', '2026-12-23T09:00:00Z', { durationSec: 299 })], [{ id: 'run', startedAt: '2026-12-23T07:00:00Z', date: '2026-12-23', durationSec: 1200, verified: true } as any], NONE, 'UTC', '2026-12-23', 7);
   assert.deepEqual(Object.fromEntries(a.map((x) => [x.key, x.sessionId])), { 'workout:2026-12-21': 'a', 'workout:2026-12-22': 'b', 'workout:2026-12-23': 'c', 'pr:2026-12-21': 'a2', 'cardio:2026-12-23': 'run', 'week3:2026-12-21': 'c' });
 });
-test('a record set in the second quick workout of the day earns its XP', () => {
-  const a = activityAwards([sess('a', '2026-12-21T10:00:00Z', { durationSec: 60 }), sess('b', '2026-12-21T10:05:00Z', { durationSec: 60, prCount: 1 })], [], NONE, 'UTC', '2026-12-21', 7); assert.deepEqual(a.map((x) => `${x.key} ${x.sessionId}`), ['workout:2026-12-21 a', 'pr:2026-12-21 b']);
-});
-test('asked before finishing only when one or two sets would not count', () => {
-  assert.equal(fewSetsWarning(0), null); assert.equal(fewSetsWarning(3), null); assert.match(fewSetsWarning(1)!.title, /1 working set\?/); assert.match(fewSetsWarning(2)!.body, /Do 1 more/); assert.match(rewardNote('few_sets', 1), /has 1 working set\./); assert.equal(competitionNote(300), null); assert.match(competitionNote(299)!, /5 minutes/);
+test('a workout near midnight is paid once, also when the time zone changes; another one on the new day is paid', () => {
+  const late = sess('late', '2026-12-31T23:06:00Z', { prCount: 1 }), first = activityAwards([late], [], NONE, 'UTC', '2026-12-31', 7); assert.deepEqual(first.map((a) => a.key), ['workout:2026-12-31', 'pr:2026-12-31']);
+  const paid = new Map(first.map((a) => [`${a.source}|${a.sessionId}`, a.key])); assert.deepEqual(activityAwards([late], [], NONE, 'Africa/Lagos', '2027-01-01', 7, paid), []); assert.equal(activityAwards([late], [], NONE, 'UTC', '2026-12-31', 7, paid).length, 2, 'the same key again is what it always was');
+  assert.deepEqual(activityAwards([late, sess('next', '2027-01-01T17:00:00Z')], [], NONE, 'Africa/Lagos', '2027-01-01', 7, paid).map((a) => `${a.key} ${a.sessionId}`), ['workout:2027-01-01 next']);
 });
 test('the finish screen: what was earned, where the bar starts, and the level', () => {
-  let v = rewardView(done(), { durationSec: 60 })!; assert.equal(v.headline, '+60 XP'); assert.equal(v.from, 0); assert.equal(v.levelUp, null); assert.equal(v.toNext, '40 XP to level 2'); assert.equal(v.notes.length, 1); assert.equal(v.next, null);
-  v = rewardView(done({ xpGained: 20, xpTotal: 80, level: levelInfo(80) }), { durationSec: 900 })!; assert.equal(v.from, 0.6); assert.deepEqual(v.notes, []);
+  let v = rewardView(done())!; assert.equal(v.headline, '+60 XP'); assert.equal(v.from, 0); assert.equal(v.levelUp, null); assert.equal(v.toNext, '40 XP to level 2'); assert.deepEqual([v.reasons, v.kept, v.next], [[], null, null]);
+  v = rewardView(done({ xpGained: 20, xpTotal: 80, level: levelInfo(80) }))!; assert.equal(v.from, 0.6);
   v = rewardView(done({ xpGained: 60, xpTotal: 120, level: levelInfo(120), levelAfter: 2 }))!; assert.match(v.levelUp!, /level 2/); assert.equal(v.from, 0);
-  v = rewardView(done({ xpGained: 0, note: 'Because.' }), { durationSec: 60 })!; assert.equal(v.headline, 'No XP this time'); assert.deepEqual(v.notes, ['Because.'], 'one reason is enough'); assert.equal(rewardView(done({ status: 'pending', level: null })), null);
+  v = rewardView(done({ xpGained: 0, note: 'Because.' }))!; assert.equal(v.headline, 'No XP this time'); assert.deepEqual([v.reasons, v.kept], [['Because.'], null]); assert.equal(rewardView(done({ status: 'pending', level: null })), null);
+  v = rewardView(done({ xpGained: 0, missed: ['Time.', 'Sets.'] }))!; assert.equal(v.headline, NOTHING); assert.deepEqual([v.reasons, v.kept], [['Time.', 'Sets.'], KEPT]);
 });
 test('the next badge, in the units the person uses', () => {
   const next = { kind: 'badge', id: 'volume-10t', name: 'Volume Rookie', detail: '', fraction: 0.5, progress: 5000, target: 10_000, unit: 'kg' } as const, n = (x: number) => String(x);

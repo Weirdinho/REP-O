@@ -7,8 +7,7 @@
  */
 import { BADGE_BY_ID } from '../../data/badges.ts';
 import type { BadgeCategory, EarnedBadge, RewardSummary } from '../../types/engagement.ts';
-import { REWARD_MIN_SETS, countWorkSets } from '../../utils/engagement.ts';
-import { rewardNote, type NoXpReason } from '../../utils/rewards.ts';
+import { missedMinimums, rewardNote, type NoXpReason } from '../../utils/rewards.ts';
 import { addDays, localDate } from '../../utils/tz.ts';
 import { XP, levelInfo } from '../../utils/xp.ts';
 import { UserBadgeModel, UserModel, WorkoutSessionModel, XpEventModel } from '../models/index.ts';
@@ -19,16 +18,22 @@ import { notifyLeaderboardMove } from './leaderboard.ts';
 import { notify, userTimezone } from './notifications.ts';
 
 const PENDING: RewardSummary = { status: 'pending', xpGained: 0, items: [], xpTotal: 0, level: null, levelBefore: 0, levelAfter: 0, badges: [], challengesCompleted: [], note: null, next: null, celebrations: [] };
-const TRAINING: BadgeCategory[] = ['consistency', 'strength', 'volume', 'muscle'];
+const TRAINING: BadgeCategory[] = ['consistency', 'strength', 'volume', 'muscle'], ENDURANCE: BadgeCategory[] = ['endurance', 'consistency'];
 /** The ledger is read in this order on the finish screen. */
 const ORDER = ['workout', 'cardio', 'pr', 'consistency', 'challenge', 'badge'];
 
-interface Session { id: string; kind: 'workout' | 'cardio'; at: Date; noXp: (ctx: { date: string; today: string }) => NoXpReason; workSets?: number }
+interface Session { id: string; kind: 'workout' | 'cardio'; at: Date; noXp: (ctx: { date: string; today: string }) => NoXpReason; missed?: string[] }
 
 /** Runs every step for one session and reads back what belongs to it. Every step can be repeated without paying twice. */
 async function settle(userId: string, s: Session): Promise<RewardSummary> {
   const tz = await userTimezone(userId);
   await ensureBackfilled(userId, tz);
+  const badgeKinds = s.kind === 'cardio' ? ENDURANCE : TRAINING;
+  // Below the minimum: saved, explained, and nothing else. No award or badge is even looked at, so none can end up with this workout.
+  if (s.missed?.length) {
+    const xpTotal = await totalXp(userId), level = levelInfo(xpTotal);
+    return { ...PENDING, status: 'done', xpTotal, level, levelBefore: level.level, levelAfter: level.level, missed: s.missed, note: s.missed.join(' '), next: (await nearestBadges(userId, tz, level.level, 1, badgeKinds))[0] ?? null };
+  }
   const date = localDate(s.at, tz), now = localDate(new Date(), tz);
   // A phone's clock can be a few seconds past midnight when the server's is not.
   await syncXp(userId, tz, { today: date > now ? date : now });
@@ -52,8 +57,8 @@ async function settle(userId: string, s: Session): Promise<RewardSummary> {
   return {
     status: 'done', xpGained, items, xpTotal: total, level, levelBefore, levelAfter: level.level, badges,
     challengesCompleted: completedNow,
-    note: earnedHere ? null : rewardNote(s.noXp({ date, today: now }), s.workSets),
-    next: (await nearestBadges(userId, tz, level.level, 1, s.kind === 'cardio' ? ['endurance', 'consistency'] : TRAINING))[0] ?? null,
+    note: earnedHere ? null : rewardNote(s.noXp({ date, today: now })),
+    next: (await nearestBadges(userId, tz, level.level, 1, badgeKinds))[0] ?? null,
     celebrations: [...badges.map((b) => `badge:${b.badgeId}`), ...completedIds.map((id) => `challenge:${id}`), ...(level.level > levelBefore ? [`level:${level.level}`] : [])],
   };
 }
@@ -87,13 +92,12 @@ export interface WorkoutRewards {
 export function rewardWorkout(userId: string, sessionId: string): Promise<WorkoutRewards> {
   return inTurn(`rewards:${userId}`, async () => {
     try {
-      const load = () => WorkoutSessionModel.findOne({ _id: sessionId, userId }).select('title kind completedAt durationSec totalSets newPRs rewards rewardsPending exercises.sets').lean<any>();
+      const load = () => WorkoutSessionModel.findOne({ _id: sessionId, userId }).select('title kind completedAt durationSec totalSets newPRs rewards rewardsPending').lean<any>();
       const doc = await load();
       if (!doc?.rewardsPending) return { rewards: doc?.rewards ?? null, fresh: false };
-      const workSets = countWorkSets(doc.exercises);
       const session: Session = {
-        id: sessionId, kind: 'workout', at: new Date(doc.completedAt), workSets,
-        noXp: ({ date, today }) => (workSets < REWARD_MIN_SETS ? 'few_sets' : date < addDays(today, -XP.windowDays) ? 'too_old' : 'already_today'),
+        id: sessionId, kind: 'workout', at: new Date(doc.completedAt), missed: missedMinimums(doc),
+        noXp: ({ date, today }) => (date < addDays(today, -XP.windowDays) ? 'too_old' : 'already_today'),
       };
       const rewards = await twice(() => settle(userId, session));
       // Written together: the summary exists if and only if nothing is owed any more. Another copy of the server may have been first; then its answer stands.

@@ -81,7 +81,7 @@ export const LevelCard: React.FC<{ refreshRef?: RefreshRef; onOpen: (s: 'badges'
           <Text v="bodyStrong" tone="accent" style={{ fontSize: 13 }}>+{e.amount}</Text>
         </View>
       ))) : null}
-      <Text v="caption" tone="muted">XP comes only from activity REPWISE has verified: workouts of at least 3 working sets, tracked cardio and your food log, once per day for each. It never changes your strength or nutrition numbers.</Text>
+      <Text v="caption" tone="muted">XP comes only from activity REPWISE has verified: workouts of at least 5 minutes and 3 completed sets, tracked cardio and your food log, once per day for each. It never changes your strength or nutrition numbers.</Text>
     </Card>
   );
 };

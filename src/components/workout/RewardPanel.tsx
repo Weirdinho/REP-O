@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CircleAlert, Trophy } from 'lucide-react';
 import { apiRequest, XP_CHANGED_EVENT } from '../../utils/api';
-import { markCelebrated, pollRewards, rewardView } from '../../utils/rewards';
+import { KEPT, NOTHING, markCelebrated, pollRewards, rewardView } from '../../utils/rewards';
 import { RARITY_STYLE } from '../../data/badgeArt';
 import type { RewardSummary } from '../../types/engagement.ts';
 import { MUTED } from '../nutrition/ui';
@@ -12,11 +12,20 @@ import { RARITY_TEXT } from '../community/BadgesTab';
 const BOX = 'rounded-2xl border p-4 sm:p-5';
 const LIME = 'text-[#2F5A00] dark:text-[#B7F36B]';
 
+/** Why there was no XP, one line for each reason, and what happened to the workout. */
+const Reasons: React.FC<{ reasons: string[]; kept: string | null }> = ({ reasons, kept }) => reasons.length === 0 ? null : (
+  <div className="space-y-2 text-sm">
+    <ul className="space-y-2">{reasons.map((r) => <li key={r} className="flex gap-2"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" /> <span>{r}</span></li>)}</ul>
+    {kept && <p className={MUTED}>{kept}</p>}
+  </div>
+);
+
 /**
  * What this session earned: XP with its parts, the level, new badges and the next one. Shown once, on the finish screen, straight from the
  * server's answer. `sessionId` is the workout to ask about when its rewards were not ready yet; `waiting` means it has not reached the server.
+ * `missed` are the minimums this workout is already known not to meet, so that is said at once, also offline.
  */
-export const RewardPanel: React.FC<{ rewards: RewardSummary | null | undefined; sessionId?: string; durationSec?: number; waiting?: boolean }> = ({ rewards: given, sessionId, durationSec, waiting = false }) => {
+export const RewardPanel: React.FC<{ rewards: RewardSummary | null | undefined; sessionId?: string; missed?: string[]; waiting?: boolean }> = ({ rewards: given, sessionId, missed = [], waiting = false }) => {
   const [late, setLate] = useState<RewardSummary | null>(null);
   const [gaveUp, setGaveUp] = useState(false);
   const rewards = late ?? given;
@@ -39,7 +48,7 @@ export const RewardPanel: React.FC<{ rewards: RewardSummary | null | undefined; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  const view = rewards ? rewardView(rewards, { durationSec }) : null;
+  const view = rewards ? rewardView(rewards) : null;
   // The bar starts where it was before this workout and fills up to where it is now.
   const [filled, setFilled] = useState(false);
   const ready = !!view;
@@ -49,6 +58,13 @@ export const RewardPanel: React.FC<{ rewards: RewardSummary | null | undefined; 
     return () => window.clearTimeout(id);
   }, [ready]);
 
+  if ((waiting || pending) && missed.length > 0)
+    return (
+      <section data-testid="rewards" role="status" className={`${BOX} space-y-3 border-black/10 dark:border-white/10`}>
+        <h2 className="font-display text-lg font-bold">{NOTHING}</h2>
+        <Reasons reasons={missed} kept={KEPT} />
+      </section>
+    );
   if (waiting) return <p role="status" data-testid="rewards" className={`${BOX} border-black/10 text-sm dark:border-white/10 ${MUTED}`}>Your XP and badges are added when this workout syncs.</p>;
   if (pending)
     return (
@@ -95,7 +111,7 @@ export const RewardPanel: React.FC<{ rewards: RewardSummary | null | undefined; 
       ))}
       {rewards.challengesCompleted.map((c) => <p key={c} className="flex items-center gap-2.5 text-sm font-semibold"><Trophy className={`h-5 w-5 shrink-0 ${LIME}`} aria-hidden="true" /> Challenge complete: {c}</p>)}
 
-      {view.notes.map((n) => <p key={n} className={`flex gap-2 text-sm ${MUTED}`}><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> {n}</p>)}
+      <Reasons reasons={view.reasons} kept={view.kept} />
 
       {view.next && (
         <div className="space-y-1.5">

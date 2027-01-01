@@ -6,14 +6,29 @@ import { Icon, ProgressBar, Text } from '@/components/ui';
 import { BadgeArt, RARITY_COLOR } from '@/components/community/BadgeArt';
 import { LevelRing } from '@/components/community/LevelCard';
 import { RARITY_STYLE } from '@shared/data/badgeArt';
-import { markCelebrated, pollRewards, rewardView } from '@shared/utils/rewards';
+import { KEPT, NOTHING, markCelebrated, pollRewards, rewardView } from '@shared/utils/rewards';
 import type { RewardSummary } from '@shared/types/engagement';
+
+/** Why there was no XP, one line for each reason, and what happened to the workout. */
+const Reasons: React.FC<{ reasons: string[]; kept: string | null }> = ({ reasons, kept }) => {
+  const t = useTheme();
+  if (reasons.length === 0) return null;
+  return (
+    <View style={{ gap: 8 }}>
+      {reasons.map((r) => (
+        <View key={r} style={{ flexDirection: 'row', gap: 8 }}><Icon name="alert-circle-outline" size={18} color={t.text} /><Text v="small" style={{ flex: 1 }}>{r}</Text></View>
+      ))}
+      {kept ? <Text v="small" tone="muted">{kept}</Text> : null}
+    </View>
+  );
+};
 
 /**
  * What this session earned: XP with its parts, the level, new badges and the next one. The same panel as on the website, from the same words
  * and numbers (`rewardView`). `sessionId` is the workout to ask about when its rewards were not ready yet; `waiting` means it has not synced.
+ * `missed` are the minimums this workout is already known not to meet, so that is said at once, also offline.
  */
-export const RewardPanel: React.FC<{ rewards: RewardSummary | null | undefined; sessionId?: string; durationSec?: number; waiting?: boolean }> = ({ rewards: given, sessionId, durationSec, waiting = false }) => {
+export const RewardPanel: React.FC<{ rewards: RewardSummary | null | undefined; sessionId?: string; missed?: string[]; waiting?: boolean }> = ({ rewards: given, sessionId, missed = [], waiting = false }) => {
   const t = useTheme();
   const [late, setLate] = useState<RewardSummary | null>(null);
   const [gaveUp, setGaveUp] = useState(false);
@@ -34,7 +49,7 @@ export const RewardPanel: React.FC<{ rewards: RewardSummary | null | undefined; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  const view = rewards ? rewardView(rewards, { durationSec }) : null;
+  const view = rewards ? rewardView(rewards) : null;
   const pop = useRef(new Animated.Value(0)).current;
   const [filled, setFilled] = useState(false);
   const ready = !!view;
@@ -51,6 +66,13 @@ export const RewardPanel: React.FC<{ rewards: RewardSummary | null | undefined; 
   }, [ready, pop]);
 
   const box = { borderWidth: 1, borderColor: t.border, borderRadius: 16, padding: 14, gap: 14 } as const;
+  if ((waiting || pending) && missed.length > 0)
+    return (
+      <View style={box} testID="rewards" accessibilityLiveRegion="polite">
+        <Text v="heading" accessibilityRole="header">{NOTHING}</Text>
+        <Reasons reasons={missed} kept={KEPT} />
+      </View>
+    );
   if (waiting || pending)
     return (
       <View style={box} testID="rewards" accessibilityLiveRegion="polite">
@@ -104,9 +126,7 @@ export const RewardPanel: React.FC<{ rewards: RewardSummary | null | undefined; 
         <View key={c} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><Icon name="trophy" size={20} color={t.accentText} /><Text v="bodyStrong" style={{ flex: 1 }}>Challenge complete: {c}</Text></View>
       ))}
 
-      {view.notes.map((n) => (
-        <View key={n} style={{ flexDirection: 'row', gap: 8 }}><Icon name="information-circle-outline" size={18} color={t.muted} /><Text v="small" tone="muted" style={{ flex: 1 }}>{n}</Text></View>
-      ))}
+      <Reasons reasons={view.reasons} kept={view.kept} />
 
       {view.next ? (
         <View style={{ gap: 6 }} accessible accessibilityLabel={`Next badge: ${view.next.name}. ${view.next.count}. ${view.next.detail}`}>

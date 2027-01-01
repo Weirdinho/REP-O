@@ -1,5 +1,5 @@
 import type { XpSource } from '../types/engagement.ts';
-import { hasRewardSets, rewardableWorkouts, weeksWithDays, type CardioLite, type NutritionIndex, type SessionLite } from './engagement.ts';
+import { isQualifyingWorkout, weeksWithDays, type CardioLite, type NutritionIndex, type SessionLite } from './engagement.ts';
 import { addDays, localParts } from './tz.ts';
 import { XP, prXp } from './xp.ts';
 
@@ -18,22 +18,21 @@ export interface XpAward {
 /**
  * Every XP award the verified activity currently justifies. Pure, so the same input always yields the same keys.
  * `windowDays` limits how far back activity can still earn XP (null = all history, used once when an account is backfilled).
+ * `paid` maps "source|session" to the key it was already paid under. A workout near midnight falls on another date when the person's time zone
+ * changes; without this it would be paid again for that date.
  */
-export function activityAwards(sessions: SessionLite[], cardio: CardioLite[], nutrition: NutritionIndex, tz: string, today: string, windowDays: number | null): XpAward[] {
+export function activityAwards(sessions: SessionLite[], cardio: CardioLite[], nutrition: NutritionIndex, tz: string, today: string, windowDays: number | null, paid: ReadonlyMap<string, string> = new Map()): XpAward[] {
+  const elsewhere = (source: XpSource, id: string | undefined, key: string) => { const was = id === undefined ? undefined : paid.get(`${source}|${id}`); return was !== undefined && was !== key; };
   const from = windowDays === null ? '0000-00-00' : addDays(today, -windowDays);
   const out: XpAward[] = [];
-  const dated = (l: SessionLite[]) => l.map((s) => ({ s, date: localParts(s.completedAt, tz).date })), counted = dated(rewardableWorkouts(sessions, tz));
+  const counted = sessions.filter(isQualifyingWorkout).map((s) => ({ s, date: localParts(s.completedAt, tz).date }));
   // The first session of a day is the one that earned that day's award.
   const workoutDays = new Map<string, string | undefined>();
   const prByDay = new Map<string, { n: number; id?: string }>();
   for (const { s, date } of counted) {
     if (date < from || date > today) continue;
-    if (!workoutDays.has(date)) workoutDays.set(date, s.id);
-  }
-  // A record is a record in whichever workout of the day it was set.
-  for (const { s, date } of dated(sessions.filter(hasRewardSets))) {
-    if (date < from || date > today) continue;
-    if (s.prCount > 0) { const p = prByDay.get(date); prByDay.set(date, { n: (p?.n ?? 0) + s.prCount, id: p ? p.id : s.id }); }
+    if (!workoutDays.has(date) && !elsewhere('workout', s.id, `workout:${date}`)) workoutDays.set(date, s.id);
+    if (s.prCount > 0 && !elsewhere('pr', s.id, `pr:${date}`)) { const p = prByDay.get(date); prByDay.set(date, { n: (p?.n ?? 0) + s.prCount, id: p ? p.id : s.id }); }
   }
   for (const [d, id] of workoutDays) out.push({ key: `workout:${d}`, source: 'workout', amount: XP.workout, label: 'Workout completed', date: d, sessionId: id });
   for (const [d, { n, id }] of prByDay) out.push({ key: `pr:${d}`, source: 'pr', amount: prXp(n), label: n === 1 ? 'New personal record' : `${Math.min(n, XP.prMaxCounted)}+ personal records`, date: d, sessionId: id });
@@ -48,7 +47,7 @@ export function activityAwards(sessions: SessionLite[], cardio: CardioLite[], nu
   for (const w of weeksWithDays(active.keys(), XP.weekConsistencyDays)) {
     if (addDays(w, 6) < from || w > today) continue;
     const third = [...active.keys()].filter((d) => d >= w && d <= addDays(w, 6)).sort()[XP.weekConsistencyDays - 1];
-    out.push({ key: `week3:${w}`, source: 'consistency', amount: XP.weekConsistency, label: `Active ${XP.weekConsistencyDays}+ days in a week`, date: w, sessionId: active.get(third) });
+    if (!elsewhere('consistency', active.get(third), `week3:${w}`)) out.push({ key: `week3:${w}`, source: 'consistency', amount: XP.weekConsistency, label: `Active ${XP.weekConsistencyDays}+ days in a week`, date: w, sessionId: active.get(third) });
   }
   const nFrom = windowDays === null ? '9999-99-99' : addDays(today, -XP.nutritionWindowDays);
   for (const d of nutrition.logged) if (d >= nFrom && d <= today) out.push({ key: `nutrition:${d}`, source: 'nutrition', amount: XP.nutritionDay, label: 'Food log completed', date: d });

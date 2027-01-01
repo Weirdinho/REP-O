@@ -82,7 +82,7 @@ for (const [view, opts] of Object.entries({ phone: { viewport: { width: 390, hei
   for (const i of [1, 2, 3]) await p.getByRole('button', { name: `Mark set ${i} complete` }).click();
   await p.getByRole('radio', { name: '4 sets', exact: true }).click(); ok((await log()).length === 4 && await p.getByRole('radio', { name: '2 sets', exact: true }).isDisabled(), `${view}: a set can be added, and finished sets cannot be taken away`); await p.getByRole('radio', { name: '3 sets', exact: true }).click();
   await p.getByRole('button', { name: 'Add RPE' }).click(); await p.getByLabel('Set 1 RPE, 1 to 10').fill('0'); await p.keyboard.press('Tab'); ok(await val(p.getByLabel('Set 1 RPE, 1 to 10')) === '', `${view}: RPE 0 does not become 1`);
-  await p.getByRole('button', { name: 'Finish' }).click(); await p.getByText('Workout complete', { exact: true }).waitFor();
+  await p.getByRole('button', { name: 'Finish' }).click(); await p.getByRole('button', { name: 'Finish now' }).click(); await p.getByText('Workout complete', { exact: true }).waitFor();
   const s = (await api('/api/workouts')).sessions?.[0]; ok(s && JSON.stringify(s.exercises[0].sets.map((x) => [x.weightKg, x.reps, x.completed])) === JSON.stringify([[0, 12, true], [kg(61.25), 7, true], [kg(67.5), 6, true]]), `${view}: history has exactly what was entered`, s?.exercises?.[0]?.sets);
 
   // ---- last time

@@ -389,6 +389,8 @@ export interface RewardSummary {
   levelAfter: number;
   badges: EarnedBadge[];
   challengesCompleted: string[];
+  /** The minimums this workout did not meet, one sentence each. Any entry means it earns nothing and counts for nothing but history. */
+  missed?: string[];
   /** Why the session itself earned no XP, or null. */
   note: string | null;
   /** The closest badge this kind of training leads to. */

@@ -1,5 +1,5 @@
 import type { ActivityRow } from '../../utils/consistency.ts';
-import { countWorkSets, nutritionDays, realRecordCounts, type CardioLite, type NutritionDayRow, type NutritionIndex, type NutritionTargets, type SessionLite } from '../../utils/engagement.ts';
+import { nutritionDays, realRecordCounts, type CardioLite, type NutritionDayRow, type NutritionIndex, type NutritionTargets, type SessionLite } from '../../utils/engagement.ts';
 import { CardioSessionModel, FoodEntryModel, MobilitySessionModel, NutritionGoalModel, WorkoutSessionModel } from '../models/index.ts';
 import { localDate } from '../../utils/tz.ts';
 import { userTimezone } from './notifications.ts';
@@ -16,7 +16,7 @@ export async function loadActivity(userId: string, sinceDate?: Date): Promise<{ 
   const [ws, cs] = await Promise.all([
     WorkoutSessionModel.find(wq)
       .sort({ completedAt: 1 })
-      .select('completedAt savedAt durationSec totalSets totalReps totalVolumeKg newPRs.exerciseId exercises.exerciseId exercises.muscleGroup exercises.sets.completed exercises.sets.type exercises.sets.reps exercises.sets.weightKg exercises.sets.durationSec exercises.sets.distanceM')
+      .select('completedAt savedAt durationSec totalSets totalReps totalVolumeKg newPRs.exerciseId exercises.exerciseId exercises.muscleGroup exercises.sets.completed exercises.sets.type exercises.sets.reps exercises.sets.weightKg')
       .lean(),
     CardioSessionModel.find(cq).select('startedAt date durationSec distanceKm verified').lean(),
   ]);
@@ -33,7 +33,6 @@ export async function loadActivity(userId: string, sinceDate?: Date): Promise<{ 
       savedAt: s.savedAt,
       durationSec: s.durationSec,
       totalSets: s.totalSets,
-      workSets: countWorkSets(s.exercises),
       totalReps: s.totalReps,
       totalVolumeKg: s.totalVolumeKg,
       prCount: records[i],

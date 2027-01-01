@@ -1,13 +1,14 @@
 import { BADGES, BADGE_BY_ID } from '../../data/badges.ts';
 import type { BadgeRarity, BadgeUnlock } from '../../types/engagement.ts';
 import {
+  MIN_WORKOUT_SEC,
+  MIN_WORKOUT_SETS,
   badgeStats,
   challengeFraction,
   challengeProgress,
   challengeStatus,
   indexActivity,
   officialInstances,
-  rewardableWorkouts,
   unlockedBadgeIds,
   type ExtraBadgeInputs,
 } from '../../utils/engagement.ts';
@@ -71,12 +72,12 @@ async function extraInputs(userId: string, level: number): Promise<ExtraBadgeInp
  * Unlocks every badge whose measured stat has reached its target and pays each badge's XP once. Level badges depend on XP
  * and XP depends on badges, so it loops until nothing new unlocks (a few passes at most).
  * `quiet` skips celebrations and notifications (used for the first evaluation of an existing account).
- * `sessionId` is the session this evaluation follows. Without one, a workout whose rewards are still being worked out gets the credit,
+ * `sessionId` is the session this evaluation follows. Without one, a qualifying workout whose rewards are still being worked out gets the credit,
  * so its summary is complete even when another screen asked first.
  */
 export async function evaluateBadges(userId: string, tz: string, opts: { quiet?: boolean; sessionId?: string } = {}): Promise<BadgeUnlock[]> {
   const unlocked: BadgeUnlock[] = [];
-  const owed = opts.sessionId ? null : await WorkoutSessionModel.findOne({ userId, rewardsPending: true }).sort({ completedAt: 1 }).select('_id').lean();
+  const owed = opts.sessionId ? null : await WorkoutSessionModel.findOne({ userId, rewardsPending: true, durationSec: { $gte: MIN_WORKOUT_SEC }, totalSets: { $gte: MIN_WORKOUT_SETS } }).sort({ completedAt: 1 }).select('_id').lean();
   const sessionId = opts.sessionId ?? (owed ? String(owed._id) : undefined);
   const { sessions, cardio } = await loadActivity(userId);
   const completed = await ChallengeParticipantModel.countDocuments({ userId, completedAt: { $exists: true } });
@@ -201,7 +202,7 @@ export async function weeklyTargetMilestone(userId: string, tz: string, target?:
   const today = localDate(new Date(), tz);
   const ws = weekStartYmd(today);
   const { sessions, cardio } = await loadActivity(userId, new Date(Date.now() - 8 * 86_400_000));
-  const idx = indexActivity(sessions, cardio, tz, undefined, rewardableWorkouts(sessions, tz));
+  const idx = indexActivity(sessions, cardio, tz);
   const days = [...idx.days].filter((d) => d >= ws && d <= today).length;
   if (days >= target) {
     await notify(userId, { category: 'milestone', title: 'Weekly goal reached', body: `You were active ${days} days this week, hitting your target of ${target}.`, link: { tab: 'progress' }, dedupeKey: `weekgoal:${ws}` });

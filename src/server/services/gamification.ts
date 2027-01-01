@@ -52,8 +52,13 @@ export async function syncXp(userId: string, tz: string, opts: { all?: boolean; 
   const days = opts.all ? null : XP.windowDays;
   // Load a little more than the window so a week's consistency bonus sees the whole week.
   const since = days === null ? undefined : new Date(Date.now() - (days + 8) * 86_400_000);
-  const [{ sessions, cardio }, nutrition] = await Promise.all([loadActivity(userId, since), loadNutritionIndex(userId)]);
-  return awardXp(userId, activityAwards(sessions, cardio, nutrition, tz, today, days));
+  const [{ sessions, cardio }, nutrition, ledger] = await Promise.all([
+    loadActivity(userId, since),
+    loadNutritionIndex(userId),
+    XpEventModel.find({ userId, source: { $in: ['workout', 'pr', 'consistency'] }, sessionId: { $exists: true }, ...(days === null ? {} : { date: { $gte: addDays(today, -(days + 9)) } }) }).select('key source sessionId').lean(),
+  ]);
+  const paid = new Map(ledger.map((e: any) => [`${e.source}|${e.sessionId}`, e.key as string]));
+  return awardXp(userId, activityAwards(sessions, cardio, nutrition, tz, today, days, paid));
 }
 
 // ---------- CELEBRATIONS ----------

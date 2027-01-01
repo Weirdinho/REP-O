@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import mongoose from 'mongoose';
-import { MIN_WORKOUT_SEC } from '../../utils/engagement.ts';
+import { missedMinimums } from '../../utils/rewards.ts';
 import { ChallengeParticipantModel, NotificationModel, NotificationPrefModel, UserBadgeModel, UserProgressModel, WorkoutSessionModel, XpEventModel } from '../models/index.ts';
 import { evaluateBadges } from './engagement.ts';
-import { buildSummary, ensureBackfilled, totalXp } from './gamification.ts';
+import { buildSummary, ensureBackfilled, syncXp, totalXp } from './gamification.ts';
 import { rewardCardio, rewardWorkout, settlePending, settleStale } from './rewards.ts';
 
 const uri = process.env.TEST_MONGODB_URI, skip = !uri, TZ = 'UTC', DAY = 86_400_000;
@@ -88,17 +88,40 @@ test('the scheduler finds rewards that are still owed when nobody asks', { skip 
   const young = await workout(1, { savedAt: new Date() }); await settleStale(); assert.equal((await row(young)).rewardsPending, true, 'one that is being worked on right now is left alone');
 });
 
-test('a workout entered after training counts; too few sets do not, and the person is told', { skip }, async () => {
-  const quick = (await rewardWorkout(U, await workout(1, { durationSec: 60 }))).rewards!; assert.equal(quick.xpGained, 60); assert.deepEqual(quick.badges.map((b) => b.badgeId), ['first-workout']); assert.ok(60 < MIN_WORKOUT_SEC);
-  const two = (await rewardWorkout(U, await workout(0, {}, 2))).rewards!; assert.equal(two.xpGained, 0); assert.deepEqual(two.badges, []); assert.deepEqual(two.celebrations, []); assert.match(two.note!, /2 working sets.*From 3 working sets/);
-  // Three sets without a single repetition, second or metre are not training.
-  const empty = (await rewardWorkout(U, await workout(0, { exercises: [{ exerciseId: 'bench', exerciseName: 'B', muscleGroup: 'Chest', sets: [1, 2, 3].map((i) => ({ setNumber: i, reps: 0, weightKg: 0, completed: true, type: 'normal' })) }] }))).rewards!; assert.equal(empty.xpGained, 0); assert.match(empty.note!, /0 working sets/);
+for (const [min, sets, counts] of [[4, 3, false], [5, 3, true], [10, 2, false], [10, 3, true], [4, 2, false], [5, 5, true]] as Array<[number, number, boolean]>)
+  test(`${min} minutes and ${sets} sets: ${counts ? 'rewarded' : 'saved, explained, not rewarded'}`, { skip }, async () => {
+    const id = await workout(0, { durationSec: min * 60 }, sets), r = (await rewardWorkout(U, id)).rewards!, doc = await row(id);
+    assert.equal(r.status, 'done'); assert.equal(r.xpGained, counts ? 60 : 0); assert.deepEqual(r.badges.map((b) => b.badgeId), counts ? ['first-workout'] : []); assert.equal(await totalXp(U), counts ? 60 : 0); assert.deepEqual(await badges(), counts ? ['first-workout'] : []);
+    assert.deepEqual(r.missed ?? [], missedMinimums({ durationSec: min * 60, totalSets: sets })); assert.equal((r.missed ?? []).length, counts ? 0 : Number(min < 5) + Number(sets < 3)); assert.equal(r.celebrations.length, counts ? 1 : 0);
+    // Saved in full, and settled: nothing is owed for it any more.
+    assert.equal(doc.rewardsPending, undefined); assert.deepEqual(doc.exercises[0].sets.map((x: any) => [x.reps, x.weightKg, x.completed]), Array.from({ length: sets }, () => [8, 60, true]));
+    // No later look at the account pays it after all.
+    await syncXp(U, TZ); await evaluateBadges(U, TZ); await settlePending(U); await settleStale(); assert.equal(await totalXp(U), counts ? 60 : 0); assert.equal((await badges()).length, counts ? 1 : 0);
+  });
+
+test('ten short workouts add nothing, and a real one afterwards earns what it always does', { skip }, async () => {
+  for (let i = 0; i < 10; i++) await rewardWorkout(U, await workout(0, { durationSec: 299, newPRs: [{ exerciseId: 'bench' }], completedAt: new Date(noonish(0).getTime() + i) }));
+  assert.deepEqual([await ledger(), await badges()], [[], []]); const r = (await rewardWorkout(U, await workout(0))).rewards!; assert.equal(r.xpGained, 60); assert.equal(r.missed, undefined);
+  const again = (await rewardWorkout(U, await workout(0))).rewards!; assert.match(again.note!, /already earned the 50 XP/); assert.equal(again.xpGained, 0); assert.equal(again.missed, undefined);
 });
 
-test('ten quick workouts in a row are one workout', { skip }, async () => {
-  for (let i = 0; i < 10; i++) await rewardWorkout(U, await workout(0, { durationSec: 60, completedAt: new Date(noonish(0).getTime() + i) }));
-  assert.equal((await ledger()).filter((k) => k.startsWith('workout:')).length, 1); assert.ok(!(await badges()).includes('workouts-10'));
-  const again = (await rewardWorkout(U, await workout(0))).rewards!; assert.match(again.note!, /already earned the 50 XP/); assert.equal(again.xpGained, 0);
+test('a short workout is never credited with what another one earned', { skip }, async () => {
+  // A real workout whose badge is still missing, then a short one saved while it is owed.
+  const real = await workout(1), short = await workout(0, { durationSec: 120 }, 2); const r = (await rewardWorkout(U, short)).rewards!; assert.deepEqual([r.xpGained, r.badges, r.items, r.missed!.length], [0, [], [], 2]);
+  // Another screen looks at the badges first: the credit goes to the real one, whichever is older.
+  const older = await workout(3, { durationSec: 120 }); await evaluateBadges(U, TZ); await settlePending(U); assert.deepEqual((await row(real)).rewards.badges.map((b: any) => b.badgeId), ['first-workout']); assert.deepEqual((await row(older)).rewards.badges, []); assert.equal(await totalXp(U), 60);
+});
+
+test('what a short workout earned while the minimum was lifted stays, and is not earned a second time', { skip }, async () => {
+  const day = noonish(0).toISOString().slice(0, 10); await workout(0, { durationSec: 60, rewardsPending: undefined });
+  await XpEventModel.insertMany([{ userId: U, key: `workout:${day}`, source: 'workout', amount: 50, label: 'Workout completed', date: day }, { userId: U, key: 'badge:first-workout', source: 'badge', amount: 10, label: 'First Session', date: day }]); await UserBadgeModel.create({ userId: U, badgeId: 'first-workout' });
+  const r = (await rewardWorkout(U, await workout(0))).rewards!; assert.equal(r.xpGained, 0); assert.match(r.note!, /already earned/); assert.equal(await totalXp(U), 60); assert.deepEqual(await badges(), ['first-workout']);
+});
+
+test('a change of time zone pays nobody twice', { skip }, async () => {
+  const at = new Date(Math.floor(Date.now() / DAY) * DAY - 1_800_000), id = await workout(0, { completedAt: at }); assert.equal((await rewardWorkout(U, id)).rewards!.xpGained, 60); // half past eleven in the evening, UTC
+  await NotificationPrefModel.updateOne({ _id: U }, { $set: { timezone: 'Africa/Lagos' } }); assert.deepEqual(await syncXp(U, 'Africa/Lagos'), []); assert.equal(await totalXp(U), 60);
+  const r = (await rewardWorkout(U, await workout(0, { completedAt: new Date(at.getTime() + 600_000) }))).rewards!; assert.ok(r.items.some((i) => i.source === 'workout'), 'the first other workout of that Lagos day is paid'); assert.equal((await ledger()).filter((k) => k.startsWith('workout:')).length, 2);
 });
 
 test('a level is reached once and says so', { skip }, async () => {

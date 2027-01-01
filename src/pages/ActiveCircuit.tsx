@@ -8,7 +8,7 @@ import { NumStepper } from '../components/workout/SetInputs';
 import { useCircuitCues } from '../components/circuit/useCircuitCues';
 import { apiRequest } from '../utils/api';
 import { newClientId } from '../utils/syncQueue';
-import { fewSetsWarning, recordsTitle } from '../utils/rewards';
+import { minimumWarning, missedMinimums, recordsTitle } from '../utils/rewards';
 import { RewardPanel } from '../components/workout/RewardPanel';
 import {
   buildWorkoutPayload,
@@ -45,7 +45,7 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
   // One id for this circuit: saving again after a lost reply is the same workout, and it is rewarded once.
   const clientId = useRef(newClientId());
   const [confirmExit, setConfirmExit] = useState(false);
-  const [confirmFew, setConfirmFew] = useState(false);
+  const [below, setBelow] = useState<ReturnType<typeof minimumWarning>>(null);
   const [reps, setReps] = useState<number | undefined>();
   const [weight, setWeight] = useState<number | undefined>();
   const [distance, setDistance] = useState<number | undefined>();
@@ -130,7 +130,8 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       notify('Complete at least one exercise before finishing. A circuit with nothing done cannot be saved.', 'error');
       return;
     }
-    if (fewSetsWarning(done)) return setConfirmFew(true);
+    const warning = minimumWarning({ durationSec: state.activeSec, totalSets: done });
+    if (warning) return setBelow(warning);
     dispatch({ type: 'finish' });
   };
 
@@ -163,12 +164,11 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
     }
   };
 
-  const few = confirmFew ? fewSetsWarning(done) : null;
-  const fewDialog = few && (
-    <ModalSheet title={few.title} description={few.body} onClose={() => setConfirmFew(false)}>
+  const belowDialog = below && (
+    <ModalSheet title={below.title} description={below.body} onClose={() => setBelow(null)}>
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button type="button" data-autofocus onClick={() => setConfirmFew(false)} className="min-h-[44px] rounded-xl border border-black/15 dark:border-white/15 px-5 text-sm font-semibold">Keep going</button>
-        <button type="button" onClick={() => { setConfirmFew(false); dispatch({ type: 'finish' }); }} className="min-h-[44px] rounded-xl bg-[#B7F36B] px-5 text-sm font-semibold text-[#0B0D0C]">Finish now</button>
+        <button type="button" data-autofocus onClick={() => setBelow(null)} className="min-h-[44px] rounded-xl border border-black/15 dark:border-white/15 px-5 text-sm font-semibold">Keep going</button>
+        <button type="button" onClick={() => { setBelow(null); dispatch({ type: 'finish' }); }} className="min-h-[44px] rounded-xl bg-[#B7F36B] px-5 text-sm font-semibold text-[#0B0D0C]">Finish now</button>
       </div>
     </ModalSheet>
   );
@@ -217,7 +217,7 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
             <h1 className="font-display text-3xl font-bold break-words">{s.title}</h1>
             <p className="text-sm text-[#5A635C] dark:text-[#929B94]">Logged and synced to your progress timeline.</p>
           </div>
-          <RewardPanel rewards={rewards} sessionId={s.id} durationSec={s.durationSec} />
+          <RewardPanel rewards={rewards} sessionId={s.id} missed={missedMinimums(s)} />
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <Stat label="Rounds" value={`${s.circuit?.completedRounds ?? roundsDone} / ${s.circuit?.plannedRounds ?? config.rounds}`} />
             <Stat label="Total time" value={formatClock(s.durationSec)} />
@@ -586,7 +586,7 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
         </div>
       </div>
       {exitDialog}
-      {fewDialog}
+      {belowDialog}
     </div>
   );
 };

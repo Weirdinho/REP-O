@@ -11,7 +11,7 @@ import {
   buildWorkoutPayload, circuitReducer, completedRounds, createRunnerState, doneCount, formatClock, nextPosition, progressPct,
   runnerConfigFromPlan, slotKey, stationsFromPlan, targetLabel, upNext,
 } from '@shared/utils/circuitLogic';
-import { fewSetsWarning, recordsTitle } from '@shared/utils/rewards';
+import { minimumWarning, missedMinimums, recordsTitle } from '@shared/utils/rewards';
 import { makeClientId } from '@shared/utils/workoutDraftCore';
 import type { RewardSummary } from '@shared/types/engagement';
 import { RewardPanel } from '@/components/workout/RewardPanel';
@@ -74,7 +74,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
   // One id for this circuit: saving again after a lost reply is the same workout, and it is rewarded once.
   const clientId = useRef(makeClientId());
   const [confirmExit, setConfirmExit] = useState(false);
-  const [confirmFew, setConfirmFew] = useState(false);
+  const [below, setBelow] = useState({ open: false, title: 'Finish circuit?', body: '' });
   const [reps, setReps] = useState<number | undefined>();
   const [weight, setWeight] = useState<number | undefined>();
   const [distance, setDistance] = useState<number | undefined>();
@@ -160,7 +160,8 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
       notify('Complete at least one exercise before finishing. A circuit with nothing done cannot be saved.', 'error');
       return;
     }
-    if (fewSetsWarning(done)) { setConfirmFew(true); return; }
+    const warning = minimumWarning({ durationSec: state.activeSec, totalSets: done });
+    if (warning) { setBelow({ open: true, ...warning }); return; }
     dispatch({ type: 'finish' });
   };
 
@@ -194,7 +195,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
       onClose={() => setConfirmExit(false)}
     />
   );
-  const fewSheet = <ConfirmSheet visible={confirmFew} {...(fewSetsWarning(done) ?? { title: 'Finish circuit?' })} confirmLabel="Finish now" cancelLabel="Keep going" onConfirm={() => { setConfirmFew(false); dispatch({ type: 'finish' }); }} onClose={() => setConfirmFew(false)} />;
+  const belowSheet = <ConfirmSheet visible={below.open} title={below.title} body={below.body} confirmLabel="Finish now" cancelLabel="Keep going" onConfirm={() => { setBelow((b) => ({ ...b, open: false })); dispatch({ type: 'finish' }); }} onClose={() => setBelow((b) => ({ ...b, open: false }))} />;
   const screenOptions = <Stack.Screen options={{ gestureEnabled: false, animation: 'slide_from_bottom' }} />;
 
   // ------------------------------------------------------------ saved summary
@@ -209,7 +210,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
             <Text v="display">{s.title}</Text>
             <Text v="small" tone="muted">Logged and synced to your progress timeline.</Text>
           </View>
-          <RewardPanel rewards={rewards} sessionId={s.id} durationSec={s.durationSec} />
+          <RewardPanel rewards={rewards} sessionId={s.id} missed={missedMinimums(s)} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             <Stat label="Rounds" value={`${s.circuit?.completedRounds ?? roundsDone} / ${s.circuit?.plannedRounds ?? config.rounds}`} />
             <Stat label="Total time" value={formatClock(s.durationSec)} />
@@ -415,7 +416,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
       </Card>
       {running ? <Button title="Finish early" icon="flag-outline" variant="ghost" onPress={requestFinish} /> : null}
       {exitSheet}
-      {fewSheet}
+      {belowSheet}
     </Screen>
   );
 }

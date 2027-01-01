@@ -46,7 +46,7 @@ for (const [name,vp] of [['phone',{width:390,height:844}],['desktop',{width:1280
   if(await pg.getByRole('button',{name:'Skip'}).isVisible().catch(()=>false)){ for(let i=0;i<20&&!(await pg.getByText('Rest is over').isVisible().catch(()=>false));i++) await pg.waitForTimeout(1000); ok(await pg.getByText('Rest is over').isVisible().catch(()=>false),`${name} says when rest is over`); await pg.screenshot({path:`${OUT}restover-${name}.png`}); }
   for (const i of [2,3]) { await pg.getByRole('button',{name:`Mark set ${i} complete`}).click(); await pg.waitForTimeout(150); }
   if (name==='phone') await ctx.setOffline(true);
-  await pg.getByRole('button',{name:'Finish'}).click(); await pg.getByText('Against last time').waitFor({timeout:15000}); await pg.waitForTimeout(700);
+  await pg.getByRole('button',{name:'Finish'}).click(); await pg.getByRole('button',{name:'Finish now'}).click(); await pg.getByText('Against last time').waitFor({timeout:15000}); await pg.waitForTimeout(700);
   ok(await pg.getByText(/up from 60 kg × 8/).isVisible(),`${name} finish screen compares with last time${name==='phone'?' while offline':''}`);
   ok(await pg.getByText('Muscles trained').isVisible()&&await pg.getByText(/training days this week|Weekly target reached/).isVisible(),`${name} muscles and consistency`);
   await pg.screenshot({path:`${OUT}summary-${name}.png`,fullPage:true});

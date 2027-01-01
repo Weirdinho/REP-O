@@ -53,8 +53,7 @@ import {
 import { clearResumeRequest, peekResumeRequest } from '../utils/workoutResume';
 import { applyTarget, parseSuggestions, type Suggestion } from '../utils/workoutSuggest';
 import { RewardPanel } from '../components/workout/RewardPanel';
-import { fewSetsWarning, onFinishScreen, recordsTitle } from '../utils/rewards';
-import { countWorkSets } from '../utils/engagement';
+import { minimumWarning, missedMinimums, onFinishScreen, recordsTitle } from '../utils/rewards';
 import type { RewardSummary } from '../types/engagement.ts';
 import { calculateSessionMetrics } from '../utils/fitnessMath';
 import { findAlternatives } from '../utils/alternatives';
@@ -704,10 +703,10 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       }
     }
 
-    // Said while there is still time to do another set, not afterwards.
-    const few = evenIfShort ? null : fewSetsWarning(countWorkSets(loggedExercises));
-    if (few) {
-      setConfirm({ ...few, confirmLabel: 'Finish now', destructive: false, onConfirm: () => { setConfirm(null); void handleFinishWorkout(true); } });
+    // Said while there is still time to do something about it, not only afterwards.
+    const below = evenIfShort ? null : minimumWarning({ durationSec: elapsedSec(timers, Date.now()), totalSets: calculateSessionMetrics(loggedExercises as LoggedExercise[]).totalSets });
+    if (below) {
+      setConfirm({ ...below, confirmLabel: 'Finish now', destructive: false, onConfirm: () => { setConfirm(null); void handleFinishWorkout(true); } });
       return;
     }
 
@@ -816,7 +815,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
             </p>
           </div>
 
-          <RewardPanel rewards={rewards} sessionId={completedSummary.id} durationSec={completedSummary.durationSec} waiting={!!queuedClientId} />
+          <RewardPanel rewards={rewards} sessionId={completedSummary.id} missed={missedMinimums(completedSummary)} waiting={!!queuedClientId} />
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="rounded-xl bg-black/4 dark:bg-white/4 p-3.5">
