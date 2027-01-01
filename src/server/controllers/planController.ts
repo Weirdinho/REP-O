@@ -25,7 +25,7 @@ async function cleanGeneration(body: any, user: User, ids: string[], isNew: bool
 }
 
 /** Validates client-submitted plan fields and takes exercise names from the catalogue. */
-async function planFields(body: any, user: User, isNew = true, keep: ReadonlySet<string> = new Set()): Promise<Partial<WorkoutPlan>> {
+async function planFields(body: any, user: User, isNew = true): Promise<Partial<WorkoutPlan>> {
   const title = text(body?.title, 120);
   const items = Array.isArray(body?.exercises) ? body.exercises : [];
   if (!title || items.length === 0 || items.length > 30) {
@@ -44,12 +44,9 @@ async function planFields(body: any, user: User, isNew = true, keep: ReadonlySet
     };
   }
   const catalog = await ExerciseModel.find({ _id: { $in: items.map((e: any) => text(e?.exerciseId, 120)) } })
-    .select('name muscleGroup secondaryMuscles isPro')
+    .select('name muscleGroup secondaryMuscles')
     .lean();
   const byId = new Map(catalog.map((e) => [String(e._id), e]));
-  // Exercises already in the plan stay: nobody loses part of a plan they own when Pro ends or an exercise becomes Pro.
-  const locked = user.planTier === 'pro' ? undefined : catalog.find((e) => e.isPro && !keep.has(String(e._id)));
-  if (locked) throw proRequired('pro_exercises', `${locked.name} is a Pro exercise. Choose an alternative, or use it with REPWISE Pro.`);
 
   const generation = body?.generation?.input ? await cleanGeneration(body, user, items.map((e: any) => text(e?.exerciseId, 120)), isNew) : undefined;
 
@@ -131,11 +128,10 @@ export const updatePlan = route(async (req: AuthedRequest, res) => {
   const existing = await WorkoutPlanModel.findOne({ _id: String(req.params.id), userId: user.id });
   if (!existing) throw new HttpError(404, 'Workout plan not found.');
   const body = { ...toPlain<any>(existing), ...req.body };
-  const keep = new Set(existing.exercises.map((e: any) => String(e.exerciseId)));
-  const fields = await planFields(body, user, false, keep).catch((err) => {
+  const fields = await planFields(body, user, false).catch((err) => {
     // The person may add anything to their own plan; it just stops being described as generated for that setup.
     if (!(err instanceof HttpError) || err.status !== 422) throw err;
-    return planFields({ ...body, generation: undefined }, user, false, keep);
+    return planFields({ ...body, generation: undefined }, user, false);
   });
   existing.set({ ...fields, generation: fields.generation });
   await existing.save();

@@ -146,7 +146,6 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
     () => userEquipmentTags(user?.profile.availableEquipment ?? []),
     [user?.profile.availableEquipment]
   );
-  const isPro = user?.planTier === 'pro';
 
   const userId = user?.id;
   const storage = useMemo(() => browserStorage(), []);
@@ -880,9 +879,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
     );
   }
 
-  const availableCatalog = exercises.filter((e) => !(e.isPro && !isPro));
-  const hiddenPro = exercises.length - availableCatalog.length;
-  const addResults = filterExercises(availableCatalog, { ...DEFAULT_FILTERS, query: addQuery }).slice(0, 40);
+  const addResults = filterExercises(exercises, { ...DEFAULT_FILTERS, query: addQuery }).slice(0, 40);
 
   const addModal = (
         <ModalSheet
@@ -924,11 +921,6 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                 </li>
               ))}
             </ul>
-          )}
-          {hiddenPro > 0 && (
-            <p className="mt-3 text-[11px] text-[#5A635C] dark:text-[#929B94]">
-              {hiddenPro} Pro-only exercises are hidden on the free plan.
-            </p>
           )}
         </ModalSheet>
       
@@ -986,7 +978,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
 
   const plannedNow = plan.exercises.find((e) => e.exerciseId === currentLogged.exerciseId);
   const alternatives = currentCatalog
-    ? findAlternatives(currentCatalog, availableCatalog, { owned: ownedEquipment, canDo: homeCheck(plan, user?.profile), limit: 8 })
+    ? findAlternatives(currentCatalog, exercises, { owned: ownedEquipment, canDo: homeCheck(plan, user?.profile), limit: 8 })
     : [];
 
   return (

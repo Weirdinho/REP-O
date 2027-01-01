@@ -4,8 +4,8 @@ import { createRequire } from 'module'; const { chromium, webkit, devices } = cr
 const { planCategories, isDifferent } = await import('../../src/data/planFeatures.ts');
 const BASE = process.env.BASE ?? 'http://127.0.0.1:3055', H = { 'Content-Type': 'application/json', 'X-Requested-With': 'REPWISE-App' };
 let fails = 0; const ok = (c, m, x) => { console.log((c ? 'PASS ' : 'FAIL ') + m + (c || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 500))); if (!c) fails++; };
-const cfg = await (await fetch(BASE + '/api/public/config')).json(), lib = (await (await fetch(BASE + '/api/exercises')).json()).exercises;
-const cats = planCategories(cfg.planLimits, lib.filter((e) => e.isPro).map((e) => e.name)), rows = cats.flatMap((c) => c.features), diff = rows.filter(isDifferent);
+const cfg = await (await fetch(BASE + '/api/public/config')).json();
+const cats = planCategories(cfg.planLimits), rows = cats.flatMap((c) => c.features), diff = rows.filter(isDifferent);
 const PROFILES = [{ name: 'phone', opts: { ...devices['iPhone 15 Pro'] }, theme: 'dark' }, { name: 'small phone', opts: { viewport: { width: 320, height: 640 }, hasTouch: true }, theme: 'light' }, { name: 'desktop', opts: { viewport: { width: 1366, height: 900 } }, theme: 'light' }, { name: 'webkit phone', engine: 'webkit', opts: { ...devices['iPhone 15 Pro'] }, theme: 'dark' }];
 const engines = {};
 for (const P of PROFILES) {

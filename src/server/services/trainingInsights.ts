@@ -48,7 +48,7 @@ export async function computeTrainingInsights(user: User, isPro: boolean, given?
 
   const home = canDoAtHome(user.profile.availableEquipment);
   const canDo = (e: Exercise) => user.profile.location !== 'Home' || home(e);
-  const ideas = new Map(muscles.muscles.filter((m) => m.flag === 'under').map((m) => [m.muscle as string, exercisesForGroup(m.muscle, ctx.exercises, { canDo, favorites: prefs?.favorites, isPro })]));
+  const ideas = new Map(muscles.muscles.filter((m) => m.flag === 'under').map((m) => [m.muscle as string, exercisesForGroup(m.muscle, ctx.exercises, { canDo, favorites: prefs?.favorites })]));
   const loads = new Map(muscleLoadFromSessions(ctx.sessions, ctx.exercises, today).map((m) => [String(m.muscle), classifyLoad(m.recentHardSets, m.avgRpe)]));
 
   const weekly = new Map(muscles.muscles.map((m) => [m.muscle as string, m.weeklyAvg]));

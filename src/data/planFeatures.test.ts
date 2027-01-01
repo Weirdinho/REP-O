@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
+import { SEED_EXERCISES } from './exercises.ts';
 import { DEFAULT_PLAN_LIMITS, LOCKED_KEY_FEATURE, findPlanFeature, isDifferent, planCategories } from './planFeatures.ts';
 
-const cats = planCategories(DEFAULT_PLAN_LIMITS, ['Conventional Barbell Deadlift']);
+const cats = planCategories(DEFAULT_PLAN_LIMITS);
 const all = cats.flatMap((c) => c.features);
 const serverFiles = (readdirSync('src/server', { recursive: true }) as string[]).filter((f) => f.endsWith('.ts') && !f.includes('.test.')).map((f) => readFileSync(`src/server/${f}`, 'utf8'));
 
@@ -23,8 +24,10 @@ test('numbers in the comparison come from the limits', () => {
   for (const n of [91, 92, 93, 94, 95, 96, 97, 98, 99, 191]) assert.ok(text.includes(String(n)), `limit ${n} is shown`);
 });
 
-test('no Pro exercise in the library means no row about them', () => {
-  assert.equal(planCategories(DEFAULT_PLAN_LIMITS, []).flatMap((c) => c.features).some((f) => f.id === 'pro_exercises'), false);
+test('no exercise is locked: not in the data, and there is no rule left that could lock one', () => {
+  assert.equal(SEED_EXERCISES.some((e) => 'isPro' in e), false);
+  assert.doesNotMatch(serverFiles.join('\n'), /\be(?:x)?\.isPro\b|pro_exercises/);
+  assert.equal(findPlanFeature('exercise_library')?.feature.free.access, 'full');
 });
 
 test('every gate on the server is a Pro row, and every Pro row is enforced on the server', () => {

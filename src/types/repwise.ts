@@ -121,7 +121,6 @@ export interface Exercise {
   difficulty: FitnessExperience;
   exerciseType: 'Compound' | 'Isolation';
   location: WorkoutLocation;
-  isPro?: boolean;
   startingPosition: string;
   movementSequence: string[];
   correctTechnique: string[];

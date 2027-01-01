@@ -160,7 +160,7 @@ async function prepareCoachTurn(req: AuthedRequest) {
     message,
     nutrition,
     isPro,
-    library: libraryDigest((await listExercises()).filter((e) => isPro || !e.isPro)),
+    library: libraryDigest(await listExercises()),
     training: inTheirUnits(user, [await trainingDigest(user, sessions, isPro, lastAt), await coachContext(user, isPro)].filter(Boolean).join('\n\n')),
   };
   return { user, message, conv, isPro, nutrition, params };

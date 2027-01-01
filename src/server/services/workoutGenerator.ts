@@ -7,7 +7,6 @@ import { listExercises, listRecentSessions } from '../repository.ts';
 import { HttpError } from '../utils/http.ts';
 import { localToday, toCheckIn, TRAINING_HISTORY_DAYS } from './adaptiveTraining.ts';
 
-const isPro = (u: User) => u.planTier === 'pro';
 /** Generator errors are choices the person can change, so they become a clear 4xx with the field and what to try. */
 export function asHttp(err: unknown): never {
   if (err instanceof GeneratorError) throw new HttpError(422, err.message, { ...(err.field ? { field: err.field } : {}), suggestions: err.suggestions });
@@ -34,7 +33,7 @@ export async function loadGenerator(user: User, input: unknown): Promise<{ p: Ge
     WorkoutFeedbackModel.find({ userId: user.id, sessionAt: { $gte: new Date(Date.now() - 14 * 86_400_000) } }).select('painAreas').lean<Array<{ painAreas?: string[] }>>(),
   ]);
   try {
-    const p = resolveParams(plain(input) as GeneratorInput & Record<string, unknown>, user.profile, { favorites: prefs?.favorites, pro: isPro(user) });
+    const p = resolveParams(plain(input) as GeneratorInput & Record<string, unknown>, user.profile, { favorites: prefs?.favorites });
     const h = buildHistory({ sessions, exercises: catalog, today, checkIn: log ? toCheckIn(log) : null, painAreas: [...new Set(feedback.flatMap((f) => f.painAreas ?? []))], unit: user.profile.units?.weight });
     return { p, h, catalog };
   } catch (err) { return asHttp(err); }
@@ -58,7 +57,7 @@ export async function swapFor(user: User, input: unknown, session: unknown, repl
  */
 export async function checkGeneratedPlan(user: User, input: unknown, exerciseIds: string[], isNew: boolean): Promise<GeneratorParams> {
   try {
-    const p = resolveParams(plain(input) as GeneratorInput & Record<string, unknown>, user.profile, { pro: isPro(user) });
+    const p = resolveParams(plain(input) as GeneratorInput & Record<string, unknown>, user.profile);
     const byId = new Map((await listExercises()).map((e) => [e.id, e]));
     const rules = isNew ? p : { ...p, limits: { ...p.limits, joints: [] }, lowImpact: false, avoid: new Set<string>() };
     for (const id of exerciseIds) {

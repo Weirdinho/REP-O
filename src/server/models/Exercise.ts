@@ -11,7 +11,6 @@ const exerciseSchema = new mongoose.Schema(
     difficulty: { type: String, enum: EXPERIENCE_LEVELS, default: 'Beginner' },
     exerciseType: { type: String, enum: ['Compound', 'Isolation'], default: 'Compound' },
     location: { type: String, enum: LOCATIONS, default: 'Both' },
-    isPro: { type: Boolean, default: false },
     startingPosition: String,
     movementSequence: [String],
     correctTechnique: [String],

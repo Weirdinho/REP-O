@@ -28,7 +28,7 @@ export interface GeneratorInput {
 }
 export interface GeneratorParams {
   environment: Environment; equipment: EquipItem[]; owned: Set<EquipItem>; surfaces: boolean; level: FitnessExperience; goal: FitnessGoal; focus: Focus; targetMuscles: MuscleGroup[];
-  durationMin: number; daysPerWeek: number; days: string[]; lowImpact: boolean; avoid: Set<string>; favorites: Set<string>; age: number | null; limits: ParsedLimitations; seed: number; pro: boolean;
+  durationMin: number; daysPerWeek: number; days: string[]; lowImpact: boolean; avoid: Set<string>; favorites: Set<string>; age: number | null; limits: ParsedLimitations; seed: number;
 }
 export class GeneratorError extends Error {
   field?: string; suggestions: string[];
@@ -85,7 +85,7 @@ const whole = (v: unknown, min: number, max: number, field: string, label: strin
 };
 const FOCUS_ALIAS: Record<string, Focus> = { 'Home Bodyweight': 'Full Body', 'Strength Program': 'Full Body', 'Bro Split': 'Custom' };
 
-export function resolveParams(input: GeneratorInput & Record<string, unknown>, profile: Partial<UserProfile> | undefined, extra: { favorites?: string[]; pro?: boolean } = {}): GeneratorParams {
+export function resolveParams(input: GeneratorInput & Record<string, unknown>, profile: Partial<UserProfile> | undefined, extra: { favorites?: string[] } = {}): GeneratorParams {
   const d = defaultsFromProfile(profile);
   const environment = pick(input.environment ?? d.environment, ENVIRONMENTS, 'environment', 'place to train');
   const rawEquip = environment === 'home_equipment' ? input.equipment ?? d.equipment : [];
@@ -106,7 +106,7 @@ export function resolveParams(input: GeneratorInput & Record<string, unknown>, p
   const saved = profile?.workoutPrefs;
   const avoid = [...(saved?.avoidExerciseIds ?? []), ...(Array.isArray(input.avoid) ? input.avoid.filter((x) => typeof x === 'string').slice(0, 100) : [])];
   return {
-    environment, equipment, owned: ownedItems(equipment), surfaces: input.surfaces !== false, focus, targetMuscles, avoid: new Set(avoid), favorites: new Set(extra.favorites ?? []), pro: extra.pro === true, age, limits,
+    environment, equipment, owned: ownedItems(equipment), surfaces: input.surfaces !== false, focus, targetMuscles, avoid: new Set(avoid), favorites: new Set(extra.favorites ?? []), age, limits,
     level: pick(input.level ?? d.level, LEVELS, 'level', 'fitness level'), goal: pick(input.goal ?? d.goal, GEN_GOALS, 'goal', 'goal'),
     durationMin: whole(input.durationMin ?? d.durationMin, 15, 90, 'durationMin', 'Session length (minutes)'), daysPerWeek: whole(input.daysPerWeek ?? d.daysPerWeek, 1, 7, 'daysPerWeek', 'Training days'),
     days: [...new Set(days.map((x) => pick(x, WEEKDAYS, 'days', 'training day')))].sort((a, b) => WEEKDAYS.indexOf(a) - WEEKDAYS.indexOf(b)),

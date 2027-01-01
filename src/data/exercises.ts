@@ -404,7 +404,6 @@ const BASE_EXERCISES: Exercise[] = [
     difficulty: 'Beginner',
     exerciseType: 'Isolation',
     location: 'Both',
-    isPro: true,
     startingPosition: 'Stand or sit tall holding a single dumbbell overhead with both hands, elbows pointing forward.',
     movementSequence: [
       'Keep upper arms stationary while lowering the dumbbell behind your head for a deep tricep stretch.',
@@ -606,7 +605,6 @@ const BASE_EXERCISES: Exercise[] = [
     difficulty: 'Advanced',
     exerciseType: 'Compound',
     location: 'Gym',
-    isPro: true,
     startingPosition: 'Stand with mid-foot under the bar, grip just outside shins, pull slack out of the bar until lats are tight.',
     movementSequence: [
       'Push the floor away with your legs while keeping hips and chest rising together.',

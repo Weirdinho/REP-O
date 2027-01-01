@@ -13,10 +13,10 @@ import { AccessMark, PlanComparison, PlanPair } from './PlanComparison';
  * (`openPro('feature_id')`), never by itself.
  */
 export const ProSheet: React.FC = () => {
-  const { proFeature, closePro, planLimits, exercises, user, pricing, setConsumerTab } = useApp();
+  const { proFeature, closePro, planLimits, user, pricing, setConsumerTab } = useApp();
   const [all, setAll] = useState(false);
   React.useEffect(() => setAll(false), [proFeature]);
-  const found = proFeature ? findPlanFeature(proFeature, planLimits, exercises.filter((e) => e.isPro).map((e) => e.name)) : null;
+  const found = proFeature ? findPlanFeature(proFeature, planLimits) : null;
   if (!found) return null;
   const { feature, category } = found, isPro = user?.planTier === 'pro';
   const related = category.features.filter((f) => f.id !== feature.id && isDifferent(f)), price = calculateSubscriptionDisplay(pricing, homeCurrency(), 'yearly');

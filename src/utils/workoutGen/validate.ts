@@ -53,7 +53,7 @@ export function validateSession(s: Session, p: GeneratorParams, catalog: Map<str
   const out: QualityCheck[] = [];
   const add = (id: string, label: string, ok: boolean, detail: string, essential = true) => out.push({ id, label, ok, essential, detail });
   // A gap is only acceptable when nothing in the library could fill it for this person.
-  const could = [...catalog.values()].filter((x) => !exerciseProblem(x, p, h.painJoints) && (p.pro || !x.isPro) && !exerciseMeta(x).conditioning);
+  const could = [...catalog.values()].filter((x) => !exerciseProblem(x, p, h.painJoints) && !exerciseMeta(x).conditioning);
   const canTrain = (g: string) => could.some((x) => patternGroup(exerciseMeta(x).pattern) === g && x.exerciseType === (g === 'pull' ? x.exerciseType : 'Compound'));
   const xs = s.exercises.map((e) => ({ e, x: catalog.get(e.exerciseId) }));
   const metas = xs.flatMap(({ e, x }) => (x ? [{ e, x, m: exerciseMeta(x) }] : []));

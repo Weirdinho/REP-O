@@ -14,7 +14,7 @@ const log = (d: number, list: Array<[string, number, number[], number?]>, kind?:
   exercises: list.map(([id, kg, reps, rpe]) => ({ exerciseId: id, exerciseName: get(id).name, muscleGroup: get(id).muscleGroup, sets: reps.map((r, i) => ({ setNumber: i + 1, reps: r, weightKg: kg, completed: true, ...(rpe ? { rpe } : {}) })) })),
 }) as WorkoutSession;
 const gen = (input: GeneratorInput, profile: Partial<UserProfile> = {}, hist: Partial<Parameters<typeof buildHistory>[0]> = {}) => {
-  const p = resolveParams({ environment: 'home_none', level: 'Beginner', goal: 'Muscle building', durationMin: 30, daysPerWeek: 3, ...input }, profile, { pro: true });
+  const p = resolveParams({ environment: 'home_none', level: 'Beginner', goal: 'Muscle building', durationMin: 30, daysPerWeek: 3, ...input }, profile);
   const h = buildHistory({ exercises: LIB, today: TODAY, ...hist });
   return { p, h, ...generateWorkouts(p, LIB, h) };
 };

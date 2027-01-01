@@ -132,6 +132,9 @@ export async function seedDatabase(): Promise<void> {
     await ExerciseModel.bulkWrite(upsertNew(fresh.map(({ id, ...ex }) => ({ ...ex, _id: id, sortOrder: order++ }))) as any);
   });
 
+  // Every exercise is free. Databases from before January 2027 marked two of them (deadlift, overhead triceps extension) as Pro.
+  await once('exercises-free-for-everyone', () => ExerciseModel.collection.updateMany({ isPro: { $exists: true } }, { $unset: { isPro: '' } }));
+
   await once('templates', () =>
     WorkoutPlanModel.bulkWrite(
       upsertNew(

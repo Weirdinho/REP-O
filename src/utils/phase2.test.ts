@@ -48,10 +48,10 @@ test('muscles: warm-ups and unticked sets never count', () => {
   const r = insights(days.map((d) => sess(d, [set(20, 10, { type: 'warmup' }), set(60, 8, { completed: false }), set(60, 8)])));
   assert.equal(of(r, 'Chest').weeklyAvg, 2);
 });
-test('exercise ideas respect equipment, plan and favourites', () => {
-  const ex = (id: string, o: Partial<Exercise> = {}) => ({ id, name: id, muscleGroup: 'Hamstrings', equipment: 'Barbell', exerciseType: 'Compound', isPro: false, ...o }) as Exercise;
-  const all = [ex('a-curl', { exerciseType: 'Isolation' }), ex('b-rdl'), ex('c-pro', { isPro: true }), ex('d-fav', { exerciseType: 'Isolation' }), ex('e-machine', { equipment: 'Machine' }), ex('f-chest', { muscleGroup: 'Chest' })];
-  const r = exercisesForGroup('Hamstrings', all, { canDo: (e) => e.equipment !== 'Machine', favorites: ['d-fav'], isPro: false });
+test('exercise ideas respect equipment and favourites', () => {
+  const ex = (id: string, o: Partial<Exercise> = {}) => ({ id, name: id, muscleGroup: 'Hamstrings', equipment: 'Barbell', exerciseType: 'Compound', ...o }) as Exercise;
+  const all = [ex('a-curl', { exerciseType: 'Isolation' }), ex('b-rdl'), ex('d-fav', { exerciseType: 'Isolation' }), ex('e-machine', { equipment: 'Machine' }), ex('f-chest', { muscleGroup: 'Chest' })];
+  const r = exercisesForGroup('Hamstrings', all, { canDo: (e) => e.equipment !== 'Machine', favorites: ['d-fav'] });
   assert.deepEqual(r.map((x) => x.exerciseId), ['d-fav', 'b-rdl', 'a-curl']);
 });
 

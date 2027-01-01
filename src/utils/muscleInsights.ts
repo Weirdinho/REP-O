@@ -114,10 +114,10 @@ export function buildMuscleInsights(input: { sessions: VolumeSession[]; resolveM
 }
 
 /** Exercises that mainly train a group and suit the person: what they own first, then favourites, then compound lifts. */
-export function exercisesForGroup(group: string, exercises: Exercise[], opts: { canDo: (e: Exercise) => boolean; favorites?: string[]; isPro: boolean; limit?: number }) {
+export function exercisesForGroup(group: string, exercises: Exercise[], opts: { canDo: (e: Exercise) => boolean; favorites?: string[]; limit?: number }) {
   const fav = new Set(opts.favorites ?? []);
   return exercises
-    .filter((e) => e.muscleGroup === group && (opts.isPro || !e.isPro) && opts.canDo(e))
+    .filter((e) => e.muscleGroup === group && opts.canDo(e))
     .sort((a, b) => Number(fav.has(b.id)) - Number(fav.has(a.id)) || Number(b.exerciseType === 'Compound') - Number(a.exerciseType === 'Compound') || a.name.localeCompare(b.name))
     .slice(0, opts.limit ?? 3)
     .map((e) => ({ exerciseId: e.id, name: e.name, equipment: e.equipment }));

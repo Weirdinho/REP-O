@@ -46,8 +46,8 @@ const Row: React.FC<{ f: PlanFeature; narrow: boolean }> = ({ f, narrow }) => (
  * Phones get two cells side by side under each feature name, never a table to scroll sideways.
  */
 export const PlanComparison: React.FC<{ openCategory?: string; narrow?: boolean; allOpen?: boolean }> = ({ openCategory, narrow = false, allOpen = false }) => {
-  const { planLimits, exercises } = useApp();
-  const categories = useMemo(() => planCategories(planLimits, exercises.filter((e) => e.isPro).map((e) => e.name)), [planLimits, exercises]);
+  const { planLimits } = useApp();
+  const categories = useMemo(() => planCategories(planLimits), [planLimits]);
   const [onlyDiff, setOnlyDiff] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(allOpen ? categories.map((c) => c.id) : [openCategory ?? categories[0].id]));
   const all = categories.every((c) => open.has(c.id));

@@ -173,7 +173,6 @@ export default function LibraryScreen() {
           <Card onPress={() => router.push(`/exercise/${ex.id}`)} style={{ gap: 8 }}>
             <Row style={{ justifyContent: 'space-between' }}>
               <Text v="small" tone="muted">{ex.muscleGroup} · {ex.exerciseType}</Text>
-              {ex.isPro && <Text v="caption" tone="accent">Pro</Text>}
             </Row>
             <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
               <Text v="title" style={{ flex: 1 }}>{ex.name}</Text>

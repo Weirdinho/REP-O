@@ -15,5 +15,5 @@
 **Worth knowing**
 - The AI Coach has the same hourly limit on both plans. The daily limit that differs is for meal and label photos.
 - Website payments are one payment for a month or a year and do not renew. App Store and Google Play subscriptions renew.
-- Exercises marked `isPro` cannot be added to a plan by a Free member. Plans that already contain one keep it and stay editable.
+- No exercise is locked. Every lift, including all deadlift variations, can be viewed, planned, generated, logged and followed on Free. There is no per-exercise Pro flag any more; older databases are unlocked once at start-up (`exercises-free-for-everyone` in `seed.ts`).
 - When Pro ends, nothing is deleted: saved plans above the limit stay usable, new ones cannot be added.

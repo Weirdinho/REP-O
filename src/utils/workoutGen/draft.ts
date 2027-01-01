@@ -27,7 +27,7 @@ export function needsText(ex: Exercise | undefined, input: SessionDraft['generat
 
 /** Offline fallback: the same rules with the workouts stored on this device. The server checks the plan again when it is saved. */
 export function generateOffline(input: GeneratorInput, user: User, exercises: Exercise[], sessions: WorkoutSession[], today: string): GenerationResult {
-  const p = resolveParams(input as GeneratorInput & Record<string, unknown>, user.profile, { pro: user.planTier === 'pro' });
+  const p = resolveParams(input as GeneratorInput & Record<string, unknown>, user.profile);
   const r = generateWorkouts(p, exercises, buildHistory({ sessions, exercises, today, unit: user.profile.units?.weight }));
   return { ...r, notes: ['You are offline, so this uses the workouts saved on this device.', ...r.notes] };
 }

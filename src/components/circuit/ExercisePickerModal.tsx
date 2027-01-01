@@ -5,21 +5,15 @@ import { useApp } from '../../context/AppContext';
 import { DEFAULT_FILTERS, filterExercises } from '../../utils/exerciseFilters';
 import type { Exercise } from '../../types/repwise';
 
-/** Library search sheet (same search + Pro rules as the "Add exercise" sheet in the active workout). */
+/** Library search sheet (same search as the "Add exercise" sheet in the active workout). */
 export const ExercisePickerModal: React.FC<{
   usedIds: string[];
   onPick: (exercise: Exercise) => void;
   onClose: () => void;
 }> = ({ usedIds, onPick, onClose }) => {
-  const { exercises, user } = useApp();
+  const { exercises } = useApp();
   const [query, setQuery] = useState('');
-  const isPro = user?.planTier === 'pro';
-  const available = useMemo(() => exercises.filter((e) => !(e.isPro && !isPro)), [exercises, isPro]);
-  const hiddenPro = exercises.length - available.length;
-  const results = useMemo(
-    () => filterExercises(available, { ...DEFAULT_FILTERS, query }).slice(0, 40),
-    [available, query]
-  );
+  const results = useMemo(() => filterExercises(exercises, { ...DEFAULT_FILTERS, query }).slice(0, 40), [exercises, query]);
 
   return (
     <ModalSheet title="Add exercise" description="Search the library and add a station to your circuit." onClose={onClose}>
@@ -57,11 +51,6 @@ export const ExercisePickerModal: React.FC<{
             </li>
           ))}
         </ul>
-      )}
-      {hiddenPro > 0 && (
-        <p className="mt-3 text-[11px] text-[#5A635C] dark:text-[#929B94]">
-          {hiddenPro} Pro-only exercises are hidden on the free plan.
-        </p>
       )}
     </ModalSheet>
   );

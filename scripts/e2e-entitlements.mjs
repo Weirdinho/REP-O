@@ -24,8 +24,8 @@ const refused = async (id, method, path, body, proOk = (s) => s < 300) => {
 };
 
 // The same six weeks of training, food and check-ins for both.
-const lib = (await call(null, 'GET', '/exercises')).j.exercises, by = (id) => lib.find((e) => e.id === id), pro = lib.filter((e) => e.isPro);
-const lifts = ['barbell-bench-press', 'barbell-back-squat', 'lat-pulldown', 'overhead-press', 'barbell-curl', 'leg-press'].map(by).filter(Boolean); while (lifts.length < 5) lifts.push(lib.find((e) => !e.isPro && e.equipment === 'Barbell' && !lifts.includes(e)));
+const lib = (await call(null, 'GET', '/exercises')).j.exercises, by = (id) => lib.find((e) => e.id === id);
+const lifts = ['barbell-bench-press', 'barbell-back-squat', 'lat-pulldown', 'overhead-press', 'barbell-curl', 'leg-press'].map(by).filter(Boolean); while (lifts.length < 5) lifts.push(lib.find((e) => e.equipment === 'Barbell' && !lifts.includes(e)));
 for (const c of [F, P]) {
   for (let w = 5; w >= 0; w--) { const r = await c('POST', '/workouts', { title: 'Full body', durationSec: 3000, startedAt: new Date(Date.now() - w * 7 * 86_400_000 - 3600_000).toISOString(), completedAt: new Date(Date.now() - w * 7 * 86_400_000).toISOString(), exercises: lifts.map((e) => ({ exerciseId: e.id, exerciseName: e.name, muscleGroup: e.muscleGroup, sets: [1, 2, 3].map(() => ({ reps: 8, weightKg: 60, completed: true, rpe: 9 })) })) }); if (r.s !== 201) ok(false, 'workout saved', r); }
   await c('POST', '/recovery/checkin', { fatigue: 3, sleepHours: 7, soreness: {} });
@@ -37,10 +37,22 @@ for (const c of [F, P]) {
 const plan = (t, e = lifts[0]) => ({ title: t, split: 'Custom', exercises: [{ exerciseId: e.id, sets: 3, reps: '8', restSec: 90 }] });
 const fill = async (c) => { let n = (await c('GET', '/plans')).j.plans.length, last; for (let i = 0; i < L.savedPlans + 2; i++) { last = await c('POST', '/plans', plan(`P${i}`)); if (last.s !== 201) break; n++; } return { n, last }; };
 const fp = await fill(F), pp = await fill(P); row('saved_plans', fp.n === L.savedPlans && fp.last.s === 403 && fp.last.j.gate === 'saved_plans' && pp.n > L.savedPlans && pp.last.s === 201, { fp, pp: pp.n });
-if (pro.length) {
-  const mine = (await F('GET', '/plans')).j.plans[0], put = await F('PUT', `/plans/${mine.id}`, { ...plan('with a Pro lift', pro[0]) }), viaPro = await P('POST', '/plans', plan('Pro lift', pro[0]));
-  row('pro_exercises', put.s === 403 && put.j.gate === 'pro_exercises' && viaPro.s === 201, { put, viaPro: viaPro.s });
+// ---- the deadlift, and every other exercise, belongs to both plans
+const deadlifts = lib.filter((e) => /deadlift|rack pull/i.test(e.name)), conv = by('conventional-deadlift'); ok(conv && deadlifts.length >= 8 && lib.every((e) => !('isPro' in e)), `no exercise is marked Pro; ${deadlifts.length} deadlift variations`, lib.filter((e) => 'isPro' in e).map((e) => e.id));
+ok(deadlifts.every((e) => e.correctTechnique?.length && e.movementSequence?.length && e.commonMistakes?.length), 'each variation has its instructions', deadlifts.filter((e) => !e.correctTechnique?.length).map((e) => e.id));
+for (const [who, c] of [['Free', F], ['Pro', P]]) {
+  const mine = (await c('GET', '/plans')).j.plans[0], all = await c('PUT', `/plans/${mine.id}`, { title: 'Every deadlift', split: 'Custom', exercises: deadlifts.map((e) => ({ exerciseId: e.id, sets: 3, reps: '5', restSec: 120 })) });
+  ok(all.s === 200 && all.j.plan.exercises.length === deadlifts.length, `${who}: every variation can be added to a plan`, all);
+  for (const [n, kg] of [[2, 100], [1, 105]]) { const at = Date.now() - n * 3 * 86_400_000, r = await c('POST', '/workouts', { title: 'Deadlift day', durationSec: 1800, startedAt: new Date(at - 1800_000).toISOString(), completedAt: new Date(at).toISOString(), exercises: [{ exerciseId: conv.id, exerciseName: conv.name, muscleGroup: conv.muscleGroup, sets: [1, 2, 3].map(() => ({ reps: 5, weightKg: kg, completed: true, rpe: 8 })) }] }); ok(r.s === 201, `${who}: 3 × 5 at ${kg} kg is saved`, r); }
+  const w = (await c('GET', '/workouts')).j, logged = w.sessions.filter((x) => x.exercises.some((e) => e.exerciseId === conv.id)); ok(logged.length === 2 && logged[0].exercises[0].sets.every((x) => x.weightKg === 105 && x.reps === 5) && w.personalRecords.some((r) => r.exerciseId === conv.id && r.weightKg === 105), `${who}: sets, reps and weights are in the history, with the record`, { n: logged.length, pr: w.personalRecords.map((r) => r.exerciseId) });
+  const t = (await c('GET', '/training/recommendations')).j.recommendations.find((r) => r.exerciseId === conv.id); ok(t && typeof t.nextWeightKg === 'number', `${who}: a next target for the deadlift`, t);
 }
+{ const made = { Free: new Set(), Pro: new Set() }; let same = true;
+  for (let seed = 1; seed <= 12; seed++) { const ids = []; for (const [who, c] of [['Free', F], ['Pro', P]]) { const r = await c('POST', '/plans/generate', { environment: 'gym', level: 'Advanced', goal: 'Strength', focus: 'Legs', durationMin: 60, daysPerWeek: 3, seed }), x = (r.j.sessions ?? []).flatMap((p) => p.exercises.map((e) => e.exerciseId)); x.forEach((id) => made[who].add(id)); ids.push(x.join()); } same &&= ids[0] === ids[1] && ids[0].length > 0; }
+  ok(same, 'the generator gives Free and Pro the same exercises for the same choices'); ok(made.Free.has(conv.id), 'the generator uses the conventional deadlift for a Free member', [...made.Free].filter((id) => /deadlift/.test(id))); 
+  const N = await make('free2'); let swapped = false; for (let seed = 1; seed <= 12 && !swapped; seed++) { const g = (await N('POST', '/plans/generate', { environment: 'gym', level: 'Advanced', goal: 'Strength', focus: 'Legs', durationMin: 60, seed })).j.sessions[0], hinge = g.exercises.find((e) => /deadlift/.test(e.exerciseId) && e.exerciseId !== conv.id); if (!hinge) continue;
+    const r = await N('POST', '/plans/swap-options', { input: g.generation.input, exercises: g.exercises, replaceId: hinge.exerciseId }); swapped = JSON.stringify(r.j.options ?? []).includes(`"${conv.id}"`); }
+  ok(swapped, 'a Free member is offered the conventional deadlift when swapping another one'); }
 const fr = (await F('GET', '/training/recommendations')).j, pr = (await P('GET', '/training/recommendations')).j;
 row('stalled_lifts', !('stalledLifts' in fr) && !('weeklyHardSets' in fr) && fr.recommendations.every((r) => !('stalled' in r) && r.action !== 'deload') && Array.isArray(pr.stalledLifts) && Boolean(pr.weeklyHardSets) && pr.recommendations.some((r) => 'stalled' in r), { f: Object.keys(fr), p: Object.keys(pr) });
 ok(fr.recommendations.length > 0 && fr.recommendations.every((r) => 'nextWeightKg' in r), 'next_targets: Free gets a next target for each lift');
@@ -85,7 +97,6 @@ for (const [id, path] of [['workout_logging', '/workouts'], ['exercise_library',
 // ---- no way around it from the client, and nothing taken away when Pro ends
 for (const body of [{ planTier: 'pro' }, { profile: { planTier: 'pro' }, proUntil: '2099-01-01' }]) await F('PUT', '/profile', body); ok((await F('GET', '/auth/me')).j.user.planTier === 'free' && (await F('GET', '/cardio/analytics?planTier=pro')).s === 403, 'saying “I am Pro” changes nothing');
 const before = (await P('GET', '/plans')).j.plans; await P('POST', '/subscriptions/cancel'); ok((await P('GET', '/auth/me')).j.user.planTier === 'free', 'the trial ended'); const after = (await P('GET', '/plans')).j.plans; ok(after.length === before.length, 'every saved plan is kept after Pro ends', { before: before.length, after: after.length });
-if (pro.length) { const old = after.find((p) => p.exercises.some((e) => e.exerciseId === pro[0].id)), r = await P('PUT', `/plans/${old.id}`, { title: 'Renamed' }); ok(r.s === 200 && r.j.plan.exercises.length === old.exercises.length, 'a plan that already has a Pro exercise can still be edited', r); }
 
-const { planCategories } = await import('../src/data/planFeatures.ts'); const missing = planCategories(L, pro.map((e) => e.name)).flatMap((c) => c.features).filter((f) => f.free.access !== 'full' && !seen.has(f.id)).map((f) => f.id); ok(missing.length === 0, 'every difference in the comparison was checked', missing);
+const { planCategories } = await import('../src/data/planFeatures.ts'); const missing = planCategories(L).flatMap((c) => c.features).filter((f) => f.free.access !== 'full' && !seen.has(f.id)).map((f) => f.id); ok(missing.length === 0, 'every difference in the comparison was checked', missing);
 console.log(`e2e-entitlements: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

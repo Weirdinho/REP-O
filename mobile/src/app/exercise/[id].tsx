@@ -12,7 +12,7 @@ import { findAlternatives } from '@shared/utils/alternatives';
 import { canDoAtHome } from '@shared/utils/workoutGen/metadata';
 import { userEquipmentTags } from '@shared/utils/exerciseFilters';
 import type { Exercise } from '@shared/types/repwise';
-import { openPro } from '@/lib/pro';
+import { ExerciseLog } from '@/components/ExerciseLog';
 
 const Dots: React.FC<{ items: string[]; color: string }> = ({ items, color }) => (
   <View style={{ gap: 10 }}>
@@ -121,7 +121,6 @@ export default function ExerciseDetail() {
     );
   }
 
-  const lockedPro = ex.isPro && user?.planTier !== 'pro';
   const related = exercises.filter((e) => ex.relatedIds.includes(e.id));
 
   const train = (e: Exercise) => {
@@ -160,11 +159,7 @@ export default function ExerciseDetail() {
         {ex.secondaryMuscles.length > 0 ? <Text v="small" tone="muted">Also works: {ex.secondaryMuscles.join(', ')}</Text> : null}
       </View>
 
-      {lockedPro ? (
-        <Button title="Pro exercise: see what it needs" icon="lock-closed" onPress={() => openPro('pro_exercises')} />
-      ) : (
-        <Button title="Train This Exercise" icon="add" onPress={() => train(ex)} />
-      )}
+      <Button title="Train This Exercise" icon="add" onPress={() => train(ex)} />
 
       <StickFigure exercise={ex} hideMuscles />
 
@@ -181,6 +176,8 @@ export default function ExerciseDetail() {
           ))}
         </Row>
       </Card>
+
+      <ExerciseLog exerciseId={ex.id} />
 
       <FormGuide key={ex.id} ex={ex} />
 

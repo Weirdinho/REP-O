@@ -38,7 +38,7 @@ export interface PlanFeature {
 export interface PlanCategory { id: string; name: string; features: PlanFeature[] }
 
 export type PlanFeatureId =
-  | 'workout_logging' | 'saved_plans' | 'workout_generator' | 'exercise_library' | 'pro_exercises' | 'next_targets' | 'stalled_lifts' | 'programmes' | 'cardio' | 'cardio_analytics' | 'mobility'
+  | 'workout_logging' | 'saved_plans' | 'workout_generator' | 'exercise_library' | 'next_targets' | 'stalled_lifts' | 'programmes' | 'cardio' | 'cardio_analytics' | 'mobility'
   | 'coach' | 'coach_training' | 'coach_nutrition' | 'ai_summaries'
   | 'exercise_anatomy' | 'muscle_map' | 'muscle_map_range' | 'muscle_detail' | 'volume_check' | 'muscle_recovery'
   | 'food_log' | 'food_goals' | 'food_photos' | 'meal_ideas' | 'pantry' | 'meal_plan' | 'meal_plan_fill' | 'saved_meals' | 'copy_day' | 'nutrition_trends'
@@ -49,17 +49,14 @@ const both = (id: PlanFeatureId, name: string, text: string): PlanFeature => ({ 
 const proOnly = (id: PlanFeatureId, name: string, pro: string, why: string, free = 'Not included'): PlanFeature => ({ id, name, free: { access: 'none', text: free }, pro: { access: 'full', text: pro }, why });
 const more = (id: PlanFeatureId, name: string, free: string, pro: string, why: string): PlanFeature => ({ id, name, free: { access: 'limited', text: free }, pro: { access: 'full', text: pro }, why });
 
-/** `proExercises`: names of the exercises marked Pro in the library right now (editable in the database, so never hard-coded). */
-export function planCategories(l: PlanLimits = DEFAULT_PLAN_LIMITS, proExercises: string[] = []): PlanCategory[] {
-  const n = proExercises.length;
+export function planCategories(l: PlanLimits = DEFAULT_PLAN_LIMITS): PlanCategory[] {
   return [
     {
       id: 'training', name: 'Workouts and training', features: [
         both('workout_logging', 'Workout logging and history', 'Unlimited workouts and full history, with rest timer, set types, supersets and circuits'),
         more('saved_plans', 'Saved workout plans', `Up to ${l.savedPlans}, built by you or by REPWISE`, 'Unlimited', 'Keep a full split, a home version and a travel version side by side instead of deleting one to make room.'),
         both('workout_generator', 'Workout generator', 'Workouts built from your level, equipment, time and injuries, with a reason for each exercise'),
-        both('exercise_library', 'Exercise library', 'Animated front and side demos, technique cues, common mistakes and alternatives'),
-        ...(n ? [more('pro_exercises', 'Pro exercises', `Viewable, but not usable in your workouts: ${proExercises.join(', ')}`, `Add ${n === 1 ? 'it' : n === 2 ? 'both' : `all ${n}`} to your plans and workouts`, 'Use these lifts in your own plans, with the same targets and progress tracking as every other exercise.')] : []),
+        both('exercise_library', 'Exercise library', 'Every exercise, including all deadlift variations, with animated demos, technique cues and alternatives. Use and track any of them'),
         both('next_targets', 'Progressive overload targets', 'Next weight, reps and sets for each lift, based on what you logged'),
         proOnly('stalled_lifts', 'Stalled lifts and deload advice', 'Flags lifts that stopped moving, suggests when to go lighter, offers swaps and counts weekly hard sets', 'Know when a lift has stopped improving and what to change, instead of repeating the same weight for weeks.', 'You see the next target only'),
         proOnly('programmes', 'Multi-week programmes', '3 to 12 weeks built on one of your plans, with build-up and lighter weeks', 'Follow a planned build-up with lighter weeks placed for you, rather than the same session every week.'),
@@ -126,8 +123,8 @@ export function planCategories(l: PlanLimits = DEFAULT_PLAN_LIMITS, proExercises
 
 export const isDifferent = (f: PlanFeature): boolean => f.free.access !== f.pro.access || f.free.text !== f.pro.text;
 
-export function findPlanFeature(id: string, l?: PlanLimits, proExercises: string[] = ['']): { feature: PlanFeature; category: PlanCategory } | null {
-  for (const category of planCategories(l, proExercises)) {
+export function findPlanFeature(id: string, l?: PlanLimits): { feature: PlanFeature; category: PlanCategory } | null {
+  for (const category of planCategories(l)) {
     const feature = category.features.find((f) => f.id === id);
     if (feature) return { feature, category };
   }

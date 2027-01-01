@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Header, Screen, Text } from '@/components/ui';
-import { AccessMark, PlanComparison, PlanPair, useProExercises } from '@/components/plans/PlanComparison';
+import { AccessMark, PlanComparison, PlanPair } from '@/components/plans/PlanComparison';
 import { useApp } from '@/state/AppContext';
 import { fonts, useTheme } from '@/theme';
 import { findPlanFeature, isDifferent } from '@shared/data/planFeatures';
@@ -12,7 +12,7 @@ export default function ProFeatureScreen() {
   const t = useTheme();
   const { user, planLimits } = useApp();
   const { feature: id } = useLocalSearchParams<{ feature?: string }>();
-  const found = findPlanFeature(String(id ?? ''), planLimits, useProExercises());
+  const found = findPlanFeature(String(id ?? ''), planLimits);
   const [all, setAll] = useState(!found);
   const isPro = user?.planTier === 'pro', related = found ? found.category.features.filter((f) => f.id !== found.feature.id && isDifferent(f)) : [];
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));

@@ -32,7 +32,7 @@ const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1)
 
 function prepare(p: GeneratorParams, catalog: Exercise[], h: HistoryContext, prefer: string[] = []): Env {
   const byId = new Map(catalog.map((e) => [e.id, e]));
-  const pool = catalog.filter((e) => !exerciseProblem(e, p, h.painJoints) && (p.pro || !e.isPro));
+  const pool = catalog.filter((e) => !exerciseProblem(e, p, h.painJoints));
   const okIds = new Set(pool.map((e) => e.id));
   const advice = new Map<number, LadderAdvice>();
   LADDERS.forEach((_, i) => { const a = ladderAdvice(h, i, byId, (id) => okIds.has(id)); if (a && okIds.has(a.preferred)) advice.set(i, a); });

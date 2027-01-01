@@ -4,11 +4,12 @@ import { canDoAtHome } from '../utils/workoutGen/metadata';
 import { findAlternatives } from '../utils/alternatives';
 import { MUSCLES } from '../utils/anatomy';
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Heart, Lock, Plus, Search, ShieldAlert, SlidersHorizontal, UserRound, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Heart, Plus, Search, ShieldAlert, SlidersHorizontal, UserRound, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiRequest } from '../utils/api';
 import { StickFigurePlayer } from '../components/StickFigurePlayer';
 import { Disclosure, FormGuide } from '../components/FormGuide';
+import { ExerciseLog } from '../components/ExerciseLog';
 import { ExerciseAnatomyPanel } from '../components/anatomy/ExerciseAnatomyPanel';
 import { MuscleFilterSheet } from '../components/anatomy/MuscleFilterSheet';
 import { filterByFineMuscle, muscleFilterLabel } from '../utils/muscleMapClient';
@@ -39,7 +40,6 @@ export const ExerciseLibrary: React.FC = () => {
     selectedExerciseId,
     openExerciseDetail,
     user,
-    openPro,
     startWorkoutPlan,
     notify,
   } = useApp();
@@ -165,7 +165,6 @@ export const ExerciseLibrary: React.FC = () => {
   };
 
   if (activeExercise) {
-    const lockedPro = activeExercise.isPro && user?.planTier !== 'pro';
     const related = exercises.filter((e) => activeExercise.relatedIds.includes(e.id));
     const alternatives = findAlternatives(activeExercise, exercises, {
       owned: user?.profile.availableEquipment?.length ? userEquipmentTags(user.profile.availableEquipment) : undefined,
@@ -197,25 +196,14 @@ export const ExerciseLibrary: React.FC = () => {
                 <Heart className={`h-4 w-4 ${favorites.includes(activeExercise.id) ? 'fill-[#B7F36B] text-[#B7F36B]' : ''}`} />
               </button>
             )}
-            {lockedPro ? (
-              <button
-                type="button"
-                onClick={() => openPro('pro_exercises')}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#B7F36B] px-4 text-xs font-semibold text-[#0B0D0C]"
-              >
-                <Lock className="h-3.5 w-3.5" />
-                <span>Pro exercise</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => startSingleExerciseSession(activeExercise)}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#B7F36B] px-4 text-xs font-semibold text-[#0B0D0C]"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Train This Exercise</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => startSingleExerciseSession(activeExercise)}
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#B7F36B] px-4 text-xs font-semibold text-[#0B0D0C]"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Train This Exercise</span>
+            </button>
           </div>
         </div>
 
@@ -268,6 +256,7 @@ export const ExerciseLibrary: React.FC = () => {
 
           {/* Right: 13-Point Education Detail */}
           <div className="lg:col-span-7 space-y-5 max-lg:order-3">
+            <ExerciseLog exerciseId={activeExercise.id} />
             <FormGuide key={activeExercise.id} exercise={activeExercise} />
 
             {alternatives.length > 0 && (
@@ -579,9 +568,6 @@ export const ExerciseLibrary: React.FC = () => {
                   <span>
                     {ex.muscleGroup} · {ex.exerciseType}
                   </span>
-                  {ex.isPro && (
-                    <span className="font-semibold text-[#111412] dark:text-[#B7F36B]">Pro</span>
-                  )}
                 </div>
                 <h2 className="font-display text-lg font-bold group-hover:text-[#111412] dark:group-hover:text-[#B7F36B] transition">
                   {ex.name}

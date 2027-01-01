@@ -30,16 +30,10 @@ export const PlanPair: React.FC<{ feature: PlanFeature }> = ({ feature }) => (
   <View style={{ flexDirection: 'row', gap: 8 }}><Cell plan="Free" {...feature.free} /><Cell plan="Pro" {...feature.pro} /></View>
 );
 
-export const useProExercises = (): string[] => {
-  const { exercises } = useApp();
-  return useMemo(() => exercises.filter((e) => e.isPro).map((e) => e.name), [exercises]);
-};
-
 export const PlanComparison: React.FC<{ openCategory?: string }> = ({ openCategory }) => {
   const t = useTheme();
   const { planLimits } = useApp();
-  const names = useProExercises();
-  const categories = useMemo(() => planCategories(planLimits, names), [planLimits, names]);
+  const categories = useMemo(() => planCategories(planLimits), [planLimits]);
   const [onlyDiff, setOnlyDiff] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set([openCategory ?? categories[0].id]));
   const all = categories.every((c) => open.has(c.id));
