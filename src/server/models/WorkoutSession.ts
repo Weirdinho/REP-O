@@ -32,6 +32,7 @@ const personalRecordSchema = subSchema({
   reps: Number,
   estimated1RM: Number,
   achievedAt: String,
+  first: Boolean,
 });
 
 const workoutSessionSchema = new mongoose.Schema(
@@ -56,6 +57,10 @@ const workoutSessionSchema = new mongoose.Schema(
     completedAt: { type: Date, default: Date.now },
     /** When the server stored it. completedAt can be an offline time; this cannot be set by the client. Friend challenges use it to stop back-filled sessions. Older rows do not have it. */
     savedAt: { type: Date, default: Date.now },
+    /** Set when the workout is stored and removed when its XP and badges are: a workout whose rewards are still owed can always be found. Older rows have neither field. */
+    rewardsPending: { type: Boolean },
+    /** The RewardSummary of this workout, written once. */
+    rewards: { type: mongoose.Schema.Types.Mixed },
     expiresAt: expiresAtField,
   },
   { versionKey: false },
@@ -65,5 +70,6 @@ workoutSessionSchema.index({ userId: 1, completedAt: -1 });
 // Per-exercise history (progression charts, previous performance): userId prefix, then the exercise.
 workoutSessionSchema.index({ userId: 1, 'exercises.exerciseId': 1, completedAt: -1 });
 workoutSessionSchema.index({ userId: 1, clientId: 1 }, { unique: true, partialFilterExpression: { clientId: { $type: 'string' } } });
+workoutSessionSchema.index({ rewardsPending: 1, savedAt: 1 }, { partialFilterExpression: { rewardsPending: true } });
 
 export const WorkoutSessionModel = mongoose.model('WorkoutSession', workoutSessionSchema);

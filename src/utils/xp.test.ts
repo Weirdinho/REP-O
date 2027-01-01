@@ -48,11 +48,11 @@ test('badge XP rises with rarity', () => {
   assert.deepEqual([...v].sort((a, b) => a - b), v);
 });
 
-test('only qualifying workouts earn XP, once per day, however many are logged', () => {
-  const sessions = [sess('2026-12-20'), sess('2026-12-20', { completedAt: '2026-12-20T18:00:00Z' }), sess('2026-12-21', { durationSec: 60 }), sess('2026-12-22', { totalSets: 1 })];
+test('a workout of three sets or more earns XP once per day, however many are logged and however quickly they were entered', () => {
+  const sessions = [sess('2026-12-20'), sess('2026-12-20', { completedAt: '2026-12-20T18:00:00Z' }), sess('2026-12-21', { durationSec: 60 }), sess('2026-12-22', { totalSets: 2 })];
   const awards = activityAwards(sessions, [], EMPTY_NUTRITION, 'UTC', '2026-12-23', 7);
   const w = awards.filter((a) => a.source === 'workout');
-  assert.deepEqual(w.map((a) => a.key), ['workout:2026-12-20']);
+  assert.deepEqual(w.map((a) => a.key), ['workout:2026-12-20', 'workout:2026-12-21']);
   assert.equal(new Set(awards.map((a) => a.key)).size, awards.length, 'keys are unique');
 });
 

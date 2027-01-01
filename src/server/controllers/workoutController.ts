@@ -1,3 +1,4 @@
+import type { Response } from 'express';
 import type { LoggedExercise } from '../../types/repwise.ts';
 import { calculateSessionMetrics, detectNewPersonalRecords } from '../../utils/fitnessMath.ts';
 import type { AuthedRequest } from '../auth.ts';
@@ -8,12 +9,31 @@ import { parseFeedback } from '../../utils/feedback.ts';
 import { MUSCLE_GROUPS } from '../models/shared.ts';
 import { DEFAULT_SESSION_PAGE, MAX_SESSIONS, listUserPersonalRecords, listUserSessions } from '../repository.ts';
 import { HttpError, numberInRange, route, text } from '../utils/http.ts';
-import { afterActivity } from '../services/engagement.ts';
+import { ensureBackfilled } from '../services/gamification.ts';
+import { rewardWorkout } from '../services/rewards.ts';
 import { seedTimezone, userTimezone } from '../services/notifications.ts';
 import { supersedePending } from '../services/adaptiveTraining.ts';
 import { previousPerformance } from '../../utils/progressionEngine.ts';
 import type { WorkoutSession } from '../../types/repwise.ts';
 import { sampleExpiry } from './helpers.ts';
+
+/** A session as the apps see it. Its rewards travel next to it, not inside. */
+const sessionOut = (doc: unknown) => { const { rewards: _r, rewardsPending: _p, ...s } = toPlain<Record<string, unknown>>(doc); return s; };
+
+/**
+ * The answer to a workout that is already stored (a retry, or a reply that got lost). The first attempt may have stopped between saving
+ * the workout and rewarding it, so this works out anything still owed; what was already earned is only repeated.
+ */
+async function sendAgain(res: Response, userId: string, stored: { _id: unknown }): Promise<void> {
+  const { rewards, fresh } = await rewardWorkout(userId, String(stored._id));
+  res.status(200).json({
+    session: sessionOut(stored),
+    personalRecords: await listUserPersonalRecords(userId),
+    newBadges: fresh ? (rewards?.badges ?? []).map(({ badgeId, name }) => ({ badgeId, name })) : [],
+    ...(rewards ? { rewards } : {}),
+    duplicate: true,
+  });
+}
 
 const isGiven = (v: unknown) => v !== undefined && v !== null && v !== '';
 
@@ -54,15 +74,7 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
   const clientId = typeof req.body?.clientId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(req.body.clientId) ? req.body.clientId : undefined;
   if (clientId) {
     const existing = await WorkoutSessionModel.findOne({ userId: user.id, clientId });
-    if (existing) {
-      res.status(200).json({
-        session: toPlain(existing),
-        personalRecords: await listUserPersonalRecords(user.id),
-        newBadges: [],
-        duplicate: true,
-      });
-      return;
-    }
+    if (existing) return sendAgain(res, user.id, existing);
   }
 
   const SET_TYPES = ['normal', 'warmup', 'drop', 'backoff', 'failure', 'restpause'] as const;
@@ -115,6 +127,9 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
       ? claimed
       : new Date();
   const previous = await listUserPersonalRecords(user.id);
+  // Both decide on which day a workout falls and what was already paid, so they come before it is stored. Neither may stop a workout from being saved.
+  await seedTimezone(user.id, req.get('x-timezone'));
+  await userTimezone(user.id).then((tz) => ensureBackfilled(user.id, tz)).catch((err) => console.error('backfill failed:', String((err as Error)?.message ?? err)));
   let session;
   try {
   session = await WorkoutSessionModel.create({
@@ -130,37 +145,35 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
     notes: text(req.body?.notes, 2000),
     newPRs: detectNewPersonalRecords(exercises, previous, completedAt.toISOString()),
     completedAt,
+    rewardsPending: true,
     expiresAt: await sampleExpiry(user),
   });
   } catch (err) {
     // Two concurrent retries of the same offline save: the unique (userId, clientId) index let one win.
     if ((err as { code?: number }).code === 11000 && clientId) {
       const winner = await WorkoutSessionModel.findOne({ userId: user.id, clientId });
-      if (winner) {
-        res.status(200).json({ session: toPlain(winner), personalRecords: await listUserPersonalRecords(user.id), newBadges: [], duplicate: true });
-        return;
-      }
+      if (winner) return sendAgain(res, user.id, winner);
     }
     throw err;
   }
 
 
-  await seedTimezone(user.id, req.get('x-timezone'));
   // Pending next-session recommendations for the exercises just trained are now out of date.
   await supersedePending(user.id, [...new Set(exercises.map((e) => e.exerciseId))], String(session._id));
-  const rewards = await afterActivity(user.id, 'workout', {
-    sessionId: String(session._id),
-    title,
-    prs: session.newPRs.length,
-    summary: `${title}: ${metrics.totalSets} sets, ${Math.round(session.durationSec / 60)} min.`,
-    weeklyTarget: user.profile.daysPerWeek,
-  });
+  const { rewards } = await rewardWorkout(user.id, String(session._id));
   res.status(201).json({
-    session: toPlain(session),
+    session: sessionOut(session),
     personalRecords: await listUserPersonalRecords(user.id),
-    newBadges: rewards.badges,
+    newBadges: (rewards?.badges ?? []).map(({ badgeId, name }) => ({ badgeId, name })),
     rewards,
   });
+});
+
+/** GET /workouts/:id/rewards: what a saved workout earned. Works it out when that is still owed; null for workouts from before this was kept. */
+export const getWorkoutRewards = route(async (req: AuthedRequest, res) => {
+  const id = String(req.params.id);
+  if (!(await WorkoutSessionModel.exists({ _id: id, userId: req.authUser!.id }))) throw new HttpError(404, 'Workout not found.');
+  res.json({ rewards: (await rewardWorkout(req.authUser!.id, id)).rewards });
 });
 
 /**

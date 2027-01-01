@@ -376,7 +376,7 @@ export interface CircuitPayload {
 /** Body for POST /workouts: one set per attempted round for each station; skipped ones are completed:false. */
 export function buildWorkoutPayload(
   s: RunnerState,
-  meta: { planId?: string; title: string; notes?: string; muscleGroupOf?: (exerciseId: string) => string | undefined }
+  meta: { clientId?: string; planId?: string; title: string; notes?: string; muscleGroupOf?: (exerciseId: string) => string | undefined }
 ): CircuitPayload {
   const exercises: CircuitPayload['exercises'] = [];
   s.stations.forEach((st, i) => {
@@ -405,6 +405,7 @@ export function buildWorkoutPayload(
     });
   });
   return {
+    ...(meta.clientId ? { clientId: meta.clientId } : {}),
     ...(meta.planId ? { planId: meta.planId } : {}),
     title: meta.title,
     kind: 'circuit',

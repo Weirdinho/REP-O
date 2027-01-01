@@ -304,6 +304,8 @@ export interface PersonalRecord {
   reps: number;
   estimated1RM: number;
   achievedAt: string;
+  /** The first weight ever logged for this exercise: a starting point that beat nothing, so it earns no record XP. */
+  first?: boolean;
 }
 
 export interface WorkoutSession {

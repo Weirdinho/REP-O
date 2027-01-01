@@ -1,5 +1,5 @@
 import type { CardioActivity, CardioSession, CardioTrackingMethod, CardioSummary } from '../../types/cardio';
-import type { BadgeUnlock } from '../../types/engagement';
+import type { RewardSummary } from '../../types/engagement';
 import { activityInfo } from '../../utils/cardioMath';
 import { parseDurationFields, parseOptionalNumber } from '../../utils/cardioClient';
 import { apiRequest } from '../../utils/api';
@@ -7,7 +7,7 @@ import type { DetailValues } from './SessionFields';
 
 export interface SaveResult {
   session: CardioSession;
-  newBadges: BadgeUnlock[];
+  rewards?: RewardSummary | null;
   summary: CardioSummary;
 }
 

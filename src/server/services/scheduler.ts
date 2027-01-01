@@ -14,6 +14,7 @@ import { runChallengeNotices } from './challengeNotices.ts';
 import { runWeeklyDigests } from './digest.ts';
 import { getPreferences, notify } from './notifications.ts';
 import { processReceipts, releaseDeferred } from './push.ts';
+import { settleStale } from './rewards.ts';
 
 const TICK_MS = 5 * 60_000;
 let running = false;
@@ -74,6 +75,7 @@ export async function runSchedulerOnce(now = new Date()): Promise<Record<string,
       result[name] = 'failed';
     }
   };
+  await step('rewards', () => settleStale(now));
   await step('reminders', () => runReminders());
   await step('winback', () => runWinback(now));
   await step('deferredPushes', () => releaseDeferred(now));

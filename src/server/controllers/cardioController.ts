@@ -4,7 +4,7 @@ import { activityInfo, cardioAnalytics, cardioSummary, deriveMetrics, estimateCa
 import { addDays, isValidTimezone, localDate } from '../../utils/tz.ts';
 import type { AuthedRequest } from '../auth.ts';
 import { CardioGoalModel, CardioSessionModel, toPlain } from '../models/index.ts';
-import { afterActivity } from '../services/engagement.ts';
+import { rewardCardio } from '../services/rewards.ts';
 import { seedTimezone, userTimezone } from '../services/notifications.ts';
 import { HttpError, numberInRange, oneOf, route, text } from '../utils/http.ts';
 
@@ -24,6 +24,12 @@ const goalsOut = (doc: any): CardioGoals => ({
   ...(doc?.weeklyDistanceKm ? { weeklyDistanceKm: doc.weeklyDistanceKm } : {}),
   ...(doc?.weeklyMinutes ? { weeklyMinutes: doc.weeklyMinutes } : {}),
   ...(doc?.weeklySessions ? { weeklySessions: doc.weeklySessions } : {}),
+});
+
+/** What a session earned. Read from the XP ledger, so asking again about the same session gives the same answer. */
+const rewardsFor = (d: any) => rewardCardio(d.userId, {
+  id: String(d._id), title: activityInfo(d.activity).label, startedAt: new Date(d.startedAt), durationSec: d.durationSec, verified: d.verified,
+  summary: `${activityInfo(d.activity).label}: ${d.distanceKm ? `${d.distanceKm} km in ` : ''}${Math.round(d.durationSec / 60)} min.`,
 });
 
 async function loadSummary(userId: string, tz: string) {
@@ -81,10 +87,10 @@ export const createCardio = route(async (req: AuthedRequest, res) => {
 
   const date = localDate(startedAt, tz);
   const externalId = text(b.externalId, 120) || undefined;
-  if (externalId) {
-    const dup = await CardioSessionModel.findOne({ userId: user.id, externalId });
-    if (dup) return res.json({ session: cardioOut(dup), newBadges: [], summary: await loadSummary(user.id, tz), duplicate: true });
-  }
+  // Sent again after a lost reply: an imported session has an id of its own, and nobody starts the timer twice in the same millisecond.
+  const same = externalId ? { externalId } : method !== 'manual' ? { activity, startedAt } : null;
+  const dup = same && (await CardioSessionModel.findOne({ userId: user.id, ...same }));
+  if (dup) return res.json({ session: cardioOut(dup), newBadges: [], rewards: await rewardsFor(dup), summary: await loadSummary(user.id, tz), duplicate: true });
   if ((await CardioSessionModel.countDocuments({ userId: user.id, date })) >= 20) {
     throw new HttpError(400, 'You have logged the maximum number of cardio sessions for that day.');
   }
@@ -108,12 +114,7 @@ export const createCardio = route(async (req: AuthedRequest, res) => {
     ...(externalId ? { externalId } : {}),
   });
 
-  const km = distanceKm ? `${distanceKm} km in ` : '';
-  const rewards = await afterActivity(user.id, 'cardio', {
-    sessionId: String(doc._id),
-    title: info.label,
-    summary: `${info.label}: ${km}${Math.round(durationSec / 60)} min.`,
-  });
+  const rewards = await rewardsFor(doc);
   res.status(201).json({ session: cardioOut(doc), newBadges: rewards.badges, rewards, summary: await loadSummary(user.id, tz) });
 });
 

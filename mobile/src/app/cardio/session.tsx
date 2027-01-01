@@ -4,16 +4,14 @@ import { AppState, BackHandler, Linking, View } from 'react-native';
 import { router } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import { api, errorMessage } from '@/lib/api';
-import { useApp } from '@/state/AppContext';
 import { fonts, useTheme } from '@/theme';
 import { activityInfo, deriveMetrics, formatPace } from '@shared/utils/cardioMath';
 import {
   formatClock, formatDurationShort, movingSec, pauseActive, pausedSec, resumeActive, splitDuration, type ActiveCardio,
 } from '@shared/utils/cardioClient';
 import { buildCardioPayload, gpsProblemMessage, type DetailValues } from '@shared/utils/cardioForm';
-import { announceBadges } from '@shared/utils/badgeToast';
 import type { CardioSession, CardioSummary, CardioTrackingMethod } from '@shared/types/cardio';
-import type { BadgeUnlock } from '@shared/types/engagement';
+import type { RewardSummary } from '@shared/types/engagement';
 import { Badge, Button, Card, ConfirmSheet, EmptyState, ErrorBanner, Header, Loading, Screen, Text, success } from '@/components/ui';
 import { SessionForm } from '@/components/cardio/SessionForm';
 import { SavedCard } from '@/components/cardio/SavedCard';
@@ -22,14 +20,14 @@ import { useGpsTracker } from '@/components/cardio/useGpsTracker';
 import { bumpCardioVersion, clearActiveSession, loadActiveSession, saveActiveSession } from '@/components/cardio/store';
 
 interface Finished { active: ActiveCardio; movingSec: number; pausedSec: number }
-interface SaveResult { session: CardioSession; newBadges: BadgeUnlock[]; summary: CardioSummary }
+interface SaveResult { session: CardioSession; rewards?: RewardSummary | null; summary: CardioSummary }
 
 export default function CardioSessionScreen() {
   const [active, setActive] = useState<ActiveCardio | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [phase, setPhase] = useState<'running' | 'review' | 'saved'>('running');
   const [finished, setFinished] = useState<Finished | null>(null);
-  const [saved, setSaved] = useState<CardioSession | null>(null);
+  const [saved, setSaved] = useState<SaveResult | null>(null);
   const activeRef = useRef<ActiveCardio | null>(null);
 
   useEffect(() => {
@@ -74,12 +72,12 @@ export default function CardioSessionScreen() {
     );
   }
 
-  if (phase === 'saved' && saved) return <SavedScreen session={saved} onDone={leave} onAnother={() => router.dismissTo({ pathname: '/cardio', params: { start: String(Date.now()) } })} />;
+  if (phase === 'saved' && saved) return <SavedScreen session={saved.session} rewards={saved.rewards} onDone={leave} onAnother={() => router.dismissTo({ pathname: '/cardio', params: { start: String(Date.now()) } })} />;
   if (phase === 'review' && finished) {
     return (
       <ReviewScreen
         finished={finished}
-        onSaved={(r) => { setSaved(r.session); setPhase('saved'); }}
+        onSaved={(r) => { setSaved(r); setPhase('saved'); }}
         onBack={() => {
           update((s) => resumeActive(s, Date.now()));
           setPhase('running');
@@ -249,7 +247,6 @@ const ReviewScreen: React.FC<{
   onDiscard: () => void;
 }> = ({ finished, onSaved, onBack, onDiscard }) => {
   const { active } = finished;
-  const { notify } = useApp();
   const info = activityInfo(active.activity);
   const gpsDistance = active.method === 'gps' && active.distanceKm >= 0.02 ? Math.round(active.distanceKm * 100) / 100 : undefined;
   const gpsElev = active.method === 'gps' && active.elevationGainM >= 1 ? Math.round(active.elevationGainM) : undefined;
@@ -285,7 +282,6 @@ const ReviewScreen: React.FC<{
       await clearActiveSession();
       bumpCardioVersion();
       success();
-      announceBadges(notify, res.newBadges);
       onSaved(res);
     } catch (err) {
       setError(errorMessage(err, 'Could not save this session. Your session is still here, try again.'));
@@ -331,8 +327,8 @@ const ReviewScreen: React.FC<{
   );
 };
 
-const SavedScreen: React.FC<{ session: CardioSession; onDone: () => void; onAnother: () => void }> = ({ session, onDone, onAnother }) => (
+const SavedScreen: React.FC<{ session: CardioSession; rewards?: RewardSummary | null; onDone: () => void; onAnother: () => void }> = ({ session, rewards, onDone, onAnother }) => (
   <Screen edges={['top', 'bottom']}>
-    <SavedCard session={session} onDone={onDone} onAnother={onAnother} />
+    <SavedCard session={session} rewards={rewards} onDone={onDone} onAnother={onAnother} />
   </Screen>
 );

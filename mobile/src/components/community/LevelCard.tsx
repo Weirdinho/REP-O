@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { api, errorMessage } from '@/lib/api';
+import { api, errorMessage, onXpChanged } from '@/lib/api';
 import { useTheme } from '@/theme';
 import { Button, Card, ErrorBanner, Loading, ProgressBar, Text } from '@/components/ui';
 import { num, type RefreshRef } from './common';
@@ -34,6 +34,7 @@ export const LevelCard: React.FC<{ refreshRef?: RefreshRef; onOpen: (s: 'badges'
     catch (e) { setError(errorMessage(e, 'Could not load your level.')); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => onXpChanged(() => { setTimeout(() => void load(), 500); }), [load]);
   useEffect(() => {
     if (!refreshRef) return;
     const prev = refreshRef.current;
@@ -80,7 +81,7 @@ export const LevelCard: React.FC<{ refreshRef?: RefreshRef; onOpen: (s: 'badges'
           <Text v="bodyStrong" tone="accent" style={{ fontSize: 13 }}>+{e.amount}</Text>
         </View>
       ))) : null}
-      <Text v="caption" tone="muted">XP comes only from activity REPWISE has verified: real workouts, tracked cardio and your food log, once per day for each. It never changes your strength or nutrition numbers.</Text>
+      <Text v="caption" tone="muted">XP comes only from activity REPWISE has verified: workouts of at least 3 working sets, tracked cardio and your food log, once per day for each. It never changes your strength or nutrition numbers.</Text>
     </Card>
   );
 };

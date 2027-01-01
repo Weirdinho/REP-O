@@ -20,6 +20,7 @@ On a phone the first four are tabs and the other four are under More. On the web
 - **One Pro note per page, at the end, in words.** `ProNote` (web: `src/components/plans/ProNote.tsx`, phone: `mobile/src/components/plans/ProNote.tsx`). No greyed-out charts.
 - **Long lists start short** with a "Show all" button.
 - **Everything earned since the last visit is one sheet** (`src/utils/celebrations.ts`), not one popup each.
+- **What a session earned is on its finish screen** (`RewardPanel`, one per app): XP, level, new badges, or the reason there was none. The sheet does not repeat it; XP that arrives later is on Home (level) and in Community (badges).
 - **Names:** "plan" for a saved workout, "programme" for several weeks, "record" for a personal best.
 
 ## What moved (January 2027)

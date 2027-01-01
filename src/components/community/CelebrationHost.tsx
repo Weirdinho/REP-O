@@ -4,6 +4,7 @@ import { apiRequest, XP_CHANGED_EVENT } from '../../utils/api';
 import { useApp } from '../../context/AppContext';
 import { ModalSheet } from '../ModalSheet';
 import type { Celebration } from '../../types/engagement.ts';
+import { notYetCelebrated } from '../../utils/rewards';
 import { celebrationLabel, groupCelebrations, seenBatches } from '../../utils/celebrations';
 import { RARITY_STYLE } from '../../data/badgeArt';
 import { BTN_GHOST, BTN_PRIMARY, MUTED } from '../nutrition/ui';
@@ -32,7 +33,7 @@ export const CelebrationHost: React.FC = () => {
     apiRequest<{ celebrations: Celebration[] }>('/api/gamification/celebrations')
       .then((r) => setQueue((q) => {
         const have = new Set(q.map((c) => c.id));
-        return [...q, ...r.celebrations.filter((c) => !have.has(c.id) && !seen.current.has(c.id))];
+        return [...q, ...r.celebrations.filter((c) => !have.has(c.id) && !seen.current.has(c.id) && notYetCelebrated(c))];
       }))
       .catch(() => {});
   }, [userId]);

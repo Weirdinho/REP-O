@@ -51,7 +51,7 @@ test('the ledger pays one key once, even when the same award is submitted many t
 });
 
 test('syncXp is derived from saved sessions, repeatable, and backdated or tiny sessions earn nothing', { skip }, async () => {
-  await WorkoutSessionModel.collection.insertMany([sess(U, 1), sess(U, 1, { _id: `s-${U}-same-day`, completedAt: new Date(`${day(1)}T18:00:00Z`) }), sess(U, 20), sess(U, 0, { durationSec: 30 })] as any[]);
+  await WorkoutSessionModel.collection.insertMany([sess(U, 1), sess(U, 1, { _id: `s-${U}-same-day`, completedAt: new Date(`${day(1)}T18:00:00Z`) }), sess(U, 20), sess(U, 0, { totalSets: 2, exercises: [] })] as any[]);
   const first = await syncXp(U, TZ);
   assert.deepEqual(first.map((a) => a.key).sort(), [`workout:${day(1)}`]);
   assert.equal((await syncXp(U, TZ)).length, 0, 'second run pays nothing');

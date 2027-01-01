@@ -4,7 +4,7 @@
  * data the server already holds (saved workouts, verified cardio, the food log) and is capped by the rules in utils/xp.ts.
  */
 import { BADGE_BY_ID, BADGES } from '../../data/badges.ts';
-import type { BadgeRarity, Celebration, GamificationSummary, UpcomingReward, XpEventOut } from '../../types/engagement.ts';
+import type { BadgeCategory, BadgeRarity, Celebration, GamificationSummary, UpcomingReward, XpEventOut } from '../../types/engagement.ts';
 import { badgeStats, challengeFraction } from '../../utils/engagement.ts';
 import { levelInfo } from '../../utils/xp.ts';
 import { XP } from '../../utils/xp.ts';
@@ -29,7 +29,7 @@ export async function awardXp(userId: string, awards: XpAward[]): Promise<XpAwar
       valid.map((a) => ({
         updateOne: {
           filter: { userId, key: a.key },
-          update: { $setOnInsert: { userId, key: a.key, source: a.source, amount: Math.round(a.amount), label: a.label.slice(0, 120), date: a.date, at: now } },
+          update: { $setOnInsert: { userId, key: a.key, source: a.source, amount: Math.round(a.amount), label: a.label.slice(0, 120), date: a.date, at: now, ...(a.sessionId ? { sessionId: a.sessionId } : {}) } },
           upsert: true,
         },
       })),
@@ -38,15 +38,17 @@ export async function awardXp(userId: string, awards: XpAward[]): Promise<XpAwar
     const created = new Set(Object.keys(res.upsertedIds ?? {}).map(Number));
     return valid.filter((_, i) => created.has(i));
   } catch (e: any) {
-    // A concurrent request created the same key first: the unique index kept it to one award. Report none as ours.
-    if (e?.code === 11000 || e?.writeErrors?.every?.((w: any) => w.code === 11000)) return [];
-    throw e;
+    // A concurrent request created some of the same keys first: the unique index kept each to one award. Only the others are ours.
+    const errors: any[] = [e?.writeErrors ?? []].flat();
+    if (e?.code !== 11000 || errors.some((w) => w.code !== 11000)) throw e;
+    const created = new Set(Object.keys(e.upsertedIds ?? e.result?.upsertedIds ?? {}).map(Number));
+    return valid.filter((_, i) => created.has(i));
   }
 }
 
 /** Awards any XP that recent verified activity has earned and not yet been paid. Safe to call as often as you like. */
-export async function syncXp(userId: string, tz: string, opts: { all?: boolean } = {}): Promise<XpAward[]> {
-  const today = localDate(new Date(), tz);
+export async function syncXp(userId: string, tz: string, opts: { all?: boolean; today?: string } = {}): Promise<XpAward[]> {
+  const today = opts.today ?? localDate(new Date(), tz);
   const days = opts.all ? null : XP.windowDays;
   // Load a little more than the window so a week's consistency bonus sees the whole week.
   const since = days === null ? undefined : new Date(Date.now() - (days + 8) * 86_400_000);
@@ -95,6 +97,16 @@ export async function ensureBackfilled(userId: string, tz: string): Promise<void
   await UserProgressModel.updateOne({ _id: userId }, { $setOnInsert: { announcedLevel: 1 } }, { upsert: true }).catch(() => undefined);
   const claim = await UserProgressModel.updateOne({ _id: userId, backfilledAt: { $exists: false } }, { $set: { backfilledAt: new Date() } });
   if (claim.modifiedCount !== 1) return;
+  try {
+    await backfill(userId, tz);
+  } catch (err) {
+    // Give the claim back, or this person's history would never be paid. Every award has a key, so doing it again pays nothing twice.
+    await UserProgressModel.updateOne({ _id: userId }, { $unset: { backfilledAt: 1 } }).catch(() => undefined);
+    throw err;
+  }
+}
+
+async function backfill(userId: string, tz: string): Promise<void> {
   const today = localDate(new Date(), tz);
   await syncXp(userId, tz, { all: true });
   const done: any[] = await ChallengeParticipantModel.find({ userId, completedAt: { $exists: true } }).select('challengeId completedAt').lean();
@@ -114,6 +126,18 @@ export async function ensureBackfilled(userId: string, tz: string): Promise<void
 }
 
 // ---------- SUMMARY ----------
+/** The badges someone is closest to, by progress: only ones they have started and not earned. */
+export async function nearestBadges(userId: string, tz: string, level: number, limit: number, categories?: BadgeCategory[]): Promise<UpcomingReward[]> {
+  const [{ sessions, cardio }, nutrition, friends, owned] = await Promise.all([loadActivity(userId), loadNutritionIndex(userId), FriendModel.countDocuments({ userId }), UserBadgeModel.find({ userId }).select('badgeId').lean()]);
+  const have = new Set(owned.map((o: any) => o.badgeId)), stats = badgeStats(sessions, cardio, 0, tz, { nutrition, level, friends });
+  return BADGES.filter((b) => !have.has(b.id) && !b.limited && (stats[b.stat] ?? 0) > 0 && (!categories || categories.includes(b.category)))
+    .map((b) => ({ b, n: stats[b.stat] ?? 0, f: Math.min(1, (stats[b.stat] ?? 0) / b.target) }))
+    .filter((x) => x.f < 1)
+    .sort((x, y) => y.f - x.f)
+    .slice(0, limit)
+    .map(({ b, n, f }) => ({ kind: 'badge', id: b.id, name: b.name, detail: b.requirement, fraction: f, xp: b.xp, progress: Math.floor(n), target: b.target, ...(b.stat.endsWith('Kg') ? { unit: 'kg' } : {}) }));
+}
+
 const out = (e: any): XpEventOut => ({ id: String(e._id), source: e.source, amount: e.amount, label: e.label, date: e.date, at: new Date(e.at).toISOString() });
 
 export async function buildSummary(userId: string, tz: string): Promise<GamificationSummary> {
@@ -133,15 +157,7 @@ export async function buildSummary(userId: string, tz: string): Promise<Gamifica
   const upcoming: UpcomingReward[] = [];
   if (!level.maxed) upcoming.push({ kind: 'level', id: `level:${level.level + 1}`, name: `Level ${level.level + 1}`, detail: `${level.nextLevelXp - level.xp} XP to go`, fraction: level.fraction });
 
-  // Closest badge: from the next tier of each ladder the person has started, by progress.
-  const [{ sessions, cardio }, nutrition, friends] = await Promise.all([loadActivity(userId), loadNutritionIndex(userId), FriendModel.countDocuments({ userId })]);
-  const stats = badgeStats(sessions, cardio, 0, tz, { nutrition, level: level.level, friends });
-  const near = BADGES.filter((b) => !have.has(b.id) && !b.limited && (stats[b.stat] ?? 0) > 0)
-    .map((b) => ({ b, f: Math.min(1, (stats[b.stat] ?? 0) / b.target) }))
-    .filter((x) => x.f < 1)
-    .sort((a, b) => b.f - a.f)
-    .slice(0, 2);
-  for (const { b, f } of near) upcoming.push({ kind: 'badge', id: b.id, name: b.name, detail: b.requirement, fraction: f, xp: b.xp });
+  upcoming.push(...(await nearestBadges(userId, tz, level.level, 2)));
 
   const chIds = joined.map((p: any) => p.challengeId);
   if (chIds.length) {

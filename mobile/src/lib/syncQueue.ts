@@ -11,12 +11,12 @@ import {
   enqueue, loadQueue, pendingEntries, queueKey, syncRunner, type QueuedWorkout, type StorageLike, type SyncState,
 } from '@shared/utils/syncQueue';
 import type { PersonalRecord, WorkoutSession } from '@shared/types/repwise';
-import type { BadgeUnlock } from '@shared/types/engagement';
+import type { RewardSummary } from '@shared/types/engagement';
 
 export interface SavedWorkoutResult {
   session: WorkoutSession;
   personalRecords: PersonalRecord[];
-  newBadges?: BadgeUnlock[];
+  rewards?: RewardSummary | null;
   duplicate?: boolean;
 }
 

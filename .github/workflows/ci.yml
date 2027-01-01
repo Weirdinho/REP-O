@@ -59,7 +59,7 @@ jobs:
           # Security headers must be present on the page and absent-by-design on the API.
           curl -sI http://127.0.0.1:3055/ | tr -d '\r' | grep -i "^content-security-policy:.*frame-ancestors 'none'" || (echo "CSP header missing"; exit 1)
           curl -sI http://127.0.0.1:3055/ | tr -d '\r' | grep -i "^x-frame-options: DENY" || (echo "X-Frame-Options missing"; exit 1)
-          for s in account profile sets plan-limit; do
+          for s in account profile sets plan-limit rewards; do
             BASE=http://127.0.0.1:3055 ADMIN_PASSCODE=ci-admin-passcode-1234 node scripts/e2e-$s.mjs || (cat server.log; exit 1)
           done
       - name: Second API batch on a fresh database (sign-up limits are shared, so each batch needs its own)
@@ -157,7 +157,7 @@ jobs:
       - name: Screens, popups, offline use and accessibility
         # Every script signs up its own people, and the server allows 20 sign-ups an hour from one address (counted in the database), so each gets a fresh one.
         run: |
-          for s in launch plans plan-limit manual simplify installed-app sheets a11y phase5 phase4 logout generator; do
+          for s in launch plans plan-limit manual rewards simplify installed-app sheets a11y phase5 phase4 logout generator; do
             echo "== $s"
             export MONGODB_DB="repwise_ci_browser_$(echo $s | tr - _)"; export MONGODB_URI="mongodb://127.0.0.1:27017/$MONGODB_DB" MONGO="mongodb://127.0.0.1:27017/$MONGODB_DB"
             node server.ts > server.log 2>&1 & pid=$!

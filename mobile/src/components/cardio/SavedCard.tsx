@@ -3,11 +3,13 @@ import { View } from 'react-native';
 import { activityInfo } from '@shared/utils/cardioMath';
 import { formatDurationShort } from '@shared/utils/cardioClient';
 import type { CardioSession } from '@shared/types/cardio';
+import type { RewardSummary } from '@shared/types/engagement';
+import { RewardPanel } from '@/components/workout/RewardPanel';
 import { fonts, useTheme } from '@/theme';
 import { Button, Card, Icon, Text } from '@/components/ui';
 import { METHOD_LABEL, SourceTag, Tile, fmtDateTime, fmtKm, paceOrSpeed } from './shared';
 
-export const SavedCard: React.FC<{ session: CardioSession; onDone: () => void; onAnother: () => void }> = ({ session: s, onDone, onAnother }) => {
+export const SavedCard: React.FC<{ session: CardioSession; rewards?: RewardSummary | null; onDone: () => void; onAnother: () => void }> = ({ session: s, rewards, onDone, onAnother }) => {
   const t = useTheme();
   const info = activityInfo(s.activity);
   const ps = paceOrSpeed(s);
@@ -21,6 +23,7 @@ export const SavedCard: React.FC<{ session: CardioSession; onDone: () => void; o
           <Text v="small" tone="muted">{info.label} · {fmtDateTime(s.startedAt)} · {METHOD_LABEL[s.method]}</Text>
         </View>
       </View>
+      <RewardPanel rewards={rewards} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Tile label="Duration" value={formatDurationShort(s.durationSec)} sub={<SourceTag source={s.durationSource} />} />
         <Tile label="Distance" value={s.distanceKm ? fmtKm(s.distanceKm) : '–'} sub={s.distanceKm ? <SourceTag source={s.distanceSource} /> : 'Not recorded'} />

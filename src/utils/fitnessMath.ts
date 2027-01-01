@@ -135,7 +135,7 @@ export function detectNewPersonalRecords(
         bestSet = { weightKg: s.weightKg, reps: s.reps };
       }
     }
-    const previousBest = bestByExercise.get(ex.exerciseId) ?? 0;
+    const first = !bestByExercise.has(ex.exerciseId), previousBest = bestByExercise.get(ex.exerciseId) ?? 0;
     if (bestSet && sessionBest1RM > previousBest) {
       bestByExercise.set(ex.exerciseId, sessionBest1RM);
       newPRs.push({
@@ -145,6 +145,7 @@ export function detectNewPersonalRecords(
         reps: bestSet.reps,
         estimated1RM: sessionBest1RM,
         achievedAt,
+        ...(first ? { first } : {}),
       });
     }
   }

@@ -11,6 +11,7 @@ import { ChallengeModel, ChallengeParticipantModel, FriendModel, LeaderboardProf
 import { MUSCLE_GROUPS } from '../models/shared.ts';
 import { evaluateBadges, ensureOfficialChallenges, loadActivity, refreshChallengeProgress } from '../services/engagement.ts';
 import { loadNutritionIndex } from '../services/activity.ts';
+import { settlePending } from '../services/rewards.ts';
 import { announceLevel, buildSummary, ensureBackfilled, syncXp, takeCelebrations, totalXp, unseenOf } from '../services/gamification.ts';
 import { buildLeaderboard, firstName } from '../services/leaderboard.ts';
 import { notify, userTimezone } from '../services/notifications.ts';
@@ -342,6 +343,7 @@ export const getBadges = route(async (req: AuthedRequest, res) => {
   const user = req.authUser!;
   const tz = await userTimezone(user.id);
   await ensureBackfilled(user.id, tz);
+  await settlePending(user.id);
   await evaluateBadges(user.id, tz, { quiet: false });
   const { badges } = await badgeStatuses(user.id, tz);
   // Limited badges whose window closed unearned stay visible as "missed" but do not count toward the total.
@@ -361,8 +363,10 @@ export const getGamification = route(async (req: AuthedRequest, res) => {
   const tz = await userTimezone(user.id);
   // Pay anything recent activity has earned that a save-time hook might have missed (an offline-synced session, say).
   await ensureBackfilled(user.id, tz);
+  await settlePending(user.id);
   const before = levelInfo(await totalXp(user.id)).level;
-  await syncXp(user.id, tz);
+  // XP that turns up here belongs to training that was never rewarded, so its badges are looked at too.
+  if ((await syncXp(user.id, tz)).length) await evaluateBadges(user.id, tz);
   const after = levelInfo(await totalXp(user.id)).level;
   if (after > before) await announceLevel(user.id, after);
   res.json(await buildSummary(user.id, tz));

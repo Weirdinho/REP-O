@@ -159,6 +159,7 @@ export async function listUserSessions(userId: string, q: SessionQuery = {}): Pr
   const docs = await WorkoutSessionModel.find({ userId, ...(Object.keys(range).length ? { completedAt: range } : {}) })
     .sort({ completedAt: -1 })
     .limit(limit)
+    .select('-rewards -rewardsPending') // asked for per workout, not carried around with every list
     .lean();
   // Round-trip through JSON so dates are ISO strings, matching the frontend types.
   return docs.map((d) => JSON.parse(JSON.stringify(toPlain<WorkoutSession>(d))));

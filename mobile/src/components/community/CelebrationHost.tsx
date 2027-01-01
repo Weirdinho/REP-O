@@ -6,6 +6,7 @@ import { api, onXpChanged } from '@/lib/api';
 import { useTheme } from '@/theme';
 import { Button, Sheet, Text, success } from '@/components/ui';
 import { celebrationLabel, groupCelebrations, seenBatches } from '@shared/utils/celebrations';
+import { notYetCelebrated } from '@shared/utils/rewards';
 import { RARITY_STYLE } from '@shared/data/badgeArt';
 import { BadgeArt, RARITY_COLOR } from './BadgeArt';
 import { LevelRing } from './LevelCard';
@@ -24,7 +25,7 @@ export const CelebrationHost: React.FC<{ userId: string }> = ({ userId }) => {
 
   const fetchQueue = useCallback(() => {
     api<{ celebrations: Celebration[] }>('/api/gamification/celebrations')
-      .then((r) => setQueue((q) => { const have = new Set(q.map((c) => c.id)); return [...q, ...r.celebrations.filter((c) => !have.has(c.id) && !seen.current.has(c.id))]; }))
+      .then((r) => setQueue((q) => { const have = new Set(q.map((c) => c.id)); return [...q, ...r.celebrations.filter((c) => !have.has(c.id) && !seen.current.has(c.id) && notYetCelebrated(c))]; }))
       .catch(() => {});
   }, []);
   useEffect(() => { if (!inWorkout) fetchQueue(); }, [fetchQueue, inWorkout, path, userId]);

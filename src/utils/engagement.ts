@@ -6,17 +6,21 @@ import { addDays, dayDiff, inRange, localParts, monthEndYmd, monthStartYmd, week
 
 // ---------- INPUT SHAPES (what the server loads) ----------
 export interface SessionLite {
+  id?: string;
   completedAt: string | Date;
   /** When the server stored the session. Missing on rows saved before it existed. */
   savedAt?: string | Date;
   durationSec: number;
   totalSets: number;
+  /** Working sets with something done in them (repetitions, time or distance). Missing means `totalSets`. */
+  workSets?: number;
   totalReps: number;
   totalVolumeKg: number;
   prCount: number;
   exercises: Array<{ exerciseId?: string; muscleGroup?: string; sets: Array<{ completed: boolean; type?: string; reps: number; weightKg?: number }> }>;
 }
 export interface CardioLite {
+  id?: string;
   startedAt: string | Date;
   date: string;
   durationSec: number;
@@ -38,11 +42,32 @@ export function realRecordCounts(sessions: Array<{ exerciseIds: string[]; prExer
   });
 }
 
-/** A workout only counts toward challenges, badges and leaderboards when it is a real session. */
+/** What counts in challenges, friend challenges and leaderboards, where people are compared with each other. XP and badges: see rewardableWorkouts. */
 export const MIN_WORKOUT_SEC = 300;
 export const MIN_WORKOUT_SETS = 3;
 export const isQualifyingWorkout = (s: Pick<SessionLite, 'durationSec' | 'totalSets'>): boolean =>
   s.durationSec >= MIN_WORKOUT_SEC && s.totalSets >= MIN_WORKOUT_SETS;
+
+/**
+ * The workouts that earn XP and count toward badges: three working sets or more. There is no minimum time, because many people train first
+ * and enter their sets afterwards, and that used to earn nothing without a word. A workout under five minutes counts once a day at most,
+ * and only on a day without a longer one, so entering ten in a row is still one workout. That limit is for the number of workouts: what was
+ * lifted in them (sets, weight, records) always counts, for people who log every exercise as a workout of its own.
+ */
+export const REWARD_MIN_SETS = 3;
+/** Working sets (no warm-ups) with something done in them: repetitions, time or distance. */
+export const countWorkSets = (exercises: ReadonlyArray<{ sets?: ReadonlyArray<{ completed?: boolean; type?: string; reps?: number; durationSec?: number; distanceM?: number }> }> | undefined): number =>
+  (exercises ?? []).reduce((n, e) => n + (e.sets ?? []).filter((s) => s.completed && s.type !== 'warmup' && ((s.reps ?? 0) > 0 || (s.durationSec ?? 0) > 0 || (s.distanceM ?? 0) > 0)).length, 0);
+export const hasRewardSets = (s: Pick<SessionLite, 'totalSets' | 'workSets'>): boolean => (s.workSets ?? s.totalSets) >= REWARD_MIN_SETS;
+export function rewardableWorkouts(sessions: SessionLite[], tz: string): SessionLite[] {
+  const done = sessions.filter(hasRewardSets), day = (s: SessionLite) => localParts(s.completedAt, tz).date;
+  const taken = new Set(done.filter(isQualifyingWorkout).map(day));
+  return done.filter((s) => {
+    if (isQualifyingWorkout(s)) return true;
+    const d = day(s);
+    return !taken.has(d) && Boolean(taken.add(d));
+  });
+}
 
 /** Days on which food logging meets each bar. Built by nutritionDays() from the person's own entries and targets. */
 export interface NutritionIndex {
@@ -101,8 +126,9 @@ export interface ActivityIndex {
   nutrition: NutritionIndex;
 }
 
-export function indexActivity(sessions: SessionLite[], cardio: CardioLite[], tz: string, nutrition: NutritionIndex = EMPTY_NUTRITION): ActivityIndex {
-  const workouts = sessions.filter(isQualifyingWorkout).map((session) => ({ date: localParts(session.completedAt, tz).date, session }));
+/** `counted` picks the workouts that count; by default the stricter rule for challenges. */
+export function indexActivity(sessions: SessionLite[], cardio: CardioLite[], tz: string, nutrition: NutritionIndex = EMPTY_NUTRITION, counted: SessionLite[] = sessions.filter(isQualifyingWorkout)): ActivityIndex {
+  const workouts = counted.map((session) => ({ date: localParts(session.completedAt, tz).date, session }));
   const verified = cardio.filter((c) => c.verified);
   const days = new Set<string>([...workouts.map((w) => w.date), ...verified.map((c) => c.date)]);
   return { days, workouts, cardio: verified, nutrition };
@@ -392,15 +418,16 @@ export function countComebacks(daysIn: Iterable<string>): number {
 }
 
 export function badgeStats(sessions: SessionLite[], cardio: CardioLite[], challengesCompleted: number, tz: string, extra: ExtraBadgeInputs = {}): BadgeStats {
-  const idx = indexActivity(sessions, cardio, tz, extra.nutrition);
+  const idx = indexActivity(sessions, cardio, tz, extra.nutrition, rewardableWorkouts(sessions, tz));
   const cardioKm = idx.cardio.reduce((s, c) => s + (c.distanceKm ?? 0), 0);
   const early = idx.workouts.filter((w) => {
     const start = new Date(new Date(w.session.completedAt).getTime() - w.session.durationSec * 1000);
     return localParts(start, tz).hour < 7;
   }).length;
   const sets: Record<string, number> = { chestSets: 0, backSets: 0, legSets: 0, shoulderSets: 0, armSets: 0, coreSets: 0 };
-  for (const w of idx.workouts) {
-    for (const e of w.session.exercises) {
+  const trained = sessions.filter(hasRewardSets);
+  for (const session of trained) {
+    for (const e of session.exercises) {
       const key = e.muscleGroup ? AREA_OF[e.muscleGroup] : undefined;
       if (key) sets[key] += e.sets.filter(isWorkingSet).length;
     }
@@ -410,10 +437,10 @@ export function badgeStats(sessions: SessionLite[], cardio: CardioLite[], challe
   const stats: BadgeStats = {
     workouts: idx.workouts.length,
     streakDays: longestStreak(idx.days),
-    prs: idx.workouts.reduce((s, w) => s + w.session.prCount, 0),
-    prSessions: idx.workouts.filter((w) => w.session.prCount > 0).length,
-    liftedKg: Math.round(idx.workouts.reduce((s, w) => s + w.session.totalVolumeKg, 0)),
-    bestSessionKg: Math.round(idx.workouts.reduce((m, w) => Math.max(m, w.session.totalVolumeKg), 0)),
+    prs: trained.reduce((n, s) => n + s.prCount, 0),
+    prSessions: trained.filter((s) => s.prCount > 0).length,
+    liftedKg: Math.round(trained.reduce((n, s) => n + s.totalVolumeKg, 0)),
+    bestSessionKg: Math.round(trained.reduce((m, s) => Math.max(m, s.totalVolumeKg), 0)),
     cardioKm: Math.round(cardioKm * 10) / 10,
     cardioSessions: idx.cardio.length,
     cardioMinutes: Math.round(idx.cardio.reduce((s, c) => s + c.durationSec / 60, 0)),

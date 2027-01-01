@@ -3,12 +3,10 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
-import { useApp } from '@/state/AppContext';
 import { CARDIO_ACTIVITIES, type CardioActivity, type CardioSession, type CardioSummary } from '@shared/types/cardio';
 import { isActivity } from '@shared/utils/cardioMath';
 import { buildCardioPayload, emptyDetails, parseLocalDateTime, toHm, toYmd, type DetailValues } from '@shared/utils/cardioForm';
-import { announceBadges } from '@shared/utils/badgeToast';
-import type { BadgeUnlock } from '@shared/types/engagement';
+import type { RewardSummary } from '@shared/types/engagement';
 import { Button, Chip, ChipRow, ErrorBanner, Field, Header, Icon, Screen, Text, success } from '@/components/ui';
 import { SessionForm } from '@/components/cardio/SessionForm';
 import { SavedCard } from '@/components/cardio/SavedCard';
@@ -19,7 +17,6 @@ const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n
 
 export default function ManualCardioScreen() {
   const t = useTheme();
-  const { notify } = useApp();
   const params = useLocalSearchParams<{ activity?: string }>();
   const [activity, setActivity] = useState<CardioActivity>(isActivity(params.activity) ? params.activity : 'running');
   const [dateText, setDateText] = useState(() => toYmd(new Date()));
@@ -27,14 +24,14 @@ export default function ManualCardioScreen() {
   const [values, setValues] = useState<DetailValues>(emptyDetails);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<CardioSession | null>(null);
+  const [saved, setSaved] = useState<{ session: CardioSession; rewards?: RewardSummary | null } | null>(null);
 
   const leave = () => router.dismissTo('/cardio');
 
   if (saved) {
     return (
       <Screen edges={['top', 'bottom']}>
-        <SavedCard session={saved} onDone={leave} onAnother={() => router.dismissTo({ pathname: '/cardio', params: { start: String(Date.now()) } })} />
+        <SavedCard session={saved.session} rewards={saved.rewards} onDone={leave} onAnother={() => router.dismissTo({ pathname: '/cardio', params: { start: String(Date.now()) } })} />
       </Screen>
     );
   }
@@ -50,11 +47,10 @@ export default function ManualCardioScreen() {
     if ('error' in built) { setError(built.error); return; }
     setSaving(true);
     try {
-      const res = await api<{ session: CardioSession; newBadges: BadgeUnlock[]; summary: CardioSummary }>('/api/cardio', { method: 'POST', body: built.payload });
+      const res = await api<{ session: CardioSession; rewards?: RewardSummary | null; summary: CardioSummary }>('/api/cardio', { method: 'POST', body: built.payload });
       bumpCardioVersion();
       success();
-      announceBadges(notify, res.newBadges);
-      setSaved(res.session);
+      setSaved(res);
     } catch (err) {
       setError(errorMessage(err, 'Could not save this session.'));
     } finally {

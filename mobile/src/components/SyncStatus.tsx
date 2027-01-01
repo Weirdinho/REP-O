@@ -6,7 +6,7 @@ import { Button, ConfirmSheet, Icon, Sheet, Text, tap } from '@/components/ui';
 import { bindSyncRunner, retryRejected, submittingNow, useSyncStatus } from '@/lib/syncQueue';
 import type { SavedWorkoutResult } from '@/lib/syncQueue';
 import { syncRunner } from '@shared/utils/syncQueue';
-import { announceBadges } from '@shared/utils/badgeToast';
+import { onFinishScreen } from '@shared/utils/rewards';
 
 /**
  * Mount once, inside the signed-in app. Loads the saved queue after login / boot and retries finished workouts that could
@@ -36,8 +36,9 @@ export const SyncRunnerHost: React.FC = () => {
       const res = result as SavedWorkoutResult;
       if (res?.session) setSessions((prev) => (prev.some((s) => s.id === res.session.id) ? prev : [res.session, ...prev]));
       if (res?.personalRecords) setPersonalRecords(res.personalRecords);
-      notifyRef.current(`Synced: ${res?.session?.title ?? 'your workout'} is saved to your history.`, 'success');
-      announceBadges(notifyRef.current, res?.newBadges);
+      // New badges and levels get their own celebration; the finish screen, when it is still open, shows the XP itself.
+      const xp = onFinishScreen.has(clientId) ? 0 : res?.rewards?.xpGained ?? 0;
+      notifyRef.current(`Synced: ${res?.session?.title ?? 'your workout'} is saved to your history.${xp > 0 ? ` +${xp} XP.` : ''}`, 'success');
       void refreshUserData();
     });
   }, [setSessions, setPersonalRecords, refreshUserData]);

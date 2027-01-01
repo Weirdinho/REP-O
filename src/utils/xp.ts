@@ -46,7 +46,7 @@ export function levelInfo(xp: number): LevelInfo {
 // ---------- WHAT EARNS XP ----------
 /** XP is only ever derived from data the server already holds, one award per key, so repeating an action earns nothing. */
 export const XP = {
-  /** One qualifying workout per local day. A second session the same day earns nothing more. */
+  /** One workout of three working sets or more (rewardableWorkouts) per local day. A second session the same day earns nothing more. */
   workout: 50,
   /** One verified (timer or GPS) cardio session of 10+ minutes per local day. */
   cardio: 30,

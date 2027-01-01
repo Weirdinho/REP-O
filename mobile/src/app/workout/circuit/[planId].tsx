@@ -11,8 +11,10 @@ import {
   buildWorkoutPayload, circuitReducer, completedRounds, createRunnerState, doneCount, formatClock, nextPosition, progressPct,
   runnerConfigFromPlan, slotKey, stationsFromPlan, targetLabel, upNext,
 } from '@shared/utils/circuitLogic';
-import { announceBadges } from '@shared/utils/badgeToast';
-import type { BadgeUnlock } from '@shared/types/engagement';
+import { fewSetsWarning, recordsTitle } from '@shared/utils/rewards';
+import { makeClientId } from '@shared/utils/workoutDraftCore';
+import type { RewardSummary } from '@shared/types/engagement';
+import { RewardPanel } from '@/components/workout/RewardPanel';
 import type { PersonalRecord, WorkoutPlan, WorkoutSession } from '@shared/types/repwise';
 import { StickFigure } from '@/components/StickFigure';
 import { NumStepper } from '@/components/workout/SetInputs';
@@ -68,7 +70,11 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
   const [state, dispatch] = useReducer(circuitReducer, plan, (p) => createRunnerState(stationsFromPlan(p), runnerConfigFromPlan(p)));
   const [submitting, setSubmitting] = useState(false);
   const [saved, setSaved] = useState<WorkoutSession | null>(null);
+  const [rewards, setRewards] = useState<RewardSummary | null>(null);
+  // One id for this circuit: saving again after a lost reply is the same workout, and it is rewarded once.
+  const clientId = useRef(makeClientId());
   const [confirmExit, setConfirmExit] = useState(false);
+  const [confirmFew, setConfirmFew] = useState(false);
   const [reps, setReps] = useState<number | undefined>();
   const [weight, setWeight] = useState<number | undefined>();
   const [distance, setDistance] = useState<number | undefined>();
@@ -154,6 +160,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
       notify('Complete at least one exercise before finishing. A circuit with nothing done cannot be saved.', 'error');
       return;
     }
+    if (fewSetsWarning(done)) { setConfirmFew(true); return; }
     dispatch({ type: 'finish' });
   };
 
@@ -161,14 +168,13 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
     if (done === 0 || submitting) return;
     setSubmitting(true);
     try {
-      const payload = buildWorkoutPayload(state, { planId: plan.id, title: plan.title, muscleGroupOf: (id) => exercises.find((e) => e.id === id)?.muscleGroup });
-      const res = await api<{ session: WorkoutSession; personalRecords: PersonalRecord[]; newBadges?: BadgeUnlock[] }>('/api/workouts', { method: 'POST', body: payload });
-      announceBadges(notify, res.newBadges);
-      setSessions((prev) => [res.session, ...prev]);
+      const payload = buildWorkoutPayload(state, { clientId: clientId.current, planId: plan.id, title: plan.title, muscleGroupOf: (id) => exercises.find((e) => e.id === id)?.muscleGroup });
+      const res = await api<{ session: WorkoutSession; personalRecords: PersonalRecord[]; rewards?: RewardSummary | null }>('/api/workouts', { method: 'POST', body: payload });
+      setRewards(res.rewards ?? null);
+      setSessions((prev) => (prev.some((s) => s.id === res.session.id) ? prev : [res.session, ...prev]));
       setPersonalRecords(res.personalRecords);
       setSaved(res.session);
       success();
-      notify('Circuit saved to history.', 'success');
       void refreshUserData();
     } catch (err) {
       notify(errorMessage(err, 'Failed to save circuit.'), 'error');
@@ -188,6 +194,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
       onClose={() => setConfirmExit(false)}
     />
   );
+  const fewSheet = <ConfirmSheet visible={confirmFew} {...(fewSetsWarning(done) ?? { title: 'Finish circuit?' })} confirmLabel="Finish now" cancelLabel="Keep going" onConfirm={() => { setConfirmFew(false); dispatch({ type: 'finish' }); }} onClose={() => setConfirmFew(false)} />;
   const screenOptions = <Stack.Screen options={{ gestureEnabled: false, animation: 'slide_from_bottom' }} />;
 
   // ------------------------------------------------------------ saved summary
@@ -202,6 +209,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
             <Text v="display">{s.title}</Text>
             <Text v="small" tone="muted">Logged and synced to your progress timeline.</Text>
           </View>
+          <RewardPanel rewards={rewards} sessionId={s.id} durationSec={s.durationSec} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             <Stat label="Rounds" value={`${s.circuit?.completedRounds ?? roundsDone} / ${s.circuit?.plannedRounds ?? config.rounds}`} />
             <Stat label="Total time" value={formatClock(s.durationSec)} />
@@ -212,7 +220,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
             <View style={{ borderRadius: 12, borderWidth: 1, borderColor: t.accent, padding: 14, gap: 8 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Icon name="trophy" color={t.accentText} size={18} />
-                <Text v="caption" tone="accent">{s.newPRs.length === 1 ? 'New personal record!' : `${s.newPRs.length} new personal records!`}</Text>
+                <Text v="caption" tone="accent">{recordsTitle(s.newPRs)}</Text>
               </View>
               {s.newPRs.map((pr) => (
                 <View key={pr.exerciseId} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
@@ -407,6 +415,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
       </Card>
       {running ? <Button title="Finish early" icon="flag-outline" variant="ghost" onPress={requestFinish} /> : null}
       {exitSheet}
+      {fewSheet}
     </Screen>
   );
 }

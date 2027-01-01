@@ -3,10 +3,12 @@ import { CheckCircle2 } from 'lucide-react';
 import { activityInfo } from '../../utils/cardioMath';
 import { formatDurationShort } from '../../utils/cardioClient';
 import type { CardioSession } from '../../types/cardio';
+import type { RewardSummary } from '../../types/engagement';
+import { RewardPanel } from '../workout/RewardPanel';
 import { BTN_GHOST, BTN_PRIMARY, CARD, MUTED } from '../nutrition/ui';
 import { METHOD_LABEL, SourceTag, Stat, fmtDateTime, fmtKm, paceOrSpeed } from './shared';
 
-export const SavedSummary: React.FC<{ session: CardioSession; onDone: () => void; onAnother: () => void }> = ({ session: s, onDone, onAnother }) => {
+export const SavedSummary: React.FC<{ session: CardioSession; rewards?: RewardSummary | null; onDone: () => void; onAnother: () => void }> = ({ session: s, rewards, onDone, onAnother }) => {
   const info = activityInfo(s.activity);
   const ps = paceOrSpeed(s);
   return (
@@ -18,6 +20,7 @@ export const SavedSummary: React.FC<{ session: CardioSession; onDone: () => void
           <p className={`text-xs ${MUTED}`}>{info.label} · {fmtDateTime(s.startedAt)} · {METHOD_LABEL[s.method]}</p>
         </div>
       </div>
+      <RewardPanel rewards={rewards} />
       <dl className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4">
         <Stat label="Duration" value={formatDurationShort(s.durationSec)} sub={<SourceTag source={s.durationSource} />} />
         <Stat label="Distance" value={s.distanceKm ? fmtKm(s.distanceKm) : '–'} sub={s.distanceKm ? <SourceTag source={s.distanceSource} /> : 'Not recorded'} />

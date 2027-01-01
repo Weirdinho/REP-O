@@ -52,8 +52,10 @@ import {
 } from '../utils/workoutDraft';
 import { clearResumeRequest, peekResumeRequest } from '../utils/workoutResume';
 import { applyTarget, parseSuggestions, type Suggestion } from '../utils/workoutSuggest';
-import { announceBadges } from '../utils/badgeToast';
-import type { BadgeUnlock } from '../types/engagement.ts';
+import { RewardPanel } from '../components/workout/RewardPanel';
+import { fewSetsWarning, onFinishScreen, recordsTitle } from '../utils/rewards';
+import { countWorkSets } from '../utils/engagement';
+import type { RewardSummary } from '../types/engagement.ts';
 import { calculateSessionMetrics } from '../utils/fitnessMath';
 import { findAlternatives } from '../utils/alternatives';
 import { homeCheck } from '../utils/workoutGen/metadata';
@@ -117,7 +119,7 @@ const SET_CHIP_STYLE: Record<SetType, string> = {
 interface SaveResponse {
   session: WorkoutSession;
   personalRecords?: PersonalRecord[];
-  newBadges?: BadgeUnlock[];
+  rewards?: RewardSummary | null;
   duplicate?: boolean;
 }
 
@@ -125,6 +127,8 @@ interface ConfirmState {
   title: string;
   body: string;
   confirmLabel: string;
+  /** False for a question that throws nothing away. */
+  destructive?: boolean;
   onConfirm: () => void;
 }
 
@@ -168,6 +172,10 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
   const [sessionNotes, setSessionNotes] = useState(resumedDraft?.notes ?? '');
   const [submitting, setSubmitting] = useState(false);
   const [completedSummary, setCompletedSummary] = useState<WorkoutSession | null>(null);
+  const [rewards, setRewards] = useState<RewardSummary | null>(null);
+  // The id of this workout for the server, kept until what it contains changes: a second try is the same workout, not another one.
+  const finishId = useRef<{ id: string; of: string } | null>(null);
+  useEffect(() => () => { if (finishId.current) onFinishScreen.delete(finishId.current.id); }, []);
   const [queuedClientId, setQueuedClientId] = useState<string | null>(null);
   const [showRpe, setShowRpe] = useState<Record<string, boolean>>({});
   const [openDetails, setOpenDetails] = useState<Record<string, boolean>>({});
@@ -368,6 +376,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       const res = result as Partial<SaveResponse> | null;
       if (clientId === queuedClientId && res?.session) {
         setCompletedSummary(res.session);
+        setRewards(res.rewards ?? null);
         setQueuedClientId(null);
       }
     });
@@ -673,7 +682,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       },
     });
 
-  const handleFinishWorkout = async () => {
+  const handleFinishWorkout = async (evenIfShort = false) => {
     // Only sets the athlete actually ticked are recorded; warm-ups don't count towards totals.
     if (!loggedExercises.some((ex) => ex.sets.some((s) => s.completed && s.type !== 'warmup'))) {
       notify('Mark at least one working set (not a warm-up) as done before finishing.', 'error');
@@ -693,6 +702,13 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
         notify(`${ex.exerciseName}, set ${bad + 1}: tempo must look like 3-1-1-0 (four parts, each 0-9 or X).`, 'error');
         return;
       }
+    }
+
+    // Said while there is still time to do another set, not afterwards.
+    const few = evenIfShort ? null : fewSetsWarning(countWorkSets(loggedExercises));
+    if (few) {
+      setConfirm({ ...few, confirmLabel: 'Finish now', destructive: false, onConfirm: () => { setConfirm(null); void handleFinishWorkout(true); } });
+      return;
     }
 
     setSubmitting(true);
@@ -721,7 +737,10 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
         }));
       const durationSec = Math.max(60, elapsedSec(timers, finishedAtMs));
       // Stable id generated at finish: a retried (or doubly fired) save can never create a second session.
-      const clientId = newClientId();
+      const of = JSON.stringify(payloadExercises);
+      if (finishId.current?.of !== of) finishId.current = { id: newClientId(), of };
+      const clientId = finishId.current.id;
+      onFinishScreen.add(clientId);
       const completedAt = new Date(finishedAtMs).toISOString();
       const payload = {
         clientId,
@@ -753,7 +772,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       if (outcome.status === 'synced') {
         const res = outcome.result as SaveResponse;
         setCompletedSummary(res.session);
-        notify('Workout session saved to history.', 'success');
+        setRewards(res.rewards ?? null);
       } else {
         // Queued (offline / server trouble): summary is computed locally, PRs and badges follow after the sync.
         const metrics = calculateSessionMetrics(payloadExercises);
@@ -797,6 +816,8 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
             </p>
           </div>
 
+          <RewardPanel rewards={rewards} sessionId={completedSummary.id} durationSec={completedSummary.durationSec} waiting={!!queuedClientId} />
+
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="rounded-xl bg-black/4 dark:bg-white/4 p-3.5">
               <div className="text-xs text-[#5A635C] dark:text-[#929B94]">Duration</div>
@@ -835,9 +856,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
               <div className="flex items-center gap-2 text-xs font-bold text-[#111412] dark:text-[#B7F36B]">
                 <Trophy className="h-4 w-4" />
                 <span>
-                  {completedSummary.newPRs.length === 1
-                    ? 'New personal record!'
-                    : `${completedSummary.newPRs.length} new personal records!`}
+                  {recordsTitle(completedSummary.newPRs)}
                 </span>
               </div>
               {completedSummary.newPRs.map((pr) => (
@@ -851,7 +870,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
             </div>
           ) : queuedClientId ? (
             <p className="text-xs text-[#5A635C] dark:text-[#929B94]" role="status">
-              Personal records and badges are checked after this workout syncs.
+              Personal records are checked after this workout syncs.
             </p>
           ) : (
             <p className="text-xs text-[#5A635C] dark:text-[#929B94]">No new personal records this session.</p>
@@ -1028,7 +1047,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
           </button>
           <button
             type="button"
-            onClick={handleFinishWorkout}
+            onClick={() => void handleFinishWorkout()}
             disabled={submitting}
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#B7F36B] px-4 text-xs font-semibold text-[#0B0D0C] disabled:opacity-60"
           >
@@ -1701,7 +1720,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
             <button
               type="button"
               onClick={confirm.onConfirm}
-              className="min-h-[44px] rounded-xl bg-red-600 px-5 text-sm font-semibold text-white"
+              className={`min-h-[44px] rounded-xl px-5 text-sm font-semibold ${confirm.destructive === false ? 'bg-[#B7F36B] text-[#0B0D0C]' : 'bg-red-600 text-white'}`}
             >
               {confirm.confirmLabel}
             </button>

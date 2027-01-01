@@ -107,7 +107,7 @@ participantSchema.index({ challengeId: 1, progress: -1 });
 export const ChallengeParticipantModel = mongoose.model('ChallengeParticipant', participantSchema);
 
 const userBadgeSchema = new mongoose.Schema(
-  { _id: idField('ub'), userId: { type: String, required: true }, badgeId: { type: String, required: true }, unlockedAt: { type: Date, default: Date.now } },
+  { _id: idField('ub'), userId: { type: String, required: true }, badgeId: { type: String, required: true }, unlockedAt: { type: Date, default: Date.now }, /** The workout or cardio session that unlocked it, when one did. */ sessionId: { type: String } },
   { versionKey: false },
 );
 userBadgeSchema.index({ userId: 1, badgeId: 1 }, { unique: true });
@@ -196,6 +196,8 @@ const xpEventSchema = new mongoose.Schema(
     amount: { type: Number, required: true, min: -2000, max: 2000, validate: { validator: (n: number) => n !== 0, message: 'amount cannot be zero' } },
     /** 'posted' for every row. A reversed row stays posted; the reversal is its own row that points back via refId. */
     status: { type: String, enum: ['posted'], default: 'posted' },
+    /** The workout or cardio session that earned it. Missing on rows from before January 2027 and on awards without a session (food log, friend challenges). */
+    sessionId: { type: String },
     /** For a reversal: the id of the row it cancels. */
     refId: { type: String },
     /** For an adjustment or reversal: why, and who. Admin access is passcode based, so `operator` is the name the admin typed. */

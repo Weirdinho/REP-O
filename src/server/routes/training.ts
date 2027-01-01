@@ -5,7 +5,7 @@ import { generateWorkout, getSwapOptions } from '../controllers/generatorControl
 import { createPlan, createPlans, deletePlan, getPlans, updatePlan } from '../controllers/planController.ts';
 import { updateProfile } from '../controllers/profileController.ts';
 import { getExerciseProgress, getInsights, getProgress, saveMeasurement } from '../controllers/progressController.ts';
-import { getPreviousPerformance, getWorkoutFeedback, getWorkouts, getWorkoutSummary, logWorkout, saveWorkoutFeedback } from '../controllers/workoutController.ts';
+import { getPreviousPerformance, getWorkoutFeedback, getWorkoutRewards, getWorkouts, getWorkoutSummary, logWorkout, saveWorkoutFeedback } from '../controllers/workoutController.ts';
 import { createShare, getShare, revokeShare } from '../controllers/shareController.ts';
 import { requirePro, requireUser } from '../middleware/auth.ts';
 
@@ -32,6 +32,7 @@ trainingRouter.get('/workouts', requireUser, getWorkouts);
 trainingRouter.post('/workouts', requireUser, logWorkout);
 trainingRouter.get('/workouts/previous', requireUser, getPreviousPerformance);
 trainingRouter.get('/workouts/:id/summary', requireUser, getWorkoutSummary);
+trainingRouter.get('/workouts/:id/rewards', requireUser, getWorkoutRewards);
 trainingRouter.put('/workouts/:id/feedback', requireUser, saveWorkoutFeedback);
 trainingRouter.get('/workouts/:id/feedback', requireUser, getWorkoutFeedback);
 trainingRouter.post('/workouts/:id/share', requireUser, createShare);

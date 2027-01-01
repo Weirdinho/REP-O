@@ -7,7 +7,9 @@ import { ModalSheet } from '../components/ModalSheet';
 import { NumStepper } from '../components/workout/SetInputs';
 import { useCircuitCues } from '../components/circuit/useCircuitCues';
 import { apiRequest } from '../utils/api';
-import { announceBadges } from '../utils/badgeToast';
+import { newClientId } from '../utils/syncQueue';
+import { fewSetsWarning, recordsTitle } from '../utils/rewards';
+import { RewardPanel } from '../components/workout/RewardPanel';
 import {
   buildWorkoutPayload,
   circuitReducer,
@@ -23,7 +25,7 @@ import {
   targetLabel,
   upNext,
 } from '../utils/circuitLogic';
-import type { BadgeUnlock } from '../types/engagement';
+import type { RewardSummary } from '../types/engagement';
 import type { PersonalRecord, WorkoutPlan, WorkoutSession } from '../types/repwise';
 
 const cardCls = 'rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917]';
@@ -39,7 +41,11 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
   );
   const [submitting, setSubmitting] = useState(false);
   const [saved, setSaved] = useState<WorkoutSession | null>(null);
+  const [rewards, setRewards] = useState<RewardSummary | null>(null);
+  // One id for this circuit: saving again after a lost reply is the same workout, and it is rewarded once.
+  const clientId = useRef(newClientId());
   const [confirmExit, setConfirmExit] = useState(false);
+  const [confirmFew, setConfirmFew] = useState(false);
   const [reps, setReps] = useState<number | undefined>();
   const [weight, setWeight] = useState<number | undefined>();
   const [distance, setDistance] = useState<number | undefined>();
@@ -124,6 +130,7 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       notify('Complete at least one exercise before finishing. A circuit with nothing done cannot be saved.', 'error');
       return;
     }
+    if (fewSetsWarning(done)) return setConfirmFew(true);
     dispatch({ type: 'finish' });
   };
 
@@ -135,26 +142,36 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
     setSubmitting(true);
     try {
       const payload = buildWorkoutPayload(state, {
+        clientId: clientId.current,
         planId: plan.id,
         title: plan.title,
         muscleGroupOf: (id) => exercises.find((e) => e.id === id)?.muscleGroup,
       });
-      const res = await apiRequest<{ session: WorkoutSession; personalRecords: PersonalRecord[]; newBadges?: BadgeUnlock[] }>(
+      const res = await apiRequest<{ session: WorkoutSession; personalRecords: PersonalRecord[]; rewards?: RewardSummary | null }>(
         '/api/workouts',
         { method: 'POST', body: JSON.stringify(payload) }
       );
-      announceBadges(notify, res.newBadges);
-      setSessions((prev) => [res.session, ...prev]);
+      setRewards(res.rewards ?? null);
+      setSessions((prev) => (prev.some((s) => s.id === res.session.id) ? prev : [res.session, ...prev]));
       setPersonalRecords(res.personalRecords);
       setSaved(res.session);
       markWorkoutSaved();
-      notify('Circuit saved to history.', 'success');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to save circuit.', 'error');
     } finally {
       setSubmitting(false);
     }
   };
+
+  const few = confirmFew ? fewSetsWarning(done) : null;
+  const fewDialog = few && (
+    <ModalSheet title={few.title} description={few.body} onClose={() => setConfirmFew(false)}>
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button type="button" data-autofocus onClick={() => setConfirmFew(false)} className="min-h-[44px] rounded-xl border border-black/15 dark:border-white/15 px-5 text-sm font-semibold">Keep going</button>
+        <button type="button" onClick={() => { setConfirmFew(false); dispatch({ type: 'finish' }); }} className="min-h-[44px] rounded-xl bg-[#B7F36B] px-5 text-sm font-semibold text-[#0B0D0C]">Finish now</button>
+      </div>
+    </ModalSheet>
+  );
 
   const exitDialog = confirmExit && (
     <ModalSheet
@@ -200,6 +217,7 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
             <h1 className="font-display text-3xl font-bold break-words">{s.title}</h1>
             <p className="text-sm text-[#5A635C] dark:text-[#929B94]">Logged and synced to your progress timeline.</p>
           </div>
+          <RewardPanel rewards={rewards} sessionId={s.id} durationSec={s.durationSec} />
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <Stat label="Rounds" value={`${s.circuit?.completedRounds ?? roundsDone} / ${s.circuit?.plannedRounds ?? config.rounds}`} />
             <Stat label="Total time" value={formatClock(s.durationSec)} />
@@ -210,7 +228,7 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
             <div role="status" className="rounded-xl border border-[#B7F36B]/40 bg-[#B7F36B]/10 p-4 space-y-2">
               <div className="flex items-center gap-2 text-xs font-bold text-[#111412] dark:text-[#B7F36B]">
                 <Trophy className="h-4 w-4" aria-hidden="true" />
-                <span>{s.newPRs.length === 1 ? 'New personal record!' : `${s.newPRs.length} new personal records!`}</span>
+                <span>{recordsTitle(s.newPRs)}</span>
               </div>
               {s.newPRs.map((pr) => (
                 <div key={pr.exerciseId} className="flex items-center justify-between gap-3 text-sm">
@@ -568,6 +586,7 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
         </div>
       </div>
       {exitDialog}
+      {fewDialog}
     </div>
   );
 };

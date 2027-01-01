@@ -12,6 +12,7 @@ import { coachNote, recentRecords, upcomingPlans, weekDays, type MinutesRow } fr
 import { trainingStreak, weeksOnTarget } from '../../utils/workoutSummary.ts';
 import { computeProgression, computeReadiness, loadTrainingContext, localToday, type TrainingContext } from './adaptiveTraining.ts';
 import { buildSummary } from './gamification.ts';
+import { settlePending } from './rewards.ts';
 import { userTimezone } from './notifications.ts';
 
 export const RECENT_DAYS = 14;
@@ -78,6 +79,7 @@ async function movementThisWeek(userId: string, today: string): Promise<{ cardio
 }
 
 export async function buildToday(user: User) {
+  await settlePending(user.id).catch(() => 0); // level and milestones below include the last workout
   const today = await localToday(user.id);
   const tz = await userTimezone(user.id);
   const ctx = await loadTrainingContext(user.id);

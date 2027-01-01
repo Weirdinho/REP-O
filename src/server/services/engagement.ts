@@ -1,5 +1,5 @@
 import { BADGES, BADGE_BY_ID } from '../../data/badges.ts';
-import type { BadgeRarity, BadgeUnlock, RewardSummary } from '../../types/engagement.ts';
+import type { BadgeRarity, BadgeUnlock } from '../../types/engagement.ts';
 import {
   badgeStats,
   challengeFraction,
@@ -7,15 +7,15 @@ import {
   challengeStatus,
   indexActivity,
   officialInstances,
+  rewardableWorkouts,
   unlockedBadgeIds,
   type ExtraBadgeInputs,
 } from '../../utils/engagement.ts';
 import { levelInfo } from '../../utils/xp.ts';
 import { localDate, weekStartYmd } from '../../utils/tz.ts';
-import { ChallengeModel, ChallengeParticipantModel, FriendModel, UserBadgeModel } from '../models/index.ts';
+import { ChallengeModel, ChallengeParticipantModel, FriendModel, UserBadgeModel, WorkoutSessionModel } from '../models/index.ts';
 import { loadActivity, loadNutritionIndex } from './activity.ts';
 import { addCelebration, announceLevel, awardXp, ensureBackfilled, syncXp, totalXp } from './gamification.ts';
-import { notifyLeaderboardMove } from './leaderboard.ts';
 import { notify, userTimezone } from './notifications.ts';
 
 export { loadActivity };
@@ -71,9 +71,13 @@ async function extraInputs(userId: string, level: number): Promise<ExtraBadgeInp
  * Unlocks every badge whose measured stat has reached its target and pays each badge's XP once. Level badges depend on XP
  * and XP depends on badges, so it loops until nothing new unlocks (a few passes at most).
  * `quiet` skips celebrations and notifications (used for the first evaluation of an existing account).
+ * `sessionId` is the session this evaluation follows. Without one, a workout whose rewards are still being worked out gets the credit,
+ * so its summary is complete even when another screen asked first.
  */
-export async function evaluateBadges(userId: string, tz: string, opts: { quiet?: boolean } = {}): Promise<BadgeUnlock[]> {
+export async function evaluateBadges(userId: string, tz: string, opts: { quiet?: boolean; sessionId?: string } = {}): Promise<BadgeUnlock[]> {
   const unlocked: BadgeUnlock[] = [];
+  const owed = opts.sessionId ? null : await WorkoutSessionModel.findOne({ userId, rewardsPending: true }).sort({ completedAt: 1 }).select('_id').lean();
+  const sessionId = opts.sessionId ?? (owed ? String(owed._id) : undefined);
   const { sessions, cardio } = await loadActivity(userId);
   const completed = await ChallengeParticipantModel.countDocuments({ userId, completedAt: { $exists: true } });
   const have = new Set((await UserBadgeModel.find({ userId }).select('badgeId').lean()).map((o: any) => o.badgeId));
@@ -86,8 +90,11 @@ export async function evaluateBadges(userId: string, tz: string, opts: { quiet?:
     if (!fresh.length) break;
     const batch: BadgeUnlock[] = [];
     for (const badgeId of fresh) {
+      const def = BADGE_BY_ID.get(badgeId)!;
+      // The XP first: if the server stops in between, the badge is still missing, so the next evaluation finishes the job. The other way round the XP would be lost.
+      await awardXp(userId, [{ key: `badge:${badgeId}`, source: 'badge', amount: def.xp, label: def.name, date: today, sessionId }]);
       try {
-        await UserBadgeModel.create({ userId, badgeId });
+        await UserBadgeModel.create({ userId, badgeId, ...(sessionId ? { sessionId } : {}) });
       } catch (e: any) {
         if (e?.code === 11000) {
           have.add(badgeId);
@@ -96,9 +103,7 @@ export async function evaluateBadges(userId: string, tz: string, opts: { quiet?:
         throw e;
       }
       have.add(badgeId);
-      const def = BADGE_BY_ID.get(badgeId)!;
       batch.push({ badgeId, name: def.name });
-      await awardXp(userId, [{ key: `badge:${badgeId}`, source: 'badge', amount: def.xp, label: def.name, date: today }]);
     }
     unlocked.push(...batch);
     if (!opts.quiet && batch.length) await announceBadges(userId, batch);
@@ -114,7 +119,7 @@ function nextInFamily(id: string): string | undefined {
 }
 
 /** One celebration and one notification per badge, but never a flood: beyond three at once they are summarised. */
-async function announceBadges(userId: string, batch: BadgeUnlock[]): Promise<void> {
+export async function announceBadges(userId: string, batch: BadgeUnlock[]): Promise<void> {
   const defs = batch.map((b) => BADGE_BY_ID.get(b.badgeId)!).sort((a, b) => RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity));
   for (const def of defs.slice(0, 3)) {
     await addCelebration(userId, { id: `badge:${def.id}`, type: 'badge', title: def.name, message: def.description, xp: def.xp, badgeId: def.id, rarity: def.rarity, icon: def.icon, next: nextInFamily(def.id) });
@@ -127,14 +132,14 @@ async function announceBadges(userId: string, batch: BadgeUnlock[]): Promise<voi
 }
 
 /** Recomputes progress for every active challenge the person joined, pays completion XP once and announces completion. */
-export async function refreshChallengeProgress(userId: string, tz: string): Promise<{ completedNow: string[]; xp: number }> {
+export async function refreshChallengeProgress(userId: string, tz: string, sessionId?: string): Promise<{ completedNow: string[]; completedIds: string[]; xp: number }> {
   const parts = await ChallengeParticipantModel.find({ userId }).sort({ joinedAt: -1 }).limit(200);
-  if (!parts.length) return { completedNow: [], xp: 0 };
+  if (!parts.length) return { completedNow: [], completedIds: [], xp: 0 };
   const today = localDate(new Date(), tz);
   const challenges = new Map((await ChallengeModel.find({ _id: { $in: parts.map((p) => p.challengeId) } }).lean()).map((c: any) => [String(c._id), c]));
   const [{ sessions, cardio }, nutrition] = await Promise.all([loadActivity(userId), loadNutritionIndex(userId)]);
   const idx = indexActivity(sessions, cardio, tz, nutrition);
-  const completedNow: string[] = [];
+  const completedNow: string[] = [], completedIds: string[] = [];
   let xp = 0;
   for (const p of parts) {
     const c: any = challenges.get(p.challengeId);
@@ -151,7 +156,8 @@ export async function refreshChallengeProgress(userId: string, tz: string): Prom
       p.completedAt = new Date();
       changed = true;
       completedNow.push(c.name);
-      const paid = c.xp > 0 ? await awardXp(userId, [{ key: `challenge:${c._id}`, source: 'challenge', amount: c.xp, label: c.name, date: today }]) : [];
+      completedIds.push(String(c._id));
+      const paid = c.xp > 0 ? await awardXp(userId, [{ key: `challenge:${c._id}`, source: 'challenge', amount: c.xp, label: c.name, date: today, sessionId }]) : [];
       const gained = paid.reduce((n, a) => n + a.amount, 0);
       xp += gained;
       await addCelebration(userId, { id: `challenge:${c._id}`, type: 'challenge', title: c.name, message: `You reached ${c.target} ${c.unit}.`, xp: gained, icon: c.period === 'event' ? 'sparkles' : 'target', next: c.rewardBadgeId ? 'Your limited-edition badge is on its way.' : undefined });
@@ -171,47 +177,7 @@ export async function refreshChallengeProgress(userId: string, tz: string): Prom
     }
     if (changed) await p.save();
   }
-  return { completedNow, xp };
-}
-
-/** Everything that follows a finished workout or cardio session. Never throws. */
-export async function afterActivity(userId: string, kind: 'workout' | 'cardio', info: { title?: string; sessionId: string; prs?: number; summary?: string; weeklyTarget?: number }): Promise<RewardSummary> {
-  const empty: RewardSummary = { xpGained: 0, levelBefore: 1, levelAfter: 1, badges: [], challengesCompleted: [] };
-  try {
-    const tz = await userTimezone(userId);
-    await ensureBackfilled(userId, tz);
-    const before = await totalXp(userId);
-    await notify(userId, {
-      category: 'workout_complete',
-      title: kind === 'workout' ? 'Workout saved' : 'Cardio session saved',
-      body: info.summary ?? info.title ?? '',
-      link: { tab: kind === 'workout' ? 'progress' : 'cardio' },
-      dedupeKey: `done:${info.sessionId}`,
-    });
-    if (info.prs && info.prs > 0) {
-      await notify(userId, {
-        category: 'personal_record',
-        title: info.prs === 1 ? 'New personal record' : `${info.prs} new personal records`,
-        body: info.title ? `Set in ${info.title}.` : '',
-        link: { tab: 'progress' },
-        dedupeKey: `pr:${info.sessionId}`,
-      });
-    }
-    await syncXp(userId, tz);
-    const { completedNow } = await refreshChallengeProgress(userId, tz);
-    // Runs after challenge progress so a just-completed challenge can unlock its badge.
-    const badges = await evaluateBadges(userId, tz);
-    const after = await totalXp(userId);
-    const levelBefore = levelInfo(before).level;
-    const levelAfter = levelInfo(after).level;
-    if (levelAfter > levelBefore) await announceLevel(userId, levelAfter);
-    await weeklyTargetMilestone(userId, tz, info.weeklyTarget);
-    await notifyLeaderboardMove(userId, tz);
-    return { xpGained: after - before, levelBefore, levelAfter, badges, challengesCompleted: completedNow };
-  } catch (err: any) {
-    console.error('afterActivity failed:', String(err?.message ?? err));
-    return empty;
-  }
+  return { completedNow, completedIds, xp };
 }
 
 /** After food is logged: nutrition challenges, the day's XP and any nutrition badges. Never throws. */
@@ -230,12 +196,12 @@ export async function afterNutritionLog(userId: string): Promise<void> {
   }
 }
 
-async function weeklyTargetMilestone(userId: string, tz: string, target?: number): Promise<void> {
+export async function weeklyTargetMilestone(userId: string, tz: string, target?: number): Promise<void> {
   if (!target || target < 1) return;
   const today = localDate(new Date(), tz);
   const ws = weekStartYmd(today);
   const { sessions, cardio } = await loadActivity(userId, new Date(Date.now() - 8 * 86_400_000));
-  const idx = indexActivity(sessions, cardio, tz);
+  const idx = indexActivity(sessions, cardio, tz, undefined, rewardableWorkouts(sessions, tz));
   const days = [...idx.days].filter((d) => d >= ws && d <= today).length;
   if (days >= target) {
     await notify(userId, { category: 'milestone', title: 'Weekly goal reached', body: `You were active ${days} days this week, hitting your target of ${target}.`, link: { tab: 'progress' }, dedupeKey: `weekgoal:${ws}` });

@@ -85,7 +85,7 @@ ok(new Set(ledger1.map((e) => e.label + e.date + e.source)).size === ledger1.len
 ok(ledger1.filter((e) => e.source === 'workout').length === 1, 'exactly one workout award');
 
 // ---- anti-farming ----
-r = await a.call('POST', '/workouts', workout({ clientId: cid })); ok(r.s === 200 && r.j.duplicate && r.j.rewards === undefined, 'resending the same workout is recognised as a duplicate');
+r = await a.call('POST', '/workouts', workout({ clientId: cid })); ok(r.s === 200 && r.j.duplicate && r.j.newBadges.length === 0 && JSON.stringify(r.j.rewards) === JSON.stringify(rw1), 'resending the same workout is recognised as a duplicate, and the reply repeats what it earned the first time');
 let before = (await a.call('GET', '/gamification/summary')).j.level.xp;
 r = await a.call('POST', '/workouts', workout({ clientId: `e2e-${sfx}-2`, title: 'Second same day' }));
 ok(r.s === 201, 'a second workout the same day saves');

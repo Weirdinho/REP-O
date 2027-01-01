@@ -2,15 +2,15 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { CloudOff, RefreshCw, CheckCircle2, AlertTriangle, Dumbbell } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiRequest } from '../utils/api';
-import { announceBadges } from '../utils/badgeToast';
+import { onFinishScreen } from '../utils/rewards';
 import { ModalSheet } from './ModalSheet';
 import { attachBrowserTriggers, syncRunner } from '../utils/syncQueue';
 import { browserStorage, draftProgress, loadDraft, clearDraft } from '../utils/workoutDraft';
 import { markResumeRequest } from '../utils/workoutResume';
-import type { BadgeUnlock } from '../types/engagement.ts';
+import type { RewardSummary } from '../types/engagement.ts';
 import type { PersonalRecord, WorkoutSession } from '../types/repwise';
 
-type SaveResult = { session: WorkoutSession; personalRecords?: PersonalRecord[]; newBadges?: BadgeUnlock[]; duplicate?: boolean };
+type SaveResult = { session: WorkoutSession; personalRecords?: PersonalRecord[]; rewards?: RewardSummary | null; duplicate?: boolean };
 
 const SHOW_SYNCED_MS = 4000;
 
@@ -37,16 +37,17 @@ export const SyncStatusChip: React.FC<{ className?: string }> = ({ className = '
     };
   }, [userId]);
 
-  // Global effect of a successful save (direct or retried): history, PRs, badges. Deduped by session id.
+  // Global effect of a successful save (direct or retried): history, PRs, XP. Deduped by session id.
   useEffect(
     () =>
-      syncRunner.onSynced(({ result }) => {
+      syncRunner.onSynced(({ clientId, result }) => {
         const res = result as Partial<SaveResult> | null;
         if (!res?.session) return;
         const session = res.session;
         setSessions((prev) => (prev.some((s) => s.id === session.id) ? prev : [session, ...prev]));
         if (res.personalRecords) setPersonalRecords(res.personalRecords);
-        if (!res.duplicate) announceBadges(notify, res.newBadges);
+        // Synced in the background: say what it earned. New badges and levels get their own celebration.
+        if (!onFinishScreen.has(clientId) && res.rewards && res.rewards.xpGained > 0) notify(`${session.title} synced: +${res.rewards.xpGained} XP.`, 'success');
       }),
     [notify, setSessions, setPersonalRecords],
   );
@@ -78,20 +79,24 @@ export const SyncStatusChip: React.FC<{ className?: string }> = ({ className = '
     tone = 'border-red-500/50 text-red-700 dark:text-red-300';
   }
   if (!label) return null;
+  const chip = `inline-flex min-h-[32px] items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold whitespace-nowrap ${tone} ${className}`;
+  const content = (
+    <>
+      <Icon className={`h-3.5 w-3.5 ${state.syncing ? 'animate-spin' : ''}`} aria-hidden="true" />
+      <span>{label}</span>
+      {state.pending > 1 && <span className="font-mono-tabular">({state.pending})</span>}
+    </>
+  );
 
   return (
     <>
-      <button
-        type="button"
-        role="status"
-        data-testid="sync-chip"
-        onClick={() => state.rejected.length > 0 && setOpen(true)}
-        className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold whitespace-nowrap ${tone} ${className}`}
-      >
-        <Icon className={`h-3.5 w-3.5 ${state.syncing ? 'animate-spin' : ''}`} aria-hidden="true" />
-        <span>{label}</span>
-        {state.pending > 1 && <span className="font-mono-tabular">({state.pending})</span>}
-      </button>
+      <span role="status">
+        {state.rejected.length > 0 ? (
+          <button type="button" data-testid="sync-chip" onClick={() => setOpen(true)} className={chip}>{content}</button>
+        ) : (
+          <span data-testid="sync-chip" className={chip}>{content}</span>
+        )}
+      </span>
       {open && (
         <ModalSheet
           title="Workouts that could not be saved"

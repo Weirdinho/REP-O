@@ -28,7 +28,10 @@ import type { SavedWorkoutResult } from '@/lib/syncQueue';
 import { findAlternatives } from '@shared/utils/alternatives';
 import { homeCheck } from '@shared/utils/workoutGen/metadata';
 import { DEFAULT_FILTERS, filterExercises, userEquipmentTags } from '@shared/utils/exerciseFilters';
-import { announceBadges } from '@shared/utils/badgeToast';
+import { countWorkSets } from '@shared/utils/engagement';
+import { fewSetsWarning, onFinishScreen, recordsTitle } from '@shared/utils/rewards';
+import type { RewardSummary } from '@shared/types/engagement';
+import { RewardPanel } from '@/components/workout/RewardPanel';
 import { syncRunner } from '@shared/utils/syncQueue';
 import {
   DRAFT_VERSION, NO_REST, actualRestSince, addRest, buildWorkoutBody, elapsedSec, hasWorkingSet, isValidTempo, localSummary,
@@ -238,6 +241,8 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
   const [addOpen, setAddOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [confirmFew, setConfirmFew] = useState(false);
+  const [rewards, setRewards] = useState<RewardSummary | null>(null);
   const [heartbeat, setHeartbeat] = useState(0);
   const [restSheet, setRestSheet] = useState(false);
   const [noteOpen, setNoteOpen] = useState<string[]>([]);
@@ -251,6 +256,13 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
   const startedAt = useRef(restored?.startedAt ?? Date.now());
   const clientIdRef = useRef<string | undefined>(restored?.clientId);
   const writer = useMemo(() => createDraftWriter(), []);
+  useEffect(() => () => { if (clientIdRef.current) onFinishScreen.delete(clientIdRef.current); }, []);
+  // A workout finished offline: what it earned arrives when it syncs while this screen is still open.
+  const offlineId = offline?.clientId;
+  useEffect(() => {
+    if (!offlineId) return;
+    return syncRunner.onSynced(({ clientId, result }) => { if (clientId === offlineId) setRewards((result as SavedWorkoutResult)?.rewards ?? null); });
+  }, [offlineId]);
 
   useEffect(() => {
     setActivePlan(plan);
@@ -604,7 +616,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
     [addOpen, exercises, query],
   );
 
-  const finish = async () => {
+  const finish = async (evenIfShort = false) => {
     if (submitting) return;
     if (!hasWorkingSet(logged)) {
       notify('Mark at least one working set as done (warm-ups don\'t count) before finishing.', 'error');
@@ -631,9 +643,12 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
       else setDetailsOpen((o) => (o.includes(at.key) ? o : [...o, at.key]));
       return;
     }
+    // Said while there is still time to do another set, not afterwards.
+    if (!evenIfShort && fewSetsWarning(countWorkSets(logged))) { setConfirmFew(true); return; }
     setSubmitting(true);
     if (latest.current) await saveDraft({ ...latest.current, clientId });
     submittingNow.add(clientId);
+    onFinishScreen.add(clientId);
     try {
       // The shared runner stores the workout first, then tries once; a repeat of the same clientId can never duplicate it.
       const out = await syncRunner.submit(body as Record<string, unknown> & { clientId: string }, plan.title);
@@ -643,10 +658,9 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
         await clearDraft(userId);
         setSessions((prev) => (prev.some((s) => s.id === res.session.id) ? prev : [res.session, ...prev]));
         setPersonalRecords(res.personalRecords);
+        setRewards(res.rewards ?? null);
         setSummary(res.session);
         success();
-        notify('Workout session saved to history.', 'success');
-        announceBadges(notify, res.newBadges);
         void refreshUserData();
       } else if (out.status === 'queued') {
         // Offline / server trouble: it is in the sync queue. Only drop the draft once the queue write has reached disk.
@@ -709,6 +723,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
                   : 'Your workout is stored on this device and uploads by itself when you are back online. You can close the app.'}
             </Text>
           </View>
+          {stillQueued?.status === 'rejected' ? null : <RewardPanel rewards={rewards} durationSec={offline.durationSec} waiting={!synced} />}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             {([
               ['Duration', clock(offline.durationSec)],
@@ -742,6 +757,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
             <Text v="display">{summary.title}</Text>
             <Text v="small" tone="muted">{summary.exercises.length} {summary.exercises.length === 1 ? 'exercise' : 'exercises'} done and saved.</Text>
           </View>
+          <RewardPanel rewards={rewards} sessionId={summary.id} durationSec={summary.durationSec} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             {([
               ['Duration', clock(summary.durationSec)],
@@ -759,7 +775,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
             <View style={{ borderRadius: 12, borderWidth: 1, borderColor: t.accent, padding: 14, gap: 8 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Icon name="trophy" color={t.accentText} size={18} />
-                <Text v="caption" tone="accent">New Personal Records Set</Text>
+                <Text v="caption" tone="accent">{recordsTitle(summary.newPRs)}</Text>
               </View>
               {summary.newPRs.map((pr) => (
                 <View key={pr.exerciseId} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
@@ -808,7 +824,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
               onNoticeAllowed={() => void scheduleRestNotice(rest.endsAt, nextLabel.current)}
             />
           ) : null}
-          <Button title={submitting ? 'Saving...' : 'Finish Workout'} icon="checkmark" loading={submitting} onPress={finish} />
+          <Button title={submitting ? 'Saving...' : 'Finish Workout'} icon="checkmark" loading={submitting} onPress={() => void finish()} />
         </View>
       }
     >
@@ -1113,6 +1129,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
         onClose={() => setConfirmRemove(false)}
       />
 
+      <ConfirmSheet visible={confirmFew} {...(fewSetsWarning(countWorkSets(logged)) ?? { title: 'Finish workout?' })} confirmLabel="Finish now" cancelLabel="Keep going" onConfirm={() => { setConfirmFew(false); void finish(true); }} onClose={() => setConfirmFew(false)} />
       <Sheet visible={confirmExit} onClose={() => setConfirmExit(false)} title="Leave this workout?">
         <Text tone="soft">Save it to carry on later (it stays on this device), or discard the sets you logged.</Text>
         <Button title="Save for later" icon="bookmark-outline" onPress={() => void saveForLater()} />

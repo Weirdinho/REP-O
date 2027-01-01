@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, Flame, Sparkles } from 'lucide-react';
-import { apiRequest } from '../../utils/api';
+import { apiRequest, XP_CHANGED_EVENT } from '../../utils/api';
 import type { GamificationSummary } from '../../types/engagement.ts';
 import { XP_SOURCE_LABEL } from '../../utils/xp';
 import { CARD, ErrorState, MUTED, errMsg } from '../nutrition/ui';
@@ -34,9 +34,14 @@ export const LevelCard: React.FC<{ onOpenBadges?: () => void; onOpenChallenges?:
     setError(null);
     apiRequest<GamificationSummary>('/api/gamification/summary').then(setData).catch((e) => setError(errMsg(e, 'Could not load your level.')));
   }, []);
-  useEffect(load, [load]);
+  useEffect(() => {
+    load();
+    const on = () => window.setTimeout(load, 500);
+    window.addEventListener(XP_CHANGED_EVENT, on);
+    return () => window.removeEventListener(XP_CHANGED_EVENT, on);
+  }, [load]);
 
-  if (error) return <ErrorState message={error} onRetry={load} />;
+  if (error && !data) return <ErrorState message={error} onRetry={load} />;
   if (!data) return <div className={`${CARD} h-[132px] animate-pulse`} aria-hidden="true" />;
   const { level, upcoming, recent } = data;
   return (
@@ -96,7 +101,7 @@ export const LevelCard: React.FC<{ onOpenBadges?: () => void; onOpenChallenges?:
             </ul>
           )
         )}
-        <p className={`pt-2 text-[11px] ${MUTED}`}>XP comes only from activity REPWISE has verified: real workouts, tracked cardio and your food log, once per day for each. It never changes your strength or nutrition numbers.</p>
+        <p className={`pt-2 text-[11px] ${MUTED}`}>XP comes only from activity REPWISE has verified: workouts of at least 3 working sets, tracked cardio and your food log, once per day for each. It never changes your strength or nutrition numbers.</p>
       </div>
     </section>
   );

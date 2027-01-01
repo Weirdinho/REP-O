@@ -2,10 +2,9 @@ import { MobilityCard } from '../components/mobility/MobilityCard';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Keyboard, Play } from 'lucide-react';
 import { AreaHeader } from '../components/AreaTabs';
-import { useApp } from '../context/AppContext';
 import type { CardioActivity, CardioSession, CardioSummary } from '../types/cardio';
 import { apiRequest } from '../utils/api';
-import { announceBadges } from '../utils/badgeToast';
+import type { RewardSummary } from '../types/engagement.ts';
 import { clearActive, loadActive, resumeActive, saveActive, startActive } from '../utils/cardioClient';
 import type { ActiveCardio } from '../utils/cardioClient';
 import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, Spinner, errMsg } from '../components/nutrition/ui';
@@ -27,10 +26,9 @@ type View =
   | { name: 'manual'; activity: CardioActivity }
   | { name: 'active'; recovered: boolean }
   | { name: 'review'; finished: FinishedSession }
-  | { name: 'saved'; session: CardioSession };
+  | { name: 'saved'; session: CardioSession; rewards?: RewardSummary | null };
 
 export const CardioPage: React.FC = () => {
-  const { notify } = useApp();
   const [active, setActiveState] = useState<ActiveCardio | null>(() => loadActive());
   const [view, setView] = useState<View>(() => (loadActive() ? { name: 'active', recovered: true } : { name: 'home' }));
   const [summary, setSummary] = useState<CardioSummary | null>(null);
@@ -64,8 +62,7 @@ export const CardioPage: React.FC = () => {
     setActiveState(null);
     setSummary(r.summary);
     setDataKey((k) => k + 1);
-    announceBadges(notify, r.newBadges);
-    setView({ name: 'saved', session: r.session });
+    setView({ name: 'saved', session: r.session, rewards: r.rewards });
     window.scrollTo?.({ top: 0 });
   };
 
@@ -115,7 +112,7 @@ export const CardioPage: React.FC = () => {
       {view.name === 'pick' && <StartFlow onStart={startFrom} onCancel={() => setView({ name: 'home' })} />}
       {view.name === 'manual' && <ManualForm initialActivity={view.activity} onSaved={saved} onCancel={() => setView({ name: 'home' })} />}
       {view.name === 'saved' && (
-        <SavedSummary session={view.session} onDone={() => setView({ name: 'home' })} onAnother={() => setView({ name: 'pick' })} />
+        <SavedSummary session={view.session} rewards={view.rewards} onDone={() => setView({ name: 'home' })} onAnother={() => setView({ name: 'pick' })} />
       )}
 
       {!focusFlow && (

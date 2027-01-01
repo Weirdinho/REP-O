@@ -413,13 +413,13 @@ export const Sheet: React.FC<{ visible: boolean; onClose: () => void; title?: st
 
 /** Simple confirm dialog built on Sheet (consistent on both platforms). */
 export const ConfirmSheet: React.FC<{
-  visible: boolean; title: string; body?: string; confirmLabel: string; destructive?: boolean; loading?: boolean;
+  visible: boolean; title: string; body?: string; confirmLabel: string; cancelLabel?: string; destructive?: boolean; loading?: boolean;
   onConfirm: () => void; onClose: () => void;
-}> = ({ visible, title, body, confirmLabel, destructive, loading, onConfirm, onClose }) => (
+}> = ({ visible, title, body, confirmLabel, cancelLabel = 'Cancel', destructive, loading, onConfirm, onClose }) => (
   <Sheet visible={visible} onClose={onClose} title={title}>
     {body ? <Text tone="soft">{body}</Text> : null}
     <Button title={confirmLabel} onPress={onConfirm} variant={destructive ? 'danger' : 'primary'} loading={loading} />
-    <Button title="Cancel" onPress={onClose} variant="ghost" />
+    <Button title={cancelLabel} onPress={onClose} variant="ghost" />
   </Sheet>
 );
 

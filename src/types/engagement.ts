@@ -331,6 +331,11 @@ export interface UpcomingReward {
   /** 0-1 progress toward it. */
   fraction: number;
   xp?: number;
+  /** The same progress as numbers ("3 of 10"). */
+  progress?: number;
+  target?: number;
+  /** 'kg' when those numbers are a weight, so the apps can show pounds. */
+  unit?: string;
 }
 
 export type CelebrationType = 'badge' | 'level' | 'challenge';
@@ -367,12 +372,29 @@ export interface RecommendedChallenge {
 }
 
 /** What a finished workout or cardio session earned, returned by the save endpoints. */
+export interface RewardItem { source: XpSource; label: string; amount: number }
+export interface EarnedBadge extends BadgeUnlock { description: string; icon: string; rarity: BadgeRarity; xp: number }
+
+/** What one finished session earned. Worked out by the server from the XP ledger and stored with the workout, so every reply about it says the same. */
 export interface RewardSummary {
+  /** 'pending': the session is saved but its rewards could not be worked out yet. They are tried again until they are. */
+  status: 'done' | 'pending';
   xpGained: number;
+  items: RewardItem[];
+  /** Total XP right after this session. */
+  xpTotal: number;
+  /** Null only while pending. */
+  level: LevelInfo | null;
   levelBefore: number;
   levelAfter: number;
-  badges: BadgeUnlock[];
+  badges: EarnedBadge[];
   challengesCompleted: string[];
+  /** Why the session itself earned no XP, or null. */
+  note: string | null;
+  /** The closest badge this kind of training leads to. */
+  next: UpcomingReward | null;
+  /** Ids of the queued celebrations that belong to this session. */
+  celebrations: string[];
 }
 
 // ---------- Friend challenges ----------

@@ -64,6 +64,8 @@ export function onXpChanged(cb: () => void): () => void {
   xpListeners.add(cb);
   return () => { xpListeners.delete(cb); };
 }
+/** Listener errors never break a save. */
+export const emitXpChanged = (): void => xpListeners.forEach((cb) => { try { cb(); } catch { /* see above */ } });
 const XP_PATHS = /^\/api\/(workouts|cardio|meals|nutrition|mobility|duels|challenges)(\/|$|\?)/;
 
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -123,7 +125,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     }
     throw new ApiError(String(json.error || `Request failed (${res.status}).`), res.status, json);
   }
-  if (method !== 'GET' && XP_PATHS.test(path)) xpListeners.forEach((cb) => { try { cb(); } catch { /* listener errors never break a save */ } });
+  if (method !== 'GET' && XP_PATHS.test(path)) emitXpChanged();
   return localizeResponse(path, json) as T;
 }
 

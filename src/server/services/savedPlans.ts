@@ -1,23 +1,10 @@
 import type { User, WorkoutPlan } from '../../types/repwise.ts';
 import { planLimitMessage } from '../../utils/planUsage.ts';
 import { WorkoutPlanModel } from '../models/index.ts';
+import { inTurn } from '../utils/inTurn.ts';
 import { planLimits, proRequired } from './entitlements.ts';
 
 type Owner = Pick<User, 'id' | 'planTier'>;
-const waiting = new Map<string, Promise<unknown>>();
-
-/** Runs the jobs of one person after each other. Counting and saving are two steps, and a second request must not get in between. */
-async function inTurn<T>(userId: string, job: () => Promise<T>): Promise<T> {
-  const run = (waiting.get(userId) ?? Promise.resolve()).then(job);
-  const tail = run.catch(() => undefined);
-  waiting.set(userId, tail);
-  try {
-    return await run;
-  } finally {
-    if (waiting.get(userId) === tail) waiting.delete(userId);
-  }
-}
-
 /** Saves and counts again. Another copy of the server may have saved at the same moment; then this save is taken back, so the limit always holds. */
 async function save(user: Owner, docs: Array<Partial<WorkoutPlan> & Record<string, unknown>>) {
   const limited = user.planTier !== 'pro', limit = planLimits.savedPlans;
@@ -33,8 +20,8 @@ async function save(user: Owner, docs: Array<Partial<WorkoutPlan> & Record<strin
 }
 
 /** The only way a plan is added to an account: all of `docs`, or none of them. Changing a plan does not come through here. */
-export const addPlans = (user: Owner, docs: Array<Partial<WorkoutPlan> & Record<string, unknown>>) => inTurn(user.id, () => save(user, docs));
+export const addPlans = (user: Owner, docs: Array<Partial<WorkoutPlan> & Record<string, unknown>>) => inTurn(`plans:${user.id}`, () => save(user, docs));
 
 /** The starter plan of a new account. Skipped when the person has a plan by now, however often the last step of the setup is sent. */
 export const addStarterPlan = (user: Owner, doc: Partial<WorkoutPlan> & Record<string, unknown>) =>
-  inTurn(user.id, async () => ((await WorkoutPlanModel.exists({ userId: user.id })) ? [] : save(user, [doc])));
+  inTurn(`plans:${user.id}`, async () => ((await WorkoutPlanModel.exists({ userId: user.id })) ? [] : save(user, [doc])));
