@@ -135,7 +135,7 @@ export interface Exercise {
   media?: ExerciseMedia[];
   /** Front view (facing the viewer). */
   poses: StickPose[];
-  /** Side view. When absent the Front/Side toggle is hidden. */
+  /** The same positions seen from the side (x is depth). Together with `poses` they give the 3D figure its depth; without them it stays flat. */
   sidePoses?: StickPose[];
   /** Movement category (Press, Fly, Row, Pulldown, Curl, Squat, ...). Used for library filtering. */
   category?: string;

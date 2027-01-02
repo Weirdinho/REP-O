@@ -14,7 +14,8 @@ import {
   Trash2,
   Volume2,
 } from 'lucide-react';
-import { StickFigurePlayer, buildLottieCompatibleManifest } from '../../components/StickFigurePlayer';
+import { ExerciseFigure } from '../../components/figure/ExerciseFigure';
+import { buildLottieCompatibleManifest } from '../../utils/movementManifest';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
 import type {
@@ -145,7 +146,7 @@ export const AdminAIStudio: React.FC<AdminAIStudioProps> = ({
         scenes: res.scenes,
       }));
       setActiveStep(2);
-      notify('AI script and stick-figure scenes generated.', 'success');
+      notify('AI script and scenes generated.', 'success');
     } catch (err) {
       setAiStatusMsg(err instanceof Error ? err.message : 'AI script generation unavailable.');
     } finally {
@@ -209,7 +210,7 @@ export const AdminAIStudio: React.FC<AdminAIStudioProps> = ({
     }));
     setAiStatusMsg(null);
     setActiveStep(2);
-    notify('Structured script & stick-figure scenes drafted for editing.', 'info');
+    notify('Structured script & scenes drafted for editing.', 'info');
   };
 
   const handleRegenerateScene = async (idx: number) => {
@@ -356,7 +357,7 @@ export const AdminAIStudio: React.FC<AdminAIStudioProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-[#929B94]">
-            9:16 Stick-Figure Video Pipeline · 1080 × 1920 Target Spec
+            9:16 Video Pipeline · 1080 × 1920 Target Spec
           </p>
           <h1 className="font-display text-2xl font-bold">AI Content Generation Studio</h1>
         </div>
@@ -743,7 +744,7 @@ export const AdminAIStudio: React.FC<AdminAIStudioProps> = ({
                         placeholder="On-screen headline"
                       />
                       <select
-                        aria-label={`Scene ${sc.sceneNumber} stick-figure exercise`}
+                        aria-label={`Scene ${sc.sceneNumber} exercise`}
                         value={sc.exerciseId || ''}
                         onChange={(e) => {
                           const next = [...form.scenes];
@@ -812,7 +813,7 @@ export const AdminAIStudio: React.FC<AdminAIStudioProps> = ({
 
           {activeStep === 4 && (
             <div className="space-y-4">
-              <h2 className="font-display text-lg font-bold">Step 4 — Stick-Figure Rig & Keyframes</h2>
+              <h2 className="font-display text-lg font-bold">Step 4 — Figure & Key Positions</h2>
               <p className="text-xs text-[#929B94]">
                 Every scene binds directly to REPWISE vector joint geometry, muscle highlight rings, and Lottie-compatible JSON keyframes.
               </p>
@@ -965,7 +966,7 @@ export const AdminAIStudio: React.FC<AdminAIStudioProps> = ({
             </div>
 
             {currentExercise && (
-              <StickFigurePlayer
+              <ExerciseFigure
                 exercise={currentExercise}
                 aspect="vertical"
                 overlayText={currentScene?.onScreenText || form.title}
@@ -1016,7 +1017,7 @@ function createEmptyProject(exercises: Exercise[]): ContentProject {
     category: 'Exercise tutorials',
     language: 'English',
     objective: 'Teach crisp joint alignment and tempo control in under 30 seconds.',
-    cta: 'Practice this movement with REPWISE stick-figure demos.',
+    cta: 'Practice this movement with the REPWISE 3D demos.',
     voiceStyle: 'Coach Energetic',
     soundEffects: true,
     status: 'Draft',

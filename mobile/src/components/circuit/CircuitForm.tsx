@@ -11,6 +11,7 @@ import {
 } from '@shared/utils/circuitLogic';
 import type { CircuitIntensity, Exercise, WorkoutPlan } from '@shared/types/repwise';
 import { fonts, useTheme } from '@/theme';
+import { FigureThumb } from '@/components/FigureThumb';
 import { Button, Card, Chip, ChipRow, ErrorBanner, Field, Icon, IconButton, ListRow, Segmented, Sheet, Text, success } from '@/components/ui';
 import { NumStepper } from '@/components/workout/SetInputs';
 import { planUsage } from '@shared/utils/planUsage';
@@ -183,7 +184,7 @@ export const CircuitForm: React.FC<{ existing?: WorkoutPlan; header: React.React
 
       <Sheet visible={picker} onClose={() => setPicker(false)} title="Add exercise">
         <Field placeholder="Search exercises or muscle group" value={query} onChangeText={setQuery} autoCorrect={false} accessibilityLabel="Search exercises" />
-        {results.length === 0 ? <Text tone="muted">No exercises match your search.</Text> : results.map((e) => <ListRow key={e.id} icon="barbell-outline" title={e.name} subtitle={`${e.muscleGroup} · ${e.equipment}`} onPress={() => addExercise(e)} />)}
+        {results.length === 0 ? <Text tone="muted">No exercises match your search.</Text> : results.map((e) => <ListRow key={e.id} left={<FigureThumb exercise={e} />} title={e.name} subtitle={`${e.muscleGroup} · ${e.equipment}`} onPress={() => addExercise(e)} />)}
       </Sheet>
     </View>
   );

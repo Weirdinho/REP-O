@@ -157,7 +157,7 @@ jobs:
       - name: Screens, popups, offline use and accessibility
         # Every script signs up its own people, and the server allows 20 sign-ups an hour from one address (counted in the database), so each gets a fresh one.
         run: |
-          for s in launch plans plan-limit manual rewards simplify installed-app sheets a11y phase5 phase4 logout generator; do
+          for s in launch figures plans plan-limit manual rewards simplify installed-app sheets a11y phase5 phase4 logout generator; do
             echo "== $s"
             export MONGODB_DB="repwise_ci_browser_$(echo $s | tr - _)"; export MONGODB_URI="mongodb://127.0.0.1:27017/$MONGODB_DB" MONGO="mongodb://127.0.0.1:27017/$MONGODB_DB"
             node server.ts > server.log 2>&1 & pid=$!

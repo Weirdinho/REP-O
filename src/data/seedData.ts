@@ -640,7 +640,7 @@ export const SEED_STUDIO_PROJECTS: ContentProject[] = [
     },
     script: {
       hook: 'Still cutting your squats halfway because your heels lift?',
-      intro: 'Here is the 3-step stick-figure blueprint for deep, pain-free squats.',
+      intro: 'Here is the 3-step blueprint for deep, pain-free squats.',
       explanation: 'Your knees must travel forward over your toes while your hips sit between your heels.',
       steps: [
         'Set feet shoulder-width with toes turned out 20 degrees.',
@@ -723,7 +723,7 @@ export const SEED_STUDIO_PROJECTS: ContentProject[] = [
       tips: ['Keep shins vertical.', 'Pull lats back so the bar stays glued to your legs.'],
       mistakes: ['Dropping the bar toward your toes after hips stop moving.', 'Hyperextending at the top.'],
       closing: 'Shorter, cleaner range builds thicker hamstrings faster.',
-      ctaLine: 'Open REPWISE to practice the RDL stick-figure demo.',
+      ctaLine: 'Open REPWISE to practice the RDL demo.',
     },
     scenes: [
       {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { StickFigurePlayer } from '../components/StickFigurePlayer';
+import { ExerciseFigure } from '../components/figure/ExerciseFigure';
 import { MarketingHeader } from '../components/marketing/MarketingHeader';
 import { DemoSection, prefersReducedMotion } from '../components/marketing/DemoSection';
 import { FeaturesSection } from '../components/marketing/FeaturesSection';
@@ -53,7 +53,7 @@ export const WelcomePage: React.FC = () => {
                 See every rep. Log every set. Know it’s working.
               </h1>
               <p className="max-w-xl text-lg leading-relaxed text-[#5A635C] dark:text-[#929B94]">
-                REPWISE is a strength-training app with animated front and side exercise demos, fast workout logging, progress analytics and an AI
+                REPWISE is a strength-training app with 3D exercise demos, fast workout logging, progress analytics and an AI
                 coach. Free to start, with Nigerian and West African foods in free calorie, macro and water tracking.
               </p>
               <div className="flex flex-wrap items-center gap-3">
@@ -91,7 +91,7 @@ export const WelcomePage: React.FC = () => {
             <div className="lg:col-span-5">
               <div className="mx-auto w-full max-w-[400px]">
                 {heroExercise ? (
-                  <StickFigurePlayer exercise={heroExercise} showControls={false} autoPlay={!prefersReducedMotion()} />
+                  <ExerciseFigure exercise={heroExercise} showControls={false} autoPlay={!prefersReducedMotion()} />
                 ) : (
                   <div className="aspect-square w-full rounded-2xl border border-black/10 bg-[#101311] dark:border-white/10" aria-hidden="true" />
                 )}

@@ -5,6 +5,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import { fonts } from '@/theme';
+import { FigureThumb } from '@/components/FigureThumb';
 import { Badge, Button, Card, ConfirmSheet, EmptyState, IconButton, Screen, Text } from '@/components/ui';
 import type { WorkoutPlan } from '@shared/types/repwise';
 import { ResumeWorkoutCard } from '@/components/ResumeWorkoutCard';
@@ -129,7 +130,8 @@ export default function PlansScreen() {
                     </>
                   ) : null}
                   {plan.exercises.map((ex, i) => (
-                    <View key={`${ex.exerciseId}-${i}`} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
+                    <View key={`${ex.exerciseId}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                      <FigureThumb id={ex.exerciseId} />
                       <View style={{ flex: 1 }}>
                         <Text v="bodyStrong" onPress={() => router.push(`/exercise/${ex.exerciseId}`)}>{i + 1}. {ex.exerciseName}</Text>
                         <Text v="small" tone="muted">{ex.targetMuscles.join(' · ')}{ex.notes ? ` — ${ex.notes}` : ''}</Text>

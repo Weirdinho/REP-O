@@ -1,6 +1,7 @@
 /** Shared editor rows for a plan's exercises (used by the custom plan editor and the AI/split builder draft). */
 import React, { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { FigureThumb } from '@/components/FigureThumb';
 import { Button, Card, Icon, IconButton, Text, tap } from '@/components/ui';
 import { LinkButton, PickRow, SetRows } from '@/components/workout/SetInputs';
 import { useApp } from '@/state/AppContext';
@@ -75,7 +76,8 @@ export const PlanExerciseRows = <T extends PlanRow>({ exercises, onChange, remov
         const redo = last?.length ? withSets(ex, last.map((s) => ({ reps: s.reps, ...(s.weightKg > 0 || !bodyOnly(cat?.equipment) ? { weightKg: s.weightKg } : {}) })), guide) : null;
         return (
           <Card key={ex.uid ?? `${ex.exerciseId}-${idx}`} alt style={{ padding: 12, borderColor: isOpen ? t.accent : t.border }}>
-            <Pressable onPress={() => { tap(); setOpen(isOpen ? null : idx); }} accessibilityRole="button" accessibilityState={{ expanded: isOpen }} accessibilityLabel={`${idx + 1}. ${ex.exerciseName}, ${setsLine(ex)}${weights ? `, ${weights}` : ''}. ${isOpen ? 'Close' : 'Change sets, reps and weight'}`} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Pressable onPress={() => { tap(); setOpen(isOpen ? null : idx); }} accessibilityRole="button" accessibilityState={{ expanded: isOpen }} accessibilityLabel={`${idx + 1}. ${ex.exerciseName}, ${setsLine(ex)}${weights ? `, ${weights}` : ''}. ${isOpen ? 'Close' : 'Change sets, reps and weight'}`} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <FigureThumb exercise={cat} size={48} />
               <View style={{ flex: 1 }}>
                 {ex.supersetGroup !== undefined ? <Text v="caption" tone="accent">Superset {String.fromCharCode(64 + ((ex.supersetGroup - 1) % 26) + 1)}</Text> : null}
                 <Text v="bodyStrong" numberOfLines={2}>{idx + 1}. {ex.exerciseName}</Text>

@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { FlatList, Pressable, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { useApp } from '@/state/AppContext';
 import { useExercisePrefs } from '@/lib/exercisePrefs';
 import type { Exercise } from '@shared/types/repwise';
 import { useTheme } from '@/theme';
+import { FigureThumb } from '@/components/FigureThumb';
 import { Card, Chip, ChipRow, Field, Icon, Screen, Sheet, Text, Button, Row } from '@/components/ui';
 import { AnatomyMap } from '@/components/anatomy/AnatomyMap';
 import { SHORT_LABELS, type BodyView, type FineMuscleId } from '@shared/data/anatomy/body';
@@ -36,7 +37,7 @@ const FilterRow: React.FC<{ label: string; options: string[][]; value: string; o
 export default function LibraryScreen() {
   const t = useTheme();
   const { exercises, user, notify } = useApp();
-  const signedIn = !!user;
+  const signedIn = !!user, narrow = useWindowDimensions().width < 360;
   const { favorites, recent, toggleFavorite } = useExercisePrefs(signedIn, (m) => notify(m, 'error'));
   const [onlySaved, setOnlySaved] = useState(false);
   const [search, setSearch] = useState('');
@@ -169,18 +170,19 @@ export default function LibraryScreen() {
         }
         renderItem={({ item: ex }) => (
           <Card onPress={() => router.push(`/exercise/${ex.id}`)} style={{ gap: 8 }}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <Text v="small" tone="muted">{ex.muscleGroup} · {ex.exerciseType}</Text>
-            </Row>
-            <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-              <Text v="title" style={{ flex: 1 }}>{ex.name}</Text>
+            <Row style={{ alignItems: 'center', gap: 14 }}>
+              <FigureThumb exercise={ex} size={narrow ? 64 : 84} />
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text v="small" tone="muted">{ex.muscleGroup} · {ex.exerciseType}</Text>
+                <Text v="title">{ex.name}</Text>
+                <Text v="small" tone="muted">{ex.equipment} · {ex.difficulty} · {ex.location}</Text>
+              </View>
               {signedIn ? (
-                <Pressable onPress={() => void toggleFavorite(ex.id)} hitSlop={10} accessibilityRole="button" accessibilityState={{ selected: favorites.includes(ex.id) }} accessibilityLabel={`${favorites.includes(ex.id) ? 'Remove' : 'Save'} ${ex.name} ${favorites.includes(ex.id) ? 'from' : 'to'} favourites`}>
+                <Pressable onPress={() => void toggleFavorite(ex.id)} hitSlop={12} style={{ alignSelf: 'flex-start' }} accessibilityRole="button" accessibilityState={{ selected: favorites.includes(ex.id) }} accessibilityLabel={`${favorites.includes(ex.id) ? 'Remove' : 'Save'} ${ex.name} ${favorites.includes(ex.id) ? 'from' : 'to'} favourites`}>
                   <Icon name={favorites.includes(ex.id) ? 'heart' : 'heart-outline'} size={22} color={favorites.includes(ex.id) ? t.accentText : t.muted} />
                 </Pressable>
               ) : null}
             </Row>
-            <Text v="small" tone="muted">{ex.equipment} · {ex.difficulty} · {ex.location}</Text>
             <View style={{ height: 1, backgroundColor: t.border, marginTop: 4 }} />
             <Row style={{ justifyContent: 'space-between' }}>
               <Text v="mono" tone="muted" style={{ fontSize: 12 }}>{ex.recommendedSets} sets × {ex.recommendedReps}</Text>

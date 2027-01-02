@@ -5,7 +5,7 @@ import { api } from '@/lib/api';
 import { API_URL } from '@/lib/config';
 import { useApp } from '@/state/AppContext';
 import { useTheme } from '@/theme';
-import { StickFigure } from '@/components/StickFigure';
+import { ExerciseFigure } from '@/components/ExerciseFigure';
 import { Button, Card, EmptyState, Icon, ListRow, Screen, SectionHeader, Text } from '@/components/ui';
 import type { ContentVideo } from '@shared/types/repwise';
 
@@ -89,7 +89,7 @@ export default function VideoScreen() {
   const share = async () => {
     const link = `${API_URL}/?reel=${video.id}`;
     try {
-      await Share.share({ message: `${video.title} — Watch the stick-figure breakdown on REPWISE\n${link}`, url: link });
+      await Share.share({ message: `${video.title} — Watch the movement breakdown on REPWISE\n${link}`, url: link });
     } catch {
       notify('Could not open the share sheet.', 'error');
     }
@@ -111,7 +111,7 @@ export default function VideoScreen() {
       <View style={{ gap: 10, alignItems: 'center' }}>
         <View style={{ width: '100%', maxWidth: 340 }}>
           {ex ? (
-            <StickFigure
+            <ExerciseFigure
               key={`${sceneIdx}-${ex.id}`}
               exercise={ex}
               aspect="vertical"

@@ -36,7 +36,7 @@ export interface FineMuscle {
   id: FineMuscleId;
   label: string;
   group: MuscleRegionGroup;
-  /** Coarse id from the older system (used for migration and for the stick-figure overlay). */
+  /** Coarse id from the older system (used for filters and migration). */
   coarse: MuscleId;
   /** Views in which the muscle is drawn (most are visible in one view only). */
   views: BodyView[];

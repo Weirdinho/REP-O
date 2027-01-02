@@ -23,7 +23,8 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { StickFigurePlayer } from '../components/StickFigurePlayer';
+import { ExerciseFigure } from '../components/figure/ExerciseFigure';
+import { FigureThumb } from '../components/figure/FigureThumb';
 import { ExerciseAnatomyPanel } from '../components/anatomy/ExerciseAnatomyPanel';
 import { ModalSheet } from '../components/ModalSheet';
 import { NumField } from '../components/workout/NumField';
@@ -945,12 +946,15 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                   <button
                     type="button"
                     onClick={() => addExercise(ex)}
-                    className="w-full min-h-[44px] rounded-xl border border-black/10 dark:border-white/10 p-3 text-left hover:border-[#B7F36B]"
+                    className="flex w-full min-h-[44px] items-center gap-3 rounded-xl border border-black/10 dark:border-white/10 p-2.5 text-left hover:border-[#B7F36B]"
                   >
-                    <span className="block font-display text-sm font-bold">{ex.name}</span>
-                    <span className="block text-xs text-[#5A635C] dark:text-[#929B94]">
-                      {ex.muscleGroup} · {ex.equipment}
-                      {loggedExercises.some((l) => l.exerciseId === ex.id) ? ' · already in workout' : ''}
+                    <FigureThumb exercise={ex} />
+                    <span className="min-w-0">
+                      <span className="block font-display text-sm font-bold">{ex.name}</span>
+                      <span className="block text-xs text-[#5A635C] dark:text-[#929B94]">
+                        {ex.muscleGroup} · {ex.equipment}
+                        {loggedExercises.some((l) => l.exerciseId === ex.id) ? ' · already in workout' : ''}
+                      </span>
                     </span>
                   </button>
                 </li>
@@ -1136,8 +1140,8 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
         <div className="order-2 min-w-0 lg:order-1 lg:col-span-5">
           {currentCatalog && (
             <div className="space-y-3">
-              {/* The figure demonstrates technique; muscles are shown once, by the anatomical panel below. */}
-              <StickFigurePlayer exercise={currentCatalog} showMuscles={false} />
+              {/* The figure shows the movement and lights the muscles; their names are listed once, in the panel below. */}
+              <ExerciseFigure exercise={currentCatalog} legend={false} />
               <details className="group rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917]">
                 <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-[#B7F36B] [&::-webkit-details-marker]:hidden">
                   <span>Muscles worked</span>
@@ -1153,11 +1157,14 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
 
         <div className="order-1 min-w-0 lg:order-2 lg:col-span-7 space-y-4 sm:space-y-5">
           <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-4 sm:p-5 space-y-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
-                  Exercise {safeIndex + 1} of {loggedExercises.length} · {currentLogged.muscleGroup}
-                </p>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2">
+              <p className="text-xs font-medium text-[#5A635C] dark:text-[#929B94]">
+                Exercise {safeIndex + 1} of {loggedExercises.length} · {currentLogged.muscleGroup}
+              </p>
+              <div className="order-last col-span-2 flex items-center gap-3">
+              {/* On a phone the moving figure is further down, so the movement is shown here too. */}
+              {currentCatalog && <FigureThumb exercise={currentCatalog} size={64} className="lg:hidden" />}
+              <div className="min-w-0 flex-1">
                 <h2 className="font-display text-xl sm:text-2xl font-bold break-words">{currentLogged.exerciseName}</h2>
                 {plannedNow && <p className="mt-0.5 text-sm text-[#5A635C] dark:text-[#929B94]"><span className="font-semibold">Plan: {setsLine(plannedNow)}{weightsLine(plannedNow) ? ` at ${weightsLine(plannedNow)}` : ''}.</span>{plannedNow.notes ? ` ${plannedNow.notes}` : ''}</p>}
                 {inSuperset && (
@@ -1166,6 +1173,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                     Superset: {groupMembers(currentLogged.supersetGroup).join(' + ')}
                   </p>
                 )}
+              </div>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 <button
@@ -1680,14 +1688,15 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                     type="button"
                     data-autofocus={i === 0 ? '' : undefined}
                     onClick={() => swapExercise(alt.exercise)}
-                    className="w-full min-h-[44px] rounded-xl border border-black/10 dark:border-white/10 p-3 text-left hover:border-[#B7F36B]"
+                    className="flex w-full min-h-[44px] items-center gap-3 rounded-xl border border-black/10 dark:border-white/10 p-2.5 text-left hover:border-[#B7F36B]"
                   >
-                    <span className="block font-display text-sm font-bold">{alt.exercise.name}</span>
-                    <span className="block text-xs text-[#5A635C] dark:text-[#929B94]">
-                      {alt.exercise.muscleGroup} · {alt.exercise.equipment}
-                    </span>
-                    <span className="mt-1 block text-xs font-semibold text-[#3d6b0f] dark:text-[#B7F36B]">
-                      {alt.reason}
+                    <FigureThumb exercise={alt.exercise} size={64} />
+                    <span className="min-w-0">
+                      <span className="block font-display text-sm font-bold">{alt.exercise.name}</span>
+                      <span className="block text-xs text-[#5A635C] dark:text-[#929B94]">
+                        {alt.exercise.muscleGroup} · {alt.exercise.equipment}
+                      </span>
+                      <span className="mt-1 block text-xs font-semibold text-[#3d6b0f] dark:text-[#B7F36B]">{alt.reason}</span>
                     </span>
                   </button>
                 </li>

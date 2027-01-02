@@ -16,66 +16,6 @@ export function lerpPoint(a: Point2D, b: Point2D, t: number): Point2D {
 }
 
 /**
- * Smoothly interpolates between stick-figure keyframes for normalized progress [0, 1).
- * Uses sinusoidal easing per segment so eccentric/concentric phases feel natural.
- */
-export function interpolatePose(poses: StickPose[], normalizedTime: number): StickPose {
-  if (!poses || poses.length === 0) {
-    throw new Error('At least one StickPose is required');
-  }
-  if (poses.length === 1) return poses[0];
-
-  const wrapped = ((normalizedTime % 1) + 1) % 1;
-  const totalSegments = poses.length;
-  const scaled = wrapped * totalSegments;
-  const idx = Math.floor(scaled) % totalSegments;
-  const nextIdx = (idx + 1) % totalSegments;
-  const rawT = scaled - Math.floor(scaled);
-  // Smooth ease-in-out
-  const t = 0.5 - 0.5 * Math.cos(Math.PI * rawT);
-
-  const from = poses[idx];
-  const to = poses[nextIdx];
-
-  return {
-    label: t < 0.5 ? from.label : to.label,
-    phase: t < 0.5 ? from.phase : to.phase,
-    head: lerpPoint(from.head, to.head, t),
-    neck: lerpPoint(from.neck, to.neck, t),
-    shoulderL: lerpPoint(from.shoulderL, to.shoulderL, t),
-    shoulderR: lerpPoint(from.shoulderR, to.shoulderR, t),
-    elbowL: lerpPoint(from.elbowL, to.elbowL, t),
-    elbowR: lerpPoint(from.elbowR, to.elbowR, t),
-    wristL: lerpPoint(from.wristL, to.wristL, t),
-    wristR: lerpPoint(from.wristR, to.wristR, t),
-    hip: lerpPoint(from.hip, to.hip, t),
-    kneeL: lerpPoint(from.kneeL, to.kneeL, t),
-    kneeR: lerpPoint(from.kneeR, to.kneeR, t),
-    ankleL: lerpPoint(from.ankleL, to.ankleL, t),
-    ankleR: lerpPoint(from.ankleR, to.ankleR, t),
-    equipment: from.equipment ?? to.equipment,
-    propAnchorA:
-      from.propAnchorA && to.propAnchorA
-        ? lerpPoint(from.propAnchorA, to.propAnchorA, t)
-        : from.propAnchorA ?? to.propAnchorA,
-    propAnchorB:
-      from.propAnchorB && to.propAnchorB
-        ? lerpPoint(from.propAnchorB, to.propAnchorB, t)
-        : from.propAnchorB ?? to.propAnchorB,
-    motionArrow: from.motionArrow ?? to.motionArrow,
-    scenery:
-      from.scenery && to.scenery && from.scenery.length === to.scenery.length
-        ? from.scenery.map((sc, i) => ({
-            from: lerpPoint(sc.from, to.scenery![i].from, t),
-            to: lerpPoint(sc.to, to.scenery![i].to, t),
-            width: sc.width + (to.scenery![i].width - sc.width) * t,
-            ...(sc.color ? { color: sc.color } : {}),
-          }))
-        : from.scenery ?? to.scenery,
-  };
-}
-
-/**
  * Epley formula for estimated 1-rep max (rounded to nearest 0.5 kg).
  */
 export function estimateOneRepMax(weightKg: number, reps: number): number {

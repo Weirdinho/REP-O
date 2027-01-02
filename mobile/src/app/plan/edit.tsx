@@ -4,7 +4,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import type { PlannedExercise, WorkoutPlan } from '@shared/types/repwise';
-import { Button, Chip, ChipRow, EmptyState, ErrorBanner, Field, Header, ListRow, Loading, Screen, Segmented, Sheet, Text } from '@/components/ui';
+import { FigureThumb } from '@/components/FigureThumb';
+import { Button, Chip, ChipRow, EmptyState, ErrorBanner, Field, Header, Icon, ListRow, Loading, Screen, Segmented, Sheet, Text } from '@/components/ui';
 import { PlanExerciseRows, type PlanRow } from '@/components/planEditor';
 import { LinkButton } from '@/components/workout/SetInputs';
 import { loadRaw, removeRaw, saveRawStrict } from '@/lib/storage';
@@ -14,7 +15,7 @@ import { restFor } from '@shared/utils/exercisePrefs';
 import { CircuitForm } from '@/components/circuit/CircuitForm';
 import { planUsage } from '@shared/utils/planUsage';
 import { gateOf, openPro } from '@/lib/pro';
-import { fonts } from '@/theme';
+import { fonts, useTheme } from '@/theme';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 let seq = 0;
@@ -37,6 +38,7 @@ export default function EditPlanScreen() {
 
 function Editor({ draftKey, draft }: { draftKey: string; draft: PlanDraft | null }) {
   const { id, kind } = useLocalSearchParams<{ id?: string; kind?: string }>();
+  const t = useTheme();
   const { user, plans, setPlans, exercises, notify, planLimits } = useApp();
   const usage = id ? null : planUsage(plans.length, user?.planTier === 'pro', planLimits.savedPlans);
   const existing = id ? plans.find((p) => p.id === id) : undefined;
@@ -206,7 +208,7 @@ function Editor({ draftKey, draft }: { draftKey: string; draft: PlanDraft | null
         ) : (
           results.map((e) => {
             const on = chosen.includes(e.id);
-            return <ListRow key={e.id} icon={on ? 'checkmark-circle' : 'barbell-outline'} title={e.name} subtitle={`${e.muscleGroup} · ${e.equipment}${on ? ' · chosen' : items.some((x) => x.exerciseId === e.id) ? ' · already in workout' : ''}`} onPress={() => setChosen((c) => (on ? c.filter((x) => x !== e.id) : [...c, e.id]))} />;
+            return <ListRow key={e.id} left={<FigureThumb exercise={e} />} right={<Icon name={on ? 'checkmark-circle' : 'add-circle-outline'} size={24} color={on ? t.accentText : t.muted} />} title={e.name} subtitle={`${e.muscleGroup} · ${e.equipment}${on ? ' · chosen' : items.some((x) => x.exerciseId === e.id) ? ' · already in workout' : ''}`} onPress={() => setChosen((c) => (on ? c.filter((x) => x !== e.id) : [...c, e.id]))} />;
           })
         )}
       </Sheet>

@@ -2,7 +2,7 @@
 
 A fitness platform: public website, authenticated web app, and a native iOS/Android app (Expo) that all use the same Express + MongoDB backend.
 
-- **Train**: 237-exercise library with animated Front/Side stick-figure demos and muscle highlighting, workout plans (including supersets), active-workout tracking (rest timer, set types, previous performance, PRs), history and a training calendar.
+- **Train**: 288-exercise library with 3D figure demos (any angle) and muscle highlighting, workout plans (including supersets), active-workout tracking (rest timer, set types, previous performance, PRs), history and a training calendar.
 - **Understand**: weekly/monthly summaries, consistency vs your weekly target, body-weight and goal tracking, and (Pro) muscle-group balance, per-exercise strength progression and a monthly report. Everything is computed from the member's own logs.
 - **Coach**: an AI coach (Gemini) that knows the member's profile, equipment, recent training, consistency and body-weight goal, and recommends exercises from the real library.
 - **Eat**: calorie/macro/water tracking with Nigerian and international foods, goals from Mifflin-St Jeor and trends (free); saved meals, copy day and pantry matching (Pro).
@@ -53,7 +53,7 @@ More detail: `SETUP.md` (production, Render, legacy data) and `mobile/README.md`
 | `npm run lint` | Typecheck (`tsc --noEmit`) |
 | `npm test` | Unit tests (maths, insights, filters, alternatives, exercise-library integrity, legal text, account-data registry). Set `TEST_MONGODB_URI` (database name must contain `test`) to also run the export/deletion integration tests |
 | `BASE=http://127.0.0.1:3055 node scripts/e2e-account.mjs` | Export and deletion checks against a running server on a throwaway database |
-| `NODE_PATH=$(npm root -g) npx tsx scripts/render-library.ts <module> <outDir> [id]` | Render exercise poses to PNG for visual QA (needs Playwright) |
+| `npx tsx scripts/render-figures.ts <out.html> [ids…]` | Contact sheet of the 3D exercise figures (every position and view) for visual checks |
 
 ## How it fits together
 

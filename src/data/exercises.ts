@@ -6,7 +6,7 @@ import { BACK_SQUAT_VIEWS, AIR_SQUAT_VIEWS, GOBLET_SQUAT_VIEWS, COSSACK_SQUAT_VI
 import { CONVENTIONAL_DEADLIFT_VIEWS, ROMANIAN_DEADLIFT_VIEWS, HIP_THRUST_VIEWS, KB_SWING_VIEWS } from './poseViews/hinge-and-hips.ts';
 
 /**
- * Helper to generate accurate 2D stick-figure pose presets (240x240 stage, floor y=212)
+ * Helper to generate accurate 2D pose presets (240x240 stage, floor y=212)
  */
 const STAND_BASE = {
   head: { x: 120, y: 42 },

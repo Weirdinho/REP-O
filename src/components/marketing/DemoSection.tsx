@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import type { Exercise } from '../../types/repwise';
-import { StickFigurePlayer } from '../StickFigurePlayer';
+import { ExerciseFigure } from '../figure/ExerciseFigure';
 import { MUSCLES, resolveMuscles } from '../../utils/anatomy';
 import { fmtCount, type PublicStats } from './usePublicStats';
 
@@ -34,11 +34,11 @@ export const DemoSection: React.FC<Props> = ({ exercises, stats, onStart }) => {
               {stats ? `${fmtCount(stats.exercises)} exercises in the library` : 'Exercise library'}
             </p>
             <h2 id="demo-title" className="font-display text-3xl font-bold leading-tight text-balance">
-              See the movement from the front and from the side.
+              See every movement from any side.
             </h2>
             <p className="text-base leading-relaxed text-[#5A635C] dark:text-[#929B94]">
-              Every exercise is an animated stick figure with the working muscles highlighted. Switch camera angle to check depth, bar path and
-              spine position, slow it down, and tap a muscle to see its role. This is the real player from the app, loaded with the real library.
+              Every exercise is shown by a 3D figure with the working muscles lit. Turn it to check depth, bar path and spine position, slow it
+              down, and tap a muscle to see its role. This is the real player from the app, loaded with the real library.
             </p>
           </div>
 
@@ -91,7 +91,7 @@ export const DemoSection: React.FC<Props> = ({ exercises, stats, onStart }) => {
         <div className="lg:col-span-7">
           {current ? (
             <div className="mx-auto max-w-[460px]">
-              <StickFigurePlayer exercise={current} autoPlay={!prefersReducedMotion()} />
+              <ExerciseFigure exercise={current} autoPlay={!prefersReducedMotion()} />
             </div>
           ) : (
             <div

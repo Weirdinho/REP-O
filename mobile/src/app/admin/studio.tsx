@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Share, Switch, View } from 'react-native';
 import type { ContentCategory, ContentProject, ContentScene, ContentVideo, Exercise, MuscleGroup } from '@shared/types/repwise';
 import { useAdmin } from '@/components/admin/AdminContext';
-import { StickFigure } from '@/components/StickFigure';
+import { ExerciseFigure } from '@/components/ExerciseFigure';
 import {
   Badge, Button, Card, Chip, ChipRow, ConfirmSheet, EmptyState, ErrorBanner, Field, ListRow, Row, Screen, SectionHeader, Sheet, Text,
 } from '@/components/ui';
@@ -29,7 +29,7 @@ function emptyProject(ex?: Exercise): ContentProject {
     category: 'Exercise tutorials',
     language: 'English',
     objective: 'Teach crisp joint alignment and tempo control in under 30 seconds.',
-    cta: 'Practice this movement with REPWISE stick-figure demos.',
+    cta: 'Practice this movement with the REPWISE 3D demos.',
     voiceStyle: 'Coach Energetic',
     soundEffects: true,
     status: 'Draft',
@@ -130,7 +130,7 @@ export default function AdminStudio() {
       setForm({ ...form, title: res.title || form.title, script: res.script, scenes: res.scenes });
       setPreviewIdx(0);
       setStep(1);
-      notify('AI script and stick-figure scenes generated.', 'success');
+      notify('AI script and scenes generated.', 'success');
     } catch (err) {
       setAiMsg(errorMessage(err, 'AI script generation unavailable.'));
     } finally {
@@ -167,7 +167,7 @@ export default function AdminStudio() {
     });
     setAiMsg(null);
     setStep(1);
-    notify('Structured script & stick-figure scenes drafted for editing.', 'info');
+    notify('Structured script & scenes drafted for editing.', 'info');
   };
 
   const regenerate = async (i: number) => {
@@ -272,7 +272,7 @@ export default function AdminStudio() {
   return (
     <Screen onRefresh={reload} edges={[]} keyboard>
       <View style={{ gap: 2 }}>
-        <Text v="small" tone="muted">9:16 Stick-Figure Video Pipeline · 1080 × 1920</Text>
+        <Text v="small" tone="muted">9:16 Video Pipeline · 1080 × 1920</Text>
         <Text v="title">AI Content Generation Studio</Text>
       </View>
       <ErrorBanner message={error} />
@@ -298,7 +298,7 @@ export default function AdminStudio() {
         </Row>
         {currentEx ? (
           <View style={{ width: '100%', maxWidth: 300 }}>
-            <StickFigure
+            <ExerciseFigure
               exercise={currentEx}
               aspect="vertical"
               controls={false}
@@ -410,7 +410,7 @@ export default function AdminStudio() {
 
       {step === 3 && (
         <Card style={{ gap: 8 }}>
-          <Text v="heading">Step 4 — Stick-Figure Rig & Keyframes</Text>
+          <Text v="heading">Step 4 — Figure & Key Positions</Text>
           <Text v="small" tone="muted">Every scene binds to REPWISE vector joint geometry and muscle highlight rings.</Text>
           {currentEx && (
             <>
@@ -453,7 +453,7 @@ export default function AdminStudio() {
         </Card>
       )}
 
-      <Sheet visible={pickFor !== null} onClose={() => setPickFor(null)} title="Choose stick-figure rig">
+      <Sheet visible={pickFor !== null} onClose={() => setPickFor(null)} title="Choose exercise">
         <Field placeholder="Search exercises" value={exQuery} onChangeText={setExQuery} />
         {exList.slice(0, 60).map((e) => (
           <ListRow key={e.id} title={e.name} subtitle={e.muscleGroup} onPress={() => { if (pickFor !== null) setScene(pickFor, { exerciseId: e.id }); setPickFor(null); }} />

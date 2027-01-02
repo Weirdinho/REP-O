@@ -4,8 +4,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useApp } from '@/state/AppContext';
 import { useExercisePrefs } from '@/lib/exercisePrefs';
 import { useTheme } from '@/theme';
+import { FigureThumb } from '@/components/FigureThumb';
 import { Badge, Button, Card, EmptyState, Header, Icon, IconButton, Row, Screen, Segmented, Text } from '@/components/ui';
-import { StickFigure } from '@/components/StickFigure';
+import { ExerciseFigure } from '@/components/ExerciseFigure';
 import { ExerciseAnatomyPanel } from '@/components/anatomy/ExerciseAnatomyPanel';
 import { movementPattern } from '@shared/utils/movementPattern';
 import { findAlternatives } from '@shared/utils/alternatives';
@@ -161,7 +162,7 @@ export default function ExerciseDetail() {
 
       <Button title="Train This Exercise" icon="add" onPress={() => train(ex)} />
 
-      <StickFigure exercise={ex} hideMuscles />
+      <ExerciseFigure exercise={ex} legend={false} />
 
       <ExerciseAnatomyPanel exercise={ex} exercises={exercises} onOpenExercise={(oid) => router.push(`/exercise/${oid}`)} />
 
@@ -184,10 +185,13 @@ export default function ExerciseDetail() {
       {alternatives.length > 0 ? (
       <Disclosure title="Alternatives" count={alternatives.length}>
         {alternatives.map((a) => (
-          <Card key={a.exercise.id} alt onPress={() => router.push(`/exercise/${a.exercise.id}`)} style={{ gap: 2 }}>
-            <Text v="small" tone="muted">{a.exercise.muscleGroup} · {a.exercise.equipment}</Text>
-            <Text v="heading">{a.exercise.name}</Text>
-            <Text v="small" tone="accent">{a.reason}</Text>
+          <Card key={a.exercise.id} alt onPress={() => router.push(`/exercise/${a.exercise.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
+            <FigureThumb exercise={a.exercise} size={60} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text v="small" tone="muted">{a.exercise.muscleGroup} · {a.exercise.equipment}</Text>
+              <Text v="heading">{a.exercise.name}</Text>
+              <Text v="small" tone="accent">{a.reason}</Text>
+            </View>
           </Card>
         ))}
       </Disclosure>
@@ -196,9 +200,12 @@ export default function ExerciseDetail() {
       {related.length > 0 ? (
         <Disclosure title="Variations" count={related.length}>
           {related.map((rel) => (
-            <Card key={rel.id} alt onPress={() => router.push(`/exercise/${rel.id}`)} style={{ gap: 2 }}>
-              <Text v="small" tone="muted">{rel.muscleGroup} · {rel.equipment}</Text>
-              <Text v="heading">{rel.name}</Text>
+            <Card key={rel.id} alt onPress={() => router.push(`/exercise/${rel.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
+              <FigureThumb exercise={rel} size={60} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text v="small" tone="muted">{rel.muscleGroup} · {rel.equipment}</Text>
+                <Text v="heading">{rel.name}</Text>
+              </View>
             </Card>
           ))}
         </Disclosure>

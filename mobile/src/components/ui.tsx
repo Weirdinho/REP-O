@@ -444,13 +444,13 @@ export const Avatar: React.FC<{ name: string; uri?: string; avatarId?: string | 
   );
 };
 
-export const ListRow: React.FC<{ icon?: IconName; title: string; subtitle?: string; right?: React.ReactNode; onPress?: () => void; destructive?: boolean }> = ({
-  icon, title, subtitle, right, onPress, destructive,
+export const ListRow: React.FC<{ icon?: IconName; /** Instead of the icon, for example a picture. */ left?: React.ReactNode; title: string; subtitle?: string; right?: React.ReactNode; onPress?: () => void; destructive?: boolean }> = ({
+  icon, left, title, subtitle, right, onPress, destructive,
 }) => {
   const t = useTheme();
   const content = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 6 }}>
-      {icon ? <Ionicons name={icon} size={20} color={destructive ? t.danger : t.muted} /> : null}
+      {left ?? (icon ? <Ionicons name={icon} size={20} color={destructive ? t.danger : t.muted} /> : null)}
       <View style={{ flex: 1 }}>
         <Text v="bodyStrong" tone={destructive ? 'danger' : 'text'}>{title}</Text>
         {subtitle ? <Text v="small" tone="muted">{subtitle}</Text> : null}

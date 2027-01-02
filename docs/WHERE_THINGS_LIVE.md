@@ -21,6 +21,7 @@ On a phone the first four are tabs and the other four are under More. On the web
 - **Long lists start short** with a "Show all" button.
 - **Everything earned since the last visit is one sheet** (`src/utils/celebrations.ts`), not one popup each.
 - **What a session earned is on its finish screen** (`RewardPanel`, one per app): XP, level, new badges, or the reason there was none. The sheet does not repeat it; XP that arrives later is on Home (level) and in Community (badges).
+- **One figure shows every exercise** ([FIGURES.md](FIGURES.md)): moving on the exercise page and while training, as a still next to its name in lists. Which muscles work is listed once per screen.
 - **Names:** "plan" for a saved workout, "programme" for several weeks, "record" for a personal best.
 
 ## What moved (January 2027)

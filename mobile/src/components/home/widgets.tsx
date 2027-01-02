@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import { fonts, useTheme } from '@/theme';
+import { FigureThumb } from '@/components/FigureThumb';
 import { Button, Card, Icon, Text, success, tap, type IconName } from '@/components/ui';
 import type { TodayResponse } from '@shared/types/today';
 import type { PersonalRecord, WorkoutSession } from '@shared/types/repwise';
@@ -216,7 +217,7 @@ export const DrillsWidget: React.FC = () => {
   return (
     <Card>
       <Head icon="body-outline" title="Form drills" action={{ label: 'Library', onPress: () => router.navigate('/library') }} />
-      <View>{list.map((ex, i) => <Row key={ex.id} title={ex.name} sub={`${ex.muscleGroup}, ${ex.difficulty.toLowerCase()}`} right={`${ex.recommendedSets} × ${ex.recommendedReps}`} last={i === list.length - 1} onPress={() => router.push(`/exercise/${ex.id}`)} />)}</View>
+      <View>{list.map((ex, i) => <Row key={ex.id} lead={<FigureThumb exercise={ex} size={48} />} title={ex.name} sub={`${ex.muscleGroup}, ${ex.difficulty.toLowerCase()}`} right={`${ex.recommendedSets} × ${ex.recommendedReps}`} last={i === list.length - 1} onPress={() => router.push(`/exercise/${ex.id}`)} />)}</View>
     </Card>
   );
 };

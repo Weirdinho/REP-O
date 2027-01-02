@@ -8,7 +8,7 @@ REP-O/
   src/            website (React + Vite) and the Express/Mongoose API (src/server)
   mobile/         this app
     src/app/      screens (Expo Router): (auth), onboarding, (tabs), workout, plan, exercise, video, admin …
-    src/components/  UI kit, native stick-figure player, SVG charts
+    src/components/  UI kit, native 3D exercise figure, SVG charts
     src/state/    AppContext (same data model as the website's context)
     src/lib/      API client, secure token storage, config
 ```

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Search } from 'lucide-react';
 import { ModalSheet } from '../ModalSheet';
+import { FigureThumb } from '../figure/FigureThumb';
 import { useApp } from '../../context/AppContext';
 import { DEFAULT_FILTERS, filterExercises } from '../../utils/exerciseFilters';
 import type { Exercise } from '../../types/repwise';
@@ -57,8 +58,9 @@ export const ExercisePickerModal: React.FC<{
                 type="button"
                 {...(onPickMany ? { 'aria-pressed': on } : {})}
                 onClick={() => (onPickMany ? toggle(ex) : onPick?.(ex))}
-                className={`flex w-full min-h-[44px] items-center gap-3 rounded-xl border p-3 text-left hover:border-[#B7F36B] focus:border-[#B7F36B] focus:outline-none ${on ? 'border-[#5c8f1d] bg-[#B7F36B]/15 dark:border-[#B7F36B]' : 'border-black/10 dark:border-white/10'}`}
+                className={`flex w-full min-h-[44px] items-center gap-3 rounded-xl border p-2.5 text-left hover:border-[#B7F36B] focus:border-[#B7F36B] focus:outline-none ${on ? 'border-[#5c8f1d] bg-[#B7F36B]/15 dark:border-[#B7F36B]' : 'border-black/10 dark:border-white/10'}`}
               >
+                <FigureThumb exercise={ex} />
                 <span className="min-w-0 flex-1">
                 <span className="block font-display text-sm font-bold">{ex.name}</span>
                 <span className="block text-xs text-[#5A635C] dark:text-[#929B94]">

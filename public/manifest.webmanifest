@@ -2,7 +2,7 @@
   "id": "/",
   "name": "REPWISE — Intelligent Visual Fitness Platform",
   "short_name": "REPWISE",
-  "description": "AI-powered fitness platform with animated stick-figure demonstrations, adaptive workout plans, and progress analytics.",
+  "description": "AI-powered fitness platform with 3D exercise demonstrations, adaptive workout plans, and progress analytics.",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",

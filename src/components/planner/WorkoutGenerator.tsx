@@ -9,6 +9,7 @@ import {
 } from '../../utils/workoutGen';
 import { planUsage } from '../../utils/planUsage';
 import { ModalSheet } from '../ModalSheet';
+import { FigureThumb } from '../figure/FigureThumb';
 import { SetRows } from '../workout/SetInputs';
 import { bodyOnly, guideFor, plannedSets, setsLine, setsProblem, weightsLine, withSets } from '../../utils/setPlan';
 import { REST_CHOICES, normalizeGroups, toggleSupersetWithNext } from '../../utils/workoutLogic';
@@ -259,9 +260,12 @@ export const WorkoutGenerator: React.FC<{ onSaved: (plans: WorkoutPlan[]) => voi
               return (
                 <li key={ex.exerciseId} className={`space-y-2.5 py-4 ${ex.supersetGroup ? 'border-l-4 border-l-[#B7F36B] pl-3' : ''}`}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1 basis-52">
-                      <button type="button" onClick={() => openExerciseDetail(ex.exerciseId)} className="min-h-[28px] text-left font-display text-base font-bold underline-offset-4 hover:underline">{i + 1}. {ex.exerciseName}</button>
-                      <p className={`text-xs ${MUTED}`}>{ex.targetMuscles.join(' · ')} · {needsText(cat, draft.generation.input)}{weightsLine(ex) ? ` · ${weightsLine(ex)}` : ''}</p>
+                    <div className="flex min-w-0 flex-1 basis-52 items-start gap-3">
+                      <FigureThumb exercise={cat} />
+                      <div className="min-w-0">
+                        <button type="button" onClick={() => openExerciseDetail(ex.exerciseId)} className="min-h-[28px] text-left font-display text-base font-bold underline-offset-4 hover:underline">{i + 1}. {ex.exerciseName}</button>
+                        <p className={`text-xs ${MUTED}`}>{ex.targetMuscles.join(' · ')} · {needsText(cat, draft.generation.input)}{weightsLine(ex) ? ` · ${weightsLine(ex)}` : ''}</p>
+                      </div>
                     </div>
                     {draft.kind === 'circuit' ? <p className="font-mono-tabular text-sm font-semibold">{ex.durationSec} s</p> : (
                       <button type="button" aria-expanded={openRow === ex.exerciseId} onClick={() => setOpenRow(openRow === ex.exerciseId ? null : ex.exerciseId)} aria-label={`Change sets, reps and weight of ${ex.exerciseName}. Now ${setsLine(ex)}`} className={`${GHOST} font-mono-tabular`}>
@@ -310,9 +314,10 @@ export const WorkoutGenerator: React.FC<{ onSaved: (plans: WorkoutPlan[]) => voi
           {swap.options === null ? <p role="status" className="text-sm">Finding replacements…</p> : swap.error ? <p role="alert" className="text-sm">{swap.error}</p> : swap.options.length === 0 ? <p className="text-sm">Nothing else suitable trains this with your choices.</p> : (
             <ul className="space-y-2">
               {swap.options.map((o) => (
-                <li key={o.exercise.exerciseId}><button type="button" onClick={() => applySwap(o)} className="w-full rounded-xl border border-black/12 p-3.5 text-left hover:border-[#5c8f1d] dark:border-white/12 dark:hover:border-[#B7F36B]">
-                  <span className="block font-semibold">{o.name}</span>
-                  <span className={`block text-xs ${MUTED}`}>{o.reason} · {needsText(exercises.find((e) => e.id === o.exercise.exerciseId), draft!.generation.input)} · {o.exercise.durationSec ? `${o.exercise.durationSec} s` : `${o.exercise.sets} × ${o.exercise.reps}`}</span>
+                <li key={o.exercise.exerciseId}><button type="button" onClick={() => applySwap(o)} className="flex w-full items-center gap-3 rounded-xl border border-black/12 p-2.5 text-left hover:border-[#5c8f1d] dark:border-white/12 dark:hover:border-[#B7F36B]">
+                  <FigureThumb id={o.exercise.exerciseId} />
+                  <span className="min-w-0"><span className="block font-semibold">{o.name}</span>
+                  <span className={`block text-xs ${MUTED}`}>{o.reason} · {needsText(exercises.find((e) => e.id === o.exercise.exerciseId), draft!.generation.input)} · {o.exercise.durationSec ? `${o.exercise.durationSec} s` : `${o.exercise.sets} × ${o.exercise.reps}`}</span></span>
                 </button></li>
               ))}
             </ul>

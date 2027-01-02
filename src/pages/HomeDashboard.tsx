@@ -10,6 +10,7 @@ import { HomeLevelCard } from '../components/community/HomeLevelCard';
 import { ReadinessCard } from '../components/training/ReadinessCard';
 import { TodayHero } from '../components/TodayHero';
 import { SkeletonCard } from '../components/Skeleton';
+import { FigureThumb } from '../components/figure/FigureThumb';
 import { CustomizeSheet } from '../components/home/CustomizeSheet';
 import { CARD, CoachWidget, NutritionWidget, RecentWidget, RecordsWidget, ScheduleWidget, WaterWidget, WeekWidget } from '../components/home/widgets';
 import type { TodayResponse } from '../types/today';
@@ -47,8 +48,9 @@ const DrillsWidget: React.FC = () => {
       <ul className="mt-1 divide-y divide-black/8 dark:divide-white/8">
         {recommended.map((ex) => (
           <li key={ex.id}>
-            <button type="button" onClick={() => openExerciseDetail(ex.id)} className="flex w-full items-center justify-between gap-3 py-3 text-left hover:opacity-80">
-              <span className="min-w-0"><span className="block truncate text-sm font-semibold">{ex.name}</span><span className="block text-[13px] text-[#5A635C] dark:text-[#929B94]">{ex.muscleGroup}, {ex.difficulty.toLowerCase()}</span></span>
+            <button type="button" onClick={() => openExerciseDetail(ex.id)} className="flex w-full items-center gap-3 py-2.5 text-left hover:opacity-80">
+              <FigureThumb exercise={ex} size={48} />
+              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{ex.name}</span><span className="block text-[13px] text-[#5A635C] dark:text-[#929B94]">{ex.muscleGroup}, {ex.difficulty.toLowerCase()}</span></span>
               <span className="shrink-0 font-mono-tabular text-[13px] text-[#5A635C] dark:text-[#929B94]">{ex.recommendedSets} × {ex.recommendedReps}</span>
             </button>
           </li>

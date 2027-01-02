@@ -7,7 +7,8 @@ import React, { useMemo, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Heart, Plus, Search, ShieldAlert, SlidersHorizontal, UserRound, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiRequest } from '../utils/api';
-import { StickFigurePlayer } from '../components/StickFigurePlayer';
+import { ExerciseFigure } from '../components/figure/ExerciseFigure';
+import { FigureThumb } from '../components/figure/FigureThumb';
 import { AreaHeader } from '../components/AreaTabs';
 import { Disclosure, FormGuide } from '../components/FormGuide';
 import { ExerciseLog } from '../components/ExerciseLog';
@@ -223,7 +224,7 @@ export const ExerciseLibrary: React.FC = () => {
         <div className="flex flex-col gap-6 lg:grid lg:grid-cols-12">
           {/* Left column on desktop. On phones its parts are interleaved with the guide: demo, suggested, guide, anatomy. */}
           <div className="lg:col-span-5 space-y-4 max-lg:contents">
-            <div className="max-lg:order-1"><StickFigurePlayer exercise={activeExercise} showMuscles={false} /></div>
+            <div className="max-lg:order-1"><ExerciseFigure exercise={activeExercise} legend={false} /></div>
 
             <div className="max-lg:order-4"><ExerciseAnatomyPanel
               key={activeExercise.id}
@@ -268,11 +269,14 @@ export const ExerciseLibrary: React.FC = () => {
                       key={alt.exercise.id}
                       type="button"
                       onClick={() => openExerciseDetail(alt.exercise.id)}
-                      className="min-h-[44px] rounded-xl border border-black/10 dark:border-white/10 p-3.5 text-left hover:border-[#B7F36B] transition"
+                      className="flex min-h-[44px] items-center gap-3 rounded-xl border border-black/10 dark:border-white/10 p-3 text-left hover:border-[#B7F36B] transition"
                     >
-                      <p className="text-xs text-[#5A635C] dark:text-[#929B94]">{alt.exercise.muscleGroup} · {alt.exercise.equipment}</p>
-                      <p className="font-display text-sm font-bold mt-0.5">{alt.exercise.name}</p>
-                      <p className="mt-1 text-xs font-semibold text-[#3d6b0f] dark:text-[#B7F36B]">{alt.reason}</p>
+                      <FigureThumb exercise={alt.exercise} />
+                      <span className="min-w-0">
+                        <span className="block text-xs text-[#5A635C] dark:text-[#929B94]">{alt.exercise.muscleGroup} · {alt.exercise.equipment}</span>
+                        <span className="mt-0.5 block font-display text-sm font-bold">{alt.exercise.name}</span>
+                        <span className="mt-1 block text-xs font-semibold text-[#3d6b0f] dark:text-[#B7F36B]">{alt.reason}</span>
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -287,10 +291,13 @@ export const ExerciseLibrary: React.FC = () => {
                       key={rel.id}
                       type="button"
                       onClick={() => openExerciseDetail(rel.id)}
-                      className="min-h-[44px] rounded-xl border border-black/10 dark:border-white/10 p-3.5 text-left hover:border-[#B7F36B] transition"
+                      className="flex min-h-[44px] items-center gap-3 rounded-xl border border-black/10 dark:border-white/10 p-3 text-left hover:border-[#B7F36B] transition"
                     >
-                      <p className="text-xs text-[#5A635C] dark:text-[#929B94]">{rel.muscleGroup} · {rel.equipment}</p>
-                      <p className="font-display text-sm font-bold mt-0.5">{rel.name}</p>
+                      <FigureThumb exercise={rel} />
+                      <span className="min-w-0">
+                        <span className="block text-xs text-[#5A635C] dark:text-[#929B94]">{rel.muscleGroup} · {rel.equipment}</span>
+                        <span className="mt-0.5 block font-display text-sm font-bold">{rel.name}</span>
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -555,20 +562,15 @@ export const ExerciseLibrary: React.FC = () => {
                 setDetailId(ex.id);
                 openExerciseDetail(ex.id);
               }}
-              className="group h-full w-full rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-5 text-left transition hover:border-[#B7F36B] flex flex-col justify-between gap-4"
+              className="group h-full w-full rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-4 text-left transition hover:border-[#B7F36B] flex flex-col justify-between gap-4"
             >
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs text-[#5A635C] dark:text-[#929B94]">
-                  <span>
-                    {ex.muscleGroup} · {ex.exerciseType}
-                  </span>
+              <div className="flex items-center gap-4">
+                <FigureThumb exercise={ex} size={88} />
+                <div className="min-w-0 space-y-1.5">
+                  <p className={`text-xs text-[#5A635C] dark:text-[#929B94] ${signedIn ? 'pr-6' : ''}`}>{ex.muscleGroup} · {ex.exerciseType}</p>
+                  <h2 className="font-display text-lg font-bold leading-snug group-hover:text-[#111412] dark:group-hover:text-[#B7F36B] transition">{ex.name}</h2>
+                  <p className="text-xs text-[#5A635C] dark:text-[#929B94]">{ex.equipment} · {ex.difficulty} · {ex.location}</p>
                 </div>
-                <h2 className="font-display text-lg font-bold group-hover:text-[#111412] dark:group-hover:text-[#B7F36B] transition">
-                  {ex.name}
-                </h2>
-                <p className="text-xs text-[#5A635C] dark:text-[#929B94]">
-                  {ex.equipment} · {ex.difficulty} · {ex.location}
-                </p>
               </div>
               <div className="flex items-center justify-between border-t border-black/8 dark:border-white/8 pt-3 text-xs">
                 <span className="font-mono-tabular text-[#5A635C] dark:text-[#929B94]">

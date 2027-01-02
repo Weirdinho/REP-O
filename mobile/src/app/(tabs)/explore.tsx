@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { api } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import { useTheme, radius } from '@/theme';
-import { StickFigure } from '@/components/StickFigure';
+import { ExerciseFigure } from '@/components/ExerciseFigure';
 import { Card, Chip, ChipRow, EmptyState, Field, Icon, Screen, Text } from '@/components/ui';
 import { ExercisesHeader } from '@/components/ExercisesHeader';
 import type { ContentCategory } from '@shared/types/repwise';
@@ -75,7 +75,7 @@ export default function ExploreScreen() {
             <Card key={video.id} style={{ padding: 0, overflow: 'hidden' }}>
               <Pressable onPress={() => router.push(`/video/${video.id}`)} accessibilityRole="button" accessibilityLabel={`Play ${video.title}`}>
                 <View style={{ backgroundColor: '#0B0D0C', alignItems: 'center' }}>
-                  {ex ? <StickFigure exercise={ex} aspect="vertical" controls={false} autoPlay={false} overlayText={video.scenes[0]?.onScreenText} maxHeight={360} /> : null}
+                  {ex ? <ExerciseFigure exercise={ex} aspect="vertical" controls={false} autoPlay={false} overlayText={video.scenes[0]?.onScreenText} maxHeight={360} /> : null}
                 </View>
                 <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, gap: 4, backgroundColor: 'rgba(0,0,0,0.62)' }}>
                   <Text v="caption" style={{ color: '#B7F36B' }}>{video.category} · {video.durationSec}s</Text>

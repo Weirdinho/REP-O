@@ -371,7 +371,7 @@ export async function generateStudioScriptAndScenes(params: {
     poses: e.poses.map((p) => p.label),
   }));
 
-  const prompt = `Create a short-form 9:16 vertical stick-figure fitness video script & scene breakdown.
+  const prompt = `Create a short-form 9:16 vertical fitness video script, acted by an animated 3D figure, & scene breakdown.
 Inputs:
 - Exercise/Topic: ${params.topic}
 - Audience: ${params.targetAudience}
@@ -382,17 +382,17 @@ Inputs:
 - Educational Objective: ${params.objective}
 - Call-to-action: ${params.cta}
 
-Available stick-figure exercise rigs:
+Available exercise animations:
 ${JSON.stringify(exerciseRefs)}
 
-Pick the closest matching exerciseId and poseLabel from the available rigs for each scene so our stick-figure animation engine can animate it directly.`;
+Pick the closest matching exerciseId and poseLabel from the available animations for each scene so our animation engine can show it directly.`;
 
   const response = await ai.models.generateContent({
     model: geminiModel(),
     contents: prompt,
     config: {
       systemInstruction:
-        'You are the REPWISE AI Content Studio director. Produce punchy 15-60s educational fitness scripts and scene-by-scene stick-figure animation directives in valid JSON.',
+        'You are the REPWISE AI Content Studio director. Produce punchy 15-60s educational fitness scripts and scene-by-scene animation directives for a 3D figure in valid JSON.',
       responseMimeType: 'application/json',
       responseSchema: {
         type: Type.OBJECT,

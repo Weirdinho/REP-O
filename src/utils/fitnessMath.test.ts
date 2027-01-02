@@ -6,9 +6,8 @@ import {
   calculateWorkoutStreak,
   detectNewPersonalRecords,
   estimateOneRepMax,
-  interpolatePose,
 } from './fitnessMath';
-import type { LoggedExercise, PersonalRecord, StickPose, WorkoutSession } from '../types/repwise';
+import type { LoggedExercise, PersonalRecord, WorkoutSession } from '../types/repwise';
 
 test('estimateOneRepMax calculates Epley 1RM accurately', () => {
   assert.equal(estimateOneRepMax(100, 1), 100);
@@ -58,29 +57,6 @@ test('detectNewPersonalRecords identifies beaten 1RM records', () => {
   assert.equal(prs.length, 1);
   assert.equal(prs[0].weightKg, 110);
   assert.ok(prs[0].estimated1RM > 116.5);
-});
-
-test('interpolatePose smoothly blends joint coordinates between keyframes', () => {
-  const p1: StickPose = {
-    label: 'Top',
-    phase: 'Setup',
-    head: { x: 100, y: 40 },
-    neck: { x: 100, y: 60 },
-    shoulderL: { x: 85, y: 65 },
-    shoulderR: { x: 115, y: 65 },
-    elbowL: { x: 75, y: 90 },
-    elbowR: { x: 125, y: 90 },
-    wristL: { x: 75, y: 115 },
-    wristR: { x: 125, y: 115 },
-    hip: { x: 100, y: 120 },
-    kneeL: { x: 88, y: 160 },
-    kneeR: { x: 112, y: 160 },
-    ankleL: { x: 88, y: 200 },
-    ankleR: { x: 112, y: 200 },
-  };
-  const p2: StickPose = { ...p1, label: 'Bottom', phase: 'Eccentric', hip: { x: 100, y: 150 } };
-  const mid = interpolatePose([p1, p2], 0.25);
-  assert.equal(Math.round(mid.hip.y), 135);
 });
 
 test('calculateWorkoutStreak counts consecutive training days within rest window', () => {

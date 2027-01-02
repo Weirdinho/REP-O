@@ -9,6 +9,7 @@ import {
   WEEKDAYS, withExercises, type GenerationResult, type SessionDraft, type SwapOption,
 } from '@shared/utils/workoutGen';
 import type { PlannedExercise, User, WorkoutPlan } from '@shared/types/repwise';
+import { FigureThumb } from '@/components/FigureThumb';
 import { Button, Card, Chip, ChipRow, ErrorBanner, Field, Header, ListRow, Screen, Sheet, Text } from '@/components/ui';
 import { normalizeSupersets, PlanExerciseRows } from '@/components/planEditor';
 import { planUsage } from '@shared/utils/planUsage';
@@ -150,8 +151,13 @@ export default function GeneratorScreen() {
               <Text v="bodyStrong">{draft.circuit.rounds} rounds · {draft.circuit.restBetweenExercisesSec} s between stations · {draft.circuit.restBetweenRoundsSec} s between rounds</Text>
               {draft.exercises.map((ex, i) => (
                 <Card key={ex.exerciseId} alt style={{ gap: 6 }}>
-                  <Text v="bodyStrong">{i + 1}. {ex.exerciseName} · {ex.durationSec} s</Text>
-                  <Text v="small" tone="muted">{needsText(exercises.find((e) => e.id === ex.exerciseId), draft.generation.input)}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <FigureThumb id={ex.exerciseId} />
+                    <View style={{ flex: 1 }}>
+                      <Text v="bodyStrong">{i + 1}. {ex.exerciseName} · {ex.durationSec} s</Text>
+                      <Text v="small" tone="muted">{needsText(exercises.find((e) => e.id === ex.exerciseId), draft.generation.input)}</Text>
+                    </View>
+                  </View>
                   {ex.notes ? <Text v="small">{ex.notes}</Text> : null}
                   {ex.why ? <Text v="small" tone="muted">Why: {ex.why}</Text> : null}
                   <Button title="Replace" variant="secondary" small icon="swap-horizontal" onPress={() => void openSwap(ex)} />
@@ -176,7 +182,7 @@ export default function GeneratorScreen() {
       <Sheet visible={!!swap} onClose={() => setSwap(null)} title={swap ? `Replace ${swap.row.exerciseName}` : undefined}>
         {swap?.options === null ? <Text tone="muted">Finding replacements…</Text> : swap?.error ? <Text tone="danger">{swap.error}</Text> : swap?.options?.length === 0 ? <Text tone="muted">Nothing else suitable trains this with your choices.</Text> : (
           swap?.options?.map((o) => (
-            <ListRow key={o.exercise.exerciseId} title={o.name} subtitle={`${o.reason} · ${draft ? needsText(exercises.find((e) => e.id === o.exercise.exerciseId), draft.generation.input) : ''}`}
+            <ListRow key={o.exercise.exerciseId} left={<FigureThumb id={o.exercise.exerciseId} />} title={o.name} subtitle={`${o.reason} · ${draft ? needsText(exercises.find((e) => e.id === o.exercise.exerciseId), draft.generation.input) : ''}`}
               onPress={() => { if (draft) change(replaceExercise(draft, swap.row.exerciseId, o.exercise, exercises)); setSwap(null); notify(`Replaced with ${o.name}.`, 'success'); }} />
           ))
         )}

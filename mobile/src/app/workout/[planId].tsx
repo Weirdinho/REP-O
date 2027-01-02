@@ -1,6 +1,7 @@
 import { fromW, localizeResponse, maxW, startWeightKg, stepW, toW, vol, wUnit, wt } from '@shared/utils/units';
 import { stepEntry } from '@shared/utils/numberEntry';
 import { guideFor, guideText, isTimed, openingSets, resizeRows, setsLine, weightSteps, weightsLine } from '@shared/utils/setPlan';
+import { FigureThumb } from '@/components/FigureThumb';
 import { LinkButton, NumEntry, SetCount } from '@/components/workout/SetInputs';
 import { plannedRest } from '@shared/utils/preferences';
 import { PushPrompt } from '@/components/PushPrompt';
@@ -41,7 +42,7 @@ import {
   applySuggestionToSets, recommendationFor, suggestionView, type RecommendationRow,
 } from '@shared/utils/suggestion';
 import type { Exercise, LoggedSetType, SetTarget, WorkoutPlan, WorkoutSession, PersonalRecord } from '@shared/types/repwise';
-import { StickFigure } from '@/components/StickFigure';
+import { ExerciseFigure } from '@/components/ExerciseFigure';
 import { PlateSheet } from '@/components/workout/PlateSheet';
 import { SuggestionCard } from '@/components/workout/SuggestionCard';
 import { SyncStatusPill } from '@/components/SyncStatus';
@@ -842,13 +843,17 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
 
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Text v="small" tone="muted" style={{ flex: 1 }}>Exercise {exIndex + 1} of {logged.length} · {cur.muscleGroup}</Text>
+          <IconButton name="chevron-back" label="Previous exercise" onPress={() => exIndex > 0 && setExIndex(exIndex - 1)} color={exIndex === 0 ? t.muted : undefined} style={{ width: 44, height: 44 }} />
+          <IconButton name="chevron-forward" label="Next exercise" onPress={() => exIndex < logged.length - 1 && setExIndex(exIndex + 1)} color={exIndex >= logged.length - 1 ? t.muted : undefined} style={{ width: 44, height: 44 }} />
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          {/* The moving figure is further down, below the sets. */}
+          {catalog ? <FigureThumb exercise={catalog} size={64} /> : null}
           <View style={{ flex: 1 }}>
-            <Text v="small" tone="muted">Exercise {exIndex + 1} of {logged.length} · {cur.muscleGroup}</Text>
             <Text v="title">{cur.exerciseName}</Text>
             {plannedNow ? <Text v="small" tone="muted">Plan: {setsLine(plannedNow)}{weightsLine(plannedNow) ? ` at ${weightsLine(plannedNow)}` : ''}.{plannedNow.notes ? ` ${plannedNow.notes}` : ''}</Text> : null}
           </View>
-          <IconButton name="chevron-back" label="Previous exercise" onPress={() => exIndex > 0 && setExIndex(exIndex - 1)} color={exIndex === 0 ? t.muted : undefined} style={{ width: 44, height: 44 }} />
-          <IconButton name="chevron-forward" label="Next exercise" onPress={() => exIndex < logged.length - 1 && setExIndex(exIndex + 1)} color={exIndex >= logged.length - 1 ? t.muted : undefined} style={{ width: 44, height: 44 }} />
         </View>
 
         {gi.g !== undefined ? (
@@ -1042,7 +1047,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
         </View>
       </Card>
 
-      {catalog ? <StickFigure exercise={catalog} maxHeight={240} autoPlay={!paused} /> : null}
+      {catalog ? <ExerciseFigure exercise={catalog} maxHeight={240} autoPlay={!paused} /> : null}
 
       <Field label="Session notes" multiline value={notes} onChangeText={setNotes} placeholder="Form cues, energy level, or weight notes..." style={{ minHeight: 70 }} />
 
@@ -1106,7 +1111,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
           <Text tone="muted">No alternatives found for this exercise.</Text>
         ) : (
           alternatives.map((a) => (
-            <ListRow key={a.exercise.id} icon="swap-horizontal" title={a.exercise.name} subtitle={`${a.reason} · ${a.exercise.equipment}`} onPress={() => swapTo(a.exercise)} />
+            <ListRow key={a.exercise.id} left={<FigureThumb exercise={a.exercise} />} title={a.exercise.name} subtitle={`${a.reason} · ${a.exercise.equipment}`} onPress={() => swapTo(a.exercise)} />
           ))
         )}
       </Sheet>
@@ -1116,7 +1121,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
         {addResults.length === 0 ? (
           <Text tone="muted">No exercises match your search.</Text>
         ) : (
-          addResults.map((e) => <ListRow key={e.id} icon="barbell-outline" title={e.name} subtitle={`${e.muscleGroup} · ${e.equipment}`} onPress={() => addExercise(e)} />)
+          addResults.map((e) => <ListRow key={e.id} left={<FigureThumb exercise={e} />} title={e.name} subtitle={`${e.muscleGroup} · ${e.equipment}`} onPress={() => addExercise(e)} />)
         )}
       </Sheet>
 

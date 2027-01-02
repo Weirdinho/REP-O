@@ -2,7 +2,7 @@ import { fromW, maxW, stepW, toW, vol, wUnit, wt } from '../utils/units';
 import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Check, Pause, Play, Repeat, SkipForward, Timer, Trophy, Volume2, VolumeX, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { StickFigurePlayer } from '../components/StickFigurePlayer';
+import { ExerciseFigure } from '../components/figure/ExerciseFigure';
 import { ModalSheet } from '../components/ModalSheet';
 import { NumStepper } from '../components/workout/SetInputs';
 import { useCircuitCues } from '../components/circuit/useCircuitCues';
@@ -388,7 +388,7 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="order-2 lg:order-1 lg:col-span-5">{focusCatalog && <StickFigurePlayer exercise={focusCatalog} />}</div>
+        <div className="order-2 lg:order-1 lg:col-span-5">{focusCatalog && <ExerciseFigure exercise={focusCatalog} />}</div>
 
         <div className="order-1 lg:order-2 lg:col-span-7 space-y-4 sm:space-y-5">
           {isReady ? (

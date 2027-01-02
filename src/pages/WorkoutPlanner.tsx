@@ -9,6 +9,7 @@ import { apiRequest } from '../utils/api';
 import { WorkoutGenerator } from '../components/planner/WorkoutGenerator';
 import { CircuitBuilder } from '../components/circuit/CircuitBuilder';
 import { PlanEditor } from '../components/planner/PlanEditor';
+import { FigureThumb } from '../components/figure/FigureThumb';
 import { planUsage } from '../utils/planUsage';
 import { planDraftKey, readPlanDraft, setsLine, weightsLine } from '../utils/setPlan';
 import { browserStorage } from '../utils/workoutDraft';
@@ -303,11 +304,12 @@ export const WorkoutPlanner: React.FC = () => {
                       {active.exercises.map((ex, i) => (
                         <div
                           key={`${ex.exerciseId}-${i}`}
-                          className={`py-3.5 flex items-center justify-between gap-4 ${
+                          className={`py-3.5 flex items-center justify-between gap-3 sm:gap-4 ${
                             ex.supersetGroup ? 'border-l-4 border-[#B7F36B] pl-3' : ''
                           }`}
                         >
-                          <div className="min-w-0">
+                          <FigureThumb id={ex.exerciseId} />
+                          <div className="min-w-0 flex-1">
                             {ex.supersetGroup && active.exercises[i - 1]?.supersetGroup !== ex.supersetGroup && (
                               <span className="mb-0.5 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#3d6b0f] dark:text-[#B7F36B]">
                                 <Link2 className="h-3 w-3" aria-hidden="true" /> Superset ·{' '}

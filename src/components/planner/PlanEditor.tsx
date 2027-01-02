@@ -11,6 +11,7 @@ import { MAX_EXERCISES, bodyOnly, guideFor, planDraftKey, planMinutes, planName,
 import { browserStorage } from '../../utils/workoutDraft';
 import { REST_CHOICES, buildPreviousMap, normalizeGroups, toggleSupersetWithNext } from '../../utils/workoutLogic';
 import { ExercisePickerModal } from '../circuit/ExercisePickerModal';
+import { FigureThumb } from '../figure/FigureThumb';
 import { SetRows } from '../workout/SetInputs';
 
 const MUTED = 'text-[#5A635C] dark:text-[#929B94]';
@@ -150,6 +151,7 @@ export const PlanEditor: React.FC<{ initial?: WorkoutPlan | null; onDone: (plan:
               <li key={x.uid} className={`rounded-xl border ${open ? 'border-[#5c8f1d] dark:border-[#B7F36B]/60' : 'border-black/10 dark:border-white/10'} ${x.supersetGroup ? 'border-l-4 !border-l-[#B7F36B]' : ''}`}>
                 <h3>
                   <button id={`${x.uid}-head`} type="button" aria-expanded={open} onClick={() => setOpenId(open ? null : x.uid)} className="flex min-h-[56px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-[#B7F36B]">
+                    <FigureThumb exercise={cat} size={48} />
                     <span className="min-w-0 flex-1">
                       <span className="block break-words font-display text-sm font-bold">{i + 1}. {x.exerciseName}</span>
                       <span className={`block font-mono-tabular text-xs ${MUTED}`}>{setsLine(x)}{weights ? ` · ${weights}` : ''}{x.supersetGroup ? ' · superset' : ''}</span>

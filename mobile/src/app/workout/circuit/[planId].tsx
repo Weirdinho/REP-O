@@ -16,7 +16,7 @@ import { makeClientId } from '@shared/utils/workoutDraftCore';
 import type { RewardSummary } from '@shared/types/engagement';
 import { RewardPanel } from '@/components/workout/RewardPanel';
 import type { PersonalRecord, WorkoutPlan, WorkoutSession } from '@shared/types/repwise';
-import { StickFigure } from '@/components/StickFigure';
+import { ExerciseFigure } from '@/components/ExerciseFigure';
 import { NumStepper } from '@/components/workout/SetInputs';
 import { useCircuitCues } from '@/components/circuit/useCircuitCues';
 import {
@@ -321,7 +321,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
       <ProgressBar value={pct / 100} />
       <Text accessibilityLiveRegion="polite" accessibilityLabel={phaseLabel} style={{ height: 0, width: 0, opacity: 0 }}>{phaseLabel}</Text>
 
-      {focusCatalog ? <StickFigure exercise={focusCatalog} maxHeight={height < 700 ? 150 : 220} autoPlay={!state.paused} /> : null}
+      {focusCatalog ? <ExerciseFigure exercise={focusCatalog} maxHeight={height < 700 ? 150 : 220} autoPlay={!state.paused} /> : null}
 
       {isReady ? (
         <Card>

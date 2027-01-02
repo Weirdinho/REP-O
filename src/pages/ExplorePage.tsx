@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Bookmark, ChevronRight, Eye, Share2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { AreaHeader } from '../components/AreaTabs';
-import { StickFigurePlayer } from '../components/StickFigurePlayer';
+import { ExerciseFigure } from '../components/figure/ExerciseFigure';
 import { apiRequest } from '../utils/api';
 import type { ContentCategory, ContentVideo } from '../types/repwise';
 
@@ -112,7 +112,7 @@ export const ExplorePage: React.FC = () => {
   };
 
   const handleShare = async (v: ContentVideo) => {
-    const shareText = `${v.title} — Watch the stick-figure breakdown on REPWISE`;
+    const shareText = `${v.title} — Watch the movement breakdown on REPWISE`;
     const link = `${window.location.origin}/?reel=${v.id}`;
     try {
       await navigator.clipboard.writeText(link);
@@ -167,10 +167,10 @@ export const ExplorePage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-          {/* 9:16 Vertical Stick-Figure Reel Stage */}
+          {/* 9:16 reel stage */}
           <div className="lg:col-span-5 mx-auto w-full max-w-[340px] space-y-3">
             {ex && (
-              <StickFigurePlayer
+              <ExerciseFigure
                 exercise={ex}
                 aspect="vertical"
                 overlayText={currentScene?.onScreenText}
@@ -303,7 +303,7 @@ export const ExplorePage: React.FC = () => {
             >
               <div className="relative">
                 {ex && (
-                  <StickFigurePlayer
+                  <ExerciseFigure
                     exercise={ex}
                     aspect="vertical"
                     overlayText={video.scenes[0]?.onScreenText}
