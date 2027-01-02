@@ -30,7 +30,7 @@ for (const P of PROFILES) {
   if (!P.size) {
     const tab = (n) => pg.getByLabel('Mobile bottom navigation').getByRole('button', { name: n, exact: true }).click();
     await tab('Workouts'); await main.getByRole('heading', { name: 'Workouts', exact: true }).waitFor(); await at('/app/workouts', 'a page has an address');
-    await pg.evaluate(() => scrollTo({ top: 500, behavior: 'instant' })); await tab('Progress'); await at('/app/progress', 'another page'); ok(await pg.evaluate(() => scrollY) < 5, `${N}: and it starts at the top`);
+    await pg.evaluate(() => scrollTo({ top: 500, behavior: 'instant' })); await tab('Progress'); await at('/app/progress', 'another page'); await main.getByText('Overview').first().waitFor(); await wait(300); ok(await pg.evaluate(() => scrollY) < 5, `${N}: and it starts at the top`, await pg.evaluate(() => [scrollY, document.documentElement.scrollHeight]));
     if (P.still) { await tab('Home'); ok(await pg.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(document.getAnimations().filter((a) => a.effect?.pseudoElement?.includes('view-transition') && Number(a.effect.getTiming().duration) > 20).length))))) === 0, `${N}: pages change without movement`); await pg.goBack(); await wait(400); }
     await pg.goBack(); await at('/app/workouts', 'Back goes to the page before'); await pg.goForward(); await at('/app/progress', 'Forward goes on');
     await pg.getByRole('button', { name: 'Exercises', exact: true }).first().click(); const search = main.getByLabel('Search exercises'); await search.waitFor(); await search.fill('curl'); await wait(300);

@@ -37,12 +37,16 @@ export function shouldDismiss(offset: number, height: number, velocity: number):
   return offset > Math.min(220, Math.max(72, height * 0.32));
 }
 
-/** Speed over the last tenth of a second, so a pause before letting go counts as a stop. */
+/**
+ * Speed over the last tenth of a second, so a pause before letting go counts as a stop. The time since the last movement only counts when it is
+ * longer than the time between movements: on a device that draws slowly, a flick would otherwise look half as fast as it was.
+ */
 export function releaseVelocity(samples: ReadonlyArray<{ t: number; y: number }>, now: number): number {
   const recent = samples.filter((s) => now - s.t <= 100);
   if (recent.length < 2) return 0;
   const a = recent[0], b = recent[recent.length - 1];
-  return b.t > a.t ? (b.y - a.y) / Math.max(b.t - a.t, now - a.t) : 0;
+  const took = b.t - a.t, pause = Math.max(0, now - b.t - took / (recent.length - 1));
+  return took > 0 ? (b.y - a.y) / (took + pause) : 0;
 }
 /** The harder the flick, the faster it leaves. */
 export const exitMs = (distance: number, velocity: number): number => Math.round(Math.min(280, Math.max(140, velocity > 0.2 ? distance / velocity : 280)));

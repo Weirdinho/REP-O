@@ -111,12 +111,6 @@
   }
 }
 
-/* Corners that run into the sides without a visible start, as on iPhones, where the browser can draw them. Cards, sheets, buttons and fields alike; circles and pills stay round. */
-@supports (corner-shape: superellipse(1.4)) {
-  [class*='rounded-lg'], [class*='rounded-xl'], [class*='rounded-2xl'], [class*='rounded-3xl'], [class*='rounded-t-2xl'] { corner-shape: superellipse(1.4); }
-  [class*='rounded-full'] { corner-shape: round; }
-}
-
 /* A bottom sheet's colour continues below its edge, so nothing shows through while it springs back or if the browser leaves a strip there. */
 .sheet-panel::after { content: ''; position: absolute; inset: 100% -1px auto; height: 50vh; background: inherit; pointer-events: none; }
 @media (min-width: 640px) and (min-height: 500px) { .sheet-panel::after { display: none; } }

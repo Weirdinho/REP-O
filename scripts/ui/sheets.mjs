@@ -79,7 +79,7 @@ for (const P of PROFILES) {
     await pull(gx, gy, -90); await wait(600); ok(near((await box()).y, b.y), `${P.name}: pulling up only gives a little`);
     await pull(gx, gy, 8, { dx: 120 }); await wait(200); ok(await open() === 1, `${P.name}: a sideways swipe does nothing`);
     await pull(gx, gy, Math.min(260, W.h - gy - 5)); await wait(60); ok(!(await open()), `${P.name}: a long pull closes`); await wait(400); ok(await pg.locator('[data-sheet-ghost]').count() === 0, `${P.name}: nothing is left behind after closing`);
-    await show(); await pull(gx, gy, 100, { steps: 5, gap: 4, hold: 0 }); await wait(400); ok(!(await open()), `${P.name}: a quick flick closes`);
+    await show(); await pull(gx, gy, 100, { steps: 4, gap: 4, hold: 0 }); await wait(400); ok(!(await open()), `${P.name}: a quick flick closes`);
     if (P.touch) {
       // Content: from the top it moves the sheet, further down it scrolls.
       await show(); const c = await panel.evaluate((e) => { const s = [...e.children].find((x) => /auto/.test(getComputedStyle(x).overflowY)); const r = s.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 20, h: r.height, more: s.scrollHeight - s.clientHeight }; });

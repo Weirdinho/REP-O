@@ -17,5 +17,7 @@ test('closing needs distance or a flick, and pulling back cancels', () => {
 test('offset follows down one to one and resists up', () => { assert.equal(sheetOffset(120), 120); assert.ok(sheetOffset(-20) < 0 && sheetOffset(-500) > -19); });
 test('a pause before release counts as standing still', () => {
   const moving = [0, 16, 32, 48].map((t) => ({ t, y: t })); assert.ok(Math.abs(releaseVelocity(moving, 48) - 1) < 0.01); assert.equal(releaseVelocity(moving, 400), 0); assert.equal(releaseVelocity([], 5), 0);
+  // The same finger on a slow device (50 ms between movements) is as fast as on a quick one; holding still is not.
+  const slow = [0, 50, 100].map((t) => ({ t, y: t / 2 })); assert.ok(Math.abs(releaseVelocity(slow, 135) - 0.5) < 0.01); assert.equal(releaseVelocity(slow, 260), 0); assert.ok(releaseVelocity(moving, 120) < 0.5);
   assert.ok(exitMs(300, 3) < exitMs(300, 0)); assert.ok(exitMs(5000, 0.3) <= 280);
 });

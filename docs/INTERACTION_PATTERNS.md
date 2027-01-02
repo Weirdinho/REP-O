@@ -61,6 +61,7 @@ Still asked beforehand, because there is no way back: deleting the account and d
 
 - Between pages: React's `<ViewTransition>`, started by `glide()` (`tab` sideways, `in` and `out` for going into something and back), about 200 to 240 ms, `transform` and `opacity` only. The bars do not move. A new tap finishes the running movement at once. Browsers without it simply change page.
 - With "reduce motion" pages change without movement.
+- Continuous corners are only in the phone app (`borderCurve`), where the system draws them. The website had them for a moment through `corner-shape`; Chrome then dropped frames while a sheet was pulled (9 of 25 quick flicks no longer closed it, 0 without), and Safari does not draw them. Measure with `scripts/ui/sheets.mjs` before trying again.
 
 ## Search menu and keyboard (website only)
 
