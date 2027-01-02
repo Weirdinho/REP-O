@@ -85,12 +85,14 @@ for (const P of PROFILES) {
   }
   await ctx.addCookies((await ctx.cookies()).map((c) => ({ ...c, value: c.value.slice(0, -6) + 'AAAAAA' }))); await launch('damaged session', ['splash', 'sign-in']);
 
-  // Slow server: the splash holds, nothing else shows. Dead server: a signed-in person is not shown the sign-in form.
-  await signIn(pg, email); await frames(pg, 'today');
-  await pg.route('**/api/auth/me', async (r) => { await new Promise((x) => setTimeout(x, 2500)); await r.continue(); });
-  await pg.goto(BASE + '/app'); await pg.waitForTimeout(1500); ok(same(await pg.evaluate(() => window.__frames), ['splash']), `${N}: the splash holds while the session is being checked`);
+  // Slow server: somebody who was here before sees the last visit at once; without a saved copy the splash holds and nothing else shows. Dead server: a signed-in person is not shown the sign-in form.
+  const forget = async () => { await pg.goto(BASE + '/robots.txt'); await pg.evaluate(() => new Promise((r) => { const q = indexedDB.databases ? indexedDB.databases() : Promise.resolve([{ name: 'repwise' }]); q.then((l) => Promise.all(l.map((d) => new Promise((x) => { const k = indexedDB.deleteDatabase(d.name); k.onsuccess = k.onerror = k.onblocked = x; })))).then(r); })); };
+  const slow = () => pg.route('**/api/auth/me', async (r) => { await new Promise((x) => setTimeout(x, 2500)); await r.continue().catch(() => {}); });
+  await signIn(pg, email); await frames(pg, 'today'); await pg.waitForTimeout(1500); await slow();
+  await pg.goto(BASE + '/app'); await pg.waitForTimeout(1900); f = await pg.evaluate(() => window.__frames); ok(f.at(-1) === 'today' && !f.includes('sign-in'), `${N}: slow check, seen before: the last visit is there before the server answers`, f); await pg.waitForTimeout(1500); f = await pg.evaluate(() => window.__frames); ok(f.at(-1) === 'today' && !f.includes('sign-in'), `${N}: and it stays when the answer comes`, f);
+  await forget(); await pg.goto(BASE + '/app'); await pg.waitForTimeout(1500); ok(same(await pg.evaluate(() => window.__frames), ['splash']), `${N}: no saved copy: the splash holds while the session is being checked`, await pg.evaluate(() => window.__frames));
   await pg.screenshot({ path: `/tmp/repwise-ui-launch-${N.replace(/\W+/g, '-')}-splash.png` }); f = await frames(pg, 'today'); ok(same(f, ['splash', 'today']), `${N}: slow check -> splash -> today`, f); await pg.unroute('**/api/auth/me');
-  await pg.evaluate(() => new Promise((r) => { const q = indexedDB.databases ? indexedDB.databases() : Promise.resolve([]); q.then((l) => Promise.all(l.map((d) => new Promise((x) => { const k = indexedDB.deleteDatabase(d.name); k.onsuccess = k.onerror = k.onblocked = x; })))).then(r); }));
+  await forget();
   await pg.route('**/api/**', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"down"}' })); await pg.goto(BASE + '/app'); f = await frames(pg, 'offline'); ok(!f.includes('sign-in') && ['offline', 'today'].includes(f.at(-1)), `${N}: server down keeps a signed-in person out of the sign-in form`, f); await pg.unroute('**/api/**');
   ok(errs.length === 0, `${N}: no page errors`, errs); await ctx.close();
 }
