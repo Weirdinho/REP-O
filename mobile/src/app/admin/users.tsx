@@ -35,6 +35,20 @@ export default function AdminUsers() {
     }
   };
 
+  /** For somebody who lost their authenticator and recovery codes. */
+  const resetSecondStep = async (u: User) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/api/admin/users/${u.id}/second-step`, { method: 'DELETE', admin: true });
+      notify(`${u.name} sets up a new second step the next time.`, 'success');
+    } catch (err) {
+      setError(errorMessage(err, 'Action not permitted.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Screen onRefresh={reload} edges={[]}>
       <Text v="title">User Management</Text>
@@ -76,6 +90,9 @@ export default function AdminUsers() {
               value={sel.role}
               onChange={(v) => v !== sel.role && void patch(sel, { role: v }, `Updated {name}'s role.`)}
             />
+            {sel.role !== 'consumer' && (
+              <Button title="Reset second step" variant="secondary" loading={busy} onPress={() => void resetSecondStep(sel)} />
+            )}
             {!sel.emailVerified && (
               <Button title="Mark email verified" variant="secondary" loading={busy} onPress={() => void patch(sel, { emailVerified: true }, 'Email marked verified.')} />
             )}

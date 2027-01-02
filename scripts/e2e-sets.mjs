@@ -3,7 +3,7 @@ const B = process.env.BASE || process.argv[2] || 'http://127.0.0.1:3055'; let ba
 const ok = (c, m, x) => { if (!c) { bad++; process.exitCode = 1; } console.log(c ? 'ok  ' : 'FAIL', m, c ? '' : JSON.stringify(x)?.slice(0, 600)); };
 let token = ''; const call = async (method, path, body) => { const r = await fetch(B + path, { method, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'REPWISE-App', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-token = (await call('POST', '/api/auth/signup', { name: 'Sets Test', email: `sets${Date.now()}@t.com`, password: 'Passw0rd123', confirmPassword: 'Passw0rd123', startTrial: true })).token;
+token = (await call('POST', '/api/auth/signup', { name: 'Sets Test', email: `sets${Date.now()}@t.com`, password: 'Kestrel7Lift', confirmPassword: 'Kestrel7Lift', startTrial: true })).token;
 await call('PUT', '/api/profile', { experience: 'Intermediate', goal: 'Strength', location: 'Gym', daysPerWeek: 3, onboardingCompleted: true });
 const bench = (x) => ({ exerciseId: 'barbell-bench-press', restSec: 90, ...x }), plan = (ex, o = {}) => ({ title: 'Mine', split: 'Custom', scheduledDays: ['Mon'], exercises: ex, ...o });
 const make = async (x) => call('POST', '/api/plans', plan([bench(x)]));

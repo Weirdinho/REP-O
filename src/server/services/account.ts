@@ -8,9 +8,11 @@
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { toCsv } from '../../utils/csv.ts';
+import { noteTrial } from './trials.ts';
 import {
   AccountDeletionModel,
   ActionTokenModel,
+  AdminAccessModel,
   IdempotencyKeyModel,
   BodyMeasurementModel,
   CardioGoalModel,
@@ -104,6 +106,7 @@ export const USER_DATA: readonly OwnedCollection[] = [
   { key: 'mobilitySessions', model: MobilitySessionModel, ownerField: 'userId', exported: true },
   { key: 'storeSubscriptions', model: StoreSubscriptionModel, ownerField: 'userId', exported: true },
   { key: 'requestKeys', model: IdempotencyKeyModel, ownerField: 'userId', exported: false }, // answers kept for a day so a repeated request is not done twice
+  { key: 'administratorAccess', model: AdminAccessModel, ownerField: '_id', exported: false }, // the sealed secret of an authenticator app
   { key: 'actionTokens', model: ActionTokenModel, ownerField: 'userId', exported: false },
 ];
 
@@ -115,7 +118,9 @@ export const NOT_PLAIN_USER_DATA = [
   'Challenge', // shared records, see detachFromChallenges
   'AccountDeletion', // this feature's own bookkeeping
   'Duel', // two-person records, removed for both when either account is deleted, see detachFromChallenges
-  'AdminAudit', // immutable record of administrator XP changes: keeps only a user id, the amount and the reason, and is deliberately retained
+  'AdminAudit', // immutable record of what administrators did: keeps a user id, what changed and who did it, and is deliberately retained
+  'RevokedSession', // hashes of sessions that were signed out, removed when those would have ended anyway
+  'TrialClaim', // a keyed hash of each mailbox that had the free trial, kept after deletion on purpose, see services/trials.ts
   'Exercise', // shared library
   'ContentVideo', // admin content
   'ContentProject', // admin content
@@ -123,7 +128,7 @@ export const NOT_PLAIN_USER_DATA = [
   'RecognitionCache', // extracted text of a photo keyed by an image hash: no image, no user reference, expires in a day
 ] as const;
 
-const NEVER_EXPORT_FIELDS = new Set(['__v', 'expiresAt', 'passwordHash', 'tokenVersion', 'codeHash']);
+const NEVER_EXPORT_FIELDS = new Set(['__v', 'expiresAt', 'passwordHash', 'tokenVersion', 'codeHash', 'knownNetworks']);
 
 function clean(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(clean);
@@ -260,8 +265,9 @@ async function sweep(userId: string, counts: Record<string, number>) {
  * second pass catches anything written by a request that was already in flight.
  */
 export async function deleteAccount(userId: string): Promise<DeletionReport> {
-  const user = await UserModel.findById(userId).select('name').lean();
+  const user = await UserModel.findById(userId).select('name email trialUsedAt').lean();
   const name = (user as any)?.name ?? '';
+  if (user?.trialUsedAt) await noteTrial(user.email); // one free trial per mailbox, also for the next account
   await AccountDeletionModel.updateOne(
     { userId },
     { $setOnInsert: { userId, status: 'processing', startedAt: new Date(), counts: {} } },

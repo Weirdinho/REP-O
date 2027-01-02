@@ -9,7 +9,8 @@ import express, { type Request, type Response } from 'express';
 import mongoose from 'mongoose';
 import { viewShared } from './src/server/controllers/shareController.ts';
 import { unsubscribePage, unsubscribeDo } from './src/server/controllers/notificationController.ts';
-import { rateLimit } from './src/server/middleware/rateLimit.ts';
+import { jsonBody, plainInput } from './src/server/middleware/input.ts';
+import { network, networkBudget, rateLimit } from './src/server/middleware/rateLimit.ts';
 import { securityHeaders } from './src/server/middleware/securityHeaders.ts';
 import { startScheduler } from './src/server/services/scheduler.ts';
 import { resumePendingDeletions } from './src/server/services/account.ts';
@@ -18,6 +19,8 @@ import { config, isProduction } from './src/server/config.ts';
 import { connectDatabase } from './src/server/db.ts';
 import { errorHandler } from './src/server/middleware/errorHandler.ts';
 import { HttpError, route } from './src/server/utils/http.ts';
+import { logError, oneLine, requestId } from './src/server/utils/log.ts';
+import { warnAtStart } from './src/server/services/securityCheck.ts';
 import { planLimits } from './src/server/services/entitlements.ts';
 import { DEFAULT_TAGLINE, getPricingConfig, getSetting, listTemplatePlans } from './src/server/repository.ts';
 import { SEED_FOODS } from './src/data/foods.ts';
@@ -29,26 +32,24 @@ import { getPlatformIntegrations } from './src/server/services/integrations.ts';
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
+// Express shows error details to visitors unless it is told that this is production, and it only looks at NODE_ENV.
+app.set('env', isProduction ? 'production' : 'development');
+// ?a[$gt]=1 stays a strange name with a plain value instead of becoming an object.
+app.set('query parser', 'simple');
+app.use(requestId);
 // Server-Sent Events must not be buffered by compression.
 app.use(compression({ filter: (req, res) => !String(res.getHeader('Content-Type') ?? '').startsWith('text/event-stream') && compression.filter(req, res) }));
 // CSP_MODE=report-only | off lets you loosen the policy without a code change if a new third-party script is added.
 app.use(securityHeaders({ production: isProduction, cspMode: process.env.CSP_MODE?.trim() }));
-app.use(
-  express.json({
-    limit: '2mb',
-    // Payment webhooks verify a signature over the exact bytes received.
-    verify: (req, _res, buf) => {
-      if (req.url?.startsWith('/api/webhooks/')) (req as Request & { rawBody?: Buffer }).rawBody = buf;
-    },
-  })
-);
-
 // Block cross-site browser writes, including on public routes such as sign-in.
 // Payment webhooks are server-to-server and carry their own signatures.
 app.use('/api', (req, _res, next) => {
   if (req.path.startsWith('/webhooks/') || verifyMutationOrigin(req)) return next();
   next(new HttpError(403, 'Cross-origin request blocked.'));
 });
+// Only now is anything read: who sends too much, or from another website, has been turned away.
+app.use('/api', networkBudget);
+app.use(jsonBody, plainInput);
 
 // ---------- HEALTH & CONFIG ----------
 // Liveness: the process is up and answering. Does not touch the database, so a database blip never restarts the server.
@@ -76,10 +77,10 @@ app.get(
 app.post(
   '/api/csp-report',
   express.json({ type: ['application/csp-report', 'application/json', 'application/reports+json'], limit: '8kb' }),
-  rateLimit(30, 60_000),
+  rateLimit(30, 60_000, network),
   (req: Request, res: Response) => {
     const r = (req.body?.['csp-report'] ?? req.body ?? {}) as Record<string, unknown>;
-    console.warn('CSP violation:', String(r['violated-directive'] ?? r.effectiveDirective ?? '?').slice(0, 60), String(r['blocked-uri'] ?? r.blockedURL ?? '?').slice(0, 120).replace(/\?.*$/, ''));
+    console.warn('CSP violation:', oneLine(r['violated-directive'] ?? r.effectiveDirective ?? '?', 60), oneLine(r['blocked-uri'] ?? r.blockedURL ?? '?', 120).replace(/\?.*$/, ''));
     res.status(204).end();
   },
 );
@@ -109,8 +110,8 @@ app.get(
 // Public: opened from the weekly email. The token in the link identifies the person, so no sign-in is needed.
 app.get('/api/notifications/unsubscribe', unsubscribePage);
 // Public: a workout the owner chose to share. Unguessable token, expires, can be revoked; rate limited.
-app.get('/api/share/workout/:token', rateLimit(60, 60_000), viewShared);
-app.post('/api/notifications/unsubscribe', express.urlencoded({ extended: false, limit: '2kb' }), rateLimit(20, 60 * 60_000), route(unsubscribeDo));
+app.get('/api/share/workout/:token', rateLimit(60, 60_000, network), viewShared);
+app.post('/api/notifications/unsubscribe', express.urlencoded({ extended: false, limit: '2kb' }), rateLimit(20, 60 * 60_000, network), route(unsubscribeDo));
 for (const [path, router] of API_ROUTES) app.use(path, router);
 app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Unknown API route.')));
 app.use(errorHandler);
@@ -123,6 +124,7 @@ async function startServer() {
   const resumed = await resumePendingDeletions();
   if (resumed) console.log(`Finished ${resumed} interrupted account deletion(s).`);
   startScheduler();
+  await warnAtStart().catch((err) => logError(err));
 
   if (!isProduction) {
     const { createServer } = await import('vite');
@@ -151,9 +153,11 @@ async function startServer() {
       if (fs.existsSync(indexHtml)) {
         res.sendFile(indexHtml);
       } else {
-        res.status(404).send('Production build not found. Run npm run build.');
+        console.error('The built website is missing: run "npm run build" before starting the server.');
+        res.status(503).type('text').send('REPWISE is being updated. Please try again in a few minutes.');
       }
     });
+    app.use(errorHandler); // broken addresses outside /api
   }
 
   const server = app.listen(config.port, '0.0.0.0', () => {
@@ -179,11 +183,11 @@ async function startServer() {
 }
 
 process.on('unhandledRejection', (reason) => {
-  console.error('Unhandled rejection:', reason);
+  logError(reason);
   reportError(reason, { route: 'unhandledRejection' });
 });
 process.on('uncaughtException', (err) => {
-  console.error('Uncaught exception:', err);
+  logError(err);
   reportError(err, { route: 'uncaughtException' });
   flushMonitoring().finally(() => process.exit(1));
 });

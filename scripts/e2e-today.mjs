@@ -9,7 +9,7 @@ const mk = () => { let cookie = ''; return async (method, path, body) => {
   return { s: r.status, j };
 }; };
 const A = mk(), B = mk(), anon = mk();
-const sfx = Date.now().toString().slice(-7), pw = 'Passw0rd123';
+const sfx = Date.now().toString().slice(-7), pw = 'Kestrel7Lift';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const todayDay = DAYS[new Date().getUTCDay()]; // UTC is fine for a new account whose timezone defaults to UTC
 const otherDay = DAYS[(new Date().getUTCDay() + 3) % 7];

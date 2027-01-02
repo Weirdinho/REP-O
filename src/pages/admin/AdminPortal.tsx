@@ -8,8 +8,8 @@ import {
   Layers,
   LogOut,
   Plus,
+  ScrollText,
   Settings,
-  Shield,
   Sparkles,
   Trash2,
   Users,
@@ -18,9 +18,12 @@ import {
 import { useApp } from '../../context/AppContext';
 import { apiRequest, setMemoryAdminToken } from '../../utils/api';
 import { BrandLogo } from '../../components/BrandLogo';
+import { ModalSheet } from '../../components/ModalSheet';
 import { ActivityBarChart, TrendLineChart } from '../../components/Charts';
 import { AdminAIStudio } from './AdminAIStudio';
 import { AdminXpLedger } from './AdminXpLedger';
+import { AdminSignIn, type AdminStatus } from './AdminSignIn';
+import { AdminActivity, SecurityStatus } from './AdminSecurity';
 import type {
   ContentProject,
   ContentVideo,
@@ -42,6 +45,7 @@ type AdminSection =
   | 'analytics'
   | 'subscriptions'
   | 'xp'
+  | 'activity'
   | 'settings';
 
 interface AdminOverviewData {
@@ -66,18 +70,13 @@ interface AdminOverviewData {
   settings: PlatformSettings;
 }
 
+const ROLE_WORDS: Record<User['role'], string> = { admin: 'a full administrator', content_manager: 'a content manager', consumer: 'an ordinary athlete' };
+
 export const AdminPortal: React.FC = () => {
   const { setVideos, notify } = useApp();
   const [section, setSection] = useState<AdminSection>('dashboard');
   const [statusLoading, setStatusLoading] = useState(true);
-  const [claimState, setClaimState] = useState<{ envConfigured: boolean; claimed: boolean; authenticated: boolean }>({
-    envConfigured: false,
-    claimed: false,
-    authenticated: false,
-  });
-  const [passcode, setPasscode] = useState('');
-  const [roleChoice, setRoleChoice] = useState<'admin' | 'content_manager'>('admin');
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [status, setStatus] = useState<AdminStatus>({ signedIn: false, allowed: false, authenticated: false, envConfigured: true, claimed: true });
   const [overview, setOverview] = useState<AdminOverviewData | null>(null);
 
   // Add Exercise Modal state
@@ -93,20 +92,18 @@ export const AdminPortal: React.FC = () => {
       const data = await apiRequest<AdminOverviewData>('/api/admin/overview', { adminAuth: true });
       setOverview(data);
       setSettingsDraft(data.settings);
-      setClaimState((prev) => ({ ...prev, authenticated: true }));
+      setStatus((prev) => ({ ...prev, authenticated: true }));
     } catch {
-      setClaimState((prev) => ({ ...prev, authenticated: false }));
+      setStatus((prev) => ({ ...prev, authenticated: false }));
     }
   }, []);
 
   useEffect(() => {
     let active = true;
-    apiRequest<{ envConfigured: boolean; claimed: boolean; authenticated: boolean }>('/api/admin/status', {
-      adminAuth: true,
-    })
+    apiRequest<AdminStatus>('/api/admin/status', { adminAuth: true })
       .then(async (st) => {
         if (!active) return;
-        setClaimState(st);
+        setStatus(st);
         if (st.authenticated) {
           await loadOverview();
         }
@@ -120,30 +117,36 @@ export const AdminPortal: React.FC = () => {
     };
   }, [loadOverview]);
 
-  const handleAdminAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthError(null);
-    const needsClaim = !claimState.envConfigured && !claimState.claimed;
-    try {
-      const endpoint = needsClaim ? '/api/admin/claim' : '/api/admin/login';
-      const res = await apiRequest<{ ok: boolean; token: string }>(endpoint, {
-        method: 'POST',
-        body: JSON.stringify({ passcode, role: roleChoice }),
-      });
-      setMemoryAdminToken(res.token);
-      setPasscode('');
-      await loadOverview();
-      notify(needsClaim ? 'Admin passcode claimed and signed in.' : 'Signed in to REPWISE Admin.', 'success');
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Admin authentication failed.');
-    }
-  };
-
   const handleAdminLogout = async () => {
     await apiRequest('/api/admin/logout', { method: 'POST', adminAuth: true }).catch(() => {});
     setMemoryAdminToken(null);
+    setSection('dashboard'); // the next session may have another role
     setOverview(null);
-    setClaimState((p) => ({ ...p, authenticated: false }));
+    setStatus((p) => ({ ...p, authenticated: false }));
+  };
+
+  /** A change to who may administer REPWISE is asked about first. */
+  const [asking, setAsking] = useState<{ user: User; role?: User['role'] } | null>(null);
+  const [asked, setAsked] = useState(false);
+  const handleAccess = async () => {
+    if (!asking) return;
+    const { user: u, role } = asking;
+    setAsked(true);
+    try {
+      if (role) {
+        const res = await apiRequest<{ user: User }>(`/api/admin/users/${u.id}`, { method: 'PATCH', adminAuth: true, body: JSON.stringify({ role }) });
+        setOverview((prev) => (prev ? { ...prev, users: prev.users.map((item) => (item.id === u.id ? res.user : item)) } : prev));
+        notify(`${u.name} is now ${ROLE_WORDS[role]}.`, 'success');
+      } else {
+        await apiRequest(`/api/admin/users/${u.id}/second-step`, { method: 'DELETE', adminAuth: true });
+        notify(`${u.name} sets up a new second step the next time.`, 'success');
+      }
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Action not permitted.', 'error');
+    } finally {
+      setAsked(false);
+      setAsking(null);
+    }
   };
 
   const handleToggleUserTier = async (u: User) => {
@@ -215,97 +218,8 @@ export const AdminPortal: React.FC = () => {
     );
   }
 
-  // Protected Admin Gate (First-Run Claim OR Passcode Login)
-  if (!claimState.authenticated || !overview) {
-    const needsClaim = !claimState.envConfigured && !claimState.claimed;
-    return (
-      <div className="min-h-screen bg-[#0B0D0C] text-[#F4F6F2] flex flex-col justify-center px-4 py-10">
-        <div className="mx-auto w-full max-w-md space-y-6">
-          <div className="flex items-center justify-between">
-            <BrandLogo />
-          </div>
-
-          <div className="rounded-2xl border border-white/10 bg-[#151917] p-7 space-y-5">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#B7F36B] text-[#0B0D0C]">
-                <Shield className="h-5 w-5" />
-              </div>
-              <div>
-                <h1 className="font-display text-xl font-bold">
-                  {needsClaim ? 'Claim REPWISE Admin Access' : 'Admin & Content Studio Sign In'}
-                </h1>
-                <p className="text-xs text-[#929B94]">
-                  {needsClaim
-                    ? 'First-run setup: choose an administrator passcode (min. 8 characters).'
-                    : 'Enter your administrator passcode to unlock dashboard & AI studio.'}
-                </p>
-              </div>
-            </div>
-
-            {authError && (
-              <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-400">
-                {authError}
-              </div>
-            )}
-
-            <form onSubmit={handleAdminAuth} className="space-y-4">
-              {!needsClaim && (
-                <div className="space-y-1.5">
-                  <span className="text-xs text-[#929B94]">Session Role</span>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setRoleChoice('admin')}
-                      className={`min-h-[38px] rounded-xl text-xs font-semibold ${
-                        roleChoice === 'admin'
-                          ? 'bg-[#B7F36B] text-[#0B0D0C]'
-                          : 'border border-white/12 text-[#929B94]'
-                      }`}
-                    >
-                      Administrator
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRoleChoice('content_manager')}
-                      className={`min-h-[38px] rounded-xl text-xs font-semibold ${
-                        roleChoice === 'content_manager'
-                          ? 'bg-[#B7F36B] text-[#0B0D0C]'
-                          : 'border border-white/12 text-[#929B94]'
-                      }`}
-                    >
-                      Content Manager
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <label htmlFor="admin-passcode" className="text-xs text-[#929B94]">
-                  {needsClaim ? 'Create Admin Passcode' : 'Admin Passcode'}
-                </label>
-                <input
-                  id="admin-passcode"
-                  type="password"
-                  required
-                  minLength={8}
-                  value={passcode}
-                  onChange={(e) => setPasscode(e.target.value)}
-                  placeholder="Minimum 8 characters"
-                  className="w-full min-h-[44px] rounded-xl border border-white/12 bg-transparent px-3.5 text-sm focus:border-[#B7F36B] focus:outline-none"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full min-h-[44px] rounded-xl bg-[#B7F36B] text-sm font-semibold text-[#0B0D0C]"
-              >
-                {needsClaim ? 'Claim Admin & Enter Studio' : 'Unlock Admin Portal'}
-              </button>
-            </form>
-          </div>
-        </div>
-      </div>
-    );
+  if (!status.authenticated || !overview) {
+    return <AdminSignIn key={String(status.authenticated)} status={status} onDone={async (note) => { await loadOverview(); notify(note ?? 'Signed in to REPWISE Admin.', 'success'); }} />;
   }
 
   const navItems: Array<{ id: AdminSection; label: string; icon: React.ComponentType<{ className?: string }> }> = [
@@ -318,6 +232,7 @@ export const AdminPortal: React.FC = () => {
     { id: 'programs', label: 'Programs', icon: Layers },
     { id: 'subscriptions', label: 'Subscriptions', icon: CreditCard },
     ...(overview.adminRole === 'admin' ? [{ id: 'xp' as const, label: 'XP ledger', icon: Zap }] : []),
+    ...(overview.adminRole === 'admin' ? [{ id: 'activity' as const, label: 'Admin log', icon: ScrollText }] : []),
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
@@ -458,6 +373,7 @@ export const AdminPortal: React.FC = () => {
           )}
 
           {section === 'xp' && overview.adminRole === 'admin' && <AdminXpLedger />}
+          {section === 'activity' && overview.adminRole === 'admin' && <AdminActivity />}
 
           {section === 'studio' && (
             <AdminAIStudio
@@ -487,13 +403,14 @@ export const AdminPortal: React.FC = () => {
             <div className="rounded-2xl border border-white/10 bg-[#151917] p-6 space-y-4">
               <h1 className="font-display text-2xl font-bold">User Management</h1>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-left text-xs [&_td]:pr-4 [&_th]:pr-4">
                   <thead>
                     <tr className="border-b border-white/10 text-[#929B94]">
                       <th className="py-2.5">Athlete</th>
                       <th className="py-2.5">Email</th>
                       <th className="py-2.5">Goal</th>
                       <th className="py-2.5">Plan</th>
+                      <th className="py-2.5">Role</th>
                       <th className="py-2.5 text-right">Action</th>
                     </tr>
                   </thead>
@@ -513,6 +430,14 @@ export const AdminPortal: React.FC = () => {
                         <td className="py-3 text-[#929B94]">{u.email}</td>
                         <td className="py-3">{u.profile.goal}</td>
                         <td className="py-3 font-mono-tabular text-[#B7F36B]">{u.planTier.toUpperCase()}</td>
+                        <td className="py-3 pr-3">
+                          <select aria-label={`Role of ${u.name}`} value={u.role} onChange={(e) => setAsking({ user: u, role: e.target.value as User['role'] })} className="rounded-lg border border-white/15 bg-[#101311] px-2 py-1.5 text-[11px]">
+                            <option value="consumer">Athlete</option>
+                            <option value="content_manager">Content manager</option>
+                            <option value="admin">Administrator</option>
+                          </select>
+                          {u.role !== 'consumer' && <button type="button" onClick={() => setAsking({ user: u })} className="ml-2 py-1.5 text-[11px] text-[#929B94] underline hover:text-[#F4F6F2]">Reset second step</button>}
+                        </td>
                         <td className="py-3 text-right">
                           <button
                             type="button"
@@ -527,6 +452,21 @@ export const AdminPortal: React.FC = () => {
                   </tbody>
                 </table>
               </div>
+              {asking && (
+                <ModalSheet
+                  title={asking.role ? 'Change access?' : 'Reset the second step?'}
+                  description={asking.role ? `${asking.user.name} (${asking.user.email}) becomes ${ROLE_WORDS[asking.role]}. They are told, and it is written to the admin log.` : `${asking.user.name} can set up a new authenticator app with the passcode alone. Do this only when you know it is really them asking.`}
+                  onClose={() => setAsking(null)}
+                  footer={
+                    <div className="grid grid-cols-2 gap-2">
+                      <button type="button" onClick={() => setAsking(null)} className="min-h-[44px] rounded-xl border border-black/12 px-4 text-sm font-semibold dark:border-white/12">Cancel</button>
+                      <button type="button" disabled={asked} onClick={() => void handleAccess()} className="min-h-[44px] rounded-xl bg-[#B7F36B] px-4 text-sm font-semibold text-[#0B0D0C] disabled:opacity-60">{asking.role ? 'Change access' : 'Reset'}</button>
+                    </div>
+                  }
+                >
+                  {null}
+                </ModalSheet>
+              )}
             </div>
           )}
 
@@ -816,6 +756,7 @@ export const AdminPortal: React.FC = () => {
               </div>
             </form>
           )}
+          {section === 'settings' && overview.adminRole === 'admin' && <SecurityStatus />}
         </div>
       </main>
     </div>

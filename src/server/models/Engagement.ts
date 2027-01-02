@@ -230,19 +230,26 @@ export function makeAppendOnly(schema: mongoose.Schema, name: string): void {
 makeAppendOnly(xpEventSchema, 'XP ledger');
 export const XpEventModel = mongoose.model('XpEvent', xpEventSchema);
 
-/** Everything an administrator does to XP, written once and never changed. */
+/** Everything administrators do, written once and never changed. XP changes also carry the amounts. */
 const adminAuditSchema = new mongoose.Schema(
   {
     _id: idField('aud'),
-    action: { type: String, required: true, enum: ['xp_adjust', 'xp_reverse'] },
-    userId: { type: String, required: true },
+    action: { type: String, required: true, maxlength: 40 },
+    /** Account of the administrator. Missing on rows from before January 2027, when there was one shared passcode and people typed their name. */
+    adminId: { type: String },
+    /** The person it was done to, if any. */
+    userId: { type: String },
+    targetKind: { type: String, maxlength: 30 },
+    targetId: { type: String, maxlength: 120 },
+    /** What changed: old and new values, never a secret. */
+    detail: { type: mongoose.Schema.Types.Mixed },
     xpEventId: { type: String },
-    amount: { type: Number, required: true },
-    reason: { type: String, required: true, maxlength: 300 },
+    amount: { type: Number },
+    reason: { type: String, maxlength: 300 },
     adminRole: { type: String, required: true },
     operator: { type: String, required: true, maxlength: 60 },
-    totalBefore: { type: Number, required: true },
-    totalAfter: { type: Number, required: true },
+    totalBefore: { type: Number },
+    totalAfter: { type: Number },
     ip: { type: String, maxlength: 64 },
     at: { type: Date, default: Date.now },
   },

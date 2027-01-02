@@ -57,7 +57,7 @@ export function serializeUser(doc: unknown): User {
     billingInterval: u.billingInterval ?? undefined,
     proUntil: u.proUntil ? new Date(u.proUntil).toISOString() : undefined,
     isSample: u.isSample || undefined,
-    // Only shows the Admin Studio entry point; the admin passcode is still required to open it.
+    // Only shows the Admin Studio entry point. Opening it is decided in services/adminAccess.ts.
     canAccessAdmin:
       u.role === 'admin' || u.role === 'content_manager' || config.adminEmails.includes(String(u.email).toLowerCase())
         ? true

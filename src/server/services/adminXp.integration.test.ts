@@ -10,8 +10,8 @@ const uri = process.env.TEST_MONGODB_URI;
 const skip = !uri;
 const U = `usr-ax${Math.random().toString(36).slice(2, 7)}`;
 const W = `usr-aw${Math.random().toString(36).slice(2, 7)}`;
-const admin = { role: 'admin' as const, ip: '127.0.0.1' };
-const base = { operator: 'Test Admin', confirm: true };
+const admin = { role: 'admin' as const, operator: 'Test Admin', adminId: 'usr-boss', ip: '127.0.0.1' };
+const base = { confirm: true };
 let rid = 0;
 const req = () => `req-${Date.now()}-${rid++}-abcdefgh`;
 
@@ -39,10 +39,9 @@ test('ledger rows cannot be edited or removed one at a time', { skip }, async ()
   assert.equal(await totalXp(U), 60);
 });
 
-test('an adjustment needs full admin, a reason, a name and a confirmation, and is audited', { skip }, async () => {
-  await assert.rejects(adjustXp({ userId: U, amount: 20, reason: 'Lost workout after outage', requestId: req(), ...base }, { role: 'content_manager' }), /full administrators/);
+test('an adjustment needs full admin, a reason and a confirmation, and is audited', { skip }, async () => {
+  await assert.rejects(adjustXp({ userId: U, amount: 20, reason: 'Lost workout after outage', requestId: req(), ...base }, { ...admin, role: 'content_manager' }), /full administrators/);
   await assert.rejects(adjustXp({ userId: U, amount: 20, reason: 'short', requestId: req(), ...base }, admin), /reason/);
-  await assert.rejects(adjustXp({ userId: U, amount: 20, reason: 'Lost workout after outage', requestId: req(), ...base, operator: '' }, admin), /name/);
   await assert.rejects(adjustXp({ userId: U, amount: 20, reason: 'Lost workout after outage', requestId: req(), ...base, confirm: false }, admin), /Confirm/);
   await assert.rejects(adjustXp({ userId: U, amount: 20, reason: 'Lost workout after outage', requestId: 'x', ...base }, admin), /request id/);
   await assert.rejects(adjustXp({ userId: U, amount: 5000, reason: 'Way too much for one go', requestId: req(), ...base }, admin), /at most/);
@@ -75,15 +74,15 @@ test('cannot go below zero, and the daily limit stops runaway adjustments', { sk
 
 test('a reversal adds an opposite row, leaves the original alone, and works once', { skip }, async () => {
   const orig: any = await XpEventModel.findOne({ userId: U, key: 'nutrition:2026-02-01' }).lean();
-  await assert.rejects(reverseXp(String(orig._id), { reason: 'x', operator: 'Test Admin', confirm: true }, admin), /reason/);
-  const r = await reverseXp(String(orig._id), { reason: 'Logged food was not real', operator: 'Test Admin', confirm: true }, admin);
+  await assert.rejects(reverseXp(String(orig._id), { reason: 'x', confirm: true }, admin), /reason/);
+  const r = await reverseXp(String(orig._id), { reason: 'Logged food was not real', confirm: true }, admin);
   assert.equal(r.entry.type, 'reversal');
   assert.equal(r.entry.amount, -10);
   const after: any = await XpEventModel.findById(orig._id).lean();
   assert.equal(after.amount, 10, 'the original row is untouched');
   assert.equal(await totalXp(U), 70);
-  await assert.rejects(reverseXp(String(orig._id), { reason: 'Trying a second time', operator: 'Test Admin', confirm: true }, admin), /already been reversed/);
-  await assert.rejects(reverseXp(r.entry.id, { reason: 'Reversing the reversal', operator: 'Test Admin', confirm: true }, admin), /cannot itself/);
+  await assert.rejects(reverseXp(String(orig._id), { reason: 'Trying a second time', confirm: true }, admin), /already been reversed/);
+  await assert.rejects(reverseXp(r.entry.id, { reason: 'Reversing the reversal', confirm: true }, admin), /cannot itself/);
   const list = await listLedger({ userId: U, limit: 50 });
   assert.equal(list.rows.find((x) => x.id === String(orig._id))?.status, 'reversed');
   assert.ok(list.rows.find((x) => x.id === String(orig._id))?.flags.includes('reversed'));

@@ -7,7 +7,7 @@
  * change this file and bump LEGAL_LAST_UPDATED.
  */
 
-export const LEGAL_LAST_UPDATED = '2026-12-27';
+export const LEGAL_LAST_UPDATED = '2027-01-02';
 
 export interface LegalSection {
   id: string;
@@ -49,6 +49,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Notifications, your preferences for them (including quiet hours and whether you want the weekly summary email), and, if you allow push notifications, a push token that identifies your phone to Apple or Google plus a short history of which pushes were sent or held back.',
         'Payments: that a payment was made, its amount, currency, plan and the provider reference. We do not receive or store your card number.',
         'Technical: a sign-in cookie or token, when you last used the app, and data saved on your own device so unfinished workouts and offline saves are not lost.',
+        'Security: the server log notes failed sign-ins and blocked requests with the network address they came from. To tell you apart from somebody guessing your password, we keep one-way codes of the last five networks you signed in from; they cannot be turned back into an address.',
       ],
     },
     {
@@ -116,6 +117,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'When you delete your account, your profile, workouts, plans, nutrition, measurements, cardio, AI conversations, favourites, notification data, badges, community profile and friend links are deleted. Sign-in sessions stop working immediately.',
         'Payment records are kept without your name, so they no longer identify you, for accounting and dispute purposes. We set their retention at seven years from deletion by default; this period is to be confirmed with legal advice.',
         'A minimal deletion log (a one-way hash, timing and counts, with no personal details) is kept for up to 180 days to show the deletion was completed.',
+        'If you used the free Pro trial, a one-way code made from your email address is kept for three years, also after you delete your account, so that the trial is given once. It does not contain the address and is used for nothing else.',
         'Copies in routine backups held by our database provider may persist for a limited time until they expire.',
       ],
     },
@@ -136,7 +138,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       id: 'security',
       title: 'Security',
       body: [
-        'Passwords are hashed. Connections use HTTPS in production. Access to your data requires you to be signed in, and each request is limited to your own records. No system is perfectly secure, so use a strong, unique password.',
+        'Passwords are hashed. Only people with an administrator account, a passcode and a code from their own phone can open the administration area, and what they do there is recorded. Before a photo is sent for recognition, where and with what it was taken is removed from it. Connections use HTTPS in production. Access to your data requires you to be signed in, and each request is limited to your own records. No system is perfectly secure, so use a strong, unique password.',
       ],
     },
     {

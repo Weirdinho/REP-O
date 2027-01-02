@@ -15,7 +15,7 @@ function client() {
   return { call };
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const sfx = Date.now().toString().slice(-7), pw = 'Passw0rd123';
+const sfx = Date.now().toString().slice(-7), pw = 'Kestrel7Lift';
 const signup = async (name, tag) => { const c = client(); const r = await c.call('POST', '/auth/signup', { name, email: `${tag}${sfx}@t.com`, password: pw, confirmPassword: pw }); ok(r.s === 201, `signup ${name}`, r.j); return c; };
 const ex = (id, group, sets) => ({ exerciseId: id, exerciseName: id, muscleGroup: group, sets: sets.map(([w, r, type]) => ({ weightKg: w, reps: r, completed: true, type: type ?? 'normal' })) });
 const workout = (o = {}) => ({ title: 'Test session', durationSec: 2400, exercises: [ex('bench', 'Chest', [[60, 8], [60, 8], [60, 8], [60, 8]]), ex('row', 'Back', [[50, 10], [50, 10], [50, 10], [50, 10]]), ex('squat', 'Quadriceps', [[80, 8], [80, 8], [80, 8], [80, 8]]), ex('press', 'Shoulders', [[30, 10], [30, 10], [30, 10], [30, 10]]), ex('curl', 'Biceps', [[15, 12], [15, 12], [15, 12], [15, 12]])], ...o });
@@ -175,7 +175,8 @@ for (const [method, path, body] of [['POST', '/gamification/xp', { amount: 99999
   r = await a.call(method, path, body); ok(r.s === 404 || r.s === 405, `${method} ${path} does not exist`, r.s);
 }
 r = await a.call('PUT', '/profile', { xp: 5000, level: 80, badges: ['workouts-250'] }); r = await a.call('GET', '/gamification/summary'); ok(r.j.level.xp < 1000 && r.j.level.level < 10, 'profile edits cannot touch XP');
-r = await a.call('POST', '/gamification/celebrations/seen', { ids: [{ $ne: null }] }); ok(r.s === 200, 'non-string ids are ignored, not an injection');
+r = await a.call('POST', '/gamification/celebrations/seen', { ids: [{ $ne: null }] }); ok(r.s === 400, 'a query operator instead of an id is refused');
+r = await a.call('POST', '/gamification/celebrations/seen', { ids: [5, null, ['x']] }); ok(r.s === 200, 'anything else that is not an id is ignored');
 // A second person cannot clear someone else's celebrations.
 r = await b.call('GET', '/gamification/summary'); const bBefore = r.j.celebrations.length;
 await a.call('POST', '/gamification/celebrations/seen', {}); r = await b.call('GET', '/gamification/summary'); ok(r.j.celebrations.length === bBefore, 'celebrations are per person');

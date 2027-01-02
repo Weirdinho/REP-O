@@ -206,7 +206,7 @@ export async function suspicious() {
   };
 }
 
-export interface AdminActor { role: 'admin' | 'content_manager'; operator: string; ip?: string }
+export interface AdminActor { role: 'admin' | 'content_manager'; operator: string; adminId?: string; ip?: string }
 
 function cleanReason(reason: unknown): string {
   const r = typeof reason === 'string' ? reason.trim().replace(/\s+/g, ' ') : '';
@@ -214,16 +214,11 @@ function cleanReason(reason: unknown): string {
   if (r.length > 300) throw new HttpError(400, 'Keep the reason under 300 characters.');
   return r;
 }
-function cleanOperator(operator: unknown): string {
-  const o = typeof operator === 'string' ? operator.trim() : '';
-  if (o.length < 2 || o.length > 60) throw new HttpError(400, 'Enter your name (2 to 60 characters) so the change can be attributed to you.');
-  return o;
-}
 
 /** Adds one ledger row and one audit row. Nothing existing is touched. */
-export async function adjustXp(input: { userId: string; amount: unknown; reason: unknown; operator: unknown; requestId: unknown; confirm: unknown }, actor: Omit<AdminActor, 'operator'>) {
+export async function adjustXp(input: { userId: string; amount: unknown; reason: unknown; requestId: unknown; confirm: unknown }, actor: AdminActor) {
   if (actor.role !== 'admin') throw new HttpError(403, 'Only full administrators can change XP.');
-  const operator = cleanOperator(input.operator);
+  const operator = actor.operator.slice(0, 60);
   const reason = cleanReason(input.reason);
   const amount = Math.trunc(Number(input.amount));
   if (!Number.isFinite(amount) || amount === 0) throw new HttpError(400, 'Enter a whole number of XP, positive to add or negative to remove.');
@@ -251,14 +246,14 @@ export async function adjustXp(input: { userId: string; amount: unknown; reason:
     throw e;
   }
   const after = await totalXp(input.userId);
-  await AdminAuditModel.create({ action: 'xp_adjust', userId: input.userId, xpEventId: id, amount, reason, adminRole: actor.role, operator, totalBefore: before, totalAfter: after, ip: actor.ip });
+  await AdminAuditModel.create({ action: 'xp_adjust', userId: input.userId, xpEventId: id, amount, reason, adminRole: actor.role, adminId: actor.adminId, operator, totalBefore: before, totalAfter: after, ip: actor.ip });
   return { duplicate: false as const, entry: (await decorate([(await XpEventModel.findById(id).lean()) as any]))[0], totalBefore: before, totalAfter: after };
 }
 
 /** Cancels an award by adding an opposite row that points at it. The original row is left exactly as it was. */
-export async function reverseXp(eventId: string, input: { reason: unknown; operator: unknown; confirm: unknown }, actor: Omit<AdminActor, 'operator'>) {
+export async function reverseXp(eventId: string, input: { reason: unknown; confirm: unknown }, actor: AdminActor) {
   if (actor.role !== 'admin') throw new HttpError(403, 'Only full administrators can change XP.');
-  const operator = cleanOperator(input.operator);
+  const operator = actor.operator.slice(0, 60);
   const reason = cleanReason(input.reason);
   if (input.confirm !== true) throw new HttpError(400, 'Confirm the reversal before applying it.');
   const orig: any = await XpEventModel.findById(eventId).lean();
@@ -277,14 +272,14 @@ export async function reverseXp(eventId: string, input: { reason: unknown; opera
     throw e;
   }
   const after = await totalXp(orig.userId);
-  await AdminAuditModel.create({ action: 'xp_reverse', userId: orig.userId, xpEventId: id, amount, reason, adminRole: actor.role, operator, totalBefore: before, totalAfter: after, ip: actor.ip });
+  await AdminAuditModel.create({ action: 'xp_reverse', userId: orig.userId, xpEventId: id, amount, reason, adminRole: actor.role, adminId: actor.adminId, operator, totalBefore: before, totalAfter: after, ip: actor.ip });
   return { entry: (await decorate([(await XpEventModel.findById(id).lean()) as any]))[0], totalBefore: before, totalAfter: after };
 }
 
 export async function listAudit(query: { userId?: string; page?: unknown; limit?: unknown }) {
   const limit = clampInt(query.limit, 1, 100, 25);
   const page = clampInt(query.page, 1, 100000, 1);
-  const match: Record<string, any> = query.userId ? { userId: String(query.userId) } : {};
+  const match: Record<string, any> = { action: { $in: ['xp_adjust', 'xp_reverse'] }, ...(query.userId ? { userId: String(query.userId) } : {}) };
   const [rows, total] = await Promise.all([AdminAuditModel.find(match).sort({ at: -1 }).skip((page - 1) * limit).limit(limit).lean(), AdminAuditModel.countDocuments(match)]);
   return { rows: (rows as any[]).map((r) => ({ id: String(r._id), action: r.action, userId: r.userId, xpEventId: r.xpEventId, amount: r.amount, reason: r.reason, adminRole: r.adminRole, operator: r.operator, totalBefore: r.totalBefore, totalAfter: r.totalAfter, at: new Date(r.at).toISOString() })), page, limit, total, pages: Math.max(1, Math.ceil(total / limit)) };
 }

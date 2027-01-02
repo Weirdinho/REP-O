@@ -12,7 +12,7 @@ function client() {
   };
   return { call, clear: () => { cookie = ''; } };
 }
-const sfx = Date.now().toString().slice(-7), pw = 'Passw0rd123';
+const sfx = Date.now().toString().slice(-7), pw = 'Kestrel7Lift';
 const a = client(), other = client();
 let r = await a.call('POST', '/auth/signup', { name: 'Avi Tester', email: `av${sfx}@t.com`, password: pw, confirmPassword: pw }); ok(r.s === 201, 'signup', r.j);
 ok(r.j.user.profile.avatarId === undefined, 'a new account stores no avatar id; the apps derive a default from the user id');

@@ -9,7 +9,7 @@ const call = async (method, path, body) => {
   const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {}
   return { s: r.status, j };
 };
-const sfx = Date.now().toString().slice(-7), pw = 'Passw0rd123';
+const sfx = Date.now().toString().slice(-7), pw = 'Kestrel7Lift';
 let r = await call('POST', '/auth/signup', { name: 'Edit Tester', email: `ep${sfx}@t.com`, password: pw, confirmPassword: pw }); ok(r.s === 201, 'signup', r.j);
 const before = r.j.user;
 r = await call('PUT', '/profile', { age: 30, heightCm: 170, weightKg: 65, goal: 'Strength', daysPerWeek: 4, sessionDurationMin: 45, availableEquipment: ['Dumbbells'], limitations: 'Left knee', targetWeightKg: 60 });

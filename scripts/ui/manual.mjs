@@ -12,7 +12,7 @@ for (const [view, opts] of Object.entries({ phone: { viewport: { width: 390, hei
   const lb = view === 'small', u = lb ? 'lb' : 'kg';
   const c = await b.newContext({ ...opts, serviceWorkers: 'block' }), p = await c.newPage(); p.setDefaultTimeout(9000);
   const errors = []; p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
-  await c.request.post(`${B}/api/auth/signup`, { headers: H, data: { name: 'Ada Obi', email: `manual${Date.now()}${n++}@t.com`, password: 'Passw0rd123', confirmPassword: 'Passw0rd123' } });
+  await c.request.post(`${B}/api/auth/signup`, { headers: H, data: { name: 'Ada Obi', email: `manual${Date.now()}${n++}@t.com`, password: 'Kestrel7Lift', confirmPassword: 'Kestrel7Lift' } });
   await c.request.put(`${B}/api/profile`, { headers: H, data: { experience: 'Intermediate', goal: 'Strength', location: 'Gym', daysPerWeek: 3, onboardingCompleted: true, units: { weight: u, length: lb ? 'in' : 'cm' } } });
   const api = async (path, o = {}) => { const r = await c.request.fetch(B + path, { headers: H, ...o }); return { status: r.status(), ...(await r.json().catch(() => ({}))) }; };
   const quiet = async () => { await p.getByTestId('floating-coach').waitFor(); await p.waitForTimeout(900); for (let i = 0; i < 3; i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(150); } };

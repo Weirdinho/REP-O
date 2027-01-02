@@ -9,7 +9,7 @@ for (const [name, vp, theme] of [['phone', { width: 390, height: 844 }, 'dark'],
   pg.setDefaultTimeout(12000);
   pg.on('pageerror', (e) => errs.push(String(e))); pg.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource|fonts/.test(m.text())) errs.push(m.text()); });
   const api = async (m, p, d) => (await ctx.request[m](BASE + '/api' + p, { headers: H, data: d })).json();
-  const uid = (await api('post', '/auth/signup', { name: 'Ada Obi', email: `p3${name}${Date.now()}@t.com`, password: 'Passw0rd123', confirmPassword: 'Passw0rd123' })).user.id;
+  const uid = (await api('post', '/auth/signup', { name: 'Ada Obi', email: `p3${name}${Date.now()}@t.com`, password: 'Kestrel7Lift', confirmPassword: 'Kestrel7Lift' })).user.id;
   await api('put', '/profile', { experience: 'Intermediate', goal: 'Muscle building', location: 'Home', availableEquipment: ['Dumbbells'], daysPerWeek: 3, sessionDurationMin: 45, onboardingCompleted: true });
   const bp = (await api('get', '/exercises')).exercises.find((e) => e.name === 'Barbell Bench Press');
   for (const d of [28, 26, 21, 19, 14, 12, 5, 4, 3, 2, 1]) await api('post', '/workouts', { clientId: `u3${name}-${d}-${Date.now()}`, title: 'Push', durationSec: 2400, completedAt: ago(d), exercises: [{ exerciseId: bp.id, exerciseName: bp.name, muscleGroup: 'Chest', sets: Array.from({ length: 5 }, () => ({ weightKg: 60, reps: 8, rpe: d < 7 ? 9.5 : 7, completed: true, type: 'normal' })) }] });

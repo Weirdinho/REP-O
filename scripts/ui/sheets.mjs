@@ -26,7 +26,7 @@ for (const P of PROFILES) {
   if (cdp && P.standalone) await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'display-mode', value: 'standalone' }] });
   if (!cdp && P.inset) await ctx.addInitScript((i) => document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = `:root{--sat:${i.top}px!important;--sab:${i.bottom}px!important;--sal:${i.left}px!important;--sar:${i.right}px!important}`; document.head.append(s); }), I);
   const api = async (m, p, d) => (await ctx.request[m](BASE + '/api' + p, { headers: H, data: d })).json();
-  await api('post', '/auth/signup', { name: 'Ada Obi', email: `sh${Date.now()}${Math.random().toString(36).slice(2, 6)}@t.com`, password: 'Passw0rd123', confirmPassword: 'Passw0rd123' });
+  await api('post', '/auth/signup', { name: 'Ada Obi', email: `sh${Date.now()}${Math.random().toString(36).slice(2, 6)}@t.com`, password: 'Kestrel7Lift', confirmPassword: 'Kestrel7Lift' });
   await api('put', '/profile', { experience: 'Intermediate', goal: 'Strength', location: 'Gym', daysPerWeek: 3, onboardingCompleted: true });
   const panel = pg.locator('[data-sheet] [data-sheet-panel]').last(), open = () => pg.locator('[data-sheet]').count(), wait = (ms) => pg.waitForTimeout(ms);
   await pg.goto(BASE + '/app'); await pg.getByTestId('floating-coach').waitFor(); await wait(1500); for (let i = 0; i < 8 && await open(); i++) { await pg.keyboard.press('Escape'); await wait(200); }

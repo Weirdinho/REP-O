@@ -9,6 +9,7 @@ import { FoodEntryModel, MealFavoriteModel, MealPlanModel, NutritionGoalModel, S
 import { localToday } from '../services/adaptiveTraining.ts';
 import { afterNutritionLog } from '../services/engagement.ts';
 import { planLimits, proRequired } from '../services/entitlements.ts';
+import { addToDiary } from '../services/diary.ts';
 import { HttpError, numberInRange, oneOf, route, text } from '../utils/http.ts';
 import { sampleExpiry } from './helpers.ts';
 import { goalFrom, loadPrefs } from './mealController.ts';
@@ -119,10 +120,10 @@ export const logPlannedMeal = route(async (req: AuthedRequest, res) => {
   const recipe = doc.source === 'recipe' ? SEED_MEALS_BY_ID.get(doc.refId) : undefined;
   const gramsPer = recipe ? Math.max(1, round1(recipe.ingredients.reduce((a, i) => a + i.grams, 0))) : 100;
   try {
-    await FoodEntryModel.create({
-      userId: user.id, date: doc.date, meal: doc.meal, name: doc.name.slice(0, 120), servingLabel: (recipe?.servingLabel ?? '1 saved meal').slice(0, 80), servingGrams: gramsPer, quantity: doc.servings, grams: round1(gramsPer * doc.servings),
+    await addToDiary(user.id, doc.date, [{
+      meal: doc.meal, name: doc.name.slice(0, 120), servingLabel: (recipe?.servingLabel ?? '1 saved meal').slice(0, 80), servingGrams: gramsPer, quantity: doc.servings, grams: round1(gramsPer * doc.servings),
       kcal: doc.kcal, proteinG: doc.proteinG, carbsG: doc.carbsG, fatG: doc.fatG,
-    });
+    }]);
   } catch (err) {
     await MealPlanModel.updateOne({ _id: doc._id }, { $unset: { loggedAt: '' } });
     throw err;

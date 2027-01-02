@@ -38,11 +38,10 @@ const Pager: React.FC<{ page: number; pages: number; total: number; onPage: (n: 
   </div>
 );
 
-/** Adjust or reverse: reason, operator name and an explicit confirmation are mandatory; the request id makes a double click harmless. */
+/** Adjust or reverse: a reason and an explicit confirmation are mandatory, who did it comes from the account; the request id makes a double click harmless. */
 const ChangeForm: React.FC<{ userId: string; reverse?: Row; onDone: () => void; onCancel: () => void }> = ({ userId, reverse, onDone, onCancel }) => {
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
-  const [operator, setOperator] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,8 +51,8 @@ const ChangeForm: React.FC<{ userId: string; reverse?: Row; onDone: () => void; 
     setBusy(true);
     setError(null);
     try {
-      if (reverse) await post(`/api/admin/xp/${encodeURIComponent(reverse.id)}/reverse`, { reason, operator, confirm });
-      else await post('/api/admin/xp/adjust', { userId, amount: Number(amount), reason, operator, confirm, requestId });
+      if (reverse) await post(`/api/admin/xp/${encodeURIComponent(reverse.id)}/reverse`, { reason, confirm });
+      else await post('/api/admin/xp/adjust', { userId, amount: Number(amount), reason, confirm, requestId });
       onDone();
     } catch (err) { setError(errText(err)); } finally { setBusy(false); }
   };
@@ -68,9 +67,6 @@ const ChangeForm: React.FC<{ userId: string; reverse?: Row; onDone: () => void; 
       )}
       <label className="block text-[11px] text-[#929B94]">Reason (10 to 300 characters)
         <textarea className={`${INPUT} mt-1 block w-full py-2`} rows={2} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} required />
-      </label>
-      <label className="block text-[11px] text-[#929B94]">Your name (recorded as the person responsible)
-        <input className={`${INPUT} mt-1 block w-full`} maxLength={60} value={operator} onChange={(e) => setOperator(e.target.value)} required />
       </label>
       <label className="flex items-start gap-2 text-xs"><input type="checkbox" className="mt-0.5" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} /> I have checked this is the right person and amount.</label>
       {error && <p role="alert" className="text-xs text-red-300">{error}</p>}

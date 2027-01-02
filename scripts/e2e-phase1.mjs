@@ -8,7 +8,7 @@ const mk = () => { let cookie = ''; return async (method, path, body) => {
   const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {}
   return { s: r.status, j };
 }; };
-const A = mk(), B = mk(), anon = mk(), sfx = Date.now().toString().slice(-7), pw = 'Passw0rd123';
+const A = mk(), B = mk(), anon = mk(), sfx = Date.now().toString().slice(-7), pw = 'Kestrel7Lift';
 const ago = (h) => new Date(Date.now() - h * 3600_000).toISOString();
 let r;
 for (const [c, n] of [[A, 'a'], [B, 'b']]) { r = await c('POST', '/auth/signup', { name: 'Phase One', email: `p1${n}${sfx}@t.com`, password: pw, confirmPassword: pw }); ok(r.s === 201, 'signup ' + n, r.j); }

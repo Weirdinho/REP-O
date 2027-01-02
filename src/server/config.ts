@@ -7,12 +7,12 @@ function env(name: string): string {
   return /^MY_[A-Z_]+$/.test(value) ? '' : value;
 }
 
-// `npm start` does not set NODE_ENV, so the lifecycle name is treated as a production signal too.
-export const isProduction = env('NODE_ENV') === 'production' || process.env.npm_lifecycle_event === 'start';
-
+const mode = env('NODE_ENV'), script = process.env.npm_lifecycle_event;
 /** True only for explicit local development. Gates conveniences such as on-screen reset codes. */
-export const isDevelopment =
-  !isProduction && (env('NODE_ENV') === 'development' || process.env.npm_lifecycle_event === 'dev');
+export const isDevelopment = mode === 'development' || (mode !== 'production' && script === 'dev');
+const isTest = mode === 'test' || (!mode && (script === 'test' || Boolean(process.env.NODE_TEST_CONTEXT)));
+/** Everything else is production: a server somebody forgot to label must be the strict one, not the one with development shortcuts. */
+export const isProduction = !isDevelopment && !isTest;
 
 export function getMongoUri(): string {
   for (const name of ['MONGODB_URI', 'MONGODB_URL', 'MONGO_URI', 'DATABASE_URL']) {

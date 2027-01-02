@@ -5,7 +5,7 @@ import { KEY_SHAPE, RETRY_AFTER_MS, isCreate, isRepeatable, newRequestKey, share
 const fail = (status: number, name = 'Error') => Object.assign(new Error(`no ${status}`), { status, name });
 
 test('credentials, administration and AI are never sent twice', () => {
-  for (const p of ['/api/auth/login', '/api/account/password', '/api/account/delete', '/api/admin/users', '/api/ai/coach', '/api/food/recognize', '/api/webhooks/stripe']) assert.equal(isRepeatable('POST', p), false, p);
+  for (const p of ['/api/auth/login', '/api/account/password', '/api/account/delete', '/api/admin/users', '/api/ai/coach', '/api/food/recognize', '/api/workouts/ses-1/share', '/api/webhooks/stripe']) assert.equal(isRepeatable('POST', p), false, p);
   for (const p of ['/api/plans', '/api/nutrition/log', '/api/subscriptions/checkout', '/api/today']) assert.equal(isRepeatable('POST', p), true, p);
 });
 test('creating is recognised, changing an amount is not: two taps on +250 ml are two glasses', () => {

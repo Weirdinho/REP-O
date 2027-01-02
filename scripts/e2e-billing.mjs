@@ -13,7 +13,7 @@ const mk = () => {
     return { s: r.status, j };
   };
 };
-const sfx = Date.now().toString().slice(-7), pw = 'Passw0rd123';
+const sfx = Date.now().toString().slice(-7), pw = 'Kestrel7Lift';
 const A = mk(), B = mk(), anon = mk();
 let r = await A('POST', '/auth/signup', { name: 'Billing A', email: `ba${sfx}@t.com`, password: pw, confirmPassword: pw }); ok(r.s === 201, 'signup A', r.j);
 const idA = r.j.user.id;

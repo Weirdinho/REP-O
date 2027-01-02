@@ -42,7 +42,7 @@ for (const P of PROFILES) {
   const clear = async (screen) => { const bad = await underBar(); ok(bad.length === 0, `${P.name}: ${screen} keeps clear of the status bar`, bad); };
   if (P.standalone) { await pg.goto(BASE + '/'); await pg.waitForTimeout(1200); await clear('sign in'); await pg.getByRole('button', { name: 'Create an account' }).click(); await pg.waitForTimeout(700); await clear('create account'); await pg.goto(BASE + '/privacy'); await pg.waitForTimeout(500); await clear('privacy policy'); }
 
-  await api('post', '/auth/signup', { name: 'Ada Obi', email: `ios${Date.now()}${Math.random().toString(36).slice(2, 6)}@t.com`, password: 'Passw0rd123', confirmPassword: 'Passw0rd123' });
+  await api('post', '/auth/signup', { name: 'Ada Obi', email: `ios${Date.now()}${Math.random().toString(36).slice(2, 6)}@t.com`, password: 'Kestrel7Lift', confirmPassword: 'Kestrel7Lift' });
   if (P.standalone) { await pg.goto(BASE + '/app'); await pg.getByRole('heading', { name: 'Athlete Basics' }).waitFor(); await clear('onboarding'); }
   await api('put', '/profile', { experience: 'Intermediate', goal: 'Strength', location: 'Gym', daysPerWeek: 3, onboardingCompleted: true });
   await pg.goto(BASE + '/app'); await pg.getByTestId('floating-coach').waitFor(); await pg.waitForTimeout(1800); await esc(); await pg.waitForTimeout(300);

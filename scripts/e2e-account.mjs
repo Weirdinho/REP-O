@@ -15,7 +15,7 @@ function client() {
 }
 const sfx = Date.now().toString().slice(-7);
 const a = client(), b = client(), anon = client();
-const pw = 'Passw0rd123';
+const pw = 'Kestrel7Lift';
 let r = await a.call('POST', '/auth/signup', { name: 'Ada Account', email: `ada${sfx}@t.com`, password: pw, confirmPassword: pw }); ok(r.s === 201, 'signup A', r.j);
 const aToken = r.j.token; const aCookie = a.cookie; const aId = r.j.user.id;
 r = await b.call('POST', '/auth/signup', { name: 'Ben Other', email: `ben${sfx}@t.com`, password: pw, confirmPassword: pw }); ok(r.s === 201, 'signup B');
@@ -39,8 +39,8 @@ r = await bearer.call('GET', '/account/export?format=csv&dataset=measurements');
 // ---- deletion guards
 r = await anon.call('POST', '/account/delete', { confirm: 'DELETE', password: pw }); ok(r.s === 401, 'delete needs sign-in');
 r = await a.call('POST', '/account/delete', { confirm: 'nope', password: pw }); ok(r.s === 400, 'needs DELETE confirm', r.j);
-r = await a.call('POST', '/account/delete', { confirm: 'DELETE', password: 'wrong-Password1' }); ok(r.s === 401, 'wrong password rejected', r.j);
-r = await a.call('POST', '/account/delete', { confirm: 'DELETE' }); ok(r.s === 401, 'missing password rejected');
+r = await a.call('POST', '/account/delete', { confirm: 'DELETE', password: 'wrong-Password1' }); ok(r.s === 400, 'wrong password rejected', r.j);
+r = await a.call('POST', '/account/delete', { confirm: 'DELETE' }); ok(r.s === 400, 'missing password rejected');
 r = await a.call('GET', '/auth/me'); ok(r.j?.user?.id === aId, 'account still exists after failed attempts');
 r = await a.call('GET', '/account/delete/info'); ok(r.j?.method === 'password', 'info says password');
 r = await a.call('POST', '/account/delete/code', {}); ok(r.s === 400, 'code flow refused for password accounts', r.j);

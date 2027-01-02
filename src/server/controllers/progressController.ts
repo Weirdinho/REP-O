@@ -28,7 +28,7 @@ export const saveMeasurement = route(async (req: AuthedRequest, res) => {
       : numberInRange(body[key], min, max, label);
 
   const date = text(body.date, 10) || today();
-  if (!isYmd(date) || date > today()) {
+  if (!isYmd(date) || date > today() || date < '1950-01-01') {
     throw new HttpError(400, 'Please choose a valid date that is not in the future.');
   }
   const fields = Object.fromEntries(

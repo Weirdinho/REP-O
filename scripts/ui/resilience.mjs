@@ -9,7 +9,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), today = new Date().
 const bare = (d) => { const { defaultBrowserType: _d, ...rest } = devices[d]; return rest; };
 const person = async (b, opts) => {
   const ctx = await b.newContext({ ...opts, serviceWorkers: 'block' }), api = async (m, p, d) => (await ctx.request[m](BASE + '/api' + p, { headers: H, data: d })).json();
-  await api('post', '/auth/signup', { name: 'Ada Obi', email: `rs${Date.now()}${Math.random().toString(36).slice(2, 6)}@t.com`, password: 'Passw0rd123', confirmPassword: 'Passw0rd123' });
+  await api('post', '/auth/signup', { name: 'Ada Obi', email: `rs${Date.now()}${Math.random().toString(36).slice(2, 6)}@t.com`, password: 'Kestrel7Lift', confirmPassword: 'Kestrel7Lift' });
   await api('put', '/profile', { experience: 'Intermediate', goal: 'Strength', location: 'Gym', daysPerWeek: 3, targetWeightKg: 84, onboardingCompleted: true });
   return { ctx, api };
 };

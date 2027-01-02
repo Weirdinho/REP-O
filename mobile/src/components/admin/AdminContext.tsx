@@ -33,19 +33,25 @@ export interface AdminOverview {
   settings: PlatformSettings;
 }
 
-interface ClaimState {
-  envConfigured: boolean;
-  claimed: boolean;
-}
+interface AdminStatus { signedIn: boolean; allowed: boolean; authenticated: boolean; canClaim?: boolean }
+/** What the server answers on the way in. It decides every step; this only shows it. */
+export type AdminAnswer =
+  | { step: 'done'; token: string; recoveryCodes?: string[]; recoveryLeft?: number }
+  | { step: 'code' }
+  | { step: 'setup'; secret: string; link: string; setupToken: string };
+type Role = 'admin' | 'content_manager';
 
 interface Ctx {
   phase: 'checking' | 'gate' | 'ready';
+  /** False for an account without the role. */
+  allowed: boolean;
   needsClaim: boolean;
   overview: AdminOverview | null;
   loadError: string | null;
   setOverview: React.Dispatch<React.SetStateAction<AdminOverview | null>>;
   reload: () => Promise<void>;
-  signIn: (passcode: string, role: 'admin' | 'content_manager') => Promise<void>;
+  signIn: (input: { passcode: string; role: Role; code?: string }) => Promise<AdminAnswer>;
+  confirmSecondStep: (setupToken: string, code: string) => Promise<AdminAnswer>;
   lock: () => Promise<void>;
 }
 
@@ -59,7 +65,7 @@ export function useAdmin(): Ctx {
 
 export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [phase, setPhase] = useState<Ctx['phase']>('checking');
-  const [claim, setClaim] = useState<ClaimState>({ envConfigured: false, claimed: false });
+  const [status, setStatus] = useState<AdminStatus>({ signedIn: true, allowed: true, authenticated: false });
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -80,9 +86,9 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     let active = true;
     (async () => {
       try {
-        const st = await api<ClaimState & { authenticated: boolean }>('/api/admin/status', { admin: true });
+        const st = await api<AdminStatus>('/api/admin/status', { admin: Boolean(getAdminToken()) });
         if (!active) return;
-        setClaim({ envConfigured: st.envConfigured, claimed: st.claimed });
+        setStatus(st);
         if (getAdminToken() && st.authenticated) await reload();
         else setPhase('gate');
       } catch (err) {
@@ -96,20 +102,19 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   }, [reload]);
 
-  const needsClaim = !claim.envConfigured && !claim.claimed;
+  const needsClaim = Boolean(status.canClaim), allowed = status.allowed;
 
+  // The account's own session goes along with these, so the server knows whose passcode this is. Opening the area waits until the recovery codes were seen.
+  const take = useCallback((a: AdminAnswer) => { if (a.step === 'done') setAdminToken(a.token); return a; }, []);
   const signIn = useCallback(
-    async (passcode: string, role: 'admin' | 'content_manager') => {
-      const res = await api<{ token: string }>(needsClaim ? '/api/admin/claim' : '/api/admin/login', {
-        method: 'POST',
-        body: { passcode, role },
-      });
-      setAdminToken(res.token);
-      if (needsClaim) setClaim({ envConfigured: false, claimed: true });
-      await reload();
+    async ({ passcode, role, code }: { passcode: string; role: Role; code?: string }) => {
+      const a = take(await api<AdminAnswer>(needsClaim ? '/api/admin/claim' : '/api/admin/login', { method: 'POST', body: { passcode, role, ...(code ? { code } : {}) } }));
+      if (needsClaim) setStatus((p) => ({ ...p, canClaim: false }));
+      return a;
     },
-    [needsClaim, reload],
+    [needsClaim, take],
   );
+  const confirmSecondStep = useCallback(async (setupToken: string, code: string) => take(await api<AdminAnswer>('/api/admin/second-step', { method: 'POST', body: { setupToken, code } })), [take]);
 
   const lock = useCallback(async () => {
     await api('/api/admin/logout', { method: 'POST', body: {}, admin: true }).catch(() => {});
@@ -119,8 +124,8 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const value = useMemo(
-    () => ({ phase, needsClaim, overview, loadError, setOverview, reload, signIn, lock }),
-    [phase, needsClaim, overview, loadError, reload, signIn, lock],
+    () => ({ phase, allowed, needsClaim, overview, loadError, setOverview, reload, signIn, confirmSecondStep, lock }),
+    [phase, allowed, needsClaim, overview, loadError, reload, signIn, confirmSecondStep, lock],
   );
   return <AdminCtx.Provider value={value}>{children}</AdminCtx.Provider>;
 };

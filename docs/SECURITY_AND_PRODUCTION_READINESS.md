@@ -1,16 +1,18 @@
 # Security and production-readiness report
 
+> A full audit followed in January 2027: **[SECURITY_AUDIT_2027-01.md](SECURITY_AUDIT_2027-01.md)**. Where the two differ, that one is right. The rows below were brought up to date.
+
 Date: 28 Dec 2026. Scope: the repository code and CI. Not covered: the live Render service, the MongoDB Atlas project settings, store accounts and a penetration test. "Fixed" means changed in code and covered by an automated check where noted. Nothing here was verified against production.
 
 ## Reviewed and found sound (no change)
 | Area | What the code does |
 | --- | --- |
-| Passwords | scrypt with a per-user salt, constant-time comparison; 8+ characters with letters and numbers (`utils/password.ts`) |
-| Sessions | HMAC-SHA256 signed tokens, 7-day expiry, `tokenVersion` revokes all sessions on password change; HttpOnly cookie (Secure, SameSite=None, Partitioned over HTTPS) or Bearer for the native app |
+| Passwords | scrypt (N=2^15, r=8, p=3) with a per-user salt, off the main thread, constant-time comparison (`server/utils/password.ts`); 8+ characters with letters and numbers, not a well-known password or the person's name (`utils/password.ts`) |
+| Sessions | HMAC-SHA256 signed tokens, 7-day expiry, `tokenVersion` revokes all sessions on password change, signing out revokes the one session; `__Host-` cookie (HttpOnly, Secure, SameSite=Lax) or Bearer for the native app |
 | Cross-site writes | `verifyMutationOrigin` rejects browser writes from another origin; webhooks excluded and signature-checked |
 | Injection | Controllers coerce input with `text()`/typed helpers before it reaches a query, so operator objects such as `{ "$ne": "" }` do not reach MongoDB; Mongoose casts the rest |
-| Image upload | Food photos are checked by file signature (JPEG, PNG, WebP), size-limited by the 2 MB JSON body limit, not stored on disk |
-| Authorisation | Admin routes sit behind `requireAdmin`; user routes use `requireUser` and always filter by the signed-in user's id |
+| Image upload | Food photos are taken apart and rebuilt without hidden data (`utils/cleanImage.ts`), limited to 2 MB and to signed-in people, not stored |
+| Authorisation | Admin routes sit behind `requireAdmin` (account with the role, passcode, authenticator code; `services/adminAccess.ts`); user routes use `requireUser` and always filter by the signed-in user's id |
 | CORS | No CORS middleware is installed, so browsers cannot read API responses cross-origin. The native app uses Bearer tokens, which CORS does not apply to |
 | Payments | Pro is granted only after the server verifies the provider's response; the grant is idempotent when the webhook and the browser redirect race |
 
@@ -30,13 +32,12 @@ Date: 28 Dec 2026. Scope: the repository code and CI. Not covered: the live Rend
 ## Outstanding
 | Item | Severity | Recommendation |
 | --- | --- | --- |
-| Admin access is one shared passcode plus a self-declared operator name, so the audit log cannot prove who acted | Medium | Per-admin accounts using the existing user login and a role flag; remove the shared passcode |
 | Secrets pasted into earlier chats may not have been rotated | High if not | Rotate the database password, Resend key and AI key; confirm |
 | JWT secret falls back to a random value stored in MongoDB if `JWT_SECRET` is unset | Low | Set `JWT_SECRET` on Render so a database read does not reveal it |
-| No two-factor option for users or admin | Low to medium | Add later; email codes already exist for verification |
+| No two-factor option for members (administrators have one) | Low | Add later if wanted |
 | Sentry performance tracing is not automatic on the server (it starts with plain `node server.ts`) | Low | Error reporting works; add tracing only if needed using explicit spans |
 | Native Sentry source-map upload and native crash symbolication need the Sentry Expo plugin, organisation and an auth token in the build | Low | Configure at the first store build; until then JavaScript errors are reported with readable names only in development builds |
-| No dependency-update automation | Low | Enable Dependabot or Renovate |
+| No dependency-update automation | Low | Turn on Dependabot alerts on GitHub; CI stops at known high-severity weaknesses |
 | Real-device and load testing not done | Medium | See the production checklist in `docs/BACKUP_AND_RECOVERY.md` and the device runs planned for later phases |
 
 ## Privacy of monitoring

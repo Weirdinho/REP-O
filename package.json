@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/utils/*.test.ts src/utils/figure/*.test.ts src/data/*.test.ts src/data/library/*.test.ts src/data/anatomy/*.test.ts src/data/anatomy/exerciseMuscles/*.test.ts src/server/services/*.test.ts src/server/middleware/*.test.ts",
+    "test": "tsx --test src/utils/*.test.ts src/utils/figure/*.test.ts src/data/*.test.ts src/data/library/*.test.ts src/data/anatomy/*.test.ts src/data/anatomy/exerciseMuscles/*.test.ts src/server/services/*.test.ts src/server/middleware/*.test.ts src/server/utils/*.test.ts",
     "test:email": "tsx scripts/test-email.ts",
     "migrate:sqlite": "tsx scripts/migrate-sqlite.ts"
   },
@@ -44,5 +44,8 @@
   },
   "engines": {
     "node": ">=22.18"
+  },
+  "overrides": {
+    "glob": "^15.0.21"
   }
 }

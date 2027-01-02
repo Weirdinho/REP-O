@@ -6,6 +6,8 @@ const actionTokenSchema = new mongoose.Schema(
     type: { type: String, enum: ['reset', 'verify', 'app', 'delete'], required: true },
     codeHash: { type: String, required: true },
     attempts: { type: Number, default: 0 },
+    /** App sign-in only: hash of a secret that never left the app which asked for it (as in PKCE). */
+    challenge: { type: String },
     expiresAt: { type: Date, required: true, expires: 0 },
   },
   { timestamps: true },

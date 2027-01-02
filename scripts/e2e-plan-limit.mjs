@@ -3,7 +3,7 @@ const B = (process.env.BASE ?? 'http://127.0.0.1:3055') + '/api'; let pass = 0, 
 const ok = (c, m, x) => { if (c) pass++; else fail++; console.log(c ? 'ok  ' : 'FAIL', m, c ? '' : JSON.stringify(x)?.slice(0, 500)); };
 const person = async (name, startTrial) => {
   let token = ''; const call = async (method, path, body) => { const r = await fetch(B + path, { method, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'REPWISE-App', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body) }); return { s: r.status, j: await r.json().catch(() => null) }; };
-  const j = (await call('POST', '/auth/signup', { name, email: `limit-${name.toLowerCase()}${Date.now()}@t.com`, password: 'Passw0rd123', confirmPassword: 'Passw0rd123', startTrial })).j; token = j.token;
+  const j = (await call('POST', '/auth/signup', { name, email: `limit-${name.toLowerCase()}${Date.now()}@t.com`, password: 'Kestrel7Lift', confirmPassword: 'Kestrel7Lift', startTrial })).j; token = j.token;
   return { call, user: j.user, count: async () => (await call('GET', '/plans')).j.plans.length, list: async () => (await call('GET', '/plans')).j.plans };
 };
 const plan = (title, o = {}) => ({ title, split: 'Custom', scheduledDays: [], exercises: [{ exerciseId: 'barbell-bench-press', sets: 3, reps: '8-12', restSec: 90 }], ...o });

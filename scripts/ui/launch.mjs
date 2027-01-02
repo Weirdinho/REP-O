@@ -2,7 +2,7 @@
 // Every painted frame of each launch is recorded, so a screen that only flashes by is caught as well.
 // Usage: BASE=http://127.0.0.1:3055 node scripts/ui/launch.mjs   (throwaway server only)
 import { createHmac } from 'crypto'; import { createRequire } from 'module'; const { chromium, webkit, devices } = createRequire(import.meta.url)('playwright');
-const BASE = process.env.BASE ?? 'http://127.0.0.1:3055', H = { 'Content-Type': 'application/json', 'X-Requested-With': 'REPWISE-App' }, pw = 'Passw0rd123';
+const BASE = process.env.BASE ?? 'http://127.0.0.1:3055', H = { 'Content-Type': 'application/json', 'X-Requested-With': 'REPWISE-App' }, pw = 'Kestrel7Lift';
 let fails = 0; const ok = (c, m, x) => { console.log((c ? 'PASS ' : 'FAIL ') + m + (c || x === undefined ? '' : ' ' + JSON.stringify(x).slice(0, 500))); if (!c) fails++; };
 const PROFILES = [
   { name: 'iPhone installed', device: 'iPhone 15 Pro', installed: true }, { name: 'Android installed', device: 'Pixel 7', installed: true },

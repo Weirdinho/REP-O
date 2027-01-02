@@ -16,6 +16,8 @@ const KEEP_MS = 24 * 60 * 60_000;
 /** A request that has been running this long died with its server; the next one takes over. */
 const ABANDONED_MS = 60_000;
 const MAX_BODY = 200_000;
+/** Repeats of a lost answer come within a minute or two. Long answers are not kept for a day, or one busy person could fill the database with them. */
+const LONG_BODY = 10_000, KEEP_LONG_MS = 10 * 60_000;
 export const waiting = { stepMs: 250, totalMs: 15_000 };
 const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
 
@@ -55,7 +57,7 @@ export async function answeredBefore(req: AuthedRequest, res: Response): Promise
     if (kept) return;
     kept = true;
     const ok = res.statusCode >= 200 && res.statusCode < 300 && (body?.length ?? 0) <= MAX_BODY;
-    (ok ? IdempotencyKeyModel.updateOne({ _id }, { $set: { state: 'done', status: res.statusCode, ...(body ? { body } : {}) } }) : IdempotencyKeyModel.deleteOne({ _id })).exec().catch(() => undefined);
+    (ok ? IdempotencyKeyModel.updateOne({ _id }, { $set: { state: 'done', status: res.statusCode, ...(body ? { body } : {}), ...((body?.length ?? 0) > LONG_BODY ? { expiresAt: new Date(Date.now() + KEEP_LONG_MS) } : {}) } }) : IdempotencyKeyModel.deleteOne({ _id })).exec().catch(() => undefined);
   };
   // Taken where the answer is made, not when it has left: the point is the connection that broke in between.
   const json = res.json.bind(res);

@@ -18,7 +18,7 @@ It never creates users, payments or engagement numbers.
 | Variable | Purpose |
 | --- | --- |
 | `MONGODB_URI` | Database connection (server only) |
-| `ADMIN_PASSCODE` | Admin portal access at `/admin` |
+| `ADMIN_PASSCODE` | One of the three things needed for `/admin`: your REPWISE account, this passcode, and an authenticator app you set up the first time |
 | `APP_URL` | Public URL, used in emailed links and payment redirects |
 
 ## Optional features
@@ -29,7 +29,7 @@ Each stays switched off, and says so, until configured. See `.env.example`.
 | --- | --- |
 | AI planner, coach and content studio | `GEMINI_API_KEY` |
 | Password reset and email verification | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS` (Gmail app password works) or `RESEND_API_KEY`, `EMAIL_FROM` |
-| Stripe checkout (USD) | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, webhook `/api/webhooks/stripe` (event `checkout.session.completed`) |
+| Stripe checkout (USD) | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, webhook `/api/webhooks/stripe` (events `checkout.session.completed`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`) |
 | Paystack checkout (NGN) | `PAYSTACK_SECRET_KEY`, webhook `/api/webhooks/paystack` |
 | Google Sign-In | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, redirect `/api/auth/google/callback` |
 

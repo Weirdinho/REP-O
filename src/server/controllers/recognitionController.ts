@@ -1,6 +1,8 @@
 import type { AuthedRequest } from '../auth.ts';
 import { isGeminiConfigured } from '../gemini.ts';
-import { MAX_BASE64_CHARS, recogniseMeal, recognisePackage, refundAllowance, sniffImage, takeAllowance } from '../services/recognition.ts';
+import { MAX_BASE64_CHARS, recogniseMeal, recognisePackage, refundAllowance, takeAllowance } from '../services/recognition.ts';
+import { withinAiCeiling } from '../services/aiCeiling.ts';
+import { cleanImage } from '../utils/cleanImage.ts';
 import { HttpError, route } from '../utils/http.ts';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -16,8 +18,9 @@ export const recognizeFood = route(async (req: AuthedRequest, res) => {
   if (typeof image !== 'string' || image.length < 100) throw new HttpError(400, 'No photo was received. Please try again.');
   if (image.length > MAX_BASE64_CHARS) throw new HttpError(413, 'That photo is too large. Try again, the app will shrink it automatically.');
   if (!/^[A-Za-z0-9+/=]+$/.test(image)) throw new HttpError(400, 'That photo could not be read. Please send a JPEG, PNG or WebP image.');
-  const mimeType = sniffImage(image);
-  if (!mimeType) throw new HttpError(415, 'Unsupported image format. Please use a JPEG, PNG or WebP photo.');
+  // Only the picture itself goes on to Google: not where it was taken, nor anything else that was put into the file.
+  const clean = cleanImage(Buffer.from(image, 'base64'));
+  if (!clean) throw new HttpError(415, 'That photo could not be read. Please use a JPEG, PNG or WebP photo.');
   if (!isGeminiConfigured()) {
     throw new HttpError(503, 'Photo recognition is not available right now. You can search for the food or enter it by hand.', { code: 'RECOGNITION_UNAVAILABLE' });
   }
@@ -29,8 +32,10 @@ export const recognizeFood = route(async (req: AuthedRequest, res) => {
       code: 'RECOGNITION_LIMIT', limit: allowance.limit, ...(free ? { upgradeRequired: true, gate: 'food_photos' } : {}),
     });
   }
+  const photo = clean.data.toString('base64');
   try {
-    const out = mode === 'package' ? await recognisePackage(image, mimeType) : await recogniseMeal(image, mimeType);
+    await withinAiCeiling(req);
+    const out = mode === 'package' ? await recognisePackage(photo, clean.type) : await recogniseMeal(photo, clean.type);
     // A repeat of the same photo cost nothing, so it does not use the allowance.
     if (out.fromCache) await refundAllowance(user.id, today());
     res.json({ ...out.result, cached: out.fromCache, allowance: { used: Math.max(0, allowance.used - (out.fromCache ? 1 : 0)), limit: allowance.limit } });

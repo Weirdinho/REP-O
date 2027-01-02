@@ -1,18 +1,7 @@
 import { exercisesChanged } from '../repository.ts';
 import type { Request, Response } from 'express';
 import type { Exercise, PlatformSettings } from '../../types/repwise.ts';
-import {
-  ADMIN_COOKIE_NAME,
-  claimFirstAdminPasscode,
-  clearSessionCookie,
-  isAdminClaimedOrEnvConfigured,
-  readAdminSession,
-  setSessionCookie,
-  signToken,
-  verifyAdminPasscode,
-} from '../auth.ts';
 import type { AuthedRequest } from '../auth.ts';
-import { config } from '../config.ts';
 import {
   ContentProjectModel,
   ContentVideoModel,
@@ -41,15 +30,12 @@ import {
 } from '../repository.ts';
 import { getPlatformIntegrations } from '../services/integrations.ts';
 import { adjustXp, listAudit, listLedger, reverseXp, suspicious, userProgression } from '../services/adminXp.ts';
+import { adminStatus, audit, changeRole, claimPasscode, confirmSecondStep, listActions, resetSecondStep, signInAdmin, signOutAdmin } from '../services/adminAccess.ts';
+import { addressSeen, securityItems } from '../services/securityCheck.ts';
+import { clientIp } from '../utils/network.ts';
 import { HttpError, numberInRange, oneOf, route, text } from '../utils/http.ts';
 
 const DAY = 86_400_000;
-
-function startAdminSession(req: Request, res: any, role: 'admin' | 'content_manager') {
-  const token = signToken({ sub: 'repwise-admin', role, kind: 'admin' }, 60 * 60 * 12);
-  setSessionCookie(req, res, ADMIN_COOKIE_NAME, token, 60 * 60 * 12);
-  return token;
-}
 
 async function platformSettings(): Promise<PlatformSettings> {
   return {
@@ -125,40 +111,41 @@ async function removeVideo(projectId: string) {
 const projectResponse = async (project: any) =>
   serializeProject(project, await ContentVideoModel.findOne({ projectId: project._id }).lean());
 
-export const getAdminStatus = route(async (req, res) => {
-  const role = readAdminSession(req);
-  res.json({
-    ...(await isAdminClaimedOrEnvConfigured()),
-    authenticated: Boolean(role),
-    adminRole: role ?? 'admin',
-  });
+export const getAdminStatus = route(async (req: AuthedRequest, res) => {
+  res.json(await adminStatus(req));
 });
 
-export const claimAdmin = route(async (req, res) => {
-  const passcode = String(req.body?.passcode ?? '');
-  if (passcode.length < 8) throw new HttpError(400, 'Choose an admin passcode of at least 8 characters.');
-  // On a public deployment the first visitor must not be able to take over the site.
-  if (!config.allowAdminClaim) {
-    throw new HttpError(403, 'Set the ADMIN_PASSCODE environment secret to enable admin access.');
-  }
-  if (!(await claimFirstAdminPasscode(passcode))) {
-    throw new HttpError(409, 'Admin passcode is already claimed or configured via environment secret.');
-  }
-  res.json({ ok: true, token: startAdminSession(req, res, 'admin'), role: 'admin' });
+/** Development, or a server that explicitly allows it: chooses the passcode, then goes on like a sign-in. */
+export const claimAdmin = route(async (req: AuthedRequest, res) => {
+  const passcode = String(req.body?.passcode ?? '').slice(0, 200);
+  await claimPasscode(passcode);
+  res.json({ ok: true, ...(await signInAdmin(req, res, { passcode })) });
 });
 
-export const adminLogin = route(async (req, res) => {
-  const role = req.body?.role === 'content_manager' ? 'content_manager' : 'admin';
-  if (!(await verifyAdminPasscode(String(req.body?.passcode ?? '')))) {
-    throw new HttpError(401, 'Invalid administrator passcode.');
-  }
-  res.json({ ok: true, token: startAdminSession(req, res, role), role });
+export const adminLogin = route(async (req: AuthedRequest, res) => {
+  res.json({ ok: true, ...(await signInAdmin(req, res, req.body ?? {})) });
+});
+export const adminSecondStep = route(async (req: AuthedRequest, res) => {
+  res.json({ ok: true, ...(await confirmSecondStep(req, res, req.body ?? {})) });
 });
 
-export const adminLogout = (req: Request, res: Response) => {
-  clearSessionCookie(req, res, ADMIN_COOKIE_NAME);
+export const adminLogout = route(async (req: Request, res: Response) => {
+  await signOutAdmin(req, res);
   res.json({ ok: true });
-};
+});
+
+export const adminActions = route(async (req: AuthedRequest, res) => {
+  res.json(await listActions(req.query as Record<string, string>));
+});
+export const adminSecurity = route(async (req: AuthedRequest, res) => {
+  res.json({ items: await securityItems(), address: addressSeen(req) });
+});
+export const adminResetSecondStep = route(async (req: AuthedRequest, res) => {
+  const id = String(req.params.id);
+  await resetSecondStep(req, id);
+  await audit(req, { action: 'second_step_reset', target: { kind: 'user', id } });
+  res.json({ ok: true });
+});
 
 export const getOverview = route(async (req: AuthedRequest, res) => {
   const real = { isSample: false };
@@ -223,28 +210,28 @@ export const getOverview = route(async (req: AuthedRequest, res) => {
   });
 });
 
-export const updateUser = route(async (req, res) => {
-  const { planTier, role, emailVerified } = req.body ?? {};
+export const updateUser = route(async (req: AuthedRequest, res) => {
+  const { planTier, role, emailVerified } = req.body ?? {}, id = String(req.params.id);
+  const before: any = await UserModel.findById(id).select('planTier subscriptionStatus proUntil role emailVerified').lean();
+  if (!before) throw new HttpError(404, 'User not found.');
   const set: Record<string, unknown> = {};
-  const unset: Record<string, 1> = {};
   if (planTier !== undefined) {
     set.planTier = oneOf(planTier, ['free', 'pro'] as const, 'plan');
     set.subscriptionStatus = planTier === 'pro' ? 'active' : 'free';
-    unset.proUntil = 1;
   }
-  if (role !== undefined) set.role = oneOf(role, ['consumer', 'admin', 'content_manager'] as const, 'role');
-  if (emailVerified !== undefined) set.emailVerified = Boolean(emailVerified);
-
-  const updated = await UserModel.findByIdAndUpdate(
-    String(req.params.id),
-    { $set: set, ...(unset.proUntil ? { $unset: unset } : {}) },
-    { returnDocument: 'after' },
-  );
+  if (emailVerified !== undefined) set.emailVerified = emailVerified === true;
+  const nextRole = role === undefined ? undefined : oneOf(role, ['consumer', 'admin', 'content_manager'] as const, 'role');
+  if (nextRole !== undefined && nextRole !== before.role) await changeRole(req, id, nextRole);
+  const updated = await UserModel.findByIdAndUpdate(id, { $set: set, ...(planTier !== undefined ? { $unset: { proUntil: 1 } } : {}) }, { returnDocument: 'after' });
   if (!updated) throw new HttpError(404, 'User not found.');
+  const now: any = updated.toObject(), changed = (['planTier', 'role', 'emailVerified'] as const).filter((k) => before[k] !== now[k]);
+  if (changed.length || planTier !== undefined) {
+    await audit(req, { action: 'user_change', target: { kind: 'user', id }, detail: { before: Object.fromEntries(changed.map((k) => [k, before[k]])), after: Object.fromEntries(changed.map((k) => [k, now[k]])), ...(planTier !== undefined && before.proUntil ? { proUntilWas: new Date(before.proUntil).toISOString() } : {}) } });
+  }
   res.json({ user: serializeUser(updated) });
 });
 
-export const createExercise = route(async (req, res) => {
+export const createExercise = route(async (req: AuthedRequest, res) => {
   const body = req.body ?? {};
   const name = text(body.name, 100);
   const equipment = text(body.equipment, 100);
@@ -263,8 +250,10 @@ export const createExercise = route(async (req, res) => {
   const list = (value: unknown, fallback: string[]) =>
     Array.isArray(value) && value.length ? value.map((v) => text(v, 300)) : fallback;
 
+  // Only these may come from the request; everything else is worked out here.
+  const given = Object.fromEntries((['secondaryMuscles', 'difficulty', 'exerciseType', 'location', 'recommendedSets', 'recommendedReps', 'recommendedRestSec', 'category', 'aliases'] as const).filter((k) => body[k] !== undefined).map((k) => [k, body[k]]));
   const created = await ExerciseModel.create({
-    ...body,
+    ...given,
     _id: `${
       name
         .toLowerCase()
@@ -290,25 +279,28 @@ export const createExercise = route(async (req, res) => {
     sortOrder: -Date.now() / 1e6,
   });
   exercisesChanged();
+  await audit(req, { action: 'exercise_add', target: { kind: 'exercise', id: String(created._id) }, detail: { name } });
   const { sortOrder, ...exercise } = toPlain<Record<string, unknown>>(created);
   res.status(201).json({ exercise });
 });
 
-export const deleteExercise = route(async (req, res) => {
+export const deleteExercise = route(async (req: AuthedRequest, res) => {
   const id = String(req.params.id);
-  const result = await ExerciseModel.deleteOne({ _id: id });
-  if (result.deletedCount === 0) throw new HttpError(404, 'Exercise not found.');
+  const removed = await ExerciseModel.findOneAndDelete({ _id: id });
+  if (!removed) throw new HttpError(404, 'Exercise not found.');
+  await audit(req, { action: 'exercise_delete', target: { kind: 'exercise', id }, detail: { name: removed.name } });
   await ExerciseModel.updateMany({ relatedIds: id }, { $pull: { relatedIds: id } });
   exercisesChanged();
   res.json({ ok: true });
 });
 
-export const upsertProject = route(async (req, res) => {
+export const upsertProject = route(async (req: AuthedRequest, res) => {
   const project = await saveProject(req.body);
+  await audit(req, { action: 'project_save', target: { kind: 'project', id: String(project._id) }, detail: { title: project.title, status: project.status } });
   res.status(201).json({ project: await projectResponse(project) });
 });
 
-export const publishProject = route(async (req, res) => {
+export const publishProject = route(async (req: AuthedRequest, res) => {
   const project = await ContentProjectModel.findById(String(req.params.id));
   if (!project) throw new HttpError(404, 'Project not found.');
   if (project.scenes.length === 0) throw new HttpError(400, 'Add at least one scene before publishing.');
@@ -335,19 +327,23 @@ export const publishProject = route(async (req, res) => {
     },
     { upsert: true, returnDocument: 'after', runValidators: true },
   );
+  await audit(req, { action: 'project_publish', target: { kind: 'project', id: projectId }, detail: { title: project.title } });
   res.json({ project: await projectResponse(project), video: serializeVideo(video) });
 });
 
-export const deleteProject = route(async (req, res) => {
+export const deleteProject = route(async (req: AuthedRequest, res) => {
   const id = String(req.params.id);
-  const result = await ContentProjectModel.deleteOne({ _id: id });
-  if (result.deletedCount === 0) throw new HttpError(404, 'Project not found.');
+  const removed = await ContentProjectModel.findOneAndDelete({ _id: id });
+  if (!removed) throw new HttpError(404, 'Project not found.');
   await removeVideo(id);
+  await audit(req, { action: 'project_delete', target: { kind: 'project', id }, detail: { title: removed.title } });
   res.json({ ok: true });
 });
 
-export const updateSettings = route(async (req, res) => {
+export const updateSettings = route(async (req: AuthedRequest, res) => {
   const { pricing, brandTagline, maintenanceMode } = req.body ?? {};
+  const facts = async () => { const s = await platformSettings(); return { ...s.pricing, brandTagline: s.brandTagline, maintenanceMode: s.maintenanceMode } as Record<string, unknown>; };
+  const before = await facts();
   if (pricing) {
     const current = await getPricingConfig();
     const price = (key: 'usdMonthly' | 'usdYearly' | 'ngnMonthly' | 'ngnYearly') =>
@@ -363,12 +359,15 @@ export const updateSettings = route(async (req, res) => {
   if (typeof brandTagline === 'string')
     await setSetting('brand_tagline', text(brandTagline, 200) || DEFAULT_TAGLINE);
   if (typeof maintenanceMode === 'boolean') await setSetting('maintenance_mode', maintenanceMode);
+  const after = await facts(), changed = Object.keys(after).filter((k) => before[k] !== after[k]);
+  if (changed.length) await audit(req, { action: 'settings_change', detail: { before: Object.fromEntries(changed.map((k) => [k, before[k]])), after: Object.fromEntries(changed.map((k) => [k, after[k]])) } });
   res.json({ settings: await platformSettings() });
 });
 
 // ---------- XP ledger (full administrators only; every change is an appended, audited row) ----------
 
-const actorOf = (req: AuthedRequest) => ({ role: (req.adminRole ?? 'content_manager') as 'admin' | 'content_manager', ip: req.ip });
+/** The name on the record is that of the account, not one that was typed in. */
+const actorOf = (req: AuthedRequest) => ({ role: (req.adminRole ?? 'content_manager') as 'admin' | 'content_manager', operator: req.admin!.name, adminId: req.admin!.id, ip: clientIp(req) });
 
 export const adminXpLedger = route(async (req: AuthedRequest, res) => {
   res.json(await listLedger(req.query as Record<string, string>));
@@ -384,10 +383,10 @@ export const adminXpAudit = route(async (req: AuthedRequest, res) => {
 });
 export const adminXpAdjust = route(async (req: AuthedRequest, res) => {
   const b = req.body ?? {};
-  const r = await adjustXp({ userId: String(b.userId ?? ''), amount: b.amount, reason: b.reason, operator: b.operator, requestId: b.requestId, confirm: b.confirm }, actorOf(req));
+  const r = await adjustXp({ userId: String(b.userId ?? ''), amount: b.amount, reason: b.reason, requestId: b.requestId, confirm: b.confirm }, actorOf(req));
   res.status(r.duplicate ? 200 : 201).json(r);
 });
 export const adminXpReverse = route(async (req: AuthedRequest, res) => {
   const b = req.body ?? {};
-  res.status(201).json(await reverseXp(String(req.params.id), { reason: b.reason, operator: b.operator, confirm: b.confirm }, actorOf(req)));
+  res.status(201).json(await reverseXp(String(req.params.id), { reason: b.reason, confirm: b.confirm }, actorOf(req)));
 });

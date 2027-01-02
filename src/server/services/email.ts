@@ -5,8 +5,11 @@
  * SMTP wins when both are set.
  */
 import { lookup } from 'node:dns/promises';
+import type { Request } from 'express';
 import nodemailer from 'nodemailer';
 import { config, isProduction } from '../config.ts';
+import { HttpError } from '../utils/http.ts';
+import { logError } from '../utils/log.ts';
 
 const smtpConfigured = () => Boolean(config.smtpHost && config.smtpUser && config.smtpPass);
 
@@ -16,16 +19,13 @@ export function isEmailConfigured(): boolean {
   return ready && Boolean(config.appUrl || !isProduction);
 }
 
-/** Turns a mail-server failure into a short message that says what to fix. The details stay in the server log. */
-export function emailFailureMessage(err: unknown): string {
+/** What to fix goes into the server log. The person only learns that it did not work: how the server is set up is not for visitors. */
+export function emailFailure(err: unknown, req?: Request): HttpError {
   const code = (err as { code?: string })?.code ?? '';
-  if (code === 'EAUTH') {
-    return 'The email server rejected the login. Check SMTP_USER and SMTP_PASS in .env (Gmail needs an App Password, with no spaces).';
-  }
-  if (['ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'EDNS'].includes(code)) {
-    return 'Could not reach the email server. Check SMTP_HOST and SMTP_PORT in .env and your internet connection.';
-  }
-  return 'The email could not be sent right now. Please try again later.';
+  logError(err, req);
+  if (code === 'EAUTH') console.error('[email] The email server rejected the login. Check SMTP_USER and SMTP_PASS (Gmail needs an App Password, with no spaces).');
+  else if (['ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'EDNS'].includes(code)) console.error('[email] The email server could not be reached. Check SMTP_HOST and SMTP_PORT.');
+  return new HttpError(502, 'The email could not be sent right now. Please try again later.');
 }
 
 export async function sendEmail(to: string, subject: string, body: string, headers?: Record<string, string>): Promise<void> {

@@ -10,6 +10,7 @@ import { dayDiff } from '../../utils/tz.ts';
 import type { AuthedRequest } from '../auth.ts';
 import { FoodEntryModel, MealFavoriteModel, MealPreferenceModel, MealShownModel, NutritionGoalModel } from '../models/index.ts';
 import { planLimits } from '../services/entitlements.ts';
+import { addToDiary } from '../services/diary.ts';
 import { HttpError, numberInRange, oneOf, route, text } from '../utils/http.ts';
 import { entryOut, validDate } from './nutritionController.ts';
 
@@ -176,9 +177,7 @@ export const logMeal = route(async (req: AuthedRequest, res) => {
   const mealType = oneOf(b.meal, MEAL_TYPES, 'meal');
   const servings = numberInRange(b.servings ?? 1, 0.25, 10, 'Servings');
   const gramsPer = meal.ingredients.reduce((s, i) => s + i.grams, 0);
-  const entry = await FoodEntryModel.create({
-    userId: user.id,
-    date,
+  const [entry] = await addToDiary(user.id, date, [{
     meal: mealType,
     name: meal.name.slice(0, 120),
     servingLabel: meal.servingLabel.slice(0, 80),
@@ -189,7 +188,7 @@ export const logMeal = route(async (req: AuthedRequest, res) => {
     proteinG: round1(meal.perServing.proteinG * servings),
     carbsG: round1(meal.perServing.carbsG * servings),
     fatG: round1(meal.perServing.fatG * servings),
-  });
+  }]);
   const docs = await FoodEntryModel.find({ userId: user.id, date }).sort({ createdAt: 1 });
   const entries = docs.map(entryOut);
   void afterNutritionLog(user.id);

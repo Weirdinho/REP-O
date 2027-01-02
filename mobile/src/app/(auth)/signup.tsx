@@ -45,7 +45,7 @@ export default function Signup() {
     const next: Record<string, string | undefined> = {};
     if (name.trim().length < 2) next.name = 'Enter your name.';
     if (!EMAIL_RE.test(email.trim())) next.email = 'Enter a valid email address.';
-    const weak = passwordProblem(password);
+    const weak = passwordProblem(password, { email, name });
     if (weak) next.password = weak;
     else if (confirm !== password) next.confirm = 'Passwords do not match.';
     setErrors(next);
@@ -53,7 +53,7 @@ export default function Signup() {
     if (Object.keys(next).length) return fail(next);
     setBusy(true);
     try {
-      const res = await api<{ user: User; token: string }>('/api/auth/signup', {
+      const res = await api<{ user: User; token: string; trialUsed?: boolean }>('/api/auth/signup', {
         method: 'POST',
         body: { name: name.trim(), email: email.trim(), password, confirmPassword: confirm, startTrial },
       });
@@ -62,6 +62,7 @@ export default function Signup() {
       notify(
         res.user.subscriptionStatus === 'trial'
           ? 'Account created and your Pro trial has started. Check your email to confirm your address.'
+          : res.trialUsed ? 'Account created. This email address already had the free trial, so you start on Free.'
           : 'Account created. Check your email to confirm your address.',
         'success',
       );

@@ -41,6 +41,8 @@ jobs:
         run: npm test
       - name: Production web build
         run: npm run build
+      - name: No secrets in Git or in the built website
+        run: node scripts/check-secrets.mjs
       - name: Boot the server with plain Node and run API checks
         env:
           MONGODB_URI: mongodb://127.0.0.1:27017/repwise_ci_e2e
@@ -107,6 +109,8 @@ jobs:
           NODE_ENV: production
           ADMIN_PASSCODE: ci-admin-passcode-1234
           REVENUECAT_WEBHOOK_SECRET: ci-only-webhook-secret-1234567890
+          # Two thousand requests in a few seconds have to reach the code behind the limit here; the limit itself is tested with the attacks below.
+          REQUESTS_PER_MINUTE: '100000'
         run: |
           node server.ts > server4.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:3058/api/health && break; sleep 1; done
@@ -114,9 +118,39 @@ jobs:
           node scripts/e2e-generator.mjs http://127.0.0.1:3058 || (tail -50 server4.log; exit 1)
           node scripts/e2e-entitlements.mjs http://127.0.0.1:3058 || (tail -50 server4.log; exit 1)
           BASE=http://127.0.0.1:3058 node scripts/e2e-food.mjs || (tail -50 server4.log; exit 1)
-      - name: Dependency audit (production dependencies, high severity and above)
+      - name: Attacks that must fail (guessing, other people's data, the admin area, flooding, forged payments; fresh database)
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/repwise_ci_attacks
+          MONGODB_DB: repwise_ci_attacks
+          JWT_SECRET: ci-only-secret-not-used-anywhere-else-1234567890
+          PORT: '3060'
+          NODE_ENV: production
+          # As on the real host, where the visitor's address comes from a header that only Cloudflare can set.
+          RENDER: 'true'
+          ADMIN_PASSCODE: ci-admin-passcode-1234
+          REVENUECAT_WEBHOOK_SECRET: ci-only-webhook-secret-1234567890
+        run: |
+          node server.ts > server5.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3060/api/health && break; sleep 1; done
+          BASE=http://127.0.0.1:3060 MONGO=$MONGODB_URI node scripts/e2e-attacks.mjs || (tail -50 server5.log; exit 1)
+          # Nothing that identifies a person or opens an account may be in the log.
+          ! grep -nE '@example\.com|eyJ[A-Za-z0-9_-]{10,}\.|Kestrel7Lift|ci-admin-passcode|ci-only-' server5.log
+      - name: What the AI sees, does and costs (this script plays Google; no key is used)
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/repwise_ci_ai
+          MONGODB_DB: repwise_ci_ai
+          JWT_SECRET: ci-only-secret-not-used-anywhere-else-1234567890
+          PORT: '3061'
+          NODE_ENV: production
+          GEMINI_API_KEY: not-a-real-key-1234
+          GEMINI_API_BASE_URL: http://127.0.0.1:3997
+          AI_REQUESTS_PER_DAY: '45'
+        run: |
+          node server.ts > server6.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3061/api/health && break; sleep 1; done
+          BASE=http://127.0.0.1:3061 node scripts/e2e-ai-safety.mjs || (tail -50 server6.log; exit 1)
+      - name: Known vulnerabilities in what the server runs (high and above stop the build)
         run: npm audit --omit=dev --audit-level=high
-        continue-on-error: true
       - name: Report bundle sizes
         run: |
           echo "### Web bundle" >> "$GITHUB_STEP_SUMMARY"
@@ -158,7 +192,7 @@ jobs:
         # Every script signs up its own people, and the server allows 20 sign-ups an hour from one address (counted in the database), so each gets a fresh one.
         run: |
           failed=''
-          for s in launch navigation resilience figures plans plan-limit manual rewards simplify installed-app sheets a11y phase5 phase4 logout generator; do
+          for s in admin launch navigation resilience figures plans plan-limit manual rewards simplify installed-app sheets a11y phase5 phase4 logout generator; do
             echo "== $s"
             export MONGODB_DB="repwise_ci_browser_$(echo $s | tr - _)"; export MONGODB_URI="mongodb://127.0.0.1:27017/$MONGODB_DB" MONGO="mongodb://127.0.0.1:27017/$MONGODB_DB"
             node server.ts > server.log 2>&1 & pid=$!

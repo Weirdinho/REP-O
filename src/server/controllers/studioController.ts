@@ -1,9 +1,13 @@
 import { generateStudioScriptAndScenes, regenerateStudioScene } from '../gemini.ts';
 import { listExercises } from '../repository.ts';
-import { HttpError, route, text } from '../utils/http.ts';
+import { MUSCLE_GROUPS } from '../models/shared.ts';
+import type { ContentCategory } from '../../types/repwise.ts';
+import { HttpError, oneOf, route, text } from '../utils/http.ts';
+import { logError } from '../utils/log.ts';
 
 const studioFailure = (err: unknown) => {
-  console.error(err);
+  if (err instanceof HttpError) return err;
+  logError(err);
   return new HttpError(502, 'The AI studio request failed. Please try again.');
 };
 
@@ -14,9 +18,9 @@ export const generateScript = route(async (req, res) => {
     const result = await generateStudioScriptAndScenes({
       topic,
       targetAudience: text(req.body?.targetAudience, 40) || 'Beginner',
-      targetMuscleGroup: req.body?.targetMuscleGroup || 'Quadriceps',
-      durationSec: Number(req.body?.durationSec) || 30,
-      category: req.body?.category || 'Exercise tutorials',
+      targetMuscleGroup: req.body?.targetMuscleGroup ? oneOf(req.body.targetMuscleGroup, MUSCLE_GROUPS, 'muscle group') : 'Quadriceps',
+      durationSec: Math.min(180, Math.max(5, Number(req.body?.durationSec) || 30)),
+      category: (text(req.body?.category, 60) || 'Exercise tutorials') as ContentCategory,
       language: text(req.body?.language, 40) || 'English',
       objective: text(req.body?.objective, 1000),
       cta: text(req.body?.cta, 300) || 'Practice this movement in REPWISE.',

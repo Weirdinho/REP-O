@@ -10,7 +10,7 @@ const call = async (token, method, path, body) => {
 };
 const day = (n) => new Date(Date.now() + 3600_000 + n * 86_400_000).toISOString().slice(0, 10), run = Date.now().toString(36);
 const make = async (kind) => {
-  const { j } = await call(null, 'POST', '/auth/signup', { name: `Plan ${kind}`, email: `plan-${kind}-${run}@example.com`, password: 'Passw0rd123', confirmPassword: 'Passw0rd123', startTrial: kind === 'pro' });
+  const { j } = await call(null, 'POST', '/auth/signup', { name: `Plan ${kind}`, email: `plan-${kind}-${run}@example.com`, password: 'Kestrel7Lift', confirmPassword: 'Kestrel7Lift', startTrial: kind === 'pro' });
   const c = (m, p, b) => call(j.token, m, p, b); await c('PUT', '/profile', { experience: 'Intermediate', goal: 'Strength', location: 'Gym', daysPerWeek: 3, weightKg: 80, heightCm: 180, onboardingCompleted: true }); return c;
 };
 const cfg = (await call(null, 'GET', '/public/config')).j, L = cfg.planLimits, F = await make('free'), P = await make('pro');

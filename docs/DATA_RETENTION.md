@@ -11,7 +11,7 @@ Push notifications: device tokens (`pushDevices`) are credentials and are never 
 - Every query is scoped by the authenticated user id. Friends are exported as a count only, never as other people's identities.
 - Password hashes, token versions and one-time codes are never exported.
 - CSV cells that start with `= + - @` are prefixed with an apostrophe so spreadsheets do not run them as formulas.
-- Rate limit: 10 exports per hour per address and user.
+- Rate limit: 10 exports per hour per person.
 
 ## Deletion
 
@@ -39,6 +39,12 @@ If the server stops part-way, `resumePendingDeletions()` finishes the job on the
 | Deletion log | One-way hash, timestamps, counts | Evidence that deletion happened | 180 days (TTL index) |
 | Request keys (`idempotencykeys`) | A one-way hash of the key and the answer that was given | So that a request sent twice counts once | 24 hours (TTL index); deleted with the account |
 | Last answers on the person's own device | What the first screens show: account, plans, recent workouts, today's food and water, progress | So the app opens without waiting for the server | Until sign-out, the end of the session, or another account signs in |
+| Trial code (`trialclaims`) | A keyed hash of the mailbox that had the free trial. It cannot be turned back into the address | One free trial per mailbox, also after the account is deleted | 3 years (TTL index) |
+| Administrator log (`adminaudits`) | The id of the account something was done to, what changed, and the name and address of the administrator | So that misuse can be traced | Kept; decide on a period |
+| Ended sessions (`revokedsessions`) | A hash of the session token | So that a copy of it does not work after signing out | Until the session would have ended, at most 7 days |
+| Known networks (on the account) | Keyed hashes of the last five networks an account was used from | The owner can sign in while somebody else is guessing the password | With the account |
+| Security log (the server's own log) | Time, kind of event, network address, account id. No email, no content | To notice and stop attacks | As long as Render keeps logs; check the plan |
+| Own backups | See BACKUP_AND_RECOVERY.md | Disaster recovery | About five weeks with the built-in rule |
 | Database provider backups | Outside REPWISE's control | Disaster recovery | Per provider settings; confirm in the MongoDB Atlas project |
 
 ## Open items for the operator

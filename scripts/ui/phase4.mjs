@@ -12,7 +12,7 @@ for (const [name, vp, theme] of [['phone', { width: 390, height: 844 }, 'dark'],
   pg.on('pageerror', (e) => errs.push(String(e))); pg.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource|fonts/.test(m.text())) errs.push(m.text()); });
   const api = async (m, p, d) => (await ctx.request[m](BASE + '/api' + p, { headers: H, data: d })).json();
   const email = `p4${name}${Date.now()}@t.com`;
-  const uid = (await api('post', '/auth/signup', { name: 'Ada Obi', email, password: 'Passw0rd123', confirmPassword: 'Passw0rd123' })).user.id;
+  const uid = (await api('post', '/auth/signup', { name: 'Ada Obi', email, password: 'Kestrel7Lift', confirmPassword: 'Kestrel7Lift' })).user.id;
   const wide = () => pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   const esc = async () => { for (let i = 0; i < 10; i++) { if (!(await pg.getByRole('dialog').first().isVisible().catch(() => false))) break; await pg.keyboard.press('Escape'); await pg.waitForTimeout(400); } };
   const home = async () => { await pg.goto(BASE + '/app'); await pg.waitForTimeout(2800); await esc(); };
@@ -75,7 +75,7 @@ for (const [name, vp, theme] of [['phone', { width: 390, height: 844 }, 'dark'],
   // security
   await home(); await go(/^Profile|^Account|^Settings/); await pg.getByRole('button', { name: 'Settings & privacy' }).click(); await pg.getByRole('button', { name: 'Change password' }).click();
   await pg.getByLabel('Current password').fill('wrong-one1'); await pg.getByLabel('New password', { exact: true }).fill('Newpass456'); await pg.getByLabel('Repeat the new password').fill('Newpass456'); const send = pg.getByRole('dialog').getByRole('button', { name: 'Change password' }); await send.click(); ok(await pg.getByText('Your current password is not correct.').isVisible() || (await pg.getByText('Your current password is not correct.').waitFor(), true), `${name} wrong password explained`);
-  await pg.screenshot({ path: `${OUT}password-${name}.png` }); await pg.getByLabel('Current password').fill('Passw0rd123'); await send.click(); await pg.getByRole('dialog').waitFor({ state: 'detached' }); await pg.waitForTimeout(400); /* the sheet's step in the history is taken back first */ await home(); ok(!(await pg.getByRole('button', { name: /^(Sign in|Log in)/ }).first().isVisible().catch(() => false)) && (await api('get', '/auth/me')).user?.email === email, `${name} still signed in here after the change`);
+  await pg.screenshot({ path: `${OUT}password-${name}.png` }); await pg.getByLabel('Current password').fill('Kestrel7Lift'); await send.click(); await pg.getByRole('dialog').waitFor({ state: 'detached' }); await pg.waitForTimeout(400); /* the sheet's step in the history is taken back first */ await home(); ok(!(await pg.getByRole('button', { name: /^(Sign in|Log in)/ }).first().isVisible().catch(() => false)) && (await api('get', '/auth/me')).user?.email === email, `${name} still signed in here after the change`);
   ok(errs.length === 0, `${name} no errors`, errs); await ctx.close();
 }
 await b.close(); await mongoose.disconnect(); console.log(fails ? 'FAILURES ' + fails : 'ALL OK'); process.exit(fails ? 1 : 0);

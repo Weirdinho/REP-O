@@ -55,7 +55,7 @@ Checks: `npm run typecheck` and `npm run bundle:check` (bundles both platforms w
   Add nothing new in Google Cloud: the redirect URI stays `<server>/api/auth/google/callback`.
 - **Payments**: `/api/subscriptions/checkout` with `client: 'app'` returns a hosted Paystack/Stripe page; the provider returns to
   `<server>/api/app-return`, which redirects to `repwise://checkout?…` and the app verifies the payment.
-- **Admin Studio**: Profile → Admin Studio (only for accounts where `canAccessAdmin` is true), then the admin passcode.
+- **Admin Studio**: Profile → Admin Studio (only for accounts where `canAccessAdmin` is true), then the admin passcode and a code from an authenticator app (set up the first time).
 - **Data**: exercises, plans, sessions, PRs, measurements, content and AI chats all come from the API, so the website and app stay in sync.
 
 ## Not verified in this repository's CI environment

@@ -9,7 +9,7 @@ const mk = () => { let cookie = ''; return async (method, path, body) => {
   return { s: r.status, j };
 }; };
 const A = mk(), B = mk(), anon = mk();
-const sfx = Date.now().toString().slice(-7), pw = 'Passw0rd123';
+const sfx = Date.now().toString().slice(-7), pw = 'Kestrel7Lift';
 const ymd = (back) => new Date(Date.now() - back * 86400000).toISOString().slice(0, 10);
 
 let r = await anon('GET', '/nutrition/adaptive'); ok(r.s === 401, 'needs sign-in', r.s);

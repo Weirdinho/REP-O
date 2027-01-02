@@ -1,30 +1,56 @@
 # Backup and recovery
 
-What is stored: everything lives in one MongoDB database (accounts, workouts, nutrition logs, payments, XP ledger). There are no user-uploaded files on disk; food photos are analysed and discarded. This document is a plan. Nothing in it has been run against your production cluster.
+What is stored: everything lives in one MongoDB database (accounts, workouts, nutrition logs, payments, XP ledger). There are no user-uploaded files on disk; food photos are analysed and discarded. Nothing in this document has been run against your production cluster.
 
 ## Backups
-1. **Use the managed service's backups.** On MongoDB Atlas, turn on Cloud Backup (continuous or daily snapshots) for the production cluster. Free shared clusters (M0) have no snapshot backups; use an M10 or higher for a paid product, or run the scheduled export below.
-2. **Retention:** keep at least 7 daily and 4 weekly snapshots.
-3. **Independent export (any plan):** run `mongodump --uri "$MONGODB_URI" --gzip --archive=repwise-$(date +%F).gz` from a trusted machine on a schedule and store the archive encrypted, outside the hosting account. The dump contains personal data, so treat it like the database.
-4. **Never** commit dumps or connection strings.
+Two kinds, and it is best to have both.
+
+1. **The provider's own.** On MongoDB Atlas turn on Cloud Backup for the production cluster: at least 7 daily and 4 weekly snapshots. Free shared clusters (M0) have none; then the second kind is all there is.
+2. **Your own encrypted copy,** which also survives the loss of the Atlas account. On a computer you trust, with the repository and its `.env`:
+
+   ```
+   node scripts/backup.ts key                        # once. Put the key into your password manager and into .env as BACKUP_KEY
+   node scripts/backup.ts make C:\Users\you\repwise-backups
+   ```
+
+   It reads the whole database, writes one encrypted file, reads that back to check it, and removes copies past their time (the newest of each of the last 7 days and 4 weeks stay). **Without the key no copy can be opened, by you either.** Keep the folder in a cloud drive or on a second disk, never in this repository (Git ignores `*.rwb`).
+
+   To make it happen by itself, run that line every night: Windows Task Scheduler, `cron`, or a Cron Job on Render that writes to storage of your own. Do not use GitHub Actions: this repository is public, and so are its files.
+
+What is in it: everything except counters for limits and answers kept for a few minutes. It is not a picture of one instant: what is saved while it runs may or may not be in it.
 
 ## Recovery
 | Situation | Action |
 | --- | --- |
 | Bad deploy | Redeploy the previous commit on Render. The release id on `/api/health` shows which commit is live. |
-| Accidental data change | Restore a snapshot into a **new** cluster, compare, then copy only the affected collections back. Do not restore over production first. |
-| Whole cluster lost | Create a cluster, restore the latest snapshot, set `MONGODB_URI` on Render, redeploy. Sessions survive when `JWT_SECRET` is unchanged. |
+| Accidental data change | Restore into a **new** database (below), compare, then copy only what is affected back. Never over production. |
+| Whole cluster lost | Create a cluster, restore the latest copy (below), set `MONGODB_URI` on Render, redeploy. Sessions survive when `JWT_SECRET` is unchanged. |
 | Payment records | The `payments` collection plus Stripe and Paystack dashboards are the source of truth; after a restore, compare recent payments with the providers and re-run `/api/subscriptions/verify` for any missing grant. |
 
+### Bringing a copy back
+Put the new, empty database into `.env` as `RESTORE_MONGODB_URI`, with its name at the end (`…mongodb.net/repwise_restored`). Then:
+
+```
+node scripts/backup.ts check <file>
+node scripts/backup.ts restore <file> --deletions-from-live
+```
+
+It refuses a database that has anything in it, and a file that was changed by a single bit. `--deletions-from-live` reads from the current database who deleted their account since; those are deleted again when the server starts on the restored one. Leave it out when the old database is gone, and say so to people who ask: accounts deleted after the copy was made are then back.
+
 ## Test the restore
-A backup that has never been restored is not a backup. Once a quarter: restore the latest snapshot to a scratch cluster, boot the app against it with `MONGODB_DB` pointing to the scratch database, and run `node scripts/e2e-account.mjs`. Record the date and result here.
+A backup that has never been restored is not a backup. On every push, CI makes one, restores it and compares every document (`backup.integration.test.ts`). That proves the tool, not your copy. Once a quarter: restore your latest copy into an empty database, start the app on it, sign in, look at a few people's history. Write the date and the result here.
+
+| Date | Copy from | Result |
+| --- | --- | --- |
+| | | not done yet |
 
 ## Account deletion and backups
-Deleted accounts remain in older snapshots until those expire. State the retention period in the privacy policy, and if a snapshot is restored, re-run the deletion queue (`resumePendingDeletions` runs at boot) so deleted accounts do not come back.
+Deleted accounts remain in older copies until those are removed, at most about five weeks with the rule above. The privacy policy says that copies persist for a limited time.
 
 ## Production checklist before launch
 - [ ] `JWT_SECRET`, `ADMIN_PASSCODE`, `APP_URL`, mail settings set on Render; previously shared secrets rotated
-- [ ] Atlas backups on; first restore test done
+- [ ] Atlas backups on, first own copy made, first restore test done
+- [ ] Administrator set up with an authenticator; "Security check" in the admin settings is all green
 - [ ] `SENTRY_DSN` set; a deliberate test error appears in Sentry with no personal data
 - [ ] Uptime monitor on `/api/health` (alert on 503)
 - [ ] One iPhone and one Android phone tested with a development build

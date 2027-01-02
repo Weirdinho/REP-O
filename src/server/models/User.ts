@@ -51,6 +51,8 @@ const userSchema = new mongoose.Schema(
     storeProUntil: Date,
     trialUsedAt: Date,
     appliedPaymentIds: { type: [String], default: [] },
+    /** Where this account was used before, as keyed hashes (services/signInGuard.ts). Lets its owner in while somebody else is guessing the password. */
+    knownNetworks: { type: [String], select: false, default: undefined },
     /** Bumped to sign out every existing session (password reset). */
     tokenVersion: { type: Number, default: 0 },
     referredByVideoId: { type: String, ref: 'ContentVideo' },

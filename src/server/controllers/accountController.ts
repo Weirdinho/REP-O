@@ -1,16 +1,18 @@
 import crypto from 'node:crypto';
-import { clearSessionCookie, hashPassword, safeEqual, startUserSession, USER_COOKIE_NAME, verifyPassword } from '../auth.ts';
+import { ADMIN_COOKIE_NAME, clearSessionCookie, keyedHash, safeEqual, startUserSession, USER_COOKIE_NAME } from '../auth.ts';
 import type { AuthedRequest } from '../auth.ts';
 import { isDevelopment } from '../config.ts';
 import { ActionTokenModel, PushDeviceModel, UserModel } from '../models/index.ts';
 import { CSV_DATASETS, buildCsv, buildUserExport, deleteAccount } from '../services/account.ts';
 import type { CsvDataset } from '../services/account.ts';
 import { isEmailConfigured, sendEmail } from '../services/email.ts';
-import { notify } from '../services/notifications.ts';
+import { closeStreamsOf, notify } from '../services/notifications.ts';
 import { passwordProblem } from '../../utils/password.ts';
 import { HttpError, route, text } from '../utils/http.ts';
+import { logError, logSecurity } from '../utils/log.ts';
+import { hashPassword, verifyPassword } from '../utils/password.ts';
 
-const hashCode = (code: string) => crypto.createHash('sha256').update(code).digest('hex');
+const hashCode = (code: string) => keyedHash('one-time-code', code);
 const stamp = () => new Date().toISOString().slice(0, 10);
 
 function download(res: any, filename: string, type: string, body: string) {
@@ -46,19 +48,22 @@ async function keepOnlyThisSession(req: AuthedRequest, res: any, set: Record<str
   const id = req.authUser!.id;
   const doc = await UserModel.findByIdAndUpdate(id, { ...(Object.keys(set).length ? { $set: set } : {}), $inc: { tokenVersion: 1 } }, { returnDocument: 'after' });
   await PushDeviceModel.deleteMany({ userId: id, token: { $ne: text(req.body?.pushToken, 300) } });
+  closeStreamsOf(id);
+  logSecurity('sessions-ended', req, { account: id });
   return startUserSession(req, res, doc!);
 }
 
 export const changePassword = route(async (req: AuthedRequest, res) => {
   const doc = await UserModel.findById(req.authUser!.id).select('+passwordHash');
   if (!doc?.passwordHash) throw new HttpError(400, 'This account signs in with Google. To add a password, sign out and use "Forgot password?".');
-  if (!verifyPassword(String(req.body?.currentPassword ?? ''), doc.passwordHash)) throw new HttpError(400, 'Your current password is not correct.', { field: 'currentPassword' });
+  if (!(await verifyPassword(String(req.body?.currentPassword ?? ''), doc.passwordHash))) throw new HttpError(400, 'Your current password is not correct.', { field: 'currentPassword' });
   const next = String(req.body?.newPassword ?? '');
-  const weak = passwordProblem(next);
+  const weak = passwordProblem(next, { email: doc.email, name: doc.name });
   if (weak) throw new HttpError(400, weak, { field: 'newPassword' });
-  if (verifyPassword(next, doc.passwordHash)) throw new HttpError(400, 'Choose a password that is different from the current one.', { field: 'newPassword' });
+  if (await verifyPassword(next, doc.passwordHash)) throw new HttpError(400, 'Choose a password that is different from the current one.', { field: 'newPassword' });
   if (req.body?.confirmNewPassword !== next) throw new HttpError(400, 'Passwords do not match.', { field: 'confirmNewPassword' });
-  const token = await keepOnlyThisSession(req, res, { passwordHash: hashPassword(next) });
+  const token = await keepOnlyThisSession(req, res, { passwordHash: await hashPassword(next) });
+  logSecurity('password-changed', req, { account: req.authUser!.id, how: 'settings' });
   await notify(req.authUser!.id, {
     category: 'security', title: 'Your password was changed', body: 'Other devices were signed out. If this was not you, reset your password and contact support.',
     link: { tab: 'profile' }, dedupeKey: `pwd-change:${Date.now()}`,
@@ -91,7 +96,7 @@ export const requestDeletionCode = route(async (req: AuthedRequest, res) => {
     { upsert: true },
   );
   if (isEmailConfigured()) {
-    await sendEmail(user.email, 'Confirm deleting your REPWISE account', `Your confirmation code is ${code}. It expires in 15 minutes. If you did not ask to delete your account, ignore this email and consider changing how you sign in.`).catch((err) => console.error('[email] deletion code failed:', err));
+    await sendEmail(user.email, 'Confirm deleting your REPWISE account', `Your confirmation code is ${code}. It expires in 15 minutes. If you did not ask to delete your account, ignore this email and consider changing how you sign in.`).catch((err) => logError(err, req));
     return void res.json({ sent: true });
   }
   res.json({ sent: true, previewCode: code }); // development only: no mail service
@@ -105,8 +110,8 @@ export const removeAccount = route(async (req: AuthedRequest, res) => {
   if (!doc) throw new HttpError(401, 'Session expired or invalid.');
 
   if (doc.passwordHash) {
-    if (!verifyPassword(String(req.body?.password ?? ''), doc.passwordHash)) {
-      throw new HttpError(401, 'Incorrect password.', { field: 'password' });
+    if (!(await verifyPassword(String(req.body?.password ?? ''), doc.passwordHash))) {
+      throw new HttpError(400, 'Incorrect password.', { field: 'password' }); // not 401: that means the session is over, and the phone app would sign out
     }
   } else {
     const code = text(req.body?.code, 12);
@@ -122,9 +127,11 @@ export const removeAccount = route(async (req: AuthedRequest, res) => {
 
   const email = user.email;
   const report = await deleteAccount(user.id);
+  closeStreamsOf(user.id);
   clearSessionCookie(req, res, USER_COOKIE_NAME);
+  clearSessionCookie(req, res, ADMIN_COOKIE_NAME);
   if (isEmailConfigured()) {
-    await sendEmail(email, 'Your REPWISE account was deleted', 'Your REPWISE account and its training, nutrition and profile data have been deleted. Payment records are kept without your name for accounting purposes. If you did not do this, contact support.').catch((err) => console.error('[email] deletion notice failed:', err));
+    await sendEmail(email, 'Your REPWISE account was deleted', 'Your REPWISE account and its training, nutrition and profile data have been deleted. Payment records are kept without your name for accounting purposes. If you did not do this, contact support.').catch((err) => logError(err, req));
   }
   res.json(report);
 });

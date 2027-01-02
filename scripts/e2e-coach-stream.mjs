@@ -35,7 +35,7 @@ async function stream(message, conversationId = null, { abortAfterDeltas = 0 } =
 }
 const kinds = (o) => o.events.map((e) => e.ev);
 const last = async () => (await fetch(MOCK + '/_last')).json();
-const sfx = Date.now().toString().slice(-7), pw = 'Passw0rd123';
+const sfx = Date.now().toString().slice(-7), pw = 'Kestrel7Lift';
 
 let r = await call('POST', '/auth/signup', { name: 'Stream Tester', email: `st${sfx}@t.com`, password: pw, confirmPassword: pw }); ok(r.s === 201, 'signup', r.j);
 

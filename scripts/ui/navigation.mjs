@@ -20,7 +20,7 @@ for (const P of PROFILES) {
   const ctx = await engines[kind].newContext({ ...dev, ...(P.size ? { viewport: P.size } : {}), reducedMotion: P.still ? 'reduce' : 'no-preference', serviceWorkers: 'block' }), pg = await ctx.newPage(), errs = [];
   pg.setDefaultTimeout(12000); pg.on('pageerror', (e) => errs.push(String(e)));
   const api = async (m, p, d) => (await ctx.request[m](BASE + '/api' + p, { headers: H, data: d })).json();
-  await api('post', '/auth/signup', { name: 'Ada Obi', email: `nv${Date.now()}${Math.random().toString(36).slice(2, 6)}@t.com`, password: 'Passw0rd123', confirmPassword: 'Passw0rd123' });
+  await api('post', '/auth/signup', { name: 'Ada Obi', email: `nv${Date.now()}${Math.random().toString(36).slice(2, 6)}@t.com`, password: 'Kestrel7Lift', confirmPassword: 'Kestrel7Lift' });
   await api('put', '/profile', { experience: 'Intermediate', goal: 'Strength', location: 'Gym', daysPerWeek: 3, targetWeightKg: 84, onboardingCompleted: true });
   const wait = (ms) => pg.waitForTimeout(ms), path = () => new URL(pg.url()).pathname, main = pg.locator('main'), dlg = pg.getByRole('dialog');
   const at = async (p, what) => { await pg.waitForURL((u) => (p instanceof RegExp ? p.test(u.pathname) : u.pathname === p), { timeout: 5000 }).catch(() => {}); await wait(450); ok(p instanceof RegExp ? p.test(path()) : path() === p, `${N}: ${what}`, path()); };

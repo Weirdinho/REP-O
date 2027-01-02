@@ -132,8 +132,11 @@ export const streamNotifications = route(async (req: AuthedRequest, res) => {
   res.write(`event: unread\ndata: ${JSON.stringify({ unreadCount: await unreadCount(user.id) })}\n\n`);
   const remove = addStream(user.id, res);
   const beat = setInterval(() => res.write(': ping\n\n'), 25_000);
-  req.on('close', () => {
+  // Once an hour the browser connects again, and has to show a session that is still valid.
+  const end = setTimeout(() => res.end(), 60 * 60_000);
+  res.on('close', () => {
     clearInterval(beat);
+    clearTimeout(end);
     remove();
   });
 });

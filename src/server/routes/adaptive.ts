@@ -16,7 +16,7 @@ import { getToday, updateLayout } from '../controllers/todayController.ts';
 import { createProgramme, endProgramme, getProgramme } from '../controllers/programmeController.ts';
 import { isGeminiConfigured } from '../gemini.ts';
 import { requirePro, requireUser } from '../middleware/auth.ts';
-import { aiLimit, aiNetworkLimit } from './ai.ts';
+import { aiCeiling, aiLimit, aiNetworkLimit } from './ai.ts';
 
 export const adaptiveRouter = Router();
 
@@ -24,7 +24,7 @@ export const adaptiveRouter = Router();
 const explainLimit = (req: Request, res: Response, next: NextFunction): void => {
   const wants = req.query.explain === 'true' || req.query.explain === '1';
   if (!wants || (req as AuthedRequest).authUser?.planTier !== 'pro' || !isGeminiConfigured()) return next();
-  aiNetworkLimit(req, res, (err?: unknown) => (err ? next(err) : aiLimit(req, res, next)));
+  aiNetworkLimit(req, res, (err?: unknown) => (err ? next(err) : aiLimit(req, res, (e?: unknown) => (e ? next(e) : aiCeiling(req, res, next)))));
 };
 
 adaptiveRouter.get('/training/recommendations', requireUser, explainLimit, getRecommendations);

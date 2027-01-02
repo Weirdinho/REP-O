@@ -11,10 +11,10 @@ export const KEY_SHAPE = /^[A-Za-z0-9_-]{8,64}$/;
 export const newRequestKey = (): string => newClientId();
 
 /**
- * Not repeatable: signing in and account security (their answers hold credentials, which must never be stored), administration, and AI answers,
+ * Not repeatable: signing in and account security (their answers hold credentials, which must never be stored; a share link is one as well), administration, and AI answers,
  * which are large or streamed and have their own daily allowance.
  */
-const ONE_TIME = /^\/api\/(auth|account|admin|ai|webhooks|csp-report|food\/recognize)(\/|$|\?)/;
+const ONE_TIME = /^\/api\/(auth|account|admin|ai|webhooks|csp-report|food\/recognize|workouts\/[^/]+\/share)(\/|$|\?)/;
 export const changesSomething = (method: string): boolean => method !== 'GET' && method !== 'HEAD';
 export const isRepeatable = (method: string, path: string): boolean => path.startsWith('/api/') && !ONE_TIME.test(path);
 

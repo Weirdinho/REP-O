@@ -7,7 +7,7 @@ pg.setDefaultTimeout(12000); pg.on('pageerror', (e) => errs.push(String(e)));
 const api = async (m, p, d) => (await ctx.request[m](BASE + '/api' + p, { headers: H, data: d })).json();
 const esc = async () => { for (let i = 0; i < 10; i++) { if (!(await pg.getByRole('dialog').first().isVisible().catch(() => false))) break; await pg.keyboard.press('Escape'); await pg.waitForTimeout(300); } };
 
-await api('post', '/auth/signup', { name: 'Ada Obi', email: `p5${Date.now()}@t.com`, password: 'Passw0rd123', confirmPassword: 'Passw0rd123' });
+await api('post', '/auth/signup', { name: 'Ada Obi', email: `p5${Date.now()}@t.com`, password: 'Kestrel7Lift', confirmPassword: 'Kestrel7Lift' });
 await api('put', '/profile', { experience: 'Intermediate', goal: 'Strength', location: 'Gym', daysPerWeek: 3, onboardingCompleted: true });
 const ex = (await api('get', '/exercises')).exercises.find((e) => e.name === 'Barbell Bench Press');
 await api('post', '/plans', { title: 'Bench only', split: 'Custom', goal: 'Strength', experience: 'Intermediate', location: 'Gym', durationMin: 30, scheduledDays: [], exercises: [{ exerciseId: ex.id, exerciseName: ex.name, targetMuscles: ['Chest'], sets: 2, reps: '8', restSec: 90 }] });

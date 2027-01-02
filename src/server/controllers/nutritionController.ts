@@ -26,6 +26,7 @@ import {
 } from '../models/index.ts';
 import { listUserMeasurements, listUserSessions } from '../repository.ts';
 import { applySuggestion, getAdaptive, noteManualChange, snoozeSuggestion, undoLastChange } from '../services/adaptiveNutrition.ts';
+import { addToDiary } from '../services/diary.ts';
 import { HttpError, numberInRange, oneOf, route, text } from '../utils/http.ts';
 import { today } from './helpers.ts';
 
@@ -266,9 +267,7 @@ export const addNutritionEntry = route(async (req: AuthedRequest, res) => {
   const date = validDate(body.date);
   const meal = mealOf(body.meal);
   const p = await portionFromBody(user.id, body);
-  const entry = await FoodEntryModel.create({
-    userId: user.id,
-    date,
+  const [entry] = await addToDiary(user.id, date, [{
     meal,
     foodId: p.food.id,
     name: p.food.name,
@@ -278,7 +277,7 @@ export const addNutritionEntry = route(async (req: AuthedRequest, res) => {
     grams: round1(p.servingGrams * p.quantity),
     ...(p.oil ? { oil: p.oil } : {}),
     ...p.macros,
-  });
+  }]);
   void afterNutritionLog(user.id);
   res.status(201).json({ entry: entryOut(entry), ...(await dayLog(user.id, date)) });
 });
@@ -333,14 +332,15 @@ export const copyNutritionEntries = route(async (req: AuthedRequest, res) => {
   const body = req.body ?? {};
   const fromDate = validDate(body.fromDate, true);
   const toDate = validDate(body.toDate);
+  if (fromDate === toDate) throw new HttpError(400, 'Choose another day to copy from.');
   const filter: Record<string, unknown> = { userId: user.id, date: fromDate };
   if (body.meal) filter.meal = mealOf(body.meal);
   const source = await FoodEntryModel.find(filter).sort({ createdAt: 1 });
   if (!source.length) throw new HttpError(400, 'There is nothing to copy from that day.');
-  await FoodEntryModel.insertMany(
+  await addToDiary(
+    user.id,
+    toDate,
     source.map((e) => ({
-      userId: user.id,
-      date: toDate,
       meal: e.meal,
       foodId: e.foodId,
       name: e.name,
@@ -424,10 +424,10 @@ export const logSavedMeal = route(async (req: AuthedRequest, res) => {
   const meal = mealOf(body.meal);
   const saved = await SavedMealModel.findOne({ _id: String(req.params.id), userId: user.id });
   if (!saved) throw new HttpError(404, 'Saved meal not found.');
-  await FoodEntryModel.insertMany(
+  await addToDiary(
+    user.id,
+    date,
     saved.items.map((i) => ({
-      userId: user.id,
-      date,
       meal,
       foodId: i.foodId,
       name: i.name,
@@ -694,7 +694,7 @@ export const addNutritionBatch = route(async (req: AuthedRequest, res) => {
     const macros = macrosForPortion({ per100g } as Food, grams, 1);
     docs.push({ userId: user.id, date, meal, name, servingLabel: text(it.servingLabel, 80) || `~${Math.round(grams)} g (photo estimate)`, servingGrams: grams, quantity: 1, grams: round1(grams), ...macros });
   }
-  const entries = await FoodEntryModel.insertMany(docs);
+  const entries = await addToDiary(user.id, date, docs);
   void afterNutritionLog(user.id);
   res.status(201).json({ added: entries.map(entryOut), ...(await dayLog(user.id, date)) });
 });

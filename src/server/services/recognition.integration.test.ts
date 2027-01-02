@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import mongoose from 'mongoose';
 import { RecognitionCacheModel, RecognitionUsageModel } from '../models/index.ts';
-import { dailyLimit, recogniseMeal, recognisePackage, refundAllowance, sniffImage, takeAllowance } from './recognition.ts';
+import { dailyLimit, recogniseMeal, recognisePackage, refundAllowance, takeAllowance } from './recognition.ts';
 
 const uri = process.env.TEST_MONGODB_URI;
 const skip = !uri;
@@ -16,14 +16,6 @@ before(async () => {
 after(async () => { if (!skip) await mongoose.disconnect(); });
 
 const jpeg = (seed: string) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(seed.padEnd(200, 'x'))]).toString('base64');
-
-test('image type is checked from the bytes, not the claim', { skip }, () => {
-  assert.equal(sniffImage(jpeg('a')), 'image/jpeg');
-  assert.equal(sniffImage(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]).toString('base64')), 'image/png');
-  assert.equal(sniffImage(Buffer.from('RIFF1234WEBPVP8 ').toString('base64')), 'image/webp');
-  assert.equal(sniffImage(Buffer.from('<svg onload=alert(1)>').toString('base64')), null);
-  assert.equal(sniffImage(Buffer.from('GIF89a......').toString('base64')), null);
-});
 
 test('the same package photo is analysed once; the cached record holds text only', { skip }, async () => {
   let calls = 0;

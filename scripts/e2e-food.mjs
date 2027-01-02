@@ -1,5 +1,6 @@
 // End-to-end checks for photo-recognition guards and batch food logging against a running server.
 // Usage: BASE=http://127.0.0.1:3055 node scripts/e2e-food.mjs  (throwaway DB)
+import { PHOTO } from './photo.mjs';
 const BASE = (process.env.BASE ?? 'http://127.0.0.1:3055') + '/api';
 let pass = 0, fail = 0;
 const ok = (c, m, extra) => { if (c) pass++; else { fail++; console.log('FAIL', m, extra !== undefined ? JSON.stringify(extra).slice(0, 300) : ''); } };
@@ -15,7 +16,7 @@ function client() {
 }
 const sfx = Date.now().toString().slice(-7);
 const a = client(), anon = client();
-const pw = 'Passw0rd123';
+const pw = 'Kestrel7Lift';
 let r = await a.call('POST', '/auth/signup', { name: 'Food Tester', email: `food${sfx}@t.com`, password: pw, confirmPassword: pw }); ok(r.s === 201, 'signup', r.j);
 const today = new Date().toISOString().slice(0, 10);
 
@@ -23,12 +24,13 @@ const today = new Date().toISOString().slice(0, 10);
 for (const [m, p] of [['GET', '/food/barcode/3017620422003'], ['GET', '/nutrition/scans'], ['POST', '/nutrition/scans'], ['DELETE', '/nutrition/scans/3017620422003']]) { r = await a.call(m, p, m === 'POST' ? {} : undefined); ok(r.s === 404, `${m} ${p} is gone`, r.s); }
 
 // recognition guards (Gemini is not configured in the test server, validation runs before that)
-const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300, 1)]).toString('base64');
+const jpeg = PHOTO;
 r = await anon.call('POST', '/food/recognize', { mode: 'meal', image: jpeg }); ok(r.s === 401, 'recognize needs sign-in');
 r = await a.call('POST', '/food/recognize', { mode: 'banana', image: jpeg }); ok(r.s === 400, 'bad mode');
 r = await a.call('POST', '/food/recognize', { mode: 'meal' }); ok(r.s === 400, 'no image');
 r = await a.call('POST', '/food/recognize', { mode: 'meal', image: 'data:image/jpeg;base64,' + jpeg }); ok(r.s === 400, 'data: prefix rejected');
 r = await a.call('POST', '/food/recognize', { mode: 'meal', image: Buffer.from('<svg onload=alert(1)>'.padEnd(300, ' ')).toString('base64') }); ok(r.s === 415, 'non-image bytes rejected by magic number', r.s);
+r = await a.call('POST', '/food/recognize', { mode: 'meal', image: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('<script>alert(1)</script>'.repeat(20))]).toString('base64') }); ok(r.s === 415, 'a file that only begins like a photo is rejected', r.s);
 r = await a.call('POST', '/food/recognize', { mode: 'meal', image: 'A'.repeat(1_600_000) }); ok(r.s === 413, 'oversize photo rejected', r.s);
 r = await a.call('POST', '/food/recognize', { mode: 'package', image: jpeg });
 ok(r.s === 503 && r.j.code === 'RECOGNITION_UNAVAILABLE' && /search|by hand/i.test(r.j.error), 'unconfigured recognition gives a clear message with alternatives', r.j);

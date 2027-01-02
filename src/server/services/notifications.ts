@@ -11,15 +11,24 @@ const VALID = new Set<NotificationCategory>(NOTIFICATION_CATEGORIES.map((c) => c
 
 // ---------- LIVE STREAM (Server-Sent Events) ----------
 const streams = new Map<string, Set<Response>>();
+/** Enough for every tab and device somebody has open. One more closes the oldest, so a script cannot hold the server's connections. */
+const MAX_STREAMS = 6;
 
 export function addStream(userId: string, res: Response): () => void {
   let set = streams.get(userId);
   if (!set) streams.set(userId, (set = new Set()));
+  while (set.size >= MAX_STREAMS) { const oldest = set.values().next().value!; set.delete(oldest); oldest.end(); }
   set.add(res);
   return () => {
     set!.delete(res);
     if (set!.size === 0) streams.delete(userId);
   };
+}
+
+/** When a session ends, whatever it had open ends too. Devices that are still signed in connect again by themselves. */
+export function closeStreamsOf(userId: string): void {
+  for (const res of streams.get(userId) ?? []) res.end();
+  streams.delete(userId);
 }
 
 export function publish(userId: string, event: string, data: unknown): void {

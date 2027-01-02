@@ -16,7 +16,7 @@ function client() {
 }
 const sfx = Date.now().toString().slice(-7);
 const a = client(), b = client(), anon = client();
-const pw = 'Passw0rd123';
+const pw = 'Kestrel7Lift';
 const TOKEN = `ExponentPushToken[e2etoken${sfx}abcdef]`;
 
 let r = await a.call('POST', '/auth/signup', { name: 'Pushy Pat', email: `pat${sfx}@t.com`, password: pw, confirmPassword: pw }); ok(r.s === 201, 'signup A', r.j);

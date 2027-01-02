@@ -33,7 +33,7 @@ npm run dev               # API + web app on http://localhost:3000
 | Variable | Needed for |
 |---|---|
 | `MONGODB_URI`, `MONGODB_DB` | Database (required) |
-| `JWT_SECRET`, `ADMIN_PASSCODE`, `ADMIN_EMAILS` | Sessions and the admin studio (required in production) |
+| `JWT_SECRET`, `ADMIN_PASSCODE`, `ADMIN_EMAILS` | Sessions and the admin studio (required in production). The first signed-in person to enter the passcode becomes the administrator |
 | `APP_URL` | Absolute links in emails and payment redirects |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` | AI coach and AI plans (optional; the app works without it and says so) |
 | `SMTP_*` or `RESEND_API_KEY`, `EMAIL_FROM` | Verification and password-reset emails (optional) |
@@ -116,6 +116,6 @@ Food data: a curated catalogue (212 foods, 91 Nigerian), custom foods, and Open 
 
 ## Security notes
 
-JWT sessions (httpOnly cookie or Bearer token), CSRF header requirement for mutations, per-route rate limits, server-side entitlement checks, user-scoped queries on every collection, admin routes behind role + passcode, no secrets in the client bundle. If a secret was ever pasted into chat or committed, rotate it.
+Sessions that can be ended (`__Host-` cookie or Bearer token), limits on guessing per address and per account, server-side entitlement checks, user-scoped queries on every collection, admin area behind a role, a passcode and an authenticator code, every admin action recorded, no secrets in the client bundle (checked in CI). If a secret was ever pasted into chat or committed, rotate it. The audit with all findings and what to set up by hand: [docs/SECURITY_AUDIT_2027-01.md](docs/SECURITY_AUDIT_2027-01.md).
 - Notifications, push, weekly email: see [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md).
 - Back, undo, loading, repeated requests and keyboard shortcuts: see [docs/INTERACTION_PATTERNS.md](docs/INTERACTION_PATTERNS.md).

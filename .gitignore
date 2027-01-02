@@ -8,3 +8,9 @@ coverage/
 !.env.example
 
 .data/
+
+# Encrypted database copies (scripts/backup.ts) belong somewhere else
+*.rwb
+*.rwb.part
+# Screenshots of a check that had no name for its folder
+undefined/

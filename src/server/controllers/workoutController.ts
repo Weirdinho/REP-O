@@ -35,6 +35,7 @@ async function sendAgain(res: Response, userId: string, stored: { _id: unknown }
   });
 }
 
+const MAX_SETS = 600, MAX_SAVED_A_DAY = 60;
 const isGiven = (v: unknown) => v !== undefined && v !== null && v !== '';
 
 /** Tempo is four parts (eccentric-pause-concentric-pause), each a digit 0-9 or X for explosive: "3-1-1-0". */
@@ -101,6 +102,10 @@ export const logWorkout = route(async (req: AuthedRequest, res) => {
       ...(isGiven(s?.actualRestSec) ? { actualRestSec: Math.round(numberInRange(s.actualRestSec, 0, 1800, 'Rest (seconds)')) } : {}),
     })),
   }));
+
+  // Far beyond any real workout or day. Without an end, one person could fill the database.
+  if (exercises.reduce((n, e) => n + e.sets.length, 0) > MAX_SETS) throw new HttpError(400, `One workout holds up to ${MAX_SETS} sets. Save it as two workouts.`);
+  if ((await WorkoutSessionModel.countDocuments({ userId: user.id, savedAt: { $gte: new Date(Date.now() - 86_400_000) } }).limit(MAX_SAVED_A_DAY)) >= MAX_SAVED_A_DAY) throw new HttpError(429, 'You have saved a lot of workouts today. Please continue tomorrow.');
 
   const metrics = calculateSessionMetrics(exercises);
   if (metrics.totalSets === 0) {

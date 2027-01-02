@@ -4,6 +4,8 @@ import { PaymentModel, UserModel } from '../models/index.ts';
 import { getPricingConfig, listPayments, serializeUser } from '../repository.ts';
 import { getPlatformIntegrations } from '../services/integrations.ts';
 import {
+  applyPaystackReversal,
+  applyStripeReversal,
   confirmPayment,
   createCheckout,
   verifyPaystackSignature,
@@ -13,10 +15,10 @@ import { HttpError, originOf, route, text } from '../utils/http.ts';
 import { config } from '../config.ts';
 import { safeEqual } from '../auth.ts';
 import { applyRevenueCatEvent, entitlementFor, isStoreBillingEnabled, recomputeUserEntitlement, syncFromRevenueCat } from '../services/storeBilling.ts';
+import { notify } from '../services/notifications.ts';
+import { logSecurity } from '../utils/log.ts';
 
 type RawRequest = Request & { rawBody?: Buffer };
-
-import { notify } from '../services/notifications.ts';
 
 export const getSubscription = route(async (req: AuthedRequest, res) => {
   const user = req.authUser!;
@@ -61,7 +63,10 @@ export const revenueCatWebhook = route(async (req: Request, res: Response) => {
   if (!secret) throw new HttpError(503, 'Store billing is not configured.');
   const header = String(req.headers.authorization ?? '').trim();
   const given = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : header;
-  if (!given || !safeEqual(given, secret)) throw new HttpError(401, 'Invalid authorization.');
+  if (!given || !safeEqual(given, secret)) {
+    logSecurity('webhook-refused', req, { from: 'revenuecat' });
+    throw new HttpError(401, 'Invalid authorization.');
+  }
   const outcome = await applyRevenueCatEvent(req.body?.event ?? {});
   res.json({ received: true, outcome });
 });
@@ -145,18 +150,22 @@ export const cancelSubscription = route(async (req: AuthedRequest, res) => {
 
 export const stripeWebhook = route(async (req: RawRequest, res) => {
   if (!req.rawBody || !verifyStripeSignature(req.rawBody, String(req.headers['stripe-signature'] ?? ''))) {
+    logSecurity('webhook-refused', req, { from: 'stripe' });
     throw new HttpError(400, 'Invalid signature.');
   }
-  if (String(req.body?.type).startsWith('checkout.session.')) {
-    await confirmPayment(text(req.body?.data?.object?.id, 200));
-  }
+  const type = String(req.body?.type);
+  if (type.startsWith('checkout.session.')) await confirmPayment(text(req.body?.data?.object?.id, 200));
+  else if (type.startsWith('charge.')) await applyStripeReversal(type, req.body?.data?.object);
   res.json({ received: true });
 });
 
 export const paystackWebhook = route(async (req: RawRequest, res) => {
   if (!req.rawBody || !verifyPaystackSignature(req.rawBody, String(req.headers['x-paystack-signature'] ?? ''))) {
+    logSecurity('webhook-refused', req, { from: 'paystack' });
     throw new HttpError(400, 'Invalid signature.');
   }
-  if (req.body?.event === 'charge.success') await confirmPayment(text(req.body?.data?.reference, 200));
+  const event = req.body?.event;
+  if (event === 'charge.success') await confirmPayment(text(req.body?.data?.reference, 200));
+  else if (event === 'refund.processed' || event === 'charge.dispute.resolve') await applyPaystackReversal(req.body?.data);
   res.json({ received: true });
 });

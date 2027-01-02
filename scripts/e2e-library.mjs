@@ -9,7 +9,7 @@ const mk = () => { let cookie = ''; return async (method, path, body) => {
   return { s: r.status, j };
 }; };
 const A = mk(), B = mk(), anon = mk();
-const sfx = Date.now().toString().slice(-7), pw = 'Passw0rd123';
+const sfx = Date.now().toString().slice(-7), pw = 'Kestrel7Lift';
 
 let r = await anon('GET', '/exercises'); ok(r.s === 200 && r.j.exercises.length >= 250, 'library served', r.j?.exercises?.length);
 const ids = new Set(r.j.exercises.map((e) => e.id));

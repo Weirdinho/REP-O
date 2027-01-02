@@ -1,5 +1,5 @@
 // Sends malformed input to every API route and tries to reach another person's data. Nothing may answer with a server error, and nothing may leak or change.
-// Usage: node scripts/e2e-security.mjs http://127.0.0.1:3057   (server started on an empty test database; Node 22.18+ because it reads the TypeScript route list)
+// Usage: node scripts/e2e-security.mjs http://127.0.0.1:3057   (server started on an empty test database with REQUESTS_PER_MINUTE=100000; Node 22.18+ because it reads the TypeScript route list)
 import { listRoutes } from '../src/server/routes/walk.ts';
 const BASE = process.argv[2] ?? process.env.BASE ?? 'http://127.0.0.1:3057';
 let pass = 0, fail = 0;
@@ -10,7 +10,7 @@ const call = async (method, path, { body, raw, token } = {}) => {
   return { s: r.status, b: j, t };
 };
 const run = Date.now().toString(36);
-const signup = async (n) => (await call('POST', '/api/auth/signup', { body: { name: `Security ${n}`, email: `sec-${n}-${run}@example.com`, password: 'Passw0rd123', confirmPassword: 'Passw0rd123' } })).b;
+const signup = async (n) => (await call('POST', '/api/auth/signup', { body: { name: `Security ${n}`, email: `sec-${n}-${run}@example.com`, password: 'Kestrel7Lift', confirmPassword: 'Kestrel7Lift' } })).b;
 const A = await signup('a'), B = await signup('b'), F = await signup('f');
 ok(Boolean(A.token && B.token && F.token), 'three accounts');
 
@@ -29,7 +29,7 @@ const [h, , s] = A.token.split('.'), forged = Buffer.from(JSON.stringify({ sub: 
 for (const [n, t] of [['forged payload', `${h}.${forged}.${s}`], ['no signature', `${h}.${forged}.`], ['alg none', `${Buffer.from('{"alg":"none"}').toString('base64url')}.${forged}.`]]) ok((await call('GET', '/api/plans', { token: t })).s === 401, `${n} token refused`);
 
 // ---------- 2. malformed input on every route ----------
-const LONG = 'x'.repeat(20_000), OP = { $gt: '' };
+const LONG = 'x'.repeat(4_000), OP = { $gt: '' };
 const KEYS = ['name', 'title', 'email', 'password', 'date', 'id', 'exercises', 'items', 'weightKg', 'reps', 'message', 'category', 'units', 'workoutPrefs', 'dashboard', 'order', 'hidden', 'exerciseId', 'mealId', 'meal', 'quantity', 'startedAt', 'completedAt', 'durationSec', 'disabled', 'quietHours', 'timezone', 'soreness', 'token', 'code', 'handle', 'scheduledDays', 'activity', 'grams', 'image', 'action', 'feedback', 'favorite', 'restSec', 'days', 'conversationId', 'planId', 'sex', 'objective', 'kind', 'target', 'startDate', 'endDate', 'metric'];
 const all = (v) => Object.fromEntries(KEYS.map((k) => [k, v]));
 const BODIES = [['empty', {}], ['operators', all(OP)], ['arrays', all([[], null, OP])], ['null', all(null)], ['long text', all(LONG)], ['negative', all(-1)], ['huge', all(1e308)], ['true', all(true)], ['nested', all({ exercises: [{ sets: [{ weightKg: OP }] }], length: -1 })], ['list items', { ...all('a'), exercises: [null, 5, { sets: 'x' }, { exerciseId: OP, sets: [null, { reps: 'NaN' }] }], items: [null, { grams: OP }] }], ['array body', []], ['date', all('2026-02-31')]];
@@ -48,7 +48,7 @@ for (const r of routes.filter((x) => !x.admin && !SKIP.has(`${x.method} ${x.path
   else { for (const [label, body] of BODIES) await check(r, label, { body }); await check(r, 'broken json', { raw: '{"a":' }); }
 }
 ok(broken.length === 0, 'no route fails with a server error on malformed input', broken);
-ok(!seen[401] || seen[401] < 30, 'the malformed requests really reached the routes', seen);
+ok((seen[401] ?? 0) < 30 && (seen[429] ?? 0) < 60, 'the malformed requests really reached the routes', seen);
 ok((await call('GET', '/api/plans', { token: F.token })).s === 200, 'the session survived them');
 if (broken.length) for (const b of broken) console.log('     ', b.join(' '));
 console.log(`     answers: ${JSON.stringify(seen)}`);

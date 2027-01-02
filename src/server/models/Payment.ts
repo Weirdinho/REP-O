@@ -14,6 +14,13 @@ const paymentSchema = new mongoose.Schema(
     interval: { type: String, enum: ['monthly', 'yearly'], required: true },
     status: { type: String, enum: ['succeeded', 'pending', 'refunded'], default: 'pending' },
     planLabel: { type: String, required: true },
+    /** Stripe payment intent, which refunds and disputes refer to. */
+    providerRef: { type: String, index: true, sparse: true },
+    /** How much access this payment added, and how much was taken back when it was refunded or disputed. */
+    accessMs: { type: Number },
+    takenMs: { type: Number },
+    reversedAt: { type: Date },
+    reversedFor: { type: String, enum: ['refund', 'dispute'] },
     /** Set when the account is deleted: the record stays for accounting but no longer identifies a person. */
     anonymisedAt: { type: Date },
     /** Earliest date the retained financial record may be removed (see docs/DATA_RETENTION.md). */

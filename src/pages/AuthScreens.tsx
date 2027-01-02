@@ -48,13 +48,13 @@ export const AuthScreens: React.FC = () => {
     if (mode === 'signup' && name.trim().length < 2) problems.name = 'Enter your name.';
     if (mode === 'login' && !password) problems.password = 'Enter your password.';
     if (mode === 'signup') {
-      const weak = passwordProblem(password);
+      const weak = passwordProblem(password, { email, name });
       if (weak) problems.password = weak;
       else if (confirmPassword !== password) problems.confirmPassword = 'Passwords do not match.';
     }
     if (mode === 'reset') {
       if (!/^\d{6}$/.test(resetCode.trim())) problems.resetCode = 'Enter the 6-digit code from your email.';
-      const weakNew = passwordProblem(newPassword);
+      const weakNew = passwordProblem(newPassword, { email });
       if (weakNew) problems.newPassword = weakNew;
       else if (confirmNewPassword !== newPassword) problems.confirmNewPassword = 'Passwords do not match.';
     }
@@ -64,7 +64,7 @@ export const AuthScreens: React.FC = () => {
 
     try {
       if (mode === 'signup') {
-        const res = await apiRequest<{ user: User; token: string }>('/api/auth/signup', {
+        const res = await apiRequest<{ user: User; token: string; trialUsed?: boolean }>('/api/auth/signup', {
           method: 'POST',
           body: JSON.stringify({
             name: name.trim(),
@@ -81,6 +81,7 @@ export const AuthScreens: React.FC = () => {
         notify(
           res.user.subscriptionStatus === 'trial'
             ? 'Account created and your Pro trial has started. Let us personalize your plan.'
+            : res.trialUsed ? 'Account created. This email address already had the free trial, so you start on Free.'
             : 'Account created. Let us personalize your training plan.',
           'success'
         );

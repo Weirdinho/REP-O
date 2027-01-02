@@ -31,11 +31,11 @@ challengesRouter.use(requireUser);
 challengesRouter.get('/', listChallenges);
 challengesRouter.post('/', requirePro('custom_challenges'), createChallenge);
 challengesRouter.get('/recommended', getRecommended);
-challengesRouter.post('/join-by-code', joinByCode);
+challengesRouter.post('/join-by-code', rateLimit(20, 60 * 60_000), joinByCode);
 challengesRouter.get('/:id', getChallenge);
 challengesRouter.post('/:id/join', join);
 challengesRouter.post('/:id/leave', leave);
-challengesRouter.post('/:id/invite', inviteFriend);
+challengesRouter.post('/:id/invite', rateLimit(60, 60 * 60_000), inviteFriend);
 
 export const badgesRouter = Router();
 badgesRouter.use(requireUser);
@@ -48,7 +48,7 @@ leaderboardRouter.get('/', getLeaderboard);
 leaderboardRouter.get('/profile', getLeaderboardProfile);
 leaderboardRouter.put('/profile', saveLeaderboardProfile);
 leaderboardRouter.get('/friends', listFriends);
-leaderboardRouter.post('/friends', addFriend);
+leaderboardRouter.post('/friends', rateLimit(60, 60 * 60_000), addFriend);
 leaderboardRouter.delete('/friends/:handle', removeFriend);
 
 export const gamificationRouter = Router();

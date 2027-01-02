@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import {
   byEmail,
   confirmEmail,
@@ -14,24 +14,28 @@ import {
   signup,
 } from '../controllers/authController.ts';
 import { optionalUser, requireUser } from '../middleware/auth.ts';
-import { rateLimit } from '../middleware/rateLimit.ts';
+import { network, rateLimit } from '../middleware/rateLimit.ts';
 
 export const authRouter = Router();
 
 const MINUTE = 60_000;
 
-const loginLimit = rateLimit(10, 10 * MINUTE, byEmail);
-const signupLimit = rateLimit(20, 60 * MINUTE);
-const codeLimit = rateLimit(5, 15 * MINUTE, byEmail);
+// One address and one account. What one address may do in all, and what one account takes from anywhere, is in services/signInGuard.ts.
+const both = (req: Request) => `${network(req)}|${byEmail(req)}`;
+const loginLimit = rateLimit(10, 10 * MINUTE, both);
+const resetLimit = rateLimit(10, 10 * MINUTE, both);
+const signupLimit = rateLimit(20, 60 * MINUTE, network);
+const codeLimit = rateLimit(5, 15 * MINUTE, both);
+const linkLimit = rateLimit(30, 10 * MINUTE, network);
 
 authRouter.post('/signup', signupLimit, signup);
 authRouter.post('/login', loginLimit, login);
 authRouter.post('/forgot-password', codeLimit, forgotPassword);
-authRouter.post('/reset-password', loginLimit, resetPassword);
+authRouter.post('/reset-password', resetLimit, resetPassword);
 authRouter.post('/verify-email', requireUser, rateLimit(5, 15 * MINUTE), requestEmailVerification);
-authRouter.get('/verify-email', confirmEmail);
-authRouter.get('/google', googleSignIn);
-authRouter.post('/google/exchange', rateLimit(20, 10 * MINUTE), exchangeAppCode);
-authRouter.get('/google/callback', googleCallback);
+authRouter.get('/verify-email', linkLimit, confirmEmail);
+authRouter.get('/google', linkLimit, googleSignIn);
+authRouter.post('/google/exchange', rateLimit(20, 10 * MINUTE, network), exchangeAppCode);
+authRouter.get('/google/callback', linkLimit, googleCallback);
 authRouter.get('/me', optionalUser, getCurrentUser);
 authRouter.post('/logout', logout);

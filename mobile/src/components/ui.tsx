@@ -227,6 +227,7 @@ export const Field: React.FC<
       {label ? <Text v="caption" tone="soft">{label}</Text> : null}
       <View>
         <TextInput
+          accessibilityLabel={label}
           placeholderTextColor={t.muted}
           selectionColor={t.accentText}
           {...rest}

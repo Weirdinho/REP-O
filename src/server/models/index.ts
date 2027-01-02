@@ -11,6 +11,8 @@ import { FavoriteModel } from './Favorite.ts';
 import { ContentProjectModel } from './ContentProject.ts';
 import { BillingEventModel, PaymentModel, StoreSubscriptionModel } from './Payment.ts';
 import { SettingModel } from './Setting.ts';
+import { AdminAccessModel, RevokedSessionModel, TrialClaimModel } from './Security.ts';
+import { IdempotencyKeyModel } from './IdempotencyKey.ts';
 import { CardioGoalModel, CardioSessionModel } from './Cardio.ts';
 import { ExercisePrefsModel, MealFavoriteModel, MealPlanModel, MealPreferenceModel, MealShownModel } from './Meals.ts';
 import { RecognitionCacheModel, RecognitionUsageModel } from './FoodPhoto.ts';
@@ -33,6 +35,7 @@ export * from './Favorite.ts';
 export * from './ContentProject.ts';
 export * from './Payment.ts';
 export * from './Setting.ts';
+export * from './Security.ts';
 export * from './Nutrition.ts';
 export * from './Cardio.ts';
 export * from './Meals.ts';
@@ -58,6 +61,10 @@ export const ALL_MODELS: Array<{ init: () => Promise<unknown> }> = [
   StoreSubscriptionModel,
   BillingEventModel,
   SettingModel,
+  RevokedSessionModel,
+  AdminAccessModel,
+  TrialClaimModel,
+  IdempotencyKeyModel,
   FoodEntryModel,
   CustomFoodModel,
   SavedMealModel,

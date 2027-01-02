@@ -15,7 +15,7 @@ function client() {
 }
 const sfx = Date.now().toString().slice(-7);
 const a = client(), b = client(), anon = client();
-const pw = 'Passw0rd123';
+const pw = 'Kestrel7Lift';
 let r = await a.call('POST', '/auth/signup', { name: 'Fee Dback', email: `fee${sfx}@t.com`, password: pw, confirmPassword: pw }); ok(r.s === 201, 'signup A', r.j);
 r = await b.call('POST', '/auth/signup', { name: 'Other Bo', email: `bo${sfx}@t.com`, password: pw, confirmPassword: pw }); ok(r.s === 201, 'signup B');
 r = await a.call('GET', '/exercises'); const ex = r.j.exercises[0];

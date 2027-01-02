@@ -1,5 +1,5 @@
 import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright');
-const BASE=process.env.BASE??'http://127.0.0.1:3055', H={'Content-Type':'application/json','X-Requested-With':'REPWISE-App'}, pw='Passw0rd123', OUT='/tmp/repwise-ui-p1-';
+const BASE=process.env.BASE??'http://127.0.0.1:3055', H={'Content-Type':'application/json','X-Requested-With':'REPWISE-App'}, pw='Kestrel7Lift', OUT='/tmp/repwise-ui-p1-';
 let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c||x===undefined?'':' '+JSON.stringify(x).slice(0,300))); if(!c) fails++;};
 const ago=(d,h=0)=>new Date(Date.now()-d*86400000-h*3600000).toISOString(), ymd=(d)=>ago(d).slice(0,10);
 const b=await chromium.launch();

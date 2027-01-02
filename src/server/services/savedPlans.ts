@@ -1,15 +1,19 @@
 import type { User, WorkoutPlan } from '../../types/repwise.ts';
 import { planLimitMessage } from '../../utils/planUsage.ts';
 import { WorkoutPlanModel } from '../models/index.ts';
+import { HttpError } from '../utils/http.ts';
 import { inTurn } from '../utils/inTurn.ts';
 import { planLimits, proRequired } from './entitlements.ts';
 
+/** Pro has no limit that matters to a person; this one stops a script. */
+const MOST = 500;
 type Owner = Pick<User, 'id' | 'planTier'>;
 /** Saves and counts again. Another copy of the server may have saved at the same moment; then this save is taken back, so the limit always holds. */
 async function save(user: Owner, docs: Array<Partial<WorkoutPlan> & Record<string, unknown>>) {
   const limited = user.planTier !== 'pro', limit = planLimits.savedPlans;
   const count = () => WorkoutPlanModel.countDocuments({ userId: user.id });
-  const before = limited ? await count() : 0;
+  const before = await count();
+  if (before + docs.length > MOST) throw new HttpError(400, `You have ${before} saved plans. Delete some you no longer use.`);
   if (limited && before + docs.length > limit) throw proRequired('saved_plans', planLimitMessage(before, docs.length, limit));
   const saved = await WorkoutPlanModel.insertMany(docs.map((d) => ({ ...d, userId: user.id })));
   if (limited && (await count()) > limit) {

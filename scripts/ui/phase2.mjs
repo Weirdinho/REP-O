@@ -11,7 +11,7 @@ for (const [name, vp, scheme] of [['phone', { width: 390, height: 844 }, 'dark']
   const ctx = await b.newContext({ viewport: vp, colorScheme: scheme, bypassCSP: true, serviceWorkers: 'block' }), pg = await ctx.newPage(), errs = [];
   pg.on('pageerror', (e) => errs.push(String(e))); pg.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource|fonts/.test(m.text())) errs.push(m.text()); });
   const api = async (m, p, d) => (await ctx.request[m](BASE + '/api' + p, { headers: H, data: d })).json();
-  const uid = (await api('post', '/auth/signup', { name: 'Ada Obi', email: `p2${name}${Date.now()}@t.com`, password: 'Passw0rd123', confirmPassword: 'Passw0rd123' })).user.id;
+  const uid = (await api('post', '/auth/signup', { name: 'Ada Obi', email: `p2${name}${Date.now()}@t.com`, password: 'Kestrel7Lift', confirmPassword: 'Kestrel7Lift' })).user.id;
   await api('put', '/profile', { experience: 'Intermediate', goal: 'Muscle building', location: 'Gym', daysPerWeek: 2, sessionDurationMin: 45, targetMuscles: ['Chest', 'Calves'], onboardingCompleted: true });
   for (const p of (await api('get', '/plans')).plans) await ctx.request.delete(BASE + '/api/plans/' + p.id, { headers: H });
   const ex = (await api('get', '/exercises')).exercises, bp = ex.find((e) => e.name === 'Barbell Bench Press') ?? ex.find((e) => /bench press/i.test(e.name)), sq = ex.find((e) => e.id === 'barbell-back-squat');

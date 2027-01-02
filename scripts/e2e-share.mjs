@@ -13,7 +13,7 @@ function client() {
   };
   return { call };
 }
-const sfx = Date.now().toString().slice(-7), pw = 'Passw0rd123';
+const sfx = Date.now().toString().slice(-7), pw = 'Kestrel7Lift';
 const a = client(), b = client(), anon = client();
 let r = await a.call('POST', '/auth/signup', { name: 'Shary Sharer', email: `sh${sfx}@t.com`, password: pw, confirmPassword: pw }); ok(r.s === 201, 'signup A');
 r = await b.call('POST', '/auth/signup', { name: 'Other Bo', email: `sb${sfx}@t.com`, password: pw, confirmPassword: pw }); ok(r.s === 201, 'signup B');

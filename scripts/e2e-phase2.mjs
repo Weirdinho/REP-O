@@ -8,7 +8,7 @@ const mk = () => { let cookie = ''; return async (method, path, body, headers = 
   const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {}
   return { s: r.status, j };
 }; };
-const A = mk(), B = mk(), anon = mk(), sfx = Date.now().toString().slice(-7), pw = 'Passw0rd123';
+const A = mk(), B = mk(), anon = mk(), sfx = Date.now().toString().slice(-7), pw = 'Kestrel7Lift';
 const ago = (d) => new Date(Date.now() - d * 86400_000 - 3600_000).toISOString();
 const EVENT = (user) => { const now = Date.now(); return { api_version: '1.0', event: { id: `p2-${sfx}`, type: 'INITIAL_PURCHASE', app_user_id: user, product_id: 'repwise_pro_annual', store: 'PLAY_STORE', environment: 'SANDBOX', period_type: 'TRIAL', entitlement_ids: ['pro'], event_timestamp_ms: now, purchased_at_ms: now - 1000, expiration_at_ms: now + 7 * 864e5 } }; };
 let r, id = {};

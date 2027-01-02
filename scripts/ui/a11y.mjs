@@ -17,7 +17,7 @@ for (const [name, viewport, theme] of [['phone', { width: 390, height: 844 }, 'd
   await step('sign in', async () => { await p.getByRole('button', { name: /already have an account|^Sign in|^Log in/i }).first().click(); await scan('sign in'); });
   await step('create account', async () => { await p.goto(BASE + '/app'); await p.getByRole('button', { name: /create|sign up|get started/i }).first().click(); await scan('create account'); });
   const api = async (m, u, d) => (await c.request[m](BASE + '/api' + u, { headers: H, data: d })).json();
-  await api('post', '/auth/signup', { name: 'Ada Obi', email: `axe${name}${Date.now()}@t.com`, password: 'Passw0rd123', confirmPassword: 'Passw0rd123' });
+  await api('post', '/auth/signup', { name: 'Ada Obi', email: `axe${name}${Date.now()}@t.com`, password: 'Kestrel7Lift', confirmPassword: 'Kestrel7Lift' });
   await p.goto(BASE + '/app'); await p.getByRole('heading', { name: 'Athlete Basics' }).waitFor(); await scan('onboarding');
   await api('put', '/profile', { experience: 'Intermediate', goal: 'Strength', location: 'Gym', daysPerWeek: 3, onboardingCompleted: true });
   const ex = (await api('get', '/exercises')).exercises.find((e) => e.name === 'Barbell Bench Press');

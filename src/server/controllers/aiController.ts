@@ -9,6 +9,7 @@ import { ConversationModel, UserModel, toPlain } from '../models/index.ts';
 import { advancedInsights, basicInsights } from '../../utils/insights.ts';
 import { lastSessionAt, listExercises, listRecentSessions, listUserConversations, listUserMeasurements, listUserPersonalRecords } from '../repository.ts';
 import { HttpError, route, text } from '../utils/http.ts';
+import { logError } from '../utils/log.ts';
 import { suggestionsFor } from '../services/trainingInsights.ts';
 import { normalizeUnits, weightTextIn } from '../../utils/units.ts';
 import { buildCoachTrainingContext } from '../services/coachContext.ts';
@@ -98,7 +99,7 @@ export const generateWorkoutPlan = route(async (req: AuthedRequest, res) => {
   try {
     picked = await suggestExercises({ request: p, offered: eligibleExercises(p, catalog, h), training: inTheirUnits(user, await coachContext(user, user.planTier === 'pro')) });
   } catch (err) {
-    console.error(err);
+    logError(err);
     throw new HttpError(502, 'The AI planner could not create a routine just now. Please try again.');
   }
   if (picked.exerciseIds.length === 0) throw new HttpError(502, 'The AI planner returned no usable exercises. Please try again.');
@@ -183,7 +184,7 @@ export const askCoach = route(async (req: AuthedRequest, res) => {
   try {
     reply = await generateAICoachReply(params);
   } catch (err) {
-    console.error(err);
+    logError(err);
     throw new HttpError(502, 'REPWISE AI could not respond just now. Please try again.');
   }
   await saveTurn(conv, message, reply, nutrition, false);
@@ -275,9 +276,9 @@ export const streamCoach = route(async (req: AuthedRequest, res) => {
   try {
     if (hasText) await saveTurn(conv, message, reply.trim(), nutrition, interrupted);
   } catch (err) {
-    console.error('Could not save the coach reply', err);
+    logError(err, req);
   }
-  if (failed && !clientGone) console.error(failed);
+  if (failed && !clientGone) logError(failed, req);
   if (clientGone) return void res.end();
 
   if (!interrupted) {

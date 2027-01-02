@@ -1,5 +1,5 @@
 import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright');
-const BASE='http://127.0.0.1:3056', H={'Content-Type':'application/json','X-Requested-With':'REPWISE-App'}; const sfx=Date.now().toString().slice(-7), pw='Passw0rd123', pw2='NewPassw0rd456';
+const BASE=process.env.BASE??'http://127.0.0.1:3056', H={'Content-Type':'application/json','X-Requested-With':'REPWISE-App'}; const sfx=Date.now().toString().slice(-7), pw='Kestrel7Lift', pw2='Harbour42Row';
 let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c||x===undefined?'':' '+JSON.stringify(x).slice(0,200))); if(!c) fails++;};
 const b=await chromium.launch();
 for (const [name,vp] of [['phone',{width:390,height:844}],['desktop',{width:1280,height:860}]]) {
