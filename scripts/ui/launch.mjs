@@ -11,7 +11,10 @@ const PROFILES = [
 /** Names what is on screen in each frame. */
 const recorder = () => {
   window.__frames = []; const see = (s) => { if (window.__frames.at(-1) !== s) window.__frames.push(s); };
+  // Until the style sheets in the head have arrived nothing is painted, but WebKit already runs this and then reports styles that nobody sees.
+  const painted = () => [...document.querySelectorAll('link[rel=stylesheet]')].every((l) => l.sheet);
   const tick = () => {
+    if (!painted()) { requestAnimationFrame(tick); return; }
     const sp = document.getElementById('app-splash'), cs = sp && getComputedStyle(sp), t = document.body?.innerText ?? '';
     if (sp && cs.display !== 'none' && !sp.classList.contains('done')) see('splash');
     else if (/Train with intent\./.test(t)) see('INDEX'); else if (document.querySelector('footer') && /See every rep/i.test(t)) see('WEBSITE');

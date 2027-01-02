@@ -25,6 +25,7 @@ What is in it: everything except counters for limits and answers kept for a few 
 | Bad deploy | Redeploy the previous commit on Render. The release id on `/api/health` shows which commit is live. |
 | Accidental data change | Restore into a **new** database (below), compare, then copy only what is affected back. Never over production. |
 | Whole cluster lost | Create a cluster, restore the latest copy (below), set `MONGODB_URI` on Render, redeploy. Sessions survive when `JWT_SECRET` is unchanged. |
+| The only administrator lost the authenticator **and** the recovery codes | In Atlas delete the document with that account's id from the collection `adminaccesses`. The next time the passcode is entered a new second step is set up. With a second administrator this is a button under Users |
 | Payment records | The `payments` collection plus Stripe and Paystack dashboards are the source of truth; after a restore, compare recent payments with the providers and re-run `/api/subscriptions/verify` for any missing grant. |
 
 ### Bringing a copy back

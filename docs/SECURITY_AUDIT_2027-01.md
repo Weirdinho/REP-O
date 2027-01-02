@@ -77,7 +77,7 @@ In this order. Nothing here was changed for you, and no secret was looked at.
 
 1. **Replace the secrets that were pasted into chats earlier:** the database password, the Resend key and the Google AI key. Make new ones, put them into Render, then delete the old ones. (High)
 2. **On Render, set** `JWT_SECRET` (new, 48 random bytes), `ADMIN_PASSCODE` (new, 16 characters or more), `APP_URL`, `ADMIN_EMAILS` (your address) and `NODE_ENV=production`. A new `JWT_SECRET` signs everybody out once. Do this before step 3. (High)
-3. **Open `/admin` while signed in to your own account,** enter the passcode and set up the authenticator. Until somebody has done this, the first signed-in person who knows the passcode becomes the administrator. Keep the recovery codes. (High)
+3. **Open `/admin` while signed in to your own account,** enter the passcode and set up the authenticator. Until somebody has done this, the first signed-in person who knows the passcode becomes the administrator. Keep the recovery codes; what to do without them is in `docs/BACKUP_AND_RECOVERY.md`. (High)
 4. **In the admin area open Settings, "Security check".** It lists what this server still lacks, and shows the address it sees for you. If that is not your own public address, tell me: H4 would then not be solved on your host. (High)
 5. **MongoDB Atlas:** a database user with `readWrite` on the REPWISE database only; network access limited to Render's outbound addresses instead of `0.0.0.0/0`; two-step sign-in for the Atlas account; backups on, if the plan has them. (High)
 6. **Make the first backup** (`docs/BACKUP_AND_RECOVERY.md`) and restore it once into an empty database. (High)
