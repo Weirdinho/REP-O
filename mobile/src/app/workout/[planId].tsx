@@ -21,7 +21,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Haptics from 'expo-haptics';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { useApp } from '@/state/AppContext';
+import { useApp, useSettled } from '@/state/AppContext';
 import { fonts, useTheme } from '@/theme';
 import { clearDraft, createDraftWriter, loadDraft, saveDraft } from '@/lib/workoutDraft';
 import { queueStorage, submittingNow, useSyncStatus } from '@/lib/syncQueue';
@@ -98,7 +98,8 @@ export default function WorkoutScreen() {
     return () => { live = false; };
   }, [userId]);
 
-  if (!saved.ready) return <Screen><Loading label="Loading workout" /></Screen>;
+  const settled = useSettled(2500);
+  if (!saved.ready || (!settled && !saved.draft)) return <Screen><Loading label="Loading workout" /></Screen>;
   const draft = saved.draft;
   const plan =
     plans.find((p) => p.id === planId) ??
@@ -160,7 +161,7 @@ const ToolButton: React.FC<{ icon: React.ComponentProps<typeof Icon>['name']; la
       onPress={() => { tap(); onPress(); }}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: danger ? t.danger : t.border, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.7 : 1 })}
+      style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 12, borderCurve: 'continuous', borderRadius: 12, borderWidth: 1, borderColor: danger ? t.danger : t.border, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.7 : 1 })}
     >
       <Icon name={icon} size={16} color={c} />
       <Text v="caption" style={{ color: c }}>{label}</Text>
@@ -733,7 +734,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
               ['Total Reps', String(offline.reps)],
               ['Volume', vol(offline.volumeKg)],
             ] as const).map(([l, v]) => (
-              <View key={l} style={{ width: '48%', backgroundColor: t.surfaceAlt, borderRadius: 12, padding: 12 }}>
+              <View key={l} style={{ width: '48%', backgroundColor: t.surfaceAlt, borderCurve: 'continuous', borderRadius: 12, padding: 12 }}>
                 <Text v="small" tone="muted">{l}</Text>
                 <Text v="heading" style={{ fontFamily: fonts.mono }}>{v}</Text>
               </View>
@@ -767,14 +768,14 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
               ['Total Reps', String(summary.totalReps)],
               ['Volume', vol(summary.totalVolumeKg)],
             ] as const).map(([l, v]) => (
-              <View key={l} style={{ width: '48%', backgroundColor: t.surfaceAlt, borderRadius: 12, padding: 12 }}>
+              <View key={l} style={{ width: '48%', backgroundColor: t.surfaceAlt, borderCurve: 'continuous', borderRadius: 12, padding: 12 }}>
                 <Text v="small" tone="muted">{l}</Text>
                 <Text v="heading" style={{ fontFamily: fonts.mono }}>{v}</Text>
               </View>
             ))}
           </View>
           {summary.newPRs.length > 0 ? (
-            <View style={{ borderRadius: 12, borderWidth: 1, borderColor: t.accent, padding: 14, gap: 8 }}>
+            <View style={{ borderCurve: 'continuous', borderRadius: 12, borderWidth: 1, borderColor: t.accent, padding: 14, gap: 8 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Icon name="trophy" color={t.accentText} size={18} />
                 <Text v="caption" tone="accent">{recordsTitle(summary.newPRs)}</Text>
@@ -857,7 +858,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
         </View>
 
         {gi.g !== undefined ? (
-          <View style={{ borderRadius: 10, borderWidth: 1, borderColor: t.accent, padding: 10, gap: 2 }}>
+          <View style={{ borderCurve: 'continuous', borderRadius: 10, borderWidth: 1, borderColor: t.accent, padding: 10, gap: 2 }}>
             <Text v="caption" tone="accent">Superset {groupLetter(gi.g)} · {exIndex - gi.first + 1} of {gi.last - gi.first + 1}</Text>
             <Text v="small" tone="muted">
               {exIndex === gi.last
@@ -928,7 +929,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
             <View key={`${cur.key}-${cur.exerciseId}-${si}`} style={{ gap: 2 }}>
               <View
                 style={{
-                  flexDirection: 'row', alignItems: 'center', gap: 8, padding: 6, borderRadius: 12, borderWidth: 1,
+                  flexDirection: 'row', alignItems: 'center', gap: 8, padding: 6, borderCurve: 'continuous', borderRadius: 12, borderWidth: 1,
                   borderStyle: warm ? 'dashed' : 'solid',
                   borderColor: s.completed || si === nowSet ? t.accent : t.border, backgroundColor: s.completed ? 'rgba(183,243,107,0.10)' : 'transparent',
                   opacity: warm && !s.completed ? 0.85 : 1,
@@ -938,7 +939,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
                   onPress={() => { tap(); setTypeSheet(si); }}
                   accessibilityRole="button"
                   accessibilityLabel={`Set ${si + 1}, ${meta.label}. Change type or remove`}
-                  style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceAlt, borderWidth: 1, borderColor: st === 'normal' ? t.border : t.accent }}
+                  style={{ width: 44, height: 44, borderCurve: 'continuous', borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceAlt, borderWidth: 1, borderColor: st === 'normal' ? t.border : t.accent }}
                 >
                   <Text v="bodyStrong" style={{ fontFamily: fonts.mono, color: st === 'normal' ? t.text : t.accentText }}>{label}</Text>
                 </Pressable>
@@ -953,7 +954,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: s.completed }}
                   accessibilityLabel={`Mark set ${si + 1} ${s.completed ? 'incomplete' : 'complete'}`}
-                  style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.75 : 1, backgroundColor: s.completed ? t.accent : 'transparent', borderWidth: s.completed ? 0 : 1, borderColor: t.border })}
+                  style={({ pressed }) => ({ width: 48, height: 48, borderCurve: 'continuous', borderRadius: 12, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.75 : 1, backgroundColor: s.completed ? t.accent : 'transparent', borderWidth: s.completed ? 0 : 1, borderColor: t.border })}
                 >
                   <Icon name="checkmark" color={s.completed ? t.onAccent : t.muted} />
                 </Pressable>
@@ -972,7 +973,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
                     [timed ? '− 1 s' : '− 1 rep', 'reps', -1, timed ? 'One second less' : 'One rep less'],
                     [timed ? '+ 1 s' : '+ 1 rep', 'reps', 1, timed ? 'One second more' : 'One rep more'],
                   ] as Array<[string, 'weight' | 'reps', 1 | -1, string]>).map(([label, field, dir, a11y]) => (
-                    <Pressable key={a11y} onPress={() => nudge(si, field, dir)} accessibilityRole="button" accessibilityLabel={a11y} style={({ pressed }) => ({ flex: 1, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceAlt, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
+                    <Pressable key={a11y} onPress={() => nudge(si, field, dir)} accessibilityRole="button" accessibilityLabel={a11y} style={({ pressed }) => ({ flex: 1, height: 44, borderCurve: 'continuous', borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceAlt, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
                       <Text v="small" style={{ fontFamily: fonts.mono, fontSize: 12.5 }}>{label}</Text>
                     </Pressable>
                   ))}
@@ -1067,7 +1068,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
               onPress={() => { if (typeSheet !== null) patchSet(typeSheet, { type: o.value }); setTypeSheet(null); }}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
-              style={{ minHeight: 56, borderRadius: 12, borderWidth: 1, borderColor: active ? t.accent : t.border, padding: 12, justifyContent: 'center' }}
+              style={{ minHeight: 56, borderCurve: 'continuous', borderRadius: 12, borderWidth: 1, borderColor: active ? t.accent : t.border, padding: 12, justifyContent: 'center' }}
             >
               <Text v="bodyStrong">{o.label}{active ? '  ✓' : ''}</Text>
               <Text v="small" tone="muted">{o.hint}</Text>
@@ -1083,7 +1084,7 @@ function ActiveWorkout({ plan, initial }: { plan: WorkoutPlan; initial: WorkoutD
           {REST_CHOICES.map((sec) => {
             const on = (cur.restSec || 90) === sec;
             return (
-              <Pressable key={sec} onPress={() => { tap(); changeRest(sec); }} accessibilityRole="radio" accessibilityState={{ selected: on }} style={({ pressed }) => ({ width: '31%', flexGrow: 1, height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.accent : t.surfaceAlt, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
+              <Pressable key={sec} onPress={() => { tap(); changeRest(sec); }} accessibilityRole="radio" accessibilityState={{ selected: on }} style={({ pressed }) => ({ width: '31%', flexGrow: 1, height: 52, borderCurve: 'continuous', borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.accent : t.surfaceAlt, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
                 <Text v="bodyStrong" style={{ fontFamily: fonts.mono, color: on ? t.onAccent : t.text }}>{clock(sec)}</Text>
               </Pressable>
             );

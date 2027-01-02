@@ -10,7 +10,11 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { holdRemoval } from '@shared/utils/removals';
 import { fonts, radius, useTheme } from '@/theme';
+
+/** Corners that run into the sides without a visible start, as iOS draws them itself. Android ignores it. */
+export const corners = { borderCurve: 'continuous' } as const;
 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 export const Icon: React.FC<{ name: IconName; size?: number; color?: string }> = ({ name, size = 20, color }) => {
@@ -27,9 +31,9 @@ export function success(): void {
 
 type Variant = 'display' | 'title' | 'heading' | 'body' | 'bodyStrong' | 'small' | 'caption' | 'mono' | 'label';
 const textStyles: Record<Variant, TextStyle> = {
-  display: { fontFamily: fonts.display, fontSize: 30, lineHeight: 34, letterSpacing: -0.6 },
-  title: { fontFamily: fonts.displayBold, fontSize: 22, lineHeight: 27, letterSpacing: -0.3 },
-  heading: { fontFamily: fonts.displayBold, fontSize: 17, lineHeight: 22 },
+  display: { fontFamily: fonts.display, fontSize: 30, lineHeight: 34, letterSpacing: -0.6, fontVariant: ['tabular-nums'] },
+  title: { fontFamily: fonts.displayBold, fontSize: 22, lineHeight: 27, letterSpacing: -0.3, fontVariant: ['tabular-nums'] },
+  heading: { fontFamily: fonts.displayBold, fontSize: 17, lineHeight: 22, fontVariant: ['tabular-nums'] },
   body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22 },
   bodyStrong: { fontFamily: fonts.bodySemi, fontSize: 15, lineHeight: 22 },
   small: { fontFamily: fonts.body, fontSize: 13, lineHeight: 19 },
@@ -44,7 +48,9 @@ export const Text: React.FC<
   const t = useTheme();
   const color =
     tone === 'muted' ? t.muted : tone === 'soft' ? t.soft : tone === 'accent' ? t.accentText : tone === 'danger' ? t.danger : tone === 'onAccent' ? t.onAccent : t.text;
-  return <RNText {...rest} style={[textStyles[v], { color }, style]} />;
+  // Headings break into lines of similar length where the system can do that (Android); iOS avoids a single word on the last line by itself.
+  const balance = v === 'display' || v === 'title' || v === 'heading' ? ({ textBreakStrategy: 'balanced', lineBreakStrategyIOS: 'standard' } as const) : undefined;
+  return <RNText {...balance} {...rest} style={[textStyles[v], { color }, style]} />;
 };
 
 export const BrandMark: React.FC<{ size?: number; word?: boolean }> = ({ size = 28, word = true }) => {
@@ -84,7 +90,7 @@ export const Screen: React.FC<{
   const body = scroll ? (
     <ScrollView
       style={{ flex: 1 }}
-      contentContainerStyle={[{ padding: 16, paddingBottom: 32, gap: 16 }, contentStyle]}
+      contentContainerStyle={[{ padding: 16, paddingBottom: footer ? 32 : 96, gap: 16 }, contentStyle]} // room for the last control to scroll clear of the AI Coach button
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       showsVerticalScrollIndicator={false}
@@ -136,6 +142,7 @@ export const Card: React.FC<{ children: React.ReactNode; style?: StyleProp<ViewS
 }) => {
   const t = useTheme();
   const s: StyleProp<ViewStyle> = [
+    corners,
     { backgroundColor: alt ? t.surfaceAlt : t.surface, borderColor: t.border, borderWidth: StyleSheet.hairlineWidth * 1.5, borderRadius: radius.lg, padding: 16, gap: 10 },
     style,
   ];
@@ -169,7 +176,9 @@ export const Button: React.FC<{
       disabled={off}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!off, busy: !!loading }}
+      hitSlop={small ? 4 : 0}
       style={({ pressed }) => [
+        corners,
         {
           minHeight: small ? 40 : 50,
           borderRadius: radius.md,
@@ -222,6 +231,7 @@ export const Field: React.FC<
           selectionColor={t.accentText}
           {...rest}
           style={[
+            corners,
             {
               minHeight: 50,
               borderRadius: radius.md,
@@ -253,6 +263,7 @@ export const Chip: React.FC<{ label: string; selected?: boolean; onPress?: () =>
       onPress={onPress ? () => { tap(); onPress(); } : undefined}
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
+      hitSlop={{ top: 5, bottom: 5 }}
       style={({ pressed }) => ({
         minHeight: 36,
         paddingHorizontal: 14,
@@ -286,7 +297,7 @@ export const Segmented: React.FC<{ options: Array<{ value: string; label: string
 }) => {
   const t = useTheme();
   return (
-    <View style={{ flexDirection: 'row', backgroundColor: t.surfaceAlt, borderRadius: radius.md, padding: 3, borderWidth: 1, borderColor: t.border }}>
+    <View style={{ ...corners, flexDirection: 'row', backgroundColor: t.surfaceAlt, borderRadius: radius.md, padding: 3, borderWidth: 1, borderColor: t.border }}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -295,7 +306,8 @@ export const Segmented: React.FC<{ options: Array<{ value: string; label: string
             onPress={() => { tap(); onChange(o.value); }}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
-            style={{ flex: 1, minHeight: 38, borderRadius: radius.sm + 1, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.accent : 'transparent' }}
+            hitSlop={{ top: 4, bottom: 4 }}
+            style={{ ...corners, flex: 1, minHeight: 38, borderRadius: radius.sm + 1, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.accent : 'transparent' }}
           >
             <RNText style={{ color: on ? t.onAccent : t.muted, fontFamily: fonts.bodyBold, fontSize: 13 }}>{o.label}</RNText>
           </Pressable>
@@ -368,6 +380,34 @@ export const SkeletonCard: React.FC<{ lines?: number; label?: string }> = ({ lin
   </Card>
 );
 
+/** Rows of a list: a picture or icon, two lines, and a value at the end. */
+export const SkeletonRows: React.FC<{ rows?: number; label: string; picture?: boolean }> = ({ rows = 4, label, picture = true }) => (
+  <Card>
+    <View accessible accessibilityLabel={label} accessibilityState={{ busy: true }} style={{ gap: 16 }}>
+      {Array.from({ length: rows }, (_, i) => (
+        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          {picture ? <Skeleton width={40} height={40} style={{ borderRadius: radius.md }} /> : null}
+          <View style={{ flex: 1, gap: 8 }}><Skeleton width={(['55%', '70%', '40%'] as const)[i % 3]} /><Skeleton width="35%" height={11} /></View>
+          <Skeleton width={44} />
+        </View>
+      ))}
+    </View>
+  </Card>
+);
+/** A chart: a title and bars of different heights. */
+export const SkeletonChart: React.FC<{ label: string }> = ({ label }) => (
+  <Card>
+    <View accessible accessibilityLabel={label} accessibilityState={{ busy: true }} style={{ gap: 16 }}>
+      <Skeleton width="45%" height={20} />
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 120 }}>{[54, 84, 46, 103, 72, 89, 62, 110].map((h, i) => <View key={i} style={{ flex: 1 }}><Skeleton height={h} style={{ borderRadius: 6 }} /></View>)}</View>
+    </View>
+  </Card>
+);
+/** Several cards under each other. */
+export const SkeletonCards: React.FC<{ cards?: number; lines?: number; label: string }> = ({ cards = 3, lines = 2, label }) => (
+  <View style={{ gap: 12 }}>{Array.from({ length: cards }, (_, i) => <SkeletonCard key={i} lines={lines} label={i ? undefined : label} />)}</View>
+);
+
 export const Loading: React.FC<{ label?: string }> = ({ label }) => {
   const t = useTheme();
   return (
@@ -398,7 +438,7 @@ export const ErrorBanner: React.FC<{ message: string | null; onRetry?: () => voi
   const t = useTheme();
   if (!message) return null;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.md, borderWidth: 1, borderColor: t.danger, backgroundColor: t.isDark ? 'rgba(255,122,122,0.08)' : 'rgba(192,57,43,0.06)' }}>
+    <View style={{ ...corners, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.md, borderWidth: 1, borderColor: t.danger, backgroundColor: t.isDark ? 'rgba(255,122,122,0.08)' : 'rgba(192,57,43,0.06)' }}>
       <Ionicons name="alert-circle-outline" size={20} color={t.danger} />
       <Text v="small" style={{ flex: 1 }}>{message}</Text>
       {onRetry ? <Button title="Retry" onPress={onRetry} variant="ghost" small /> : null}
@@ -474,27 +514,43 @@ export const Header: React.FC<{ title: string; subtitle?: string; onBack?: () =>
   </View>
 );
 
-/** Toasts rendered above everything, driven by AppContext.notify. */
-export const ToastHost: React.FC<{ toasts: Array<{ id: string; title: string; tone: 'success' | 'info' | 'error' }> }> = ({ toasts }) => {
+type ToastData = { id: string; title: string; tone: 'success' | 'info' | 'error'; action?: { label: string; run: () => void }; removal?: string };
+/**
+ * Messages above everything, driven by AppContext.notify. Plain ones come from the top, where they cover no control. One with a button (Undo, Try
+ * again) stands at the bottom, within reach of a thumb, above the tab bar and beside the corner where the AI Coach button rests.
+ */
+export const ToastHost: React.FC<{ toasts: ToastData[]; onDismiss: (id: string) => void }> = ({ toasts, onDismiss }) => {
   const insets = useSafeAreaInsets();
-  const t = useTheme();
+  const show = (list: ToastData[], from: number) => list.map((x) => <ToastItem key={x.id} toast={x} from={from} onDismiss={onDismiss} />);
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 16, right: 16, top: insets.top + 8, gap: 8 }}>
-      {toasts.map((x) => (
-        <ToastItem key={x.id} {...x} bg={t.surface} border={x.tone === 'error' ? t.danger : x.tone === 'success' ? t.accent : t.border} color={t.text} />
-      ))}
-    </View>
+    <>
+      <View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 16, right: 16, top: insets.top + 8, gap: 8 }}>{show(toasts.filter((x) => !x.action), -12)}</View>
+      <View pointerEvents="box-none" accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 16, right: 80, bottom: insets.bottom + 56 + 12, gap: 8 }}>{show(toasts.filter((x) => x.action), 12)}</View>
+    </>
   );
 };
-const ToastItem: React.FC<{ title: string; tone: string; bg: string; border: string; color: string }> = ({ title, tone, bg, border, color }) => {
+const ToastItem: React.FC<{ toast: ToastData; from: number; onDismiss: (id: string) => void }> = ({ toast: x, from, onDismiss }) => {
+  const t = useTheme();
   const a = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(a, { toValue: 1, duration: 180, useNativeDriver: true }).start();
   }, [a]);
+  const border = x.tone === 'error' ? t.danger : x.tone === 'success' ? t.accent : t.border;
   return (
-    <Animated.View style={{ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }], backgroundColor: bg, borderColor: border, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12, flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-      <Ionicons name={tone === 'error' ? 'alert-circle' : tone === 'success' ? 'checkmark-circle' : 'information-circle'} size={20} color={tone === 'error' ? '#FF7A7A' : '#B7F36B'} />
-      <RNText style={{ color, fontFamily: fonts.bodySemi, fontSize: 13.5, flex: 1 }}>{title}</RNText>
+    <Animated.View style={[corners, { opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [from, 0] }) }], backgroundColor: t.surface, borderColor: border, borderWidth: 1, borderRadius: radius.md, paddingLeft: 14, paddingRight: x.action ? 4 : 14, paddingVertical: x.action ? 2 : 12, flexDirection: 'row', gap: 10, alignItems: 'center' }]}>
+      {x.removal ? null : <Ionicons name={x.tone === 'error' ? 'alert-circle' : x.tone === 'success' ? 'checkmark-circle' : 'information-circle'} size={20} color={x.tone === 'error' ? '#FF7A7A' : t.accentText} />}
+      <RNText style={{ color: t.text, fontFamily: fonts.bodySemi, fontSize: 13.5, flex: 1, paddingVertical: x.action ? 10 : 0 }}>{x.title}</RNText>
+      {x.action ? (
+        <Pressable
+          onPressIn={() => { if (x.removal) holdRemoval(x.removal, true); }}
+          onPressOut={() => { if (x.removal) holdRemoval(x.removal, false); }}
+          onPress={() => { tap(); x.action!.run(); onDismiss(x.id); }}
+          accessibilityRole="button"
+          style={({ pressed }) => ({ minHeight: 48, paddingHorizontal: 14, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+        >
+          <RNText style={{ color: t.accentText, fontFamily: fonts.bodyBold, fontSize: 14 }}>{x.action.label}</RNText>
+        </Pressable>
+      ) : null}
     </Animated.View>
   );
 };

@@ -66,7 +66,7 @@ export const AvatarPicker: React.FC = () => {
             >
               <AvatarArt id={a.id} size={cell - (on ? 10 : 6)} />
               {on ? (
-                <View style={{ position: 'absolute', right: -2, bottom: -2, width: 20, height: 20, borderRadius: 10, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ position: 'absolute', right: -2, bottom: -2, width: 20, height: 20, borderCurve: 'continuous', borderRadius: 10, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name="checkmark" size={13} color={t.onAccent} />
                 </View>
               ) : null}

@@ -12,6 +12,7 @@ import {
 } from '../auth.ts';
 import type { AuthedRequest } from '../auth.ts';
 import { HttpError, route } from '../utils/http.ts';
+import { answeredBefore } from './idempotency.ts';
 
 export const requireUser = route(async (req: AuthedRequest, _res, next) => {
   if (!verifyMutationOrigin(req)) throw new HttpError(403, 'Cross-origin request blocked.');
@@ -19,6 +20,8 @@ export const requireUser = route(async (req: AuthedRequest, _res, next) => {
   const user = await loadSessionUser(req);
   if (!user) throw new HttpError(401, 'Session expired or invalid.');
   req.authUser = user;
+  // Sent before and already answered (the answer got lost on the way): the same answer again, and no second effect.
+  if (await answeredBefore(req, _res)) return;
   next();
 });
 

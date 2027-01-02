@@ -1,10 +1,11 @@
 import React, { useEffect, useId, useState } from 'react';
+import { SkeletonRows } from '../Skeleton';
 import { X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
 import { ALLERGENS, DIET_OPTIONS } from '../../types/meals';
 import type { Allergen, DietTag, MealPreferences } from '../../types/meals';
-import { BTN_GHOST, BTN_PRIMARY, MUTED, ProBadge, Sheet, Spinner, INPUT, errMsg } from './ui';
+import { BTN_GHOST, BTN_PRIMARY, MUTED, ProBadge, Sheet, INPUT, errMsg } from './ui';
 
 const TagInput: React.FC<{ label: string; hint: string; value: string[]; onChange: (v: string[]) => void; max: number; placeholder: string }> = ({
   label,
@@ -140,7 +141,7 @@ export const MealPreferencesSheet: React.FC<{ isPro: boolean; onClose: () => voi
           </button>
         </div>
       ) : !prefs ? (
-        <Spinner />
+        <SkeletonRows rows={5} picture={false} label="Loading preferences" />
       ) : (
         <div className="space-y-6">
           <fieldset className="space-y-2">

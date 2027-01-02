@@ -1,4 +1,5 @@
 import { lUnit, toLen, toW, vol, wUnit, wt } from '../../utils/units';
+import { SkeletonChart } from '../Skeleton';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Dumbbell, Flame, Minus, Plus, Target } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -9,7 +10,7 @@ import { mixLine, periodTotals, SUMMARY_PERIODS, type AdvancedInsights, type Bas
 import type { BodyMeasurement, WorkoutSession } from '../../types/repwise';
 import { TrendLineChart } from '../Charts';
 import { SegmentedControl } from '../community/common';
-import { BTN_GHOST, BTN_PRIMARY, CARD, MUTED, Spinner } from '../nutrition/ui';
+import { BTN_GHOST, BTN_PRIMARY, CARD, MUTED } from '../nutrition/ui';
 import { YearMap } from './ActivitySection';
 import { MultiLineChart, SrOnly, WeeklyConsistencyChart } from './InsightCharts';
 
@@ -426,7 +427,7 @@ export const ExerciseProgression: React.FC<{ exercises: AdvancedInsights['traine
               <button type="button" onClick={() => setNonce((n) => n + 1)} className={BTN_GHOST}>Try again</button>
             </div>
           ) : points === null ? (
-            <Spinner />
+            <SkeletonChart label="Loading this exercise" className="!p-0" />
           ) : points.length === 0 ? (
             <p className={`text-sm ${MUTED}`}>No weighted sets recorded for this exercise yet.</p>
           ) : (

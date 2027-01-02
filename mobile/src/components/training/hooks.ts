@@ -1,10 +1,11 @@
 import { useCallback, useRef, useState } from 'react';
+import { lastAnswer } from '@shared/utils/answers';
 import { useFocusEffect } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
 
 /** Loads on focus; keeps the last good data when a refresh fails. */
 export function useLoad<T>(path: string) {
-  const [data, setData] = useState<T | null>(null);
+  const [data, setData] = useState<T | null>(() => lastAnswer<T>(path));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const seq = useRef(0);

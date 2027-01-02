@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../../utils/api';
+import { lastAnswer } from '../../utils/answers';
 import { buildMapQuery, type MapQuery, type MuscleDetailResponse, type MuscleMapResponse } from '../../utils/muscleMapClient';
 import type { FineMuscleId } from '../../data/anatomy/muscles';
 
@@ -39,7 +40,7 @@ interface Fetched<T> {
  * or edited) and when the tab regains focus. The previous response stays available while refetching or after an error.
  */
 export function useMuscleMap(query: MapQuery | null, refreshKey: string): Fetched<MuscleMapResponse> {
-  const [data, setData] = useState<MuscleMapResponse | null>(null);
+  const [data, setData] = useState<MuscleMapResponse | null>(() => (query ? lastAnswer(`/api/progress/muscle-map?${buildMapQuery(query)}`) : null));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(!!query);
   const [nonce, setNonce] = useState(0);

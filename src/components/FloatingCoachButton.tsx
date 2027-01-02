@@ -302,7 +302,7 @@ export const FloatingCoachButton: React.FC<{ onOpen: () => void; hidden?: boolea
         aria-label="Show the AI Coach button"
         onClick={() => setTuck(false)}
         style={{ width: TAB_WIDTH, height: SIZE, left: 0, top: 0, transform: 'translate3d(-200px,-200px,0)' }}
-        className={`fixed z-[45] flex items-center justify-center bg-[#B7F36B] text-[#0B0D0C] outline-none ring-offset-2 ring-offset-[#F6F7F4] focus-visible:ring-2 focus-visible:ring-[#111412] dark:ring-offset-[#0B0D0C] dark:focus-visible:ring-[#B7F36B] before:absolute before:-inset-x-2.5 before:-inset-y-1 before:content-[''] ${side === 'left' ? 'rounded-r-xl' : 'rounded-l-xl'}`}
+        className={`vt-coach fixed z-[45] flex items-center justify-center bg-[#B7F36B] text-[#0B0D0C] outline-none ring-offset-2 ring-offset-[#F6F7F4] focus-visible:ring-2 focus-visible:ring-[#111412] dark:ring-offset-[#0B0D0C] dark:focus-visible:ring-[#B7F36B] before:absolute before:-inset-x-2.5 before:-inset-y-1 before:content-[''] ${side === 'left' ? 'rounded-r-xl' : 'rounded-l-xl'}`}
       >
         <Icon className="relative h-4 w-4" aria-hidden />
       </button>
@@ -331,7 +331,7 @@ export const FloatingCoachButton: React.FC<{ onOpen: () => void; hidden?: boolea
       onLostPointerCapture={(e) => finish(e, true)}
       onContextMenu={(e) => e.preventDefault()}
       style={{ width: SIZE, height: SIZE, left: 0, top: 0, touchAction: 'pan-y', WebkitTouchCallout: 'none', WebkitTapHighlightColor: 'transparent', transform: 'translate3d(-200px,-200px,0)' }}
-      className={`group fixed z-[45] flex select-none items-center justify-center rounded-full outline-none ring-offset-2 ring-offset-[#F6F7F4] focus-visible:ring-2 focus-visible:ring-[#111412] dark:ring-offset-[#0B0D0C] dark:focus-visible:ring-[#F4F6F2] ${grab === 'held' ? 'cursor-grabbing' : 'cursor-grab'}`}
+      className={`vt-coach group fixed z-[45] flex select-none items-center justify-center rounded-full outline-none ring-offset-2 ring-offset-[#F6F7F4] focus-visible:ring-2 focus-visible:ring-[#111412] dark:ring-offset-[#0B0D0C] dark:focus-visible:ring-[#F4F6F2] ${grab === 'held' ? 'cursor-grabbing' : 'cursor-grab'}`}
     >
       <span id="floating-coach-hint" className="sr-only">
         Draggable. Use the arrow keys to move this button; press Enter to open the AI Coach and Escape to tuck the button away at the edge.

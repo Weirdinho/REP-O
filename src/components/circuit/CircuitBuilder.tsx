@@ -1,4 +1,5 @@
 import { fromW, maxW, stepW, toW, wUnit } from '../../utils/units';
+import { putBack } from '../../utils/removals';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Save, Trash2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -148,7 +149,7 @@ export const CircuitBuilder: React.FC<{
         onDone(res.plan);
       } else {
         const res = await apiRequest<{ plan: WorkoutPlan }>('/api/plans', { method: 'POST', body: JSON.stringify(body) });
-        setPlans((prev) => [res.plan, ...prev]);
+        setPlans((prev) => putBack(prev, res.plan, 0));
         notify('Circuit saved to your library.', 'success');
         onDone(res.plan);
       }

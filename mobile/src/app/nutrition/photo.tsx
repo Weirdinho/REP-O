@@ -114,7 +114,7 @@ export default function PhotoScreen() {
         </Card>
       ) : mode === 'meal' && rows ? (
         <View style={{ gap: 12 }}>
-          <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 8, padding: 12, borderRadius: radius.md, borderWidth: 1, borderColor: t.border, backgroundColor: t.surfaceAlt }}>
+          <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 8, padding: 12, borderCurve: 'continuous', borderRadius: radius.md, borderWidth: 1, borderColor: t.border, backgroundColor: t.surfaceAlt }}>
             <Icon name="warning-outline" size={16} color={t.danger} />
             <Text v="small" style={{ flex: 1 }}>{disclaimer}</Text>
           </View>

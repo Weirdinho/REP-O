@@ -2,6 +2,8 @@ import { vol } from '../../utils/units';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { apiRequest } from '../../utils/api';
+import { SkeletonCard } from '../Skeleton';
+import { lastAnswer } from '../../utils/answers';
 import type { WeeklyReview } from '../../utils/weeklyReview';
 import { BTN_GHOST, CARD, MUTED } from '../nutrition/ui';
 import { ProNote } from '../plans/ProNote';
@@ -25,7 +27,7 @@ const STATUS_LABEL = { low: 'Low', on_track: 'On track', high: 'High' } as const
 export const WeeklyReviewSection: React.FC<{ refreshKey?: number; monthly?: AdvancedInsights['report'] }> = ({ refreshKey = 0, monthly }) => {
   const [week, setWeek] = useState<string>('last');
   const [explain, setExplain] = useState(false);
-  const [data, setData] = useState<ReviewResponse | null>(null);
+  const [data, setData] = useState<ReviewResponse | null>(() => lastAnswer('/api/training/weekly-review?week=last'));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -58,7 +60,7 @@ export const WeeklyReviewSection: React.FC<{ refreshKey?: number; monthly?: Adva
         )}
       </div>
 
-      {loading && !data ? <div className={`${CARD} h-40 animate-pulse`} role="status" aria-label="Loading weekly review" /> : null}
+      {loading && !data ? <SkeletonCard lines={5} label="Loading weekly review" /> : null}
       {error && !data ? (
         <div className={`${CARD} space-y-3 p-6 text-center`} role="alert">
           <p className="text-sm font-semibold">{error}</p>

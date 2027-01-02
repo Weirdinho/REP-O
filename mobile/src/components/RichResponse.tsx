@@ -139,7 +139,7 @@ const CALLOUT: Record<CalloutKind, { icon: 'bulb-outline' | 'flag-outline' | 'in
 const ExerciseCardView: React.FC<{ card: ExerciseCard; n: number; ordered: boolean; children?: React.ReactNode }> = ({ card, n, ordered, children }) => {
   const t = useTheme();
   return (
-    <View accessible accessibilityLabel={`${card.name}. ${card.metrics.map((m) => m.v).join(', ')}`} style={{ borderRadius: 14, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, padding: 12, flexDirection: 'row', gap: 10 }}>
+    <View accessible accessibilityLabel={`${card.name}. ${card.metrics.map((m) => m.v).join(', ')}`} style={{ borderCurve: 'continuous', borderRadius: 14, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, padding: 12, flexDirection: 'row', gap: 10 }}>
       <View style={{ width: 26, height: 26, borderRadius: 8, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center' }}>
         {ordered ? <RNText style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: t.onAccent }}>{n}</RNText> : <Icon name="barbell-outline" size={15} color={t.onAccent} />}
       </View>
@@ -181,7 +181,7 @@ const MacroGrid: React.FC<{ items: ListItem[] }> = ({ items }) => {
         const m = it.macro!;
         const pct = m.target ? Math.min(100, Math.round((m.value / m.target) * 100)) : null;
         return (
-          <View key={i} accessible accessibilityLabel={`${m.label} ${m.value} ${m.unit}${m.target ? ` of ${m.target}, ${pct} percent` : ''}`} style={{ flexGrow: 1, flexBasis: '45%', borderRadius: 14, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, padding: 10 }}>
+          <View key={i} accessible accessibilityLabel={`${m.label} ${m.value} ${m.unit}${m.target ? ` of ${m.target}, ${pct} percent` : ''}`} style={{ flexGrow: 1, flexBasis: '45%', borderCurve: 'continuous', borderRadius: 14, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, padding: 10 }}>
             <Text v="label" tone="muted">{m.label}</Text>
             <Text v="heading" style={{ marginTop: 2 }}>
               {m.value.toLocaleString('en-US', { maximumFractionDigits: 1 })}
@@ -214,7 +214,7 @@ const TableView: React.FC<{ b: Extract<Block, { t: 'table' }> }> = ({ b }) => {
   const percentCols = b.head.map((_, c) => b.rows.some((r) => percentOf(r[c] ?? []) !== null) && b.rows.every((r) => !inlineText(r[c] ?? []).trim() || percentOf(r[c] ?? []) !== null));
   const headless = b.head.every((h) => !inlineText(h).trim());
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ borderRadius: 14, borderWidth: 1, borderColor: t.border }} contentContainerStyle={{ minWidth: '100%' }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ borderCurve: 'continuous', borderRadius: 14, borderWidth: 1, borderColor: t.border }} contentContainerStyle={{ minWidth: '100%' }}>
       <View style={{ minWidth: '100%' }}>
         {!headless && (
           <View style={{ flexDirection: 'row', backgroundColor: t.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)' }}>
@@ -280,7 +280,7 @@ const BlockView: React.FC<{ b: Block }> = ({ b }) => {
       return <View style={{ height: 1, backgroundColor: t.border }} />;
     case 'code':
       return (
-        <View style={{ borderRadius: 12, backgroundColor: '#0B0D0C', overflow: 'hidden' }}>
+        <View style={{ borderCurve: 'continuous', borderRadius: 12, backgroundColor: '#0B0D0C', overflow: 'hidden' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.10)' }}>
             <RNText style={{ fontFamily: fonts.mono, fontSize: 10, color: '#929B94', textTransform: 'uppercase' }}>{b.lang || 'code'}</RNText>
             {!b.open ? <CopyButton getText={() => b.v} label="Copy code" light /> : <View style={{ height: 36 }} />}
@@ -306,7 +306,7 @@ const BlockView: React.FC<{ b: Block }> = ({ b }) => {
     case 'callout': {
       const s = CALLOUT[b.kind];
       return (
-        <View accessibilityRole="summary" style={{ borderLeftWidth: 4, borderLeftColor: s.bar, backgroundColor: s.bg(t.isDark), borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, gap: 6 }}>
+        <View accessibilityRole="summary" style={{ borderLeftWidth: 4, borderLeftColor: s.bar, backgroundColor: s.bg(t.isDark), borderCurve: 'continuous', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, gap: 6 }}>
           {b.title ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Icon name={s.icon} size={15} color={b.kind === 'warning' ? '#F59E0B' : t.accentText} />
@@ -327,7 +327,7 @@ const BlockView: React.FC<{ b: Block }> = ({ b }) => {
                   {it.children.length > 0 ? <View style={{ gap: 6 }}><Blocks blocks={it.children} /></View> : null}
                 </ExerciseCardView>
               ) : (
-                <View key={i} style={{ borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: t.border, padding: 12 }}>
+                <View key={i} style={{ borderCurve: 'continuous', borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: t.border, padding: 12 }}>
                   <Para nodes={it.inline} />
                 </View>
               ),
@@ -340,7 +340,7 @@ const BlockView: React.FC<{ b: Block }> = ({ b }) => {
           {b.items.map((it, i) => (
             <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
               {b.variant === 'steps' ? (
-                <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>
+                <View style={{ width: 24, height: 24, borderCurve: 'continuous', borderRadius: 12, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>
                   <RNText style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: t.onAccent }}>{b.start + i}</RNText>
                 </View>
               ) : (

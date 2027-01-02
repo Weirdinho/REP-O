@@ -31,7 +31,7 @@ export function AuthField({ label, value, icon, error, ok, reveal, hideToggle, m
   const line = error ? '#FF8A80' : focused ? t.accent : 'rgba(255,255,255,0.10)';
   return (
     <View style={{ gap: 6 }}>
-      <View style={{ height: 60, borderRadius: 16, borderWidth: 1.5, borderColor: line, backgroundColor: 'rgba(23,27,25,0.94)', justifyContent: 'center' }}>
+      <View style={{ height: 60, borderCurve: 'continuous', borderRadius: 16, borderWidth: 1.5, borderColor: line, backgroundColor: 'rgba(23,27,25,0.94)', justifyContent: 'center' }}>
         {icon ? (
           <View pointerEvents="none" style={{ position: 'absolute', left: 16 }}>
             <Icon name={icon} size={20} color={error ? '#FF8A80' : focused ? t.accent : t.muted} />

@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useApp } from '@/state/AppContext';
 import { api, errorMessage } from '@/lib/api';
 import { fonts, radius, useTheme } from '@/theme';
-import { Button, Card, Chip, ChipRow, Divider, ErrorBanner, Header, Icon, Loading, Screen, Text, success } from '@/components/ui';
+import { Button, Card, Chip, ChipRow, Divider, ErrorBanner, Header, Icon, Screen, Text, success, SkeletonCards } from '@/components/ui';
 import { PortionPreview, StepStepper, dayLabel } from '@/components/nutritionUi';
 import { ALLERGEN_LABELS, FavouriteButton, MealBadges, MealMeta, MealTile } from '@/components/nutrition/mealUi';
 import { mealStore } from '@/components/nutrition/mealStore';
@@ -95,7 +95,7 @@ export default function MealDetailScreen() {
     >
       <Header title={meal?.name ?? 'Meal'} onBack={() => router.back()} right={meal ? <FavouriteButton on={favourite} name={meal.name} onPress={() => void toggleFavourite()} /> : null} />
       <ErrorBanner message={error} onRetry={() => setNonce((n) => n + 1)} />
-      {!meal && !error ? <View style={{ height: 260 }}><Loading label="Loading recipe…" /></View> : null}
+      {!meal && !error ? <SkeletonCards cards={2} lines={5} label="Loading recipe" /> : null}
 
       {meal && m ? (
         <>
@@ -148,7 +148,7 @@ export default function MealDetailScreen() {
             <Text v="heading" accessibilityRole="header">Preparation</Text>
             {meal.steps.map((s, idx) => (
               <View key={idx} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }} accessible accessibilityLabel={`Step ${idx + 1}: ${s}`}>
-                <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>
+                <View style={{ width: 26, height: 26, borderCurve: 'continuous', borderRadius: 13, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>
                   <Text style={{ fontFamily: fonts.mono, fontSize: 13, color: t.onAccent }}>{idx + 1}</Text>
                 </View>
                 <Text v="body" style={{ flex: 1 }}>{s}</Text>
@@ -156,7 +156,7 @@ export default function MealDetailScreen() {
             ))}
           </Card>
 
-          <View style={{ gap: 6, padding: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: t.border, backgroundColor: t.surfaceAlt }}>
+          <View style={{ gap: 6, padding: 14, borderCurve: 'continuous', borderRadius: radius.lg, borderWidth: 1, borderColor: t.border, backgroundColor: t.surfaceAlt }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Icon name="warning-outline" size={18} color={t.danger} />
               <Text v="bodyStrong" accessibilityRole="header">Allergens</Text>

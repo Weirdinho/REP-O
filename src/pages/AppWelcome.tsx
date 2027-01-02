@@ -1,7 +1,7 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import { BrandLogo } from '../components/BrandLogo';
-import rackPhoto from '../assets/auth/rack.webp';
+import { PHOTOS } from '../data/photos';
 
 /**
  * The logged-out entry at /app in a DESKTOP BROWSER, and where you land there after signing out. The mobile app (installed, or /app on a
@@ -16,7 +16,7 @@ export const AppWelcome: React.FC = () => {
   return (
     <div className="dark relative isolate min-h-[100dvh] overflow-clip bg-[#0B0D0C] text-[#F4F6F2] lg:grid lg:grid-cols-[1.15fr_1fr]">
       <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-[74dvh] overflow-hidden lg:relative lg:z-0 lg:h-[100dvh]">
-        <img src={rackPhoto} alt="" className="h-full w-full object-cover object-[58%_30%] lg:object-[55%_50%]" />
+        <img {...PHOTOS.rack} fetchPriority="high" alt="" className="h-full w-full object-cover object-[58%_30%] lg:object-[55%_50%]" />
         <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(11,13,12,0.5),transparent_28%,rgba(11,13,12,0.55)_68%,#0B0D0C)] lg:bg-[linear-gradient(to_right,rgba(11,13,12,0.15)_55%,#0B0D0C)]" />
       </div>
 

@@ -1,4 +1,5 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { lastAnswer } from '@shared/utils/answers';
 import { View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { api } from '@/lib/api';
@@ -19,9 +20,13 @@ import type { TodayResponse } from '@shared/types/today';
 const FROM_TODAY: DashboardWidgetId[] = ['week', 'coach', 'nutrition', 'water', 'schedule', 'records'];
 
 export default function HomeScreen() {
-  const { user, plans, sessions, personalRecords, refreshUserData, notify } = useApp();
-  const [today, setToday] = useState<TodayResponse | null>(null);
-  const [layout, setLayout] = useState<DashboardLayout | null>(null);
+  const { user, plans, sessions, personalRecords, refreshUserData, notify, freshness } = useApp();
+  // Said in the greeting line, so nothing moves: at once when the server does not answer, after a moment when it is only slow.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { setSlow(false); if (freshness !== 'updating') return; const id = setTimeout(() => setSlow(true), 2500); return () => clearTimeout(id); }, [freshness]);
+  const age = freshness === 'offline' ? ' · from your last visit' : slow ? ' · updating' : '';
+  const [today, setToday] = useState<TodayResponse | null>(() => lastAnswer('/api/today'));
+  const [layout, setLayout] = useState<DashboardLayout | null>(() => lastAnswer<TodayResponse>('/api/today')?.layout ?? null);
   const [error, setError] = useState(false);
   const [tick, setTick] = useState(0);
   const [customize, setCustomize] = useState(false);
@@ -61,7 +66,7 @@ export default function HomeScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Avatar name={user?.name ?? 'Athlete'} avatarId={user?.profile.avatarId} seed={user?.id ?? ''} size={48} />
           <View style={{ flex: 1 }}>
-            <Text v="small" tone="muted">{greeting}</Text>
+            <Text v="small" tone="muted">{greeting}{age}</Text>
             <Text v="title" numberOfLines={1}>{user?.name ?? 'Athlete'}</Text>
           </View>
           <IconButton name="options-outline" label="Customise Home" onPress={() => { if (layout) setCustomize(true); }} />

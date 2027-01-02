@@ -4,9 +4,9 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/theme';
 import { useApp } from '@/state/AppContext';
-import { Button, Card, EmptyState, ErrorBanner, Header, IconButton, Loading, Screen, Segmented, Text, tap } from '@/components/ui';
+import { Button, Card, EmptyState, ErrorBanner, Header, IconButton, Screen, Segmented, Text, tap, SkeletonRows } from '@/components/ui';
 import {
-  loadMoreNotifications, loadNotifications, markAllRead, markRead, notificationHref, openNotificationLink, removeNotification, useNotifications,
+  loadMoreNotifications, loadNotifications, markAllRead, markRead, notificationHref, openNotificationLink, hideNotification, useNotifications,
 } from '@/lib/notifications';
 import { bucketTitle, categoryIcon } from '@/components/notifications/meta';
 import { dayBucket, relativeTime } from '@shared/utils/notificationLinks';
@@ -25,7 +25,7 @@ const Item: React.FC<{ n: AppNotification; onOpen: (n: AppNotification) => void;
         accessibilityHint={goes ? 'Opens the related screen and marks it read' : 'Marks it read'}
         style={({ pressed }) => ({ flex: 1, flexDirection: 'row', gap: 12, padding: 14, opacity: pressed ? 0.7 : 1 })}
       >
-        <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.surfaceAlt, borderWidth: 1, borderColor: t.border, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 36, height: 36, borderCurve: 'continuous', borderRadius: 18, backgroundColor: t.surfaceAlt, borderWidth: 1, borderColor: t.border, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name={categoryIcon(n.category)} size={18} color={n.read ? t.muted : t.accentText} />
         </View>
         <View style={{ flex: 1, gap: 2 }}>
@@ -43,7 +43,7 @@ const Item: React.FC<{ n: AppNotification; onOpen: (n: AppNotification) => void;
 };
 
 export default function NotificationsScreen() {
-  const { notify } = useApp();
+  const { notify, removeWithUndo } = useApp();
   const n = useNotifications();
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
 
@@ -68,8 +68,8 @@ export default function NotificationsScreen() {
     openNotificationLink(item.link);
   }, [notify]);
   const del = useCallback((item: AppNotification) => {
-    void removeNotification(item.id).catch(() => notify('Could not delete that notification.', 'error'));
-  }, [notify]);
+    removeWithUndo('Notification deleted.', { path: `/api/notifications/${encodeURIComponent(item.id)}`, affects: /^\/api\/notifications/, restore: hideNotification(item), failedText: 'Could not delete that notification.' });
+  }, [removeWithUndo]);
 
   return (
     <Screen onRefresh={loadNotifications}>
@@ -87,7 +87,7 @@ export default function NotificationsScreen() {
       </View>
 
       {n.status === 'loading' || n.status === 'idle' ? (
-        <View style={{ height: 200 }}><Loading label="Loading notifications…" /></View>
+        <SkeletonRows rows={5} label="Loading notifications" />
       ) : n.status === 'error' ? (
         <ErrorBanner message={n.error ?? 'Could not load notifications.'} onRetry={() => void loadNotifications()} />
       ) : groups.length === 0 ? (

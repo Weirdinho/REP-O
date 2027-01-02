@@ -59,6 +59,7 @@ export const WelcomePage: React.FC = () => {
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
+                  data-enter="start"
                   onClick={() => enter()}
                   className={`inline-flex min-h-[52px] items-center gap-2 rounded-xl bg-[#B7F36B] px-7 text-base font-semibold text-[#0B0D0C] transition hover:brightness-95 ${focus}`}
                 >
@@ -95,12 +96,14 @@ export const WelcomePage: React.FC = () => {
                 ) : (
                   <div className="aspect-square w-full rounded-2xl border border-black/10 bg-[#101311] dark:border-white/10" aria-hidden="true" />
                 )}
-                {featuredPlan && (
-                  <p className="mt-3 text-sm text-[#5A635C] dark:text-[#929B94]">
-                    Starter plan in the app: <span className="font-semibold text-[#111412] dark:text-[#F4F6F2]">{featuredPlan.title}</span> ·{' '}
-                    {featuredPlan.exercises.length} exercises · {featuredPlan.durationMin} min
-                  </p>
-                )}
+                <div className="flow-root min-h-[52px]">{/* there before the plan is known, so nothing moves when it arrives */}
+                  {featuredPlan && (
+                    <p className="mt-3 text-sm text-[#5A635C] dark:text-[#929B94]">
+                      Starter plan in the app: <span className="font-semibold text-[#111412] dark:text-[#F4F6F2]">{featuredPlan.title}</span> ·{' '}
+                      {featuredPlan.exercises.length} exercises · {featuredPlan.durationMin} min
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -121,7 +124,8 @@ export const WelcomePage: React.FC = () => {
             <p className="text-base text-[#5A635C] dark:text-[#929B94]">Create a free account and start logging today. Upgrade only if you want the deeper tools.</p>
             <button
               type="button"
-              onClick={() => enter()}
+              data-enter="start"
+                  onClick={() => enter()}
               className={`inline-flex min-h-[52px] items-center gap-2 rounded-xl bg-[#B7F36B] px-8 text-base font-semibold text-[#0B0D0C] transition hover:brightness-95 ${focus}`}
             >
               {user ? 'Open app' : 'Start free'}

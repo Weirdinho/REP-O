@@ -37,7 +37,7 @@ export const WorkoutResults: React.FC<{ summary: WorkoutSummary | null; error: b
         ) : <Text v="small" tone="muted">First time you have done this workout. Next time you will see how it compares.</Text>}
         {summary.exercises.map((e) => (
           <View key={e.id} accessible accessibilityLabel={`${e.name}. ${TREND[e.trend].label}. ${e.note}`} style={{ flexDirection: 'row', gap: 12, paddingVertical: 8 }}>
-            <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: e.trend === 'up' ? t.accent : t.surfaceAlt }}>
+            <View style={{ width: 28, height: 28, borderCurve: 'continuous', borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: e.trend === 'up' ? t.accent : t.surfaceAlt }}>
               <Icon name={TREND[e.trend].icon} size={16} color={e.trend === 'up' ? t.onAccent : t.text} />
             </View>
             <View style={{ flex: 1 }}><Text v="bodyStrong">{e.name}</Text><Text v="small" tone="muted">{e.note}</Text></View>

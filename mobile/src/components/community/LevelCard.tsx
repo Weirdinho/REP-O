@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { lastAnswer } from '@shared/utils/answers';
 import { View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { api, errorMessage, onXpChanged } from '@/lib/api';
 import { useTheme } from '@/theme';
-import { Button, Card, ErrorBanner, Loading, ProgressBar, Text } from '@/components/ui';
+import { Button, Card, ErrorBanner, ProgressBar, Text, SkeletonCard } from '@/components/ui';
 import { num, type RefreshRef } from './common';
 import { XP_SOURCE_LABEL } from '@shared/utils/xp';
 import type { GamificationSummary } from '@shared/types/engagement';
@@ -25,7 +26,7 @@ export const LevelRing: React.FC<{ level: number; fraction: number; size?: numbe
 };
 
 export const LevelCard: React.FC<{ refreshRef?: RefreshRef; onOpen: (s: 'badges' | 'challenges') => void }> = ({ refreshRef, onOpen }) => {
-  const [data, setData] = useState<GamificationSummary | null>(null);
+  const [data, setData] = useState<GamificationSummary | null>(() => lastAnswer('/api/gamification/summary'));
   const [error, setError] = useState<string | null>(null);
   const [recent, setRecent] = useState(false);
   const load = useCallback(async () => {
@@ -43,7 +44,7 @@ export const LevelCard: React.FC<{ refreshRef?: RefreshRef; onOpen: (s: 'badges'
   }, [load, refreshRef]);
 
   if (error && !data) return <ErrorBanner message={error} onRetry={() => void load()} />;
-  if (!data) return <View style={{ height: 120 }}><Loading label="Loading your level…" /></View>;
+  if (!data) return <SkeletonCard lines={2} label="Loading your level" />;
   const { level } = data;
   return (
     <Card style={{ gap: 14 }}>

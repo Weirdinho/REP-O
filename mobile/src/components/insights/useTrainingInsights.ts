@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react';
+import { lastAnswer } from '@shared/utils/answers';
 import { useFocusEffect } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
 import type { TrainingInsightsResponse } from '@shared/utils/insightsClient';
 
 /** GET /api/training/insights, refreshed whenever the screen is opened again. The last answer stays while a new one loads. */
 export function useTrainingInsights(refreshKey: string) {
-  const [data, setData] = useState<TrainingInsightsResponse | null>(null);
+  const [data, setData] = useState<TrainingInsightsResponse | null>(() => lastAnswer('/api/training/insights'));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const load = useCallback(async () => {

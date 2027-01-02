@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../../utils/api';
+import { lastAnswer } from '../../utils/answers';
 import { dayLine, dayText, milestoneFraction, milestoneText, monthLabels, yearLine, type ActivityResponse } from '../../utils/activityClient';
 import type { CalendarDay } from '../../utils/consistency';
 import { CARD, MUTED } from '../nutrition/ui';
@@ -9,7 +10,7 @@ const FILL = { workout: 'fill-[#7BB32E] dark:fill-[#B7F36B]', cardio: 'fill-[#33
 
 /** GET /api/progress/activity: the consistency score, a year of active days and the next milestones. */
 export function useActivity(refreshKey: string | number) {
-  const [data, setData] = useState<ActivityResponse | null>(null);
+  const [data, setData] = useState<ActivityResponse | null>(() => lastAnswer('/api/progress/activity'));
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => {
     let live = true;

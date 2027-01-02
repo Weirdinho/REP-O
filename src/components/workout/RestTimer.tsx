@@ -43,7 +43,7 @@ export const RestTimer: React.FC<{
             {paused ? <Play className="h-4 w-4 fill-current" /> : <Pause className="h-4 w-4 fill-current" />}
           </button>
         )}
-        <button type="button" onClick={onSkip} className={`${btn} !bg-[#B7F36B] !text-[#0B0D0C]`}>
+        <button type="button" data-shortcut="skip-rest" onClick={onSkip} className={`${btn} !bg-[#B7F36B] !text-[#0B0D0C]`}>
           {!finished && <SkipForward className="h-4 w-4" aria-hidden="true" />}{finished ? 'OK' : 'Skip'}
         </button>
       </div>

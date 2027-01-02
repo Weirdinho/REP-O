@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { putBack } from '@shared/utils/removals';
+import { lastAnswer } from '@shared/utils/answers';
 import { Pressable, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/state/AppContext';
 import { api, errorMessage } from '@/lib/api';
 import { useTheme, fonts } from '@/theme';
-import {
-  Button, Card, ChipRow, Chip, ConfirmSheet, Divider, EmptyState, ErrorBanner, Field, Icon, Loading, Screen, Segmented, Sheet, Text, success, tap,
-} from '@/components/ui';
+import { Button, Card, ChipRow, Chip, Divider, EmptyState, ErrorBanner, Field, Icon, Screen, Segmented, Sheet, Text, success, tap, SkeletonCards } from '@/components/ui';
 import { CalorieRing, MacroBar, MACRO_COLORS } from '@/components/NutritionCharts';
 import { WaterCard } from '@/components/WaterCard';
 import { ProMark, useProFeature, useProLock } from '@/components/nutritionLocked';
@@ -24,9 +24,9 @@ export default function NutritionScreen() {
   const t = useTheme();
   const lock = useProLock();
   const { isPro, gate } = useProFeature();
-  const { notify } = useApp();
+  const { notify, removeWithUndo } = useApp();
   const [date, setDate] = useState(todayLocal());
-  const [log, setLog] = useState<NutritionDayLog | null>(null);
+  const [log, setLog] = useState<NutritionDayLog | null>(() => lastAnswer(`/api/nutrition/log?date=${todayLocal()}`));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const reqId = useRef(0);
@@ -57,8 +57,20 @@ export default function NutritionScreen() {
 
   const changeDate = (d: string) => {
     if (d > todayLocal()) return;
-    setLog(null);
+    setLog(lastAnswer(`/api/nutrition/log?date=${d}`));
     setDate(d);
+  };
+
+  const removeEntry = (entry: FoodEntry) => {
+    const change = (f: (l: FoodEntry[]) => FoodEntry[]) => setLog((p) => { if (!p || p.date !== date) return p; const entries = f(p.entries); return { ...p, entries, totals: sumMacros(entries) }; });
+    const at = log?.entries.findIndex((e) => e.id === entry.id) ?? 0;
+    change((l) => l.filter((e) => e.id !== entry.id));
+    setEditing(null);
+    removeWithUndo(`${entry.name} removed.`, {
+      path: `/api/nutrition/log/${entry.id}`, affects: /^\/api\/(nutrition\/(log|summary|adaptive)|today|gamification|challenges)/,
+      restore: () => change((l) => putBack(l, entry, at)),
+      failedText: `${entry.name} could not be removed. It is back in your log.`,
+    });
   };
 
   const applyMutation = (res: MutationRes) => setLog((l) => (l ? { ...l, entries: res.entries, totals: res.totals } : l));
@@ -92,7 +104,7 @@ export default function NutritionScreen() {
       {error ? <ErrorBanner message={error} onRetry={() => load(date)} /> : null}
 
       {loading && !log ? (
-        <View style={{ height: 240 }}><Loading label="Loading your day…" /></View>
+        <SkeletonCards cards={3} lines={3} label="Loading your day" />
       ) : log ? (
         <>
           {goals ? (
@@ -203,6 +215,7 @@ export default function NutritionScreen() {
       <EditEntrySheet
         entry={editing}
         onClose={() => setEditing(null)}
+        onRemove={removeEntry}
         onChanged={(res) => { applyMutation(res); setEditing(null); }}
       />
       <CopySheet
@@ -224,14 +237,13 @@ export default function NutritionScreen() {
 
 /* ---------------------------------- edit entry ---------------------------------- */
 
-const EditEntrySheet: React.FC<{ entry: FoodEntry | null; onClose: () => void; onChanged: (r: MutationRes) => void }> = ({ entry, onClose, onChanged }) => {
+const EditEntrySheet: React.FC<{ entry: FoodEntry | null; onClose: () => void; onChanged: (r: MutationRes) => void; onRemove: (e: FoodEntry) => void }> = ({ entry, onClose, onChanged, onRemove }) => {
   const lock = useProLock();
   const [quantity, setQuantity] = useState(1);
   const [grams, setGrams] = useState('');
   const [meal, setMeal] = useState<MealType>('breakfast');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [confirmDel, setConfirmDel] = useState(false);
   const [oil, setOil] = useState<OilLevel>('usual');
   const [food, setFood] = useState<Food | null>(null);
   const foodId = entry?.foodId, foodName = entry?.name;
@@ -283,25 +295,10 @@ const EditEntrySheet: React.FC<{ entry: FoodEntry | null; onClose: () => void; o
     }
   };
 
-  const remove = async () => {
-    if (!entry) return;
-    setBusy(true);
-    try {
-      const res = await api<MutationRes>(`/api/nutrition/log/${entry.id}`, { method: 'DELETE' });
-      setConfirmDel(false);
-      onChanged(res);
-    } catch (err) {
-      setConfirmDel(false);
-      if (lock(err)) return;
-      setError(errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <>
-      <Sheet visible={!!entry && !confirmDel} onClose={onClose} title={entry?.name}>
+      <Sheet visible={!!entry} onClose={onClose} title={entry?.name}>
         {entry ? (
           <>
             <Text v="small" tone="muted">Logged as {entry.quantity === 1 ? '' : `${entry.quantity} × `}{entry.servingLabel}</Text>
@@ -316,20 +313,10 @@ const EditEntrySheet: React.FC<{ entry: FoodEntry | null; onClose: () => void; o
               {MEAL_TYPES.map((m) => <Chip key={m} label={MEAL_LABELS[m]} selected={meal === m} onPress={() => setMeal(m)} />)}
             </ChipRow>
             <Button title="Save changes" onPress={save} loading={busy} />
-            <Button title="Remove from log" variant="danger" onPress={() => setConfirmDel(true)} disabled={busy} />
+            <Button title="Remove from log" variant="danger" onPress={() => { if (entry) onRemove(entry); }} disabled={busy} />
           </>
         ) : null}
       </Sheet>
-      <ConfirmSheet
-        visible={confirmDel}
-        title="Remove this item?"
-        body={entry ? `${entry.name} will be deleted from your log.` : undefined}
-        confirmLabel="Remove"
-        destructive
-        loading={busy}
-        onConfirm={remove}
-        onClose={() => setConfirmDel(false)}
-      />
     </>
   );
 };

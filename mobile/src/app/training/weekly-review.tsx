@@ -1,9 +1,10 @@
 import { vol } from '@shared/utils/units';
+import { lastAnswer } from '@shared/utils/answers';
 import React, { useCallback, useEffect, useState } from 'react';
 import { RichResponse } from '@/components/RichResponse';
 import { View } from 'react-native';
 import { router } from 'expo-router';
-import { Badge, Button, Card, Divider, ErrorBanner, Header, Loading, Row, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Divider, ErrorBanner, Header, Row, Screen, Text, SkeletonCards } from '@/components/ui';
 import { Collapse } from '@/components/Collapse';
 import { ProNote } from '@/components/plans/ProNote';
 import { MonthlyReport, useInsights } from '@/components/ProgressInsights';
@@ -24,7 +25,7 @@ const STATUS = { low: 'Low', on_track: 'On track', high: 'High' } as const;
 export default function WeeklyReviewScreen() {
   const insights = useInsights();
   const [week, setWeek] = useState('last');
-  const [data, setData] = useState<ReviewResponse | null>(null);
+  const [data, setData] = useState<ReviewResponse | null>(() => lastAnswer('/api/training/weekly-review?week=last'));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [explaining, setExplaining] = useState(false);
@@ -34,6 +35,7 @@ export default function WeeklyReviewScreen() {
     setLoading(true);
     setError(null);
     setNote(null);
+    setData(lastAnswer(`/api/training/weekly-review?week=${encodeURIComponent(w)}`)); // never another week's numbers
     try {
       setData(await api<ReviewResponse>(`/api/training/weekly-review?week=${encodeURIComponent(w)}`));
     } catch (err) {
@@ -62,7 +64,7 @@ export default function WeeklyReviewScreen() {
   return (
     <Screen onRefresh={() => load(week)}>
       <Header title="Weekly review" subtitle={r ? `${r.weekStart} to ${r.weekEnd}${r.complete ? '' : ' (in progress)'}` : 'Built from your own logs'} onBack={() => router.back()} />
-      {loading && !data ? <Loading label="Loading weekly review…" /> : null}
+      {loading && !data ? <SkeletonCards cards={2} lines={5} label="Loading weekly review" /> : null}
       {error ? <ErrorBanner message={error} onRetry={() => load(week)} /> : null}
       {data && r ? (
         <>

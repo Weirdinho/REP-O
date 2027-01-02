@@ -57,7 +57,7 @@ export interface ExerciseFigureProps {
 
 export const ExerciseFigure: React.FC<ExerciseFigureProps> = (props) => {
   const figure = figureOf(props.exercise), [speed, setSpeed] = useState(1);
-  if (!figure) return <View style={{ borderRadius: 16, backgroundColor: STAGE, padding: 24, minHeight: 160, alignItems: 'center', justifyContent: 'center' }}><RNText style={{ color: MUTED, fontFamily: fonts.body, fontSize: 13, textAlign: 'center' }}>There is no demonstration for this exercise yet.</RNText></View>;
+  if (!figure) return <View style={{ borderCurve: 'continuous', borderRadius: 16, backgroundColor: STAGE, padding: 24, minHeight: 160, alignItems: 'center', justifyContent: 'center' }}><RNText style={{ color: MUTED, fontFamily: fonts.body, fontSize: 13, textAlign: 'center' }}>There is no demonstration for this exercise yet.</RNText></View>;
   return <Player key={props.exercise.id} {...props} figure={figure} speed={speed} setSpeed={setSpeed} />;
 };
 
@@ -147,7 +147,7 @@ const Player: React.FC<ExerciseFigureProps & { figure: Figure; speed: number; se
   const stage = picture ? <FigureSvg shapes={picture.shapes} box={picture.box} /> : null;
 
   return (
-    <View testID="exercise-figure" style={{ borderRadius: 16, overflow: 'hidden', backgroundColor: STAGE, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' }}>
+    <View testID="exercise-figure" style={{ borderCurve: 'continuous', borderRadius: 16, overflow: 'hidden', backgroundColor: STAGE, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, paddingHorizontal: 14, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: LINE }}>
         <RNText numberOfLines={1} style={{ color: INK, fontFamily: fonts.bodySemi, fontSize: 12, flex: 1 }}>{now.label}</RNText>
         <RNText style={{ color: LIME, fontFamily: fonts.mono, fontSize: 11.5 }}>{now.phase} · {Math.round(share * 100)}%</RNText>
@@ -183,7 +183,7 @@ const Player: React.FC<ExerciseFigureProps & { figure: Figure; speed: number; se
           </View>
         ) : null}
         {captionText ? (
-          <View pointerEvents="none" style={{ position: 'absolute', bottom: 14, left: 14, right: 14, backgroundColor: 'rgba(0,0,0,0.7)', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
+          <View pointerEvents="none" style={{ position: 'absolute', bottom: 14, left: 14, right: 14, backgroundColor: 'rgba(0,0,0,0.7)', borderCurve: 'continuous', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
             <RNText style={{ color: INK, fontFamily: fonts.bodySemi, fontSize: 12, textAlign: 'center' }}>{captionText}</RNText>
           </View>
         ) : null}
@@ -209,7 +209,7 @@ const Player: React.FC<ExerciseFigureProps & { figure: Figure; speed: number; se
             </View>
           ))}
           {selected && role ? (
-            <View accessibilityLiveRegion="polite" style={{ padding: 12, gap: 4, borderRadius: 12, backgroundColor: STAGE, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' }}>
+            <View accessibilityLiveRegion="polite" style={{ padding: 12, gap: 4, borderCurve: 'continuous', borderRadius: 12, backgroundColor: STAGE, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: ROLE_COLOURS[role] }} />
                 <RNText style={{ color: INK, fontFamily: fonts.bodyBold, fontSize: 13, flex: 1 }}>{FINE_MUSCLE_BY_ID[selected].label}</RNText>
@@ -227,12 +227,12 @@ const Player: React.FC<ExerciseFigureProps & { figure: Figure; speed: number; se
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Pressable onPress={() => { tap(); setPlaying((v) => !v); }} accessibilityRole="button" accessibilityLabel={playing ? 'Pause animation' : 'Play animation'}
-                style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: LIME, paddingHorizontal: 14, borderRadius: 10 }}>
+                style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: LIME, paddingHorizontal: 14, borderCurve: 'continuous', borderRadius: 10 }}>
                 <Ionicons name={playing ? 'pause' : 'play'} size={14} color="#0B0D0C" />
                 <RNText style={{ color: '#0B0D0C', fontFamily: fonts.bodyBold, fontSize: 12.5 }}>{playing ? 'Pause' : 'Play'}</RNText>
               </Pressable>
               <Pressable onPress={() => { tap(); setClock(0); setPlaying(true); }} accessibilityRole="button" accessibilityLabel="Replay animation"
-                style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }}>
+                style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderCurve: 'continuous', borderRadius: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }}>
                 <Ionicons name="refresh" size={14} color={INK} />
                 <RNText style={{ color: INK, fontFamily: fonts.bodySemi, fontSize: 12.5 }}>Replay</RNText>
               </Pressable>

@@ -1,10 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChevronDown, Trash2 } from 'lucide-react';
 import type { CardioSession } from '../../types/cardio';
 import { activityInfo } from '../../utils/cardioMath';
+import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
+import { SkeletonRows } from '../Skeleton';
+import { lastAnswer } from '../../utils/answers';
 import { formatDurationShort } from '../../utils/cardioClient';
-import { BTN_GHOST, CARD, ErrorState, MUTED, Spinner, errMsg } from '../nutrition/ui';
+import { BTN_GHOST, CARD, ErrorState, MUTED, errMsg } from '../nutrition/ui';
 import { METHOD_LABEL, SourceTag, fmtDateTime, fmtKm, paceOrSpeed } from './shared';
 
 interface ListResponse {
@@ -13,7 +16,8 @@ interface ListResponse {
 }
 
 export const History: React.FC<{ refreshKey: number; onDeleted: () => void; onLogFirst: () => void }> = ({ refreshKey, onDeleted, onLogFirst }) => {
-  const [items, setItems] = useState<CardioSession[] | null>(null);
+  const { removeWithUndo } = useApp();
+  const [items, setItems] = useState<CardioSession[] | null>(() => lastAnswer<ListResponse>('/api/cardio?limit=20')?.sessions ?? null);
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [moreError, setMoreError] = useState<string | null>(null);
@@ -50,13 +54,17 @@ export const History: React.FC<{ refreshKey: number; onDeleted: () => void; onLo
     }
   };
 
-  const removed = useCallback(
-    (id: string) => {
-      setItems((cur) => (cur ?? []).filter((s) => s.id !== id));
-      onDeleted();
-    },
-    [onDeleted],
-  );
+  const remove = (s: CardioSession) => {
+    const at = items?.findIndex((x) => x.id === s.id) ?? 0;
+    setItems((cur) => (cur ?? []).filter((x) => x.id !== s.id));
+    removeWithUndo(`${activityInfo(s.activity).label} session deleted.`, {
+      path: `/api/cardio/${encodeURIComponent(s.id)}`,
+      affects: /^\/api\/(cardio|today|progress|gamification|challenges|recovery|training)/,
+      restore: () => setItems((cur) => ((cur ?? []).some((x) => x.id === s.id) ? cur : [...(cur ?? []).slice(0, at), s, ...(cur ?? []).slice(at)])),
+      failedText: 'That session could not be deleted. It is back in your history.',
+      done: onDeleted,
+    });
+  };
 
   return (
     <section className="space-y-3" aria-labelledby="hist-heading">
@@ -64,7 +72,7 @@ export const History: React.FC<{ refreshKey: number; onDeleted: () => void; onLo
       {error && !items ? (
         <ErrorState message={error} onRetry={() => setNonce((n) => n + 1)} />
       ) : !items ? (
-        <div className={CARD}><Spinner label="Loading your sessions…" /></div>
+        <SkeletonRows rows={3} picture={false} label="Loading your sessions" className={CARD} />
       ) : items.length === 0 ? (
         <div className={`${CARD} p-8 text-center space-y-3`}>
           <p className="text-sm font-semibold">No cardio sessions yet</p>
@@ -75,7 +83,7 @@ export const History: React.FC<{ refreshKey: number; onDeleted: () => void; onLo
         <>
           <ul className={`${CARD} divide-y divide-black/8 dark:divide-white/8`}>
             {items.map((s) => (
-              <Row key={s.id} s={s} onRemoved={removed} />
+              <Row key={s.id} s={s} onRemove={remove} />
             ))}
           </ul>
           {moreError && <p role="alert" className="text-xs text-red-700 dark:text-red-300">{moreError}</p>}
@@ -90,26 +98,11 @@ export const History: React.FC<{ refreshKey: number; onDeleted: () => void; onLo
   );
 };
 
-const Row: React.FC<{ s: CardioSession; onRemoved: (id: string) => void }> = ({ s, onRemoved }) => {
+const Row: React.FC<{ s: CardioSession; onRemove: (s: CardioSession) => void }> = ({ s, onRemove }) => {
   const [open, setOpen] = useState(false);
-  const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
   const info = activityInfo(s.activity);
   const ps = paceOrSpeed(s);
   const panelId = `row-${s.id}`;
-
-  const del = async () => {
-    setBusy(true);
-    setErr(null);
-    try {
-      await apiRequest(`/api/cardio/${encodeURIComponent(s.id)}`, { method: 'DELETE' });
-      onRemoved(s.id);
-    } catch (e) {
-      setErr(errMsg(e, 'Could not delete this session.'));
-      setBusy(false);
-    }
-  };
 
   return (
     <li className="p-4">
@@ -141,16 +134,7 @@ const Row: React.FC<{ s: CardioSession; onRemoved: (id: string) => void }> = ({ 
           </dl>
           {s.notes ? <p className="whitespace-pre-wrap"><span className={MUTED}>Notes: </span>{s.notes}</p> : null}
           <p className={MUTED}>{s.verified ? 'Counts toward challenges and leaderboards.' : 'Manual entry: does not count toward challenges or leaderboards.'}</p>
-          {err && <p role="alert" className="text-red-700 dark:text-red-300">{err}</p>}
-          {confirm ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span>Delete this session? This cannot be undone.</span>
-              <button type="button" onClick={del} disabled={busy} className="min-h-[44px] rounded-xl bg-red-600 px-4 font-semibold text-white disabled:opacity-50">{busy ? 'Deleting…' : 'Delete'}</button>
-              <button type="button" onClick={() => setConfirm(false)} disabled={busy} className={BTN_GHOST}>Cancel</button>
-            </div>
-          ) : (
-            <button type="button" onClick={() => setConfirm(true)} className={BTN_GHOST}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete</button>
-          )}
+          <button type="button" onClick={() => onRemove(s)} className={BTN_GHOST}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete</button>
         </div>
       )}
     </li>

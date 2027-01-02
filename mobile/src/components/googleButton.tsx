@@ -37,5 +37,5 @@ export const GoogleButton: React.FC<{ disabled?: boolean; onError: (m: string | 
     }
   };
 
-  return <Button title="Continue with Google" icon="logo-google" variant="secondary" onPress={run} loading={busy} disabled={disabled} style={{ minHeight: 52, borderRadius: 16 }} />;
+  return <Button title="Continue with Google" icon="logo-google" variant="secondary" onPress={run} loading={busy} disabled={disabled} style={{ minHeight: 52, borderCurve: 'continuous', borderRadius: 16 }} />;
 };

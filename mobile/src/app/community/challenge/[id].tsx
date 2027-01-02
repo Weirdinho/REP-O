@@ -1,4 +1,5 @@
 import { totalIn, unitName } from '@shared/utils/units';
+import { lastAnswer } from '@shared/utils/answers';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -6,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import { useTheme } from '@/theme';
-import { Badge, Button, Card, Chip, ChipRow, ErrorBanner, Header, Loading, ProgressBar, Screen, Text, success } from '@/components/ui';
+import { Badge, Button, Card, Chip, ChipRow, ErrorBanner, Header, ProgressBar, Screen, Text, success, SkeletonCards } from '@/components/ui';
 import { CopyCode, CountNote, DIFFICULTY_LABEL, UserAvatar, fmtRange, num, timeLeftLabel } from '@/components/community/common';
 import type { Challenge, ChallengeParticipantRow, FriendRow } from '@shared/types/engagement';
 
@@ -15,7 +16,7 @@ export default function ChallengeDetailScreen() {
   const { notify } = useApp();
   const { id } = useLocalSearchParams<{ id: string }>();
   const cid = String(id ?? '');
-  const [data, setData] = useState<{ challenge: Challenge; participants: ChallengeParticipantRow[] } | null>(null);
+  const [data, setData] = useState<{ challenge: Challenge; participants: ChallengeParticipantRow[] } | null>(() => lastAnswer(`/api/challenges/${encodeURIComponent(cid)}`));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -65,7 +66,7 @@ export default function ChallengeDetailScreen() {
       {error ? (
         <ErrorBanner message={error} onRetry={() => void load()} />
       ) : !data || !c ? (
-        <View style={{ height: 240 }}><Loading label="Loading challenge…" /></View>
+        <SkeletonCards cards={2} lines={4} label="Loading challenge" />
       ) : (
         <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>

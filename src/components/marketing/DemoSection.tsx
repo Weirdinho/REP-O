@@ -81,6 +81,7 @@ export const DemoSection: React.FC<Props> = ({ exercises, stats, onStart }) => {
 
           <button
             type="button"
+            data-enter="start"
             onClick={onStart}
             className="inline-flex min-h-[44px] items-center rounded-xl border border-black/15 px-5 text-sm font-semibold transition hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C8A12] dark:border-white/15 dark:hover:bg-white/5 dark:focus-visible:outline-[#B7F36B]"
           >

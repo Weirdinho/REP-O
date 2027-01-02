@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { SkeletonRows } from '../Skeleton';
 import { ArrowLeft, BookmarkPlus, Camera, Check, Plus, ScanText, Search, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
@@ -8,13 +9,15 @@ import type { Food, FoodEntry, Macros, MealType, OilLevel, SavedMeal } from '../
 import { LabelPhotoFlow } from './ProductSheets';
 import { MealPhotoFlow } from './PhotoRecognition';
 import { OilChoice } from './OilChoice';
-import { BTN_GHOST, BTN_PRIMARY, Field, INPUT, MUTED, MacroLine, ProBadge, ProPrompt, QuantityStepper, Sheet, Spinner, errMsg, fmt } from './ui';
+import { BTN_GHOST, BTN_PRIMARY, Field, INPUT, MUTED, MacroLine, ProBadge, ProPrompt, QuantityStepper, Sheet, errMsg, fmt } from './ui';
 
 export interface LogResult {
   entries: FoodEntry[];
   totals: Macros;
 }
 
+/** Returns something to a list at the place it had, unless it is there again already. */
+const putBack = <T extends { id: string }>(list: T[], item: T, before: T[]): T[] => { const at = before.findIndex((x) => x.id === item.id); return at < 0 || list.some((x) => x.id === item.id) ? list : [...list.slice(0, at), item, ...list.slice(at)]; };
 const useDebounced = <T,>(value: T, ms: number) => {
   const [v, setV] = useState(value);
   useEffect(() => {
@@ -230,7 +233,7 @@ export const AddFoodSheet: React.FC<{
   onClose: () => void;
   onLogged: (r: LogResult) => void;
 }> = ({ date, meal, onClose, onLogged }) => {
-  const { notify, user } = useApp();
+  const { notify, user, removeWithUndo } = useApp();
   const isPro = user?.planTier === 'pro';
   const [tab, setTab] = useState<AddTab>('search');
   const [q, setQ] = useState('');
@@ -285,16 +288,16 @@ export const AddFoodSheet: React.FC<{
     if (isPro && tab === 'saved' && saved === null) loadSaved();
   }, [tab, saved, loadSaved, isPro]);
 
-  const deleteFood = async (f: Food) => {
-    if (!window.confirm(`Delete custom food "${f.name}"? Past diary entries keep their numbers.`)) return;
-    try {
-      await apiRequest('/api/nutrition/foods/' + encodeURIComponent(f.id), { method: 'DELETE' });
-      setFoods((p) => p.filter((x) => x.id !== f.id));
-      setRecent((p) => p.filter((x) => x.id !== f.id));
-      notify('Custom food deleted', 'success');
-    } catch (e) {
-      notify(errMsg(e, 'Could not delete this food.'), 'error');
-    }
+  const deleteFood = (f: Food) => {
+    const before = { foods, recent };
+    setFoods((p) => p.filter((x) => x.id !== f.id));
+    setRecent((p) => p.filter((x) => x.id !== f.id));
+    removeWithUndo(`${f.name} deleted. Past diary entries keep their numbers.`, {
+      path: `/api/nutrition/foods/${encodeURIComponent(f.id)}`,
+      affects: /^\/api\/nutrition\/foods/,
+      restore: () => { setFoods((p) => putBack(p, f, before.foods)); setRecent((p) => putBack(p, f, before.recent)); },
+      failedText: `${f.name} could not be deleted.`,
+    });
   };
 
   const logSaved = async (m: SavedMeal) => {
@@ -314,14 +317,15 @@ export const AddFoodSheet: React.FC<{
     }
   };
 
-  const deleteSaved = async (m: SavedMeal) => {
-    if (!window.confirm(`Delete saved meal "${m.name}"?`)) return;
-    try {
-      const r = await apiRequest<{ meals: SavedMeal[] }>(`/api/nutrition/meals/${encodeURIComponent(m.id)}`, { method: 'DELETE' });
-      setSaved(r.meals);
-    } catch (e) {
-      notify(errMsg(e, 'Could not delete this meal.'), 'error');
-    }
+  const deleteSaved = (m: SavedMeal) => {
+    const before = saved ?? [];
+    setSaved((p) => (p ?? []).filter((x) => x.id !== m.id));
+    removeWithUndo(`${m.name} deleted.`, {
+      path: `/api/nutrition/meals/${encodeURIComponent(m.id)}`,
+      affects: /^\/api\/nutrition\/meals/,
+      restore: () => setSaved((p) => putBack(p ?? [], m, before)),
+      failedText: `${m.name} could not be deleted.`,
+    });
   };
 
   const handleLogged = (r: LogResult, f: Food) => {
@@ -468,7 +472,7 @@ export const AddFoodSheet: React.FC<{
                   </button>
                 </div>
               ) : loading && foods.length === 0 ? (
-                <Spinner />
+                <SkeletonRows rows={6} picture={false} label="Loading foods" />
               ) : (
                 <div aria-busy={loading}>
                   {showRecent && (
@@ -505,7 +509,7 @@ export const AddFoodSheet: React.FC<{
               </button>
             </div>
           ) : saved === null ? (
-            <Spinner />
+            <SkeletonRows rows={3} picture={false} label="Loading saved meals" />
           ) : saved.length === 0 ? (
             <p className={`py-8 text-center text-sm ${MUTED}`}>
               No saved meals yet. Log a meal, then tap “Save as meal” on it to reuse it in one tap.
@@ -547,7 +551,9 @@ export const EditEntrySheet: React.FC<{
   entry: FoodEntry;
   onClose: () => void;
   onChanged: (r: LogResult) => void;
-}> = ({ entry, onClose, onChanged }) => {
+  /** Takes it out of the diary; it can be taken back for a few seconds. */
+  onRemove: (entry: FoodEntry) => void;
+}> = ({ entry, onClose, onChanged, onRemove }) => {
   const { notify } = useApp();
   const [qty, setQty] = useState(entry.quantity);
   const [meal, setMeal] = useState<MealType>(entry.meal);
@@ -605,26 +611,13 @@ export const EditEntrySheet: React.FC<{
     }
   };
 
-  const remove = async () => {
-    setBusy(true);
-    try {
-      const r = await apiRequest<LogResult>(`/api/nutrition/log/${encodeURIComponent(entry.id)}`, { method: 'DELETE' });
-      onChanged(r);
-      notify('Entry removed', 'success');
-      onClose();
-    } catch (e) {
-      notify(errMsg(e, 'Could not delete this entry.'), 'error');
-      setBusy(false);
-    }
-  };
-
   return (
     <Sheet
       title="Edit entry"
       onClose={onClose}
       footer={
         <div className="flex gap-2">
-          <button type="button" onClick={remove} disabled={busy} className={`${BTN_GHOST} !text-red-500`} aria-label="Delete entry">
+          <button type="button" onClick={() => onRemove(entry)} disabled={busy} className={`${BTN_GHOST} !text-red-500`} aria-label="Delete entry">
             <Trash2 className="h-4 w-4" /> Delete
           </button>
           <button type="button" onClick={save} disabled={busy} className={`${BTN_PRIMARY} flex-1`}>

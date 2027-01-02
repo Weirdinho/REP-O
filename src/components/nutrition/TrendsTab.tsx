@@ -2,10 +2,12 @@ import { wUnit, wtDelta } from '../../utils/units';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import { apiRequest } from '../../utils/api';
+import { SkeletonChart } from '../Skeleton';
+import { lastAnswer } from '../../utils/answers';
 import { todayLocal } from '../../utils/nutritionMath';
 import type { NutritionInsight, NutritionSummary } from '../../types/nutrition';
 import { CaloriesTrendChart, MacroBar, WeightCaloriesChart } from './NutritionCharts';
-import { CARD, ErrorState, MUTED, Spinner, errMsg, fmt } from './ui';
+import { CARD, ErrorState, MUTED, errMsg, fmt } from './ui';
 
 const RANGES = [7, 30, 90] as const;
 
@@ -17,7 +19,7 @@ const TONE: Record<NutritionInsight['tone'], { cls: string; Icon: React.Componen
 
 export const TrendsTab: React.FC<{ onGoals: () => void }> = ({ onGoals }) => {
   const [days, setDays] = useState<number>(7);
-  const [data, setData] = useState<NutritionSummary | null>(null);
+  const [data, setData] = useState<NutritionSummary | null>(() => lastAnswer(`/api/nutrition/summary?days=${days}&end=${todayLocal()}`));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -57,10 +59,10 @@ export const TrendsTab: React.FC<{ onGoals: () => void }> = ({ onGoals }) => {
         ))}
       </div>
 
-      {error ? (
+      {error && !data ? (
         <ErrorState message={error} onRetry={load} />
       ) : loading && !data ? (
-        <Spinner />
+        <div className="space-y-5"><SkeletonChart label="Loading your trends" /><SkeletonChart label="Loading your trends" /></div>
       ) : data ? (
         <div aria-busy={loading} className="space-y-5">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

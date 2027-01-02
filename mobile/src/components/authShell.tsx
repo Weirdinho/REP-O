@@ -57,7 +57,7 @@ export const LinkText: React.FC<{ title: string; onPress: () => void; disabled?:
   </Pressable>
 );
 
-export const AUTH_BUTTON = { minHeight: 56, borderRadius: 16 } as const;
+export const AUTH_BUTTON = { minHeight: 56, borderCurve: 'continuous', borderRadius: 16 } as const;
 
 export const AuthShell: React.FC<{
   title: string;
@@ -109,13 +109,13 @@ export const AuthShell: React.FC<{
 
           <View style={{ gap: 14 }}>
             {error ? (
-              <View accessibilityRole="alert" accessibilityLiveRegion="assertive" style={{ flexDirection: 'row', gap: 10, borderRadius: 16, backgroundColor: '#3A1716', paddingHorizontal: 16, paddingVertical: 12 }}>
+              <View accessibilityRole="alert" accessibilityLiveRegion="assertive" style={{ flexDirection: 'row', gap: 10, borderCurve: 'continuous', borderRadius: 16, backgroundColor: '#3A1716', paddingHorizontal: 16, paddingVertical: 12 }}>
                 <Icon name="alert-circle-outline" size={19} color="#FFD0CC" />
                 <Text v="small" style={{ flex: 1, color: '#FFD0CC' }}>{error}</Text>
               </View>
             ) : null}
             {info ? (
-              <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 10, borderRadius: 16, backgroundColor: '#1D2915', paddingHorizontal: 16, paddingVertical: 12 }}>
+              <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 10, borderCurve: 'continuous', borderRadius: 16, backgroundColor: '#1D2915', paddingHorizontal: 16, paddingVertical: 12 }}>
                 <Icon name="checkmark-circle-outline" size={19} color="#DDF8B6" />
                 <Text v="small" style={{ flex: 1, color: '#DDF8B6' }}>{info}</Text>
               </View>

@@ -81,7 +81,7 @@ export const SyncStatusPill: React.FC = () => {
         onPress={() => { tap(); setOpen(true); }}
         accessibilityRole="button"
         accessibilityLabel={label}
-        style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, borderWidth: 1, borderColor: bad ? t.danger : t.accent, paddingHorizontal: 12 }}
+        style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, borderCurve: 'continuous', borderRadius: 12, borderWidth: 1, borderColor: bad ? t.danger : t.accent, paddingHorizontal: 12 }}
       >
         <Icon name={bad ? 'alert-circle-outline' : status.syncing ? 'sync' : 'cloud-offline-outline'} size={18} color={bad ? t.danger : t.accentText} />
         <Text v="small" style={{ flex: 1 }}>{label}</Text>
@@ -92,7 +92,7 @@ export const SyncStatusPill: React.FC = () => {
           Finished workouts stay on this device until they reach the server. Each has its own ID, so retrying never creates a duplicate.
         </Text>
         {status.items.map((i) => (
-          <View key={i.clientId} style={{ borderWidth: 1, borderColor: i.status === 'rejected' ? t.danger : t.border, borderRadius: 12, padding: 12, gap: 6 }}>
+          <View key={i.clientId} style={{ borderWidth: 1, borderColor: i.status === 'rejected' ? t.danger : t.border, borderCurve: 'continuous', borderRadius: 12, padding: 12, gap: 6 }}>
             <Text v="bodyStrong">{i.title}</Text>
             <Text v="small" tone="muted">
               {new Date(i.createdAt).toLocaleString()} · {i.status === 'rejected' ? 'Rejected by the server' : i.attempts ? `Retrying (${i.attempts} ${i.attempts === 1 ? 'try' : 'tries'})` : 'Waiting'}

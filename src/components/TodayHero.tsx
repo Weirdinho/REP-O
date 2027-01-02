@@ -78,7 +78,7 @@ export const TodayHero: React.FC<Props> = ({ today, error, onRetry, plans, onSta
             {d.alternatives.slice(0, 3).map((a) => {
               const p = plans.find((x) => x.id === a.planId);
               return p ? (
-                <button key={a.planId} type="button" onClick={() => onStart(p)} className="min-h-[36px] rounded-full border border-white/20 px-3 font-semibold hover:bg-white/10">{a.title}</button>
+                <button key={a.planId} type="button" onClick={() => onStart(p)} className="hit relative min-h-[36px] rounded-full border border-white/20 px-3 font-semibold hover:bg-white/10">{a.title}</button>
               ) : null;
             })}
           </div>

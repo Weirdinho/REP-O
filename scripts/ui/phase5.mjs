@@ -32,8 +32,10 @@ ok(rows.length === 1 && rows[0].exercises[0].sets[0].weightKg === 72.5, 'it is s
 // ---------- after a deploy ----------
 await pg.goto(BASE + '/app'); await pg.waitForTimeout(1500); await esc();
 await pg.evaluate(async () => { for (const k of await caches.keys()) if (k.includes('assets')) await caches.delete(k); sessionStorage.removeItem('repwise:reloaded-for-update'); });
-let blocked = 0, loads = 0; pg.on('load', () => loads++); await ctx.route(/\/assets\/CommunityPage-.*\.js/, (r) => (blocked++ === 0 ? r.fulfill({ status: 404, contentType: 'text/plain', body: 'Not found' }) : r.continue()));
-const more = pg.getByRole('button', { name: /^More/ }).last(); await more.click(); await pg.waitForTimeout(300); await pg.getByRole('button', { name: /^Community/ }).first().click(); await pg.waitForTimeout(4000);
+let blocked = 0, loads = 0, missing = true; pg.on('load', () => loads++); await ctx.route(/\/assets\/CommunityPage-.*\.js/, (r) => (missing ? (blocked++, r.fulfill({ status: 404, contentType: 'text/plain', body: 'Not found' })) : r.continue()));
+// The app fetches pages before they are opened. When such a file is missing, nothing happens yet; when the page is opened, the app gets the new version.
+await pg.reload(); await pg.waitForTimeout(6000); await esc(); ok(blocked >= 1 && loads === 1, 'a file that is missing while fetching ahead does not reload the page under your hands', { blocked, loads }); blocked = 0; loads = 0; pg.once('load', () => { missing = false; });
+const more = pg.getByRole('button', { name: /^More/ }).last(); await more.click(); await pg.waitForTimeout(700); await pg.getByRole('button', { name: /^Community/ }).first().click(); await pg.waitForTimeout(4000);
 ok(blocked >= 1 && loads === 1 && !(await pg.getByText('Something went wrong').isVisible().catch(() => false)), 'a page that is gone after a deploy reloads the app once', { blocked, loads });
 const gone = await ctx.request.get(BASE + '/assets/old-file.js'), kept = await ctx.request.get(BASE + (await pg.evaluate(() => document.querySelector('script[type=module][src]').getAttribute('src'))));
 ok(gone.status() === 404 && /immutable/.test(kept.headers()['cache-control'] ?? ''), 'missing files answer 404 and built files are kept by the browser', [gone.status(), kept.headers()['cache-control']]);

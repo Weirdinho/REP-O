@@ -10,6 +10,7 @@ import {
   Menu,
   Utensils,
   Moon,
+  Search,
   Sun,
   User as UserIcon,
 } from 'lucide-react';
@@ -21,8 +22,11 @@ import { NotificationBell } from './NotificationBell';
 import { MyAvatar } from './AvatarBadge';
 import { CelebrationHost } from './community/CelebrationHost';
 import { FloatingCoachButton } from './FloatingCoachButton';
+import { Kbd } from './Kbd';
+import { Shortcuts, expectMenu } from './Shortcuts';
 import { PWAInstallButton } from './PWAInstallButton';
-import { ResumeWorkoutBanner, SyncStatusChip } from './SyncStatus';
+import { FreshnessChip, ResumeWorkoutBanner, SyncStatusChip } from './SyncStatus';
+import { expect } from '../utils/pages';
 
 interface NavItem {
   id: ConsumerTab;
@@ -47,16 +51,17 @@ const MORE_NAV: NavItem[] = [
 const DESKTOP_NAV: NavItem[] = [...EVERYDAY, ...MORE_NAV];
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { consumerTab, setConsumerTab, theme, toggleTheme, user, setView, activeWorkoutPlan } = useApp();
+  const { consumerTab, headingTo, freshness, setConsumerTab, theme, toggleTheme, user, setView, activeWorkoutPlan } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
-  const here = menuItemOf(consumerTab);
+  const [menu, setMenu] = useState(false);
+  const here = menuItemOf(headingTo); // answers the tap at once, also while the page is still loading
   const moreActive = MORE_NAV.some((i) => i.id === here);
 
   return (
     <div className="status-strip min-h-[100dvh] bg-[#F6F7F4] text-[#111412] dark:bg-[#0B0D0C] dark:text-[#F4F6F2] flex flex-col lg:flex-row">
       <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-[calc(0.75rem+var(--sat))] focus:z-50 focus:rounded-lg focus:bg-[#B7F36B] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#0B0D0C]">Skip to content</a>
       {/* Desktop Left Sidebar */}
-      <aside data-fab-avoid="left" className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-r border-black/8 dark:border-white/8 bg-white dark:bg-[#101311] sticky top-0 h-[100dvh] pt-[var(--sat)] pb-[var(--sab)] pl-[var(--sal)]">
+      <aside data-fab-avoid="left" className="vt-side hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-r border-black/8 dark:border-white/8 bg-white dark:bg-[#101311] sticky top-0 h-[100dvh] pt-[var(--sat)] pb-[var(--sab)] pl-[var(--sal)]">
         <div className="flex items-center justify-between px-5 py-5 border-b border-black/8 dark:border-white/8">
           <button
             type="button"
@@ -77,6 +82,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </button>
         </div>
 
+        <div className="px-3 pt-4">
+          <button type="button" onClick={() => setMenu(true)} onPointerEnter={expectMenu} onFocus={expectMenu} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" className="flex min-h-[40px] w-full items-center gap-3 rounded-xl border border-black/12 px-3.5 text-sm text-[#5A635C] transition hover:border-black/25 hover:text-[#111412] dark:border-white/12 dark:text-[#929B94] dark:hover:border-white/25 dark:hover:text-[#F4F6F2]">
+            <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="flex-1 text-left">Search</span>
+            <Kbd id="menu" />
+          </button>
+        </div>
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1" aria-label="Main navigation">
           {DESKTOP_NAV.map((item) => {
             const Icon = item.icon;
@@ -86,15 +98,18 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 key={item.id}
                 type="button"
                 aria-current={active ? 'page' : undefined}
+                onPointerEnter={() => expect(item.id)}
+                onFocus={() => expect(item.id)}
                 onClick={() => setConsumerTab(item.id)}
-                className={`w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition whitespace-nowrap ${
+                className={`group w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition whitespace-nowrap ${
                   active
                     ? 'bg-[#B7F36B] text-[#0B0D0C] font-semibold'
                     : 'text-[#5A635C] hover:bg-black/5 hover:text-[#111412] dark:text-[#929B94] dark:hover:bg-white/5 dark:hover:text-[#F4F6F2]'
                 }`}
               >
                 {item.id === 'profile' ? <MyAvatar size={20} /> : <Icon className="h-4 w-4 shrink-0" />}
-                <span>{item.label}</span>
+                <span className="flex-1 text-left">{item.label}</span>
+                <Kbd id={`go:${item.id}`} className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
               </button>
             );
           })}
@@ -121,7 +136,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       </aside>
 
       {/* Mobile header: 52px below the status bar. Solid, because in an installed app it is also the background of the status bar. */}
-      <header data-fab-avoid="top" className="lg:hidden sticky top-0 z-30 flex h-[var(--app-header)] items-center justify-between border-b border-black/8 dark:border-white/8 bg-[#F6F7F4] dark:bg-[#0B0D0C] pt-[var(--sat)] pl-[max(1rem,var(--sal))] pr-[max(1rem,var(--sar))]">
+      <header data-fab-avoid="top" className="vt-header lg:hidden sticky top-0 z-30 flex h-[var(--app-header)] items-center justify-between border-b border-black/8 dark:border-white/8 bg-[#F6F7F4] dark:bg-[#0B0D0C] pt-[var(--sat)] pl-[max(1rem,var(--sal))] pr-[max(1rem,var(--sar))]">
         <button
           type="button"
           onClick={() => setConsumerTab('home')}
@@ -148,8 +163,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </div>
       </header>
 
-      {/* Main Content Area */}
-      <main id="content" tabIndex={-1} className={`outline-none flex-1 min-w-0 pr-[var(--sar)] max-lg:pl-[var(--sal)] lg:pt-[var(--sat)] ${activeWorkoutPlan ? 'pb-[max(1.5rem,var(--sab))]' : 'pb-[calc(var(--app-nav)+1rem)] lg:pb-10'}`}>
+      <FreshnessChip state={freshness} />
+
+      {/* Main Content Area. The room at the end lets the last control of a page scroll clear of the AI Coach button. */}
+      <main id="content" tabIndex={-1} className={`outline-none flex-1 min-w-0 pr-[var(--sar)] max-lg:pl-[var(--sal)] lg:pt-[var(--sat)] ${activeWorkoutPlan ? 'pb-[max(1.5rem,var(--sab))]' : consumerTab === 'coach' ? 'pb-[calc(var(--app-nav)+1rem)] lg:pb-10' : 'pb-[calc(var(--app-nav)+5rem)] lg:pb-24'}`}>
         <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
           <div className="mb-2 flex justify-end empty:hidden">
             <SyncStatusChip />
@@ -164,7 +181,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <nav
           data-fab-avoid="bottom"
           aria-label="Mobile bottom navigation"
-          className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-black/10 dark:border-white/10 bg-white dark:bg-[#101311] pb-safe pl-[var(--sal)] pr-[var(--sar)]"
+          className="vt-nav lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-black/10 dark:border-white/10 bg-white dark:bg-[#101311] pb-safe pl-[var(--sal)] pr-[var(--sar)]"
         >
           <div className="grid grid-cols-5 h-[56px] items-center">
             {EVERYDAY.map((item) => {
@@ -175,6 +192,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   key={item.id}
                   type="button"
                   aria-current={active ? 'page' : undefined}
+                  onPointerDown={() => expect(item.id)}
                   onClick={() => setConsumerTab(item.id)}
                   className={`flex flex-col items-center justify-center min-h-[44px] min-w-0 gap-0.5 px-0.5 text-[10px] min-[380px]:text-[11px] tracking-tight font-medium transition ${
                     active
@@ -205,6 +223,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       )}
       {moreOpen && (
         <ModalSheet title="More" onClose={() => setMoreOpen(false)}>
+          <button type="button" onClick={() => { setMoreOpen(false); setMenu(true); }} className="mb-2 flex min-h-[48px] w-full items-center gap-3 rounded-xl border border-black/12 px-3 text-left text-sm font-semibold transition active:scale-[0.98] dark:border-white/12">
+            <Search className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span>Search REPWISE</span>
+          </button>
           <ul className="grid grid-cols-2 gap-2">
             {MORE_NAV.map((item) => {
               const Icon = item.icon;
@@ -228,6 +250,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </ul>
         </ModalSheet>
       )}
+      <Shortcuts menu={menu} setMenu={setMenu} />
       <CelebrationHost />
       <FloatingCoachButton
         onOpen={() => { setCoachFrom(consumerTab); setConsumerTab('coach'); }}

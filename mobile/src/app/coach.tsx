@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { putBack } from '@shared/utils/removals';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '@/state/AppContext';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useTheme } from '@/theme';
-import { Card, ConfirmSheet, ErrorBanner, Field, Header, Icon, IconButton, ListRow, Row, Sheet, Text } from '@/components/ui';
+import { Card, ErrorBanner, Field, Header, Icon, IconButton, ListRow, Row, Sheet, Text } from '@/components/ui';
 import type { AIConversation, ChatMessage } from '@shared/types/repwise';
 import { RichResponse, type ViewHandle } from '@/components/RichResponse';
 import { SaveCoachPlan } from '@/components/SaveCoachPlan';
@@ -19,7 +20,7 @@ const FALLBACK = ['How do I squat with clean depth?', 'How much protein do I nee
 export default function CoachScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const { user, notify } = useApp();
+  const { user, removeWithUndo } = useApp();
   const [configured, setConfigured] = useState(true);
   const [nutritionCap, setNutritionCap] = useState<boolean | null>(null);
   const [conversations, setConversations] = useState<AIConversation[]>([]);
@@ -40,7 +41,6 @@ export default function CoachScreen() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [threads, setThreads] = useState(false);
-  const [toDelete, setToDelete] = useState<AIConversation | null>(null);
   const [pending, setPending] = useState<string | null>(null); // optimistic user message
   const [live, setLive] = useState<string | null>(null); // the reply as it arrives ('' = connected, nothing yet)
   const abortRef = useRef<AbortController | null>(null);
@@ -176,19 +176,16 @@ export default function CoachScreen() {
     );
   };
 
-  const remove = async () => {
-    if (!toDelete) return;
-    const id = toDelete.id;
-    try {
-      await api(`/api/ai/conversations/${id}`, { method: 'DELETE' });
-      setConversations((prev) => prev.filter((c) => c.id !== id));
-      if (activeId === id) setActiveId(null);
-      notify('Conversation removed.', 'info');
-    } catch (err) {
-      notify(errorMessage(err, 'Could not remove the conversation.'), 'error');
-    } finally {
-      setToDelete(null);
-    }
+
+  const remove = (c: AIConversation) => {
+    const at = conversations.findIndex((x) => x.id === c.id), wasOpen = activeId === c.id;
+    setConversations((prev) => prev.filter((x) => x.id !== c.id));
+    if (wasOpen) setActiveId(null);
+    removeWithUndo('Conversation deleted.', {
+      path: `/api/ai/conversations/${c.id}`, affects: /^\/api\/ai\/conversations/,
+      restore: () => { setConversations((prev) => putBack(prev, c, at)); if (wasOpen) setActiveId((now) => now ?? c.id); },
+      failedText: 'The conversation could not be deleted.',
+    });
   };
 
   const nutritionAware = nutritionCap ?? user?.planTier === 'pro';
@@ -204,7 +201,7 @@ export default function CoachScreen() {
   const empty = (
     <View style={{ gap: 16, paddingTop: 8 }}>
       <Row style={{ gap: 12 }}>
-        <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 40, height: 40, borderCurve: 'continuous', borderRadius: 12, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="sparkles" size={20} color={t.onAccent} />
         </View>
         <View style={{ flex: 1 }}>
@@ -271,11 +268,11 @@ export default function CoachScreen() {
               return (
                 <View style={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
                   {mine ? (
-                    <View style={{ maxWidth: '88%', borderRadius: 18, borderBottomRightRadius: 6, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: t.accent }}>
+                    <View style={{ maxWidth: '88%', borderCurve: 'continuous', borderRadius: 18, borderBottomRightRadius: 6, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: t.accent }}>
                       <Text selectable v="body" tone="onAccent" style={{ fontFamily: 'Manrope_600SemiBold' }}>{m.content}</Text>
                     </View>
                   ) : (
-                    <View style={{ width: '100%', borderRadius: 18, borderTopLeftRadius: 6, paddingHorizontal: 14, paddingVertical: 14, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }}>
+                    <View style={{ width: '100%', borderCurve: 'continuous', borderRadius: 18, borderTopLeftRadius: 6, paddingHorizontal: 14, paddingVertical: 14, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }}>
                       <RichResponse content={m.content} streaming={m.id === 'live'} copyable partial={m.partial} onJump={jumpTo} />
                       {m.id !== 'live' && !m.partial ? <SaveCoachPlan content={m.content} /> : null}
                     </View>
@@ -287,7 +284,7 @@ export default function CoachScreen() {
               <View style={{ gap: 10 }}>
                 {sending && !live && (
                   <View style={{ alignItems: 'flex-start' }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 18, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, paddingHorizontal: 14, paddingVertical: 10 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderCurve: 'continuous', borderRadius: 18, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, paddingHorizontal: 14, paddingVertical: 10 }}>
                       <ActivityIndicator size="small" color={t.accentText} />
                       <Text v="small" tone="muted">Reviewing your profile and workout history...</Text>
                     </View>
@@ -322,7 +319,7 @@ export default function CoachScreen() {
               label="Stop generating"
               onPress={stop}
               size={20}
-              style={{ borderWidth: 1, borderColor: t.border, width: 46, height: 46, borderRadius: 14 }}
+              style={{ borderWidth: 1, borderColor: t.border, width: 46, height: 46, borderCurve: 'continuous', borderRadius: 14 }}
             />
           ) : (
             <IconButton
@@ -330,7 +327,7 @@ export default function CoachScreen() {
               label="Send message"
               onPress={() => void send(input)}
               color={t.onAccent}
-              style={{ backgroundColor: t.accent, width: 46, height: 46, borderRadius: 14, opacity: !input.trim() ? 0.5 : 1 }}
+              style={{ backgroundColor: t.accent, width: 46, height: 46, borderCurve: 'continuous', borderRadius: 14, opacity: !input.trim() ? 0.5 : 1 }}
             />
           )}
         </View>
@@ -347,20 +344,11 @@ export default function CoachScreen() {
               title={c.title}
               subtitle={`${c.messages.length} messages`}
               onPress={() => { setActiveId(c.id); setError(null); setThreads(false); }}
-              right={<IconButton name="trash-outline" label={`Delete thread ${c.title}`} color={t.danger} size={18} onPress={() => { setThreads(false); setTimeout(() => setToDelete(c), 350); }} />}
+              right={<IconButton name="trash-outline" label={`Delete thread ${c.title}`} color={t.danger} size={18} onPress={() => { setThreads(false); remove(c); }} />}
             />
           ))
         )}
       </Sheet>
-      <ConfirmSheet
-        visible={!!toDelete}
-        title="Delete this thread?"
-        body={toDelete?.title}
-        confirmLabel="Delete"
-        destructive
-        onConfirm={remove}
-        onClose={() => setToDelete(null)}
-      />
     </KeyboardAvoidingView>
   );
 }

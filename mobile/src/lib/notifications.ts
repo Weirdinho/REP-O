@@ -7,6 +7,7 @@
  * returns to the foreground, and once the app has finished booting. The poll pauses while the app is in the background.
  */
 import { useEffect, useSyncExternalStore } from 'react';
+import { putBack } from '@shared/utils/removals';
 import { AppState, type AppStateStatus } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
@@ -113,16 +114,12 @@ export async function markAllRead(): Promise<void> {
   }
 }
 
-export async function removeNotification(id: string): Promise<void> {
-  const before = state;
-  const item = state.items.find((n) => n.id === id);
-  set({ items: state.items.filter((n) => n.id !== id), unreadCount: Math.max(0, state.unreadCount - (item && !item.read ? 1 : 0)) });
-  try {
-    await api(`/api/notifications/${encodeURIComponent(id)}`, { method: 'DELETE' });
-  } catch (err) {
-    set({ items: before.items, unreadCount: before.unreadCount });
-    throw err;
-  }
+/** Takes it off the list and returns how to put it back. The caller tells the server (removeWithUndo). */
+export function hideNotification(item: AppNotification): () => void {
+  const at = state.items.findIndex((n) => n.id === item.id), unread = item.read ? 0 : 1, mine = epoch;
+  if (at < 0) return () => undefined;
+  set({ items: state.items.filter((n) => n.id !== item.id), unreadCount: Math.max(0, state.unreadCount - unread) });
+  return () => { if (mine === epoch && !state.items.some((n) => n.id === item.id)) set({ items: putBack(state.items, item, at), unreadCount: state.unreadCount + unread }); };
 }
 
 // ---------- polling ----------

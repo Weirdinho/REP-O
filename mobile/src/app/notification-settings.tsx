@@ -6,7 +6,7 @@ import { api, errorMessage } from '@/lib/api';
 import { enablePush, getPushStatus, type PushStatus } from '@/lib/push';
 import { useApp } from '@/state/AppContext';
 import { useTheme } from '@/theme';
-import { Button, Card, ErrorBanner, Field, Header, Loading, Screen, Sheet, Text, ListRow, success } from '@/components/ui';
+import { Button, Card, ErrorBanner, Field, Header, Screen, Sheet, Text, ListRow, success, SkeletonRows } from '@/components/ui';
 import { categoryIcon } from '@/components/notifications/meta';
 import { NOTIFICATION_CATEGORIES, type NotificationCategory, type NotificationPreferences } from '@shared/types/engagement';
 import { Pressable } from 'react-native';
@@ -134,7 +134,7 @@ export default function NotificationSettingsScreen() {
       </Card>
 
       {error ? <ErrorBanner message={error} onRetry={load} /> : !prefs ? (
-        <View style={{ height: 200 }}><Loading label="Loading settings…" /></View>
+        <SkeletonRows rows={6} picture={false} label="Loading settings" />
       ) : (
         <>
           <Card>

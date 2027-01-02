@@ -651,16 +651,13 @@ export const updateWater = route(async (req: AuthedRequest, res) => {
   const user = req.authUser!;
   const body = req.body ?? {};
   const date = validDate(body.date);
-  const current = (await WaterLogModel.findOne({ userId: user.id, date }).lean())?.ml ?? 0;
-  const next =
+  // A change is added inside the database, so two glasses logged at the same moment (two devices, two quick taps) are both counted.
+  const ml =
     body.ml !== undefined
-      ? numberInRange(body.ml, 0, 10000, 'Water (ml)')
-      : Math.min(10000, Math.max(0, current + numberInRange(body.deltaMl, -5000, 5000, 'Water change (ml)')));
-  await WaterLogModel.updateOne(
-    { userId: user.id, date },
-    { $set: { ml: Math.round(next), updatedAt: new Date() } },
-    { upsert: true, setDefaultsOnInsert: true },
-  );
+      ? Math.round(numberInRange(body.ml, 0, 10000, 'Water (ml)'))
+      : { $min: [10000, { $max: [0, { $add: [{ $ifNull: ['$ml', 0] }, Math.round(numberInRange(body.deltaMl, -5000, 5000, 'Water change (ml)'))] }] }] };
+  const save = () => WaterLogModel.updateOne({ userId: user.id, date }, [{ $set: { ml, updatedAt: '$$NOW' } }], { upsert: true, updatePipeline: true });
+  await save().catch((e) => { if ((e as { code?: number }).code !== 11000) throw e; return save(); }); // both tried to create the day: the second adds to it
   res.json(await waterDay(user, date));
 });
 

@@ -137,7 +137,7 @@ export default function PrivacyDataScreen() {
               !codeSent ? (
                 <Button title="Email me a confirmation code" variant="secondary" loading={busy === 'code'} onPress={sendCode} />
               ) : (
-                <Field label={`Code sent to ${user?.email}`} keyboardType="number-pad" value={code} onChangeText={setCode} hint={preview ? `Development mode, no mail service: your code is ${preview}` : undefined} />
+                <Field label={`Code sent to ${user?.email}`} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} value={code} onChangeText={(v) => setCode(v.replace(/\D/g, ''))} hint={preview ? `Development mode, no mail service: your code is ${preview}` : undefined} />
               )
             ) : null}
             <Field label="Type DELETE to confirm" autoCapitalize="characters" autoCorrect={false} value={confirm} onChangeText={setConfirm} />

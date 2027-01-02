@@ -112,7 +112,7 @@ export const CheckInSheet: React.FC<{ visible: boolean; date: string | null; onC
                   accessibilityRole="button"
                   accessibilityLabel={`${m} soreness: ${SORENESS_LABEL[lv]}`}
                   accessibilityState={{ selected: on }}
-                  style={{ flex: 1, minHeight: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? t.accent : t.border, backgroundColor: on ? t.accent : t.surfaceAlt }}
+                  style={{ flex: 1, minHeight: 40, borderCurve: 'continuous', borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? t.accent : t.border, backgroundColor: on ? t.accent : t.surfaceAlt }}
                 >
                   <Text v="caption" style={{ color: on ? t.onAccent : t.soft }} numberOfLines={1} adjustsFontSizeToFit>{SORENESS_LABEL[lv]}</Text>
                 </Pressable>

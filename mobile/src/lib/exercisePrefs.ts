@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react';
+import { lastAnswer } from '@shared/utils/answers';
 import { useFocusEffect } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
 
 /** Favourite and recently viewed exercises. Stored on the server so they match the website. Refreshes whenever the screen regains focus. */
 export function useExercisePrefs(signedIn: boolean, notifyError?: (msg: string) => void) {
-  const [favorites, setFavorites] = useState<string[]>([]);
-  const [recent, setRecent] = useState<string[]>([]);
+  const [favorites, setFavorites] = useState<string[]>(() => lastAnswer<{ favorites: string[] }>('/api/exercises/prefs')?.favorites ?? []);
+  const [recent, setRecent] = useState<string[]>(() => lastAnswer<{ recent: string[] }>('/api/exercises/prefs')?.recent ?? []);
 
   useFocusEffect(
     useCallback(() => {

@@ -1,4 +1,5 @@
 import { planW, wt } from '@shared/utils/units';
+import { putBack } from '@shared/utils/removals';
 import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -6,7 +7,7 @@ import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import { fonts } from '@/theme';
 import { FigureThumb } from '@/components/FigureThumb';
-import { Badge, Button, Card, ConfirmSheet, EmptyState, IconButton, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, IconButton, Screen, Text } from '@/components/ui';
 import type { WorkoutPlan } from '@shared/types/repwise';
 import { ResumeWorkoutCard } from '@/components/ResumeWorkoutCard';
 import { SyncStatusPill } from '@/components/SyncStatus';
@@ -19,26 +20,19 @@ import { gateOf, openPro } from '@/lib/pro';
 import { ProgrammeCard } from '@/components/training/ProgrammeCard';
 
 export default function PlansScreen() {
-  const { plans, setPlans, user, notify, refreshUserData, planLimits } = useApp();
+  const { plans, setPlans, user, notify, removeWithUndo, refreshUserData, planLimits } = useApp();
   const [openId, setOpenId] = useState<string | null>(null);
-  const [toDelete, setToDelete] = useState<WorkoutPlan | null>(null);
-  const [deleting, setDeleting] = useState(false);
   const expanded = openId ?? plans[0]?.id;
 
-  const remove = async () => {
-    if (!toDelete) return;
-    setDeleting(true);
-    try {
-      await api(`/api/plans/${toDelete.id}`, { method: 'DELETE' });
-      setPlans((prev) => prev.filter((p) => p.id !== toDelete.id));
-      void removeRaw(planDraftKey(user?.id ?? '', toDelete.id));
-      notify('Workout plan deleted.', 'info');
-      setToDelete(null);
-    } catch (err) {
-      notify(errorMessage(err, 'Could not delete plan.'), 'error');
-    } finally {
-      setDeleting(false);
-    }
+  const remove = (plan: WorkoutPlan) => {
+    const at = plans.findIndex((p) => p.id === plan.id);
+    setPlans((prev) => prev.filter((p) => p.id !== plan.id));
+    removeWithUndo(`${plan.title} deleted.`, {
+      path: `/api/plans/${plan.id}`, affects: /^\/api\/(plans|today|training)/,
+      restore: () => setPlans((prev) => putBack(prev, plan, at)),
+      failedText: `${plan.title} could not be deleted. It is back in your list.`,
+      done: () => void removeRaw(planDraftKey(user?.id ?? '', plan.id)),
+    });
   };
 
   // Free accounts have a limit on saved plans. The server decides; Pro is explained when someone saves one too many, not before.
@@ -56,7 +50,7 @@ export default function PlansScreen() {
     setDuplicating(plan.id);
     try {
       const res = await api<{ plan: WorkoutPlan }>('/api/plans', { method: 'POST', body: buildDuplicateBody(plan) });
-      setPlans((prev) => [res.plan, ...prev]);
+      setPlans((prev) => putBack(prev, res.plan, 0));
       notify('Circuit duplicated.', 'success');
     } catch (err) {
       notify(errorMessage(err, 'Could not duplicate the circuit.'), 'error');
@@ -111,7 +105,7 @@ export default function PlansScreen() {
                 </View>
                 {circuit ? <IconButton name="copy-outline" label={`Duplicate ${plan.title}`} onPress={() => void duplicate(plan)} /> : null}
                 <IconButton name="create-outline" label={`Edit ${plan.title}`} onPress={() => router.push({ pathname: '/plan/edit', params: { id: plan.id } })} />
-                <IconButton name="trash-outline" label={`Delete ${plan.title}`} onPress={() => setToDelete(plan)} />
+                <IconButton name="trash-outline" label={`Delete ${plan.title}`} onPress={() => remove(plan)} />
               </View>
               {isOpen ? (
                 <View style={{ gap: 10 }}>
@@ -160,16 +154,6 @@ export default function PlansScreen() {
       {plans.length > 0 ? <ProgrammeCard /> : null}
       <Text v="small" tone="muted">Training routines are informational guidance—not medical prescriptions or guaranteed fitness outcomes.</Text>
 
-      <ConfirmSheet
-        visible={!!toDelete}
-        title="Delete this plan?"
-        body={toDelete ? `“${toDelete.title}” will be permanently removed.` : undefined}
-        confirmLabel="Delete plan"
-        destructive
-        loading={deleting}
-        onConfirm={remove}
-        onClose={() => setToDelete(null)}
-      />
     </Screen>
   );
 }

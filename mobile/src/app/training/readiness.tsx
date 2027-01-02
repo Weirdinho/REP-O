@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
-import { Badge, Button, Card, ChipRow, Chip, Divider, ErrorBanner, Header, Loading, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, ChipRow, Chip, Divider, ErrorBanner, Header, Screen, Text, SkeletonCards } from '@/components/ui';
 import { CheckInSheet, ReadinessResult, useReadiness } from '@/components/training/ReadinessCard';
 import { ProLockedPanel } from '@/components/training/ui';
 import { SORENESS_LABEL } from '@/components/training/labels';
@@ -14,7 +14,7 @@ export default function ReadinessScreen() {
   return (
     <Screen onRefresh={() => reload()}>
       <Header title="Readiness" subtitle={data ? data.date : 'Based on your check-in and logs'} onBack={() => router.back()} />
-      {loading && !data ? <Loading label="Loading readiness…" /> : null}
+      {loading && !data ? <SkeletonCards cards={2} lines={3} label="Loading readiness" /> : null}
       {error ? <ErrorBanner message={error} onRetry={() => reload()} /> : null}
       {data ? (
         <>

@@ -24,7 +24,7 @@ initMonitoring();
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Gate() {
-  const { boot, user, theme, toasts, retryBoot } = useApp();
+  const { boot, user, theme, toasts, dismissToast, retryBoot } = useApp();
   // Signed-out screens are always dark (status bar and background included).
   const palette = theme === 'light' && !!user ? lightPalette : darkPalette;
   const [fontsLoaded, fontError] = useFonts({
@@ -136,7 +136,7 @@ function Gate() {
       <SyncRunnerHost />
       {!!user && onboarded && <FloatingCoachButton />}
       {!!user && onboarded && <CelebrationHost userId={user.id} />}
-      <ToastHost toasts={toasts} />
+      <ToastHost toasts={toasts} onDismiss={dismissToast} />
     </>,
   );
 }

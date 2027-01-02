@@ -26,7 +26,7 @@ const Picture = memo(function Picture({ exercise, size }: { exercise?: Exercise;
   }, [exercise, drawable]);
   return (
     <View testID="figure-thumb" pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-      style={{ width: size, height: size, borderRadius: 12, overflow: 'hidden', backgroundColor: '#101311', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }}>
+      style={{ width: size, height: size, borderCurve: 'continuous', borderRadius: 12, overflow: 'hidden', backgroundColor: '#101311', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }}>
       {drawing ? <FigureSvg shapes={drawing.shapes} box={drawing.box} size={size - 2} /> : !drawable ? <Ionicons name="barbell-outline" size={20} color="#929B94" /> : null}
     </View>
   );

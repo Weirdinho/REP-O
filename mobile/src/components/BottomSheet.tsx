@@ -94,7 +94,7 @@ const Open: React.FC<Props> = ({ visible, onClose, header, footer, children }) =
               testID="bottom-sheet"
               onLayout={(e) => { height.current = e.nativeEvent.layout.height; }}
               onAccessibilityEscape={() => leave()}
-              style={{ transform: [{ translateY: y }], flexShrink: 1, width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: t.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderColor: t.border, borderWidth: 1, borderBottomWidth: 0 }}
+              style={{ transform: [{ translateY: y }], flexShrink: 1, width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: t.surface, borderCurve: 'continuous', borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderColor: t.border, borderWidth: 1, borderBottomWidth: 0 }}
             >
               <View onLayout={(e) => { gripHeight.current = e.nativeEvent.layout.height; }} style={{ paddingHorizontal: PAD, paddingBottom: header ? 12 : 4 }}>
                 <View style={{ height: 24, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: t.muted, opacity: 0.5 }} /></View>

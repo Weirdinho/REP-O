@@ -1,27 +1,28 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useApp } from '@/state/AppContext';
+import { putBack } from '@shared/utils/removals';
+import { lastAnswer } from '@shared/utils/answers';
 import { Pressable, View } from 'react-native';
 import { api, errorMessage } from '@/lib/api';
 import { activityInfo } from '@shared/utils/cardioMath';
 import { formatDurationShort } from '@shared/utils/cardioClient';
 import type { CardioSession } from '@shared/types/cardio';
 import { fonts, useTheme } from '@/theme';
-import { Button, Card, ConfirmSheet, EmptyState, ErrorBanner, Icon, Loading, Text, tap } from '@/components/ui';
+import { Button, Card, EmptyState, ErrorBanner, Icon, Text, tap, SkeletonRows } from '@/components/ui';
 import { METHOD_LABEL, SourceTag, fmtDateTime, fmtKm, paceOrSpeed } from './shared';
 import { bumpCardioVersion } from './store';
 
 interface ListResponse { sessions: CardioSession[]; nextBefore: string | null }
 
 export const HistoryList: React.FC<{ refreshKey: number; onChanged: () => void; onLogFirst: () => void }> = ({ refreshKey, onChanged, onLogFirst }) => {
-  const [items, setItems] = useState<CardioSession[] | null>(null);
+  const [items, setItems] = useState<CardioSession[] | null>(() => lastAnswer<ListResponse>('/api/cardio?limit=20')?.sessions ?? null);
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [moreError, setMoreError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [nonce, setNonce] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [toDelete, setToDelete] = useState<CardioSession | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const { removeWithUndo } = useApp();
 
   useEffect(() => {
     let off = false;
@@ -47,22 +48,17 @@ export const HistoryList: React.FC<{ refreshKey: number; onChanged: () => void; 
     }
   };
 
-  const remove = useCallback(async () => {
-    if (!toDelete) return;
-    setDeleting(true);
-    setDeleteError(null);
-    try {
-      await api(`/api/cardio/${encodeURIComponent(toDelete.id)}`, { method: 'DELETE' });
-      setItems((cur) => (cur ?? []).filter((s) => s.id !== toDelete.id));
-      setToDelete(null);
-      bumpCardioVersion();
-      onChanged();
-    } catch (e) {
-      setDeleteError(errorMessage(e, 'Could not delete this session.'));
-    } finally {
-      setDeleting(false);
-    }
-  }, [toDelete, onChanged]);
+
+  const remove = (s: CardioSession) => {
+    const at = items?.findIndex((x) => x.id === s.id) ?? 0;
+    setItems((cur) => (cur ?? []).filter((x) => x.id !== s.id));
+    removeWithUndo(`${activityInfo(s.activity).label} session deleted.`, {
+      path: `/api/cardio/${encodeURIComponent(s.id)}`, affects: /^\/api\/(cardio|today|progress|gamification|challenges|recovery|training)/,
+      restore: () => setItems((cur) => putBack(cur ?? [], s, at)),
+      failedText: 'That session could not be deleted. It is back in your history.',
+      done: () => { bumpCardioVersion(); onChanged(); },
+    });
+  };
 
   return (
     <View style={{ gap: 12 }}>
@@ -70,26 +66,16 @@ export const HistoryList: React.FC<{ refreshKey: number; onChanged: () => void; 
       {error && !items ? (
         <ErrorBanner message={error} onRetry={() => setNonce((n) => n + 1)} />
       ) : !items ? (
-        <View style={{ height: 120 }}><Loading label="Loading your sessions…" /></View>
+        <SkeletonRows rows={3} picture={false} label="Loading your sessions" />
       ) : items.length === 0 ? (
         <Card><EmptyState icon="heart-outline" title="No cardio sessions yet" body="Start a timer or GPS session, or add one you already did." action={{ label: 'Log your first session', onPress: onLogFirst }} /></Card>
       ) : (
         <>
-          {items.map((s) => <Row key={s.id} s={s} open={openId === s.id} onToggle={() => setOpenId(openId === s.id ? null : s.id)} onDelete={() => { setDeleteError(null); setToDelete(s); }} />)}
+          {items.map((s) => <Row key={s.id} s={s} open={openId === s.id} onToggle={() => setOpenId(openId === s.id ? null : s.id)} onDelete={() => remove(s)} />)}
           <ErrorBanner message={moreError} />
           {next ? <Button title="Load more" variant="secondary" loading={loadingMore} onPress={() => void more()} /> : null}
         </>
       )}
-      <ConfirmSheet
-        visible={!!toDelete}
-        title="Delete this session?"
-        body={toDelete ? `${activityInfo(toDelete.activity).label} on ${fmtDateTime(toDelete.startedAt)} will be permanently removed and your totals will update.${deleteError ? `\n\n${deleteError}` : ''}` : undefined}
-        confirmLabel="Delete session"
-        destructive
-        loading={deleting}
-        onConfirm={() => void remove()}
-        onClose={() => setToDelete(null)}
-      />
     </View>
   );
 };

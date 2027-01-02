@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { SkeletonRows } from '../components/Skeleton';
 import { CheckCheck, Loader2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { dayBucket, resolveNotificationLink } from '../utils/notificationLinks';
-import { BTN_GHOST, CARD, ErrorState, MUTED, Spinner } from '../components/nutrition/ui';
+import { BTN_GHOST, CARD, ErrorState, MUTED } from '../components/nutrition/ui';
 import { NotificationRow } from '../components/notifications/NotificationRow';
 import { NotificationPreferences } from '../components/notifications/NotificationPreferences';
-import { loadMoreNotifications, loadNotifications, markAllRead, markRead, removeNotification, useNotifications } from '../components/notifications/useNotifications';
+import { loadMoreNotifications, loadNotifications, markAllRead, markRead, hideNotification, useNotifications } from '../components/notifications/useNotifications';
 import type { AppNotification } from '../types/engagement.ts';
 
 const SEG = (on: boolean) =>
@@ -20,7 +21,7 @@ function bucketTitle(b: string): string {
 }
 
 export const NotificationsPage: React.FC = () => {
-  const { openTab, notify, tabIntent, clearTabIntent } = useApp();
+  const { openTab, notify, removeWithUndo, tabIntent, clearTabIntent } = useApp();
   const n = useNotifications();
   const [view, setView] = useState<'inbox' | 'settings'>('inbox');
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
@@ -90,7 +91,7 @@ export const NotificationsPage: React.FC = () => {
           </div>
 
           {n.status === 'loading' || n.status === 'idle' ? (
-            <Spinner label="Loading notifications…" />
+            <SkeletonRows rows={5} label="Loading notifications" className={CARD} />
           ) : n.status === 'error' ? (
             <ErrorState message={n.error ?? 'Could not load notifications.'} onRetry={() => void loadNotifications()} />
           ) : groups.length === 0 ? (
@@ -113,7 +114,7 @@ export const NotificationsPage: React.FC = () => {
                         key={item.id}
                         n={item}
                         onOpen={open}
-                        onDelete={(x) => void removeNotification(x.id).catch(() => notify('Could not delete that notification.', 'error'))}
+                        onDelete={(x) => removeWithUndo('Notification deleted.', { path: `/api/notifications/${encodeURIComponent(x.id)}`, affects: /^\/api\/notifications/, restore: hideNotification(x), failedText: 'Could not delete that notification.' })}
                       />
                     ))}
                   </ul>

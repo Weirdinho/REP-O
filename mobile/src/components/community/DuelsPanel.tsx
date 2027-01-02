@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { lastAnswer } from '@shared/utils/answers';
 import { Pressable, View } from 'react-native';
 import { api, errorMessage } from '@/lib/api';
 import { radius, useTheme } from '@/theme';
-import { Badge, Button, Card, Chip, ChipRow, EmptyState, ErrorBanner, Loading, ProgressBar, Sheet, Text, success, tap } from '@/components/ui';
+import { Badge, Button, Card, Chip, ChipRow, EmptyState, ErrorBanner, Loading, ProgressBar, Sheet, Text, success, tap, SkeletonCard } from '@/components/ui';
 import { UserAvatar, fmtRange } from './common';
 import { DUEL_DEFAULT_DAYS, DUEL_FORMATS, DUEL_FORMAT_BY_ID, DUEL_INVITE_DAYS, DUEL_MAX_DAYS, DUEL_MIN_DAYS, type DuelFormat } from '@shared/data/duelFormats';
 import type { DuelOut, DuelScoreOut, DuelsResponse, FriendRow } from '@shared/types/engagement';
@@ -102,7 +103,7 @@ const NewDuelSheet: React.FC<{ visible: boolean; onClose: () => void; onCreated:
           <Text v="label" tone="muted">FORMAT</Text>
           {DUEL_FORMATS.map((x) => (
             <Pressable key={x.id} onPress={() => { tap(); setFormat(x.id); }} accessibilityRole="radio" accessibilityState={{ selected: format === x.id }} accessibilityLabel={`${x.name}. ${x.tagline}`}
-              style={{ padding: 12, borderRadius: radius.md, borderWidth: 1, borderColor: format === x.id ? t.accent : t.border, backgroundColor: format === x.id ? t.surfaceAlt : 'transparent' }}>
+              style={{ padding: 12, borderCurve: 'continuous', borderRadius: radius.md, borderWidth: 1, borderColor: format === x.id ? t.accent : t.border, backgroundColor: format === x.id ? t.surfaceAlt : 'transparent' }}>
               <Text v="bodyStrong">{x.name}</Text><Text v="small" tone="muted">{x.tagline}</Text>
             </Pressable>
           ))}
@@ -119,7 +120,7 @@ const NewDuelSheet: React.FC<{ visible: boolean; onClose: () => void; onCreated:
 };
 
 export const DuelsPanel: React.FC<{ reloadKey?: number }> = ({ reloadKey }) => {
-  const [data, setData] = useState<DuelsResponse | null>(null);
+  const [data, setData] = useState<DuelsResponse | null>(() => lastAnswer('/api/duels'));
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -139,7 +140,7 @@ export const DuelsPanel: React.FC<{ reloadKey?: number }> = ({ reloadKey }) => {
     <View style={{ gap: 16 }}>
       <Button title="Challenge a friend" icon="flash-outline" onPress={() => setCreating(true)} />
       <ErrorBanner message={actionError} />
-      {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : !data ? <View style={{ height: 160 }}><Loading label="Loading friend challenges…" /></View> : nothing ? (
+      {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : !data ? <SkeletonCard lines={3} label="Loading friend challenges" /> : nothing ? (
         <EmptyState icon="flash-outline" title="No friend challenges yet" body="Pick a friend and a format. They get the rules before they accept." />
       ) : (
         <>

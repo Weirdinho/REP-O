@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { lastAnswer } from '@shared/utils/answers';
 import { AccessibilityInfo, Animated, Easing, Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -12,7 +13,7 @@ import type { GamificationSummary } from '@shared/types/engagement';
 /** Compact level card for Home: animated bar, recent XP, next title and badge. Never blocks Home if the summary fails. */
 export const HomeLevelCard: React.FC = () => {
   const t = useTheme();
-  const [data, setData] = useState<GamificationSummary | null>(null);
+  const [data, setData] = useState<GamificationSummary | null>(() => lastAnswer('/api/gamification/summary'));
   const [failed, setFailed] = useState(false);
   const [gain, setGain] = useState<number | null>(null);
   const last = useRef<{ level: number; xp: number } | null>(null);
@@ -42,7 +43,7 @@ export const HomeLevelCard: React.FC = () => {
 
   useEffect(() => { load(); return onXpChanged(() => setTimeout(load, 500)); }, [load]);
 
-  if ((failed && !data) || !data) return failed ? null : <View style={{ height: 92, borderRadius: radius.lg, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }} />;
+  if ((failed && !data) || !data) return failed ? null : <View style={{ height: 92, borderCurve: 'continuous', borderRadius: radius.lg, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }} />;
   const { level } = data;
   const next = nextTitleMilestone(level.level);
   const badge = data.upcoming.find((u) => u.kind === 'badge');
@@ -51,7 +52,7 @@ export const HomeLevelCard: React.FC = () => {
       onPress={() => { tap(); router.navigate({ pathname: '/community', params: { section: 'badges' } }); }}
       accessibilityRole="button"
       accessibilityLabel={`Level ${level.level}, ${level.title}. ${level.maxed ? 'Top level.' : `${level.nextLevelXp - level.xp} XP to level ${level.level + 1}.`} Opens achievements and progression.`}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, opacity: pressed ? 0.85 : 1 })}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderCurve: 'continuous', borderRadius: radius.lg, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, opacity: pressed ? 0.85 : 1 })}
     >
       <Animated.View style={{ transform: [{ scale: pulse }] }}><LevelRing level={level.level} fraction={level.fraction} size={64} /></Animated.View>
       <View style={{ flex: 1, gap: 5 }}>

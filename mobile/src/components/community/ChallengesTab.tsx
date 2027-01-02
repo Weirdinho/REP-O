@@ -1,4 +1,5 @@
 import { totalIn, unitName } from '@shared/utils/units';
+import { lastAnswer } from '@shared/utils/answers';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
@@ -6,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import { useTheme } from '@/theme';
-import { Badge, Button, Card, ChipRow, Chip, EmptyState, ErrorBanner, Field, Loading, ProgressBar, Text, success, tap } from '@/components/ui';
+import { Badge, Button, Card, ChipRow, Chip, EmptyState, ErrorBanner, Field, ProgressBar, Text, success, tap, SkeletonCards } from '@/components/ui';
 import { DuelsPanel } from './DuelsPanel';
 import { CATEGORY_LABEL, CountNote, DIFFICULTY_LABEL, PERIOD_LABEL, fmtRange, num, timeLeftLabel, type RefreshRef } from './common';
 import type { Challenge, ChallengeDifficulty, RecommendedChallenge } from '@shared/types/engagement';
@@ -89,7 +90,7 @@ export const ChallengesTab: React.FC<{ refreshRef: RefreshRef; focusFriends?: nu
   useEffect(() => { if (focusFriends) setView('friends'); }, [focusFriends]);
   const [kind, setKind] = useState<Kind>('all');
   const [diff, setDiff] = useState<'all' | ChallengeDifficulty>('all');
-  const [active, setActive] = useState<Challenge[] | null>(null);
+  const [active, setActive] = useState<Challenge[] | null>(() => lastAnswer<{ challenges: Challenge[] }>('/api/challenges?status=active')?.challenges ?? null);
   const [upcoming, setUpcoming] = useState<Challenge[]>([]);
   const [mine, setMine] = useState<Challenge[]>([]);
   const [recs, setRecs] = useState<RecommendedChallenge[]>([]);
@@ -168,7 +169,7 @@ export const ChallengesTab: React.FC<{ refreshRef: RefreshRef; focusFriends?: nu
       ) : error ? (
         <ErrorBanner message={error} onRetry={() => void load()} />
       ) : active === null ? (
-        <View style={{ height: 180 }}><Loading label="Loading challenges…" /></View>
+        <SkeletonCards cards={3} lines={3} label="Loading challenges" />
       ) : view === 'foryou' ? (
         <View style={{ gap: 18 }}>
           {recs.length > 0 ? section('Picked for you', 'Based on your goal, how often you train and what you have done lately.', list(recs.map((r) => r.challenge), new Map(recs.map((r) => [r.challenge.id, r.reason])))) : null}

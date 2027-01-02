@@ -1,8 +1,9 @@
 import React from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { apiRequest } from '../utils/api';
+import { lastAnswer } from '../utils/answers';
 import { useApp } from '../context/AppContext';
-import { MEDIA_ASSETS } from '../data/mediaAssets';
+import { PHOTOS } from '../data/photos';
 import { avatarFor } from '../utils/avatar';
 import { DEFAULT_LAYOUT, visibleWidgets, type DashboardLayout, type DashboardWidgetId } from '../utils/dashboard';
 import { NextSessionTargetsCard } from '../components/training/NextSessionTargetsCard';
@@ -77,10 +78,10 @@ export const HomeDashboard: React.FC = () => {
   const wide = useWide();
 
   // The server decides what to do today (see utils/todayEngine) and sends the facts the cards below show.
-  const [today, setToday] = React.useState<TodayResponse | null>(null);
+  const [today, setToday] = React.useState<TodayResponse | null>(() => lastAnswer('/api/today'));
   const [error, setError] = React.useState(false);
   const [tick, setTick] = React.useState(0);
-  const [layout, setLayout] = React.useState<DashboardLayout | null>(null);
+  const [layout, setLayout] = React.useState<DashboardLayout | null>(() => lastAnswer<TodayResponse>('/api/today')?.layout ?? null);
   const [customize, setCustomize] = React.useState(false);
   React.useEffect(() => {
     let cancelled = false;
@@ -129,7 +130,8 @@ export const HomeDashboard: React.FC = () => {
 
       <div className="relative flex min-h-[230px] flex-col justify-between gap-6 overflow-hidden rounded-2xl bg-[#151917] p-6 text-[#F4F6F2] sm:p-7">
         <img
-          src={user?.profile.location === 'Home' ? MEDIA_ASSETS.homeMobilityCover : MEDIA_ASSETS.hypertrophyCover}
+          {...(user?.profile.location === 'Home' ? PHOTOS.home : PHOTOS.gym)}
+          sizes="(min-width: 1024px) 1100px, 100vw"
           alt=""
           aria-hidden="true"
           referrerPolicy="no-referrer"

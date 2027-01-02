@@ -1,8 +1,10 @@
 /** Plan meals ahead, see what each day adds up to, and list what to cook or buy. Data: /api/nutrition/plan. */
 import React, { useCallback, useEffect, useState } from 'react';
+import { putBack } from '@shared/utils/removals';
+import { lastAnswer } from '@shared/utils/answers';
 import { Pressable, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { Button, Card, ChipRow, Chip, Divider, ErrorBanner, Field, Header, Icon, IconButton, Loading, Screen, Sheet, Text, success, tap } from '@/components/ui';
+import { Button, Card, ChipRow, Chip, Divider, ErrorBanner, Field, Header, Icon, IconButton, Screen, Sheet, Text, success, tap, SkeletonCards } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import { useTheme } from '@/theme';
@@ -66,8 +68,8 @@ const Picker: React.FC<{ slot: { date: string; meal: MealType } | null; title: s
 
 export default function MealPlanScreen() {
   const t = useTheme();
-  const { notify } = useApp();
-  const [data, setData] = useState<MealPlanResponse | null>(null);
+  const { notify, removeWithUndo } = useApp();
+  const [data, setData] = useState<MealPlanResponse | null>(() => lastAnswer('/api/nutrition/plan'));
   const [error, setError] = useState<string | null>(null);
   const [slot, setSlot] = useState<{ date: string; meal: MealType } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -86,6 +88,17 @@ export default function MealPlanScreen() {
   };
   const isPro = data?.plan === 'pro', days = data ? (showAll ? data.days : data.days.slice(0, 7)) : [];
 
+  const remove = (m: PlannedMeal) => {
+    const change = (f: (l: PlannedMeal[]) => PlannedMeal[]) => setData((p) => p && { ...p, days: p.days.map((d) => (d.date === m.date ? { ...d, meals: f(d.meals) } : d)) });
+    const at = data?.days.find((d) => d.date === m.date)?.meals.findIndex((x) => x.id === m.id) ?? 0;
+    change((l) => l.filter((x) => x.id !== m.id));
+    removeWithUndo(`${m.name} taken off your plan.`, {
+      path: `/api/nutrition/plan/${m.id}`, affects: /^\/api\/(nutrition\/plan|today)/,
+      restore: () => change((l) => putBack(l, m, at)),
+      failedText: `${m.name} could not be removed.`, done: () => void load(), // the shopping list follows
+    });
+  };
+
   const planned = (m: PlannedMeal) => (
     <View key={m.id} style={{ gap: 8, paddingVertical: 8 }}>
       <View><Text v="caption" tone="muted">{MEAL_LABELS[m.meal]}</Text><Text v="bodyStrong">{m.name}</Text><Text v="small" tone="muted">{fmtNum(m.kcal)} kcal · {fmtNum(m.proteinG)} g protein · {m.servings} {m.servings === 1 ? 'serving' : 'servings'}</Text></View>
@@ -94,7 +107,7 @@ export default function MealPlanScreen() {
           {m.date === today ? <Button title="I ate this" small loading={busy === m.id} disabled={busy !== null} onPress={() => void send(m.id, `/${m.id}/log`, 'POST', undefined, `${m.name} added to your diary`)} /> : null}
           <IconButton name="remove-circle-outline" label={`Less ${m.name}`} onPress={() => { if (!busy && m.servings > 0.5) void send(m.id, `/${m.id}`, 'PUT', { servings: m.servings - 0.5 }); }} />
           <IconButton name="add-circle-outline" label={`More ${m.name}`} onPress={() => { if (!busy && m.servings < 10) void send(m.id, `/${m.id}`, 'PUT', { servings: m.servings + 0.5 }); }} />
-          <IconButton name="trash-outline" label={`Remove ${m.name}`} onPress={() => { if (!busy) void send(m.id, `/${m.id}`, 'DELETE'); }} />
+          <IconButton name="trash-outline" label={`Remove ${m.name}`} onPress={() => remove(m)} />
         </View>
       )}
     </View>
@@ -121,7 +134,7 @@ export default function MealPlanScreen() {
     <Screen onRefresh={load}>
       <Header title="Meal plan" subtitle={isPro ? 'Up to two weeks ahead' : 'Up to three days ahead'} onBack={() => router.back()} />
       <ErrorBanner message={error} onRetry={() => void load()} />
-      {!data ? (error ? null : <Loading label="Loading your plan…" />) : (
+      {!data ? (error ? null : <SkeletonCards cards={3} lines={3} label="Loading your plan" />) : (
         <>
           {!data.goals ? <Card alt><Text v="small">Set your calorie goal and each day will show how close the plan gets.</Text><Button title="Set goals" small variant="secondary" onPress={() => router.push('/nutrition/goals')} /></Card> : null}
           {isPro && data.days.some((d) => d.meals.length) ? (

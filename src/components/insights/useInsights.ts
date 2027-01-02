@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../../utils/api';
+import { lastAnswer } from '../../utils/answers';
 import type { AdvancedInsights, BasicInsights, WorkoutMix } from '../../utils/insights';
 
 export type InsightsResponse = BasicInsights & { plan: 'free' | 'pro'; advanced: AdvancedInsights | null; workoutMix?: WorkoutMix };
 
 /** Fetches GET /api/progress/insights. `refreshKey` re-fetches when the user's data changes (new workout/measurement). */
 export function useInsights(refreshKey: string | number) {
-  const [data, setData] = useState<InsightsResponse | null>(null);
+  const [data, setData] = useState<InsightsResponse | null>(() => lastAnswer('/api/progress/insights'));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [nonce, setNonce] = useState(0);

@@ -1,8 +1,9 @@
 /** Rest advice, build-up signs, muscle recovery and history. Data: GET /api/recovery/overview. Every number says whether it was logged, entered or estimated. */
 import React, { useCallback, useMemo, useState } from 'react';
+import { lastAnswer } from '@shared/utils/answers';
 import { Pressable, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { Button, Card, Divider, ErrorBanner, Header, Loading, Screen, Text, tap } from '@/components/ui';
+import { Button, Card, Divider, ErrorBanner, Header, Screen, Text, tap, SkeletonCards } from '@/components/ui';
 import { AnatomyMap, IntensityLegend } from '@/components/anatomy/AnatomyMap';
 import { CheckInSheet } from '@/components/training/ReadinessCard';
 import { api, errorMessage } from '@/lib/api';
@@ -28,7 +29,7 @@ const WeekTrend: React.FC<{ points: Array<{ start: string; value: number | null 
 
 export default function RecoveryScreen() {
   const t = useTheme();
-  const [data, setData] = useState<RecoveryOverviewResponse | null>(null);
+  const [data, setData] = useState<RecoveryOverviewResponse | null>(() => lastAnswer('/api/recovery/overview'));
   const [error, setError] = useState<string | null>(null);
   const [checkIn, setCheckIn] = useState(false);
   const [view, setView] = useState<BodyView>('front');
@@ -47,7 +48,7 @@ export default function RecoveryScreen() {
     <Screen onRefresh={load}>
       <Header title="Recovery" subtitle="A guide, not a medical assessment" onBack={() => router.back()} />
       <ErrorBanner message={error} onRetry={() => void load()} />
-      {!data || !a ? (error ? null : <Loading label="Loading recovery…" />) : (
+      {!data || !a ? (error ? null : <SkeletonCards cards={2} lines={5} label="Loading recovery" />) : (
         <>
           <Card style={a.level === 'rest' || a.level === 'ease' ? { borderColor: WARN } : undefined}>
             <Text v="title">{a.title}</Text>

@@ -31,8 +31,8 @@ export const MarketingFooter: React.FC<Props> = ({ onStart, onLogin, onAdmin, si
       <nav aria-label="Account">
         <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider">Account</h2>
         <ul className="space-y-2">
-          <li><button type="button" className={link} onClick={onStart}>{signedIn ? 'Open app' : 'Start free'}</button></li>
-          {!signedIn && <li><button type="button" className={link} onClick={onLogin}>Log in</button></li>}
+          <li><button type="button" data-enter="start" className={link} onClick={onStart}>{signedIn ? 'Open app' : 'Start free'}</button></li>
+          {!signedIn && <li><button type="button" data-enter="login" className={link} onClick={onLogin}>Log in</button></li>}
           <li><button type="button" className={link} onClick={onAdmin}>Admin portal</button></li>
         </ul>
       </nav>

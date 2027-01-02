@@ -1,13 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { putBack } from '@shared/utils/removals';
 import { Pressable, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/state/AppContext';
 import { api, errorMessage } from '@/lib/api';
 import { useTheme, fonts, radius } from '@/theme';
-import {
-  Badge, Button, Card, Chip, ChipRow, ConfirmSheet, Divider, EmptyState, ErrorBanner, Field, Header, Screen, Segmented, Sheet, Text, success, tap,
-} from '@/components/ui';
+import { Badge, Button, Card, Chip, ChipRow, Divider, EmptyState, ErrorBanner, Field, Header, Screen, Segmented, Sheet, Text, success, tap } from '@/components/ui';
 import { PortionPreview, QuantityStepper, fmtNum, macroLine } from '@/components/nutritionUi';
 import { adjustForOil, macrosForPortion, todayLocal } from '@shared/utils/nutritionMath';
 import { MEAL_LABELS, MEAL_TYPES } from '@shared/types/nutrition';
@@ -27,7 +26,7 @@ export default function AddFoodScreen() {
   const lock = useProLock();
   const { isPro, gate } = useProFeature();
   const t = useTheme();
-  const { notify } = useApp();
+  const { notify, removeWithUndo } = useApp();
   const params = useLocalSearchParams<{ date?: string; meal?: string }>();
   const date = typeof params.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : todayLocal();
   const [meal, setMeal] = useState<MealType>(isMeal(params.meal) ? params.meal : guessMeal());
@@ -44,12 +43,9 @@ export default function AddFoodScreen() {
   const [meals, setMeals] = useState<SavedMeal[] | null>(null);
   const [mealsError, setMealsError] = useState<string | null>(null);
   const [loggingMeal, setLoggingMeal] = useState<string | null>(null);
-  const [deleteMeal, setDeleteMeal] = useState<SavedMeal | null>(null);
 
   const [selected, setSelected] = useState<Food | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [deleteFood, setDeleteFood] = useState<Food | null>(null);
-  const [busyDelete, setBusyDelete] = useState(false);
 
   const [added, setAdded] = useState({ count: 0, kcal: 0 });
   const logCursor = useRef(mealStore.logCount());
@@ -126,36 +122,22 @@ export default function AddFoodScreen() {
     }
   };
 
-  const removeMeal = async () => {
-    if (!deleteMeal) return;
-    setBusyDelete(true);
-    try {
-      const res = await api<{ meals: SavedMeal[] }>(`/api/nutrition/meals/${deleteMeal.id}`, { method: 'DELETE' });
-      setMeals(res.meals);
-    } catch (err) {
-      if (lock(err)) return;
-      notify(errorMessage(err), 'error');
-    } finally {
-      setBusyDelete(false);
-      setDeleteMeal(null);
-    }
-  };
 
-  const removeFood = async () => {
-    if (!deleteFood) return;
-    setBusyDelete(true);
-    try {
-      await api(`/api/nutrition/foods/${deleteFood.id}`, { method: 'DELETE' });
-      const id = deleteFood.id;
-      setFoods((f) => f.filter((x) => x.id !== id));
-      setRecent((f) => f.filter((x) => x.id !== id));
-    } catch (err) {
-      if (lock(err)) return;
-      notify(errorMessage(err), 'error');
-    } finally {
-      setBusyDelete(false);
-      setDeleteFood(null);
-    }
+
+  const removeMeal = (m: SavedMeal) => {
+    const at = meals?.findIndex((x) => x.id === m.id) ?? 0;
+    setMeals((l) => (l ?? []).filter((x) => x.id !== m.id));
+    removeWithUndo(`${m.name} deleted.`, { path: `/api/nutrition/meals/${m.id}`, affects: /^\/api\/nutrition\/meals/, restore: () => setMeals((l) => putBack(l ?? [], m, at)), failedText: `${m.name} could not be deleted.` });
+  };
+  const removeFood = (f: Food) => {
+    const at = foods.findIndex((x) => x.id === f.id), seen = recent.findIndex((x) => x.id === f.id);
+    setFoods((l) => l.filter((x) => x.id !== f.id));
+    setRecent((l) => l.filter((x) => x.id !== f.id));
+    removeWithUndo(`${f.name} deleted. Past log entries keep their numbers.`, {
+      path: `/api/nutrition/foods/${f.id}`, affects: /^\/api\/nutrition\/foods/,
+      restore: () => { if (at >= 0) setFoods((l) => putBack(l, f, at)); if (seen >= 0) setRecent((l) => putBack(l, f, seen)); },
+      failedText: `${f.name} could not be deleted.`,
+    });
   };
 
   const renderFood = (f: Food) => {
@@ -177,7 +159,7 @@ export default function AddFoodScreen() {
         </View>
         {m ? <Text style={{ fontFamily: fonts.mono, fontSize: 14 }}>{fmtNum(m.kcal)}<Text v="caption" tone="muted"> kcal</Text></Text> : null}
         {f.isCustom ? (
-          <Pressable onPress={() => { tap(); setDeleteFood(f); }} hitSlop={10} accessibilityLabel={`Delete ${f.name}`}>
+          <Pressable onPress={() => { tap(); removeFood(f); }} hitSlop={10} accessibilityLabel={`Delete ${f.name}`}>
             <Ionicons name="trash-outline" size={18} color={t.muted} />
           </Pressable>
         ) : (
@@ -300,7 +282,7 @@ export default function AddFoodScreen() {
                     <Text v="heading" numberOfLines={1}>{m.name}</Text>
                     <Text v="small" tone="muted">{fmtNum(m.totals.kcal)} kcal · {macroLine(m.totals)}</Text>
                   </View>
-                  <Pressable onPress={() => { tap(); setDeleteMeal(m); }} hitSlop={10} accessibilityLabel={`Delete ${m.name}`}>
+                  <Pressable onPress={() => { tap(); removeMeal(m); }} hitSlop={10} accessibilityLabel={`Delete ${m.name}`}>
                     <Ionicons name="trash-outline" size={18} color={t.muted} />
                   </Pressable>
                 </View>
@@ -327,26 +309,6 @@ export default function AddFoodScreen() {
           setFoods((f) => [food, ...f]);
           setSelected(food);
         }}
-      />
-      <ConfirmSheet
-        visible={!!deleteFood}
-        title="Delete custom food?"
-        body={deleteFood ? `“${deleteFood.name}” will be removed from your foods. Past log entries keep their numbers.` : undefined}
-        confirmLabel="Delete"
-        destructive
-        loading={busyDelete}
-        onConfirm={removeFood}
-        onClose={() => setDeleteFood(null)}
-      />
-      <ConfirmSheet
-        visible={!!deleteMeal}
-        title="Delete saved meal?"
-        body={deleteMeal ? `“${deleteMeal.name}” will be removed. Your log isn’t affected.` : undefined}
-        confirmLabel="Delete"
-        destructive
-        loading={busyDelete}
-        onConfirm={removeMeal}
-        onClose={() => setDeleteMeal(null)}
       />
     </Screen>
   );

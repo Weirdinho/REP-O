@@ -1,15 +1,16 @@
 import { wt, wtDelta } from '@shared/utils/units';
+import { lastAnswer } from '@shared/utils/answers';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { api, errorMessage } from '@/lib/api';
-import { Button, Card, ErrorBanner, Loading, Text } from '@/components/ui';
+import { Button, Card, ErrorBanner, Text, SkeletonCard } from '@/components/ui';
 import type { AdaptiveTargetResponse } from '@shared/types/adaptive';
 
 const CONF: Record<string, string> = { none: 'Not enough data', low: 'Low confidence', medium: 'Medium confidence', high: 'High confidence' };
 
 /** Same behaviour as the web card: an estimate, explained, and never changed unless the person accepts. */
 export function AdaptiveCard({ refreshKey = 0, onChanged }: { refreshKey?: number; onChanged: () => void }) {
-  const [data, setData] = useState<AdaptiveTargetResponse | null>(null);
+  const [data, setData] = useState<AdaptiveTargetResponse | null>(() => lastAnswer('/api/nutrition/adaptive'));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -31,7 +32,7 @@ export function AdaptiveCard({ refreshKey = 0, onChanged }: { refreshKey?: numbe
   };
 
   if (error) return <ErrorBanner message={error} onRetry={load} />;
-  if (!data) return <Loading />;
+  if (!data) return <SkeletonCard lines={3} label="Loading your target" />;
   if (!data.hasGoals || !data.target || !data.analysis || !data.today || !data.weight) return null;
   const { target, analysis: a, today, weight, history } = data;
   const sug = a.suggestion;

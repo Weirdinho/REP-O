@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { useApp } from '@/state/AppContext';
 import { api, errorMessage } from '@/lib/api';
 import { fonts } from '@/theme';
-import { Button, Card, Chip, ChipRow, ErrorBanner, Field, Header, Loading, Screen, Segmented, Text, success } from '@/components/ui';
+import { Button, Card, Chip, ChipRow, ErrorBanner, Field, Header, Screen, Segmented, Text, success, SkeletonCards } from '@/components/ui';
 import { fmtNum } from '@/components/nutritionUi';
 import { ACTIVITY_LABELS, OBJECTIVE_LABELS, calculateTargets, macroCalories } from '@shared/utils/nutritionMath';
 import type { ActivityLevel, NutritionGoals, NutritionObjective, Sex } from '@shared/types/nutrition';
@@ -99,7 +99,7 @@ export default function GoalsScreen() {
     }
   };
 
-  if (loading) return <Loading label="Loading…" />;
+  if (loading) return <Screen><SkeletonCards cards={2} lines={6} label="Loading your goals" /></Screen>;
 
   return (
     <Screen keyboard edges={['top', 'bottom']} onRefresh={load}>

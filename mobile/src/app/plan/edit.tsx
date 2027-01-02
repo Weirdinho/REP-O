@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { putBack } from '@shared/utils/removals';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { useApp } from '@/state/AppContext';
+import { useApp, useSettled } from '@/state/AppContext';
 import type { PlannedExercise, WorkoutPlan } from '@shared/types/repwise';
 import { FigureThumb } from '@/components/FigureThumb';
 import { Button, Chip, ChipRow, EmptyState, ErrorBanner, Field, Header, Icon, ListRow, Loading, Screen, Segmented, Sheet, Text } from '@/components/ui';
@@ -32,7 +33,8 @@ export default function EditPlanScreen() {
     void loadRaw(key).then((raw) => { if (live) setDraft(readPlanDraft(raw)); });
     return () => { live = false; };
   }, [key]);
-  if (draft === undefined) return <Screen><Loading label="Opening the editor" /></Screen>;
+  const settled = useSettled(8000);
+  if (draft === undefined || (id && !settled)) return <Screen><Loading label="Opening the editor" /></Screen>;
   return <Editor key={key} draftKey={key} draft={draft} />;
 }
 
@@ -157,7 +159,7 @@ function Editor({ draftKey, draft }: { draftKey: string; draft: PlanDraft | null
       const res = existing
         ? await api<{ plan: WorkoutPlan }>(`/api/plans/${existing.id}`, { method: 'PUT', body })
         : await api<{ plan: WorkoutPlan }>('/api/plans', { method: 'POST', body });
-      setPlans((prev) => (existing ? prev.map((p) => (p.id === res.plan.id ? res.plan : p)) : [res.plan, ...prev]));
+      setPlans((prev) => (existing ? prev.map((p) => (p.id === res.plan.id ? res.plan : p)) : putBack(prev, res.plan, 0)));
       await forget();
       notify(existing ? 'Workout plan updated.' : 'Workout plan saved to your library.', 'success');
       router.back();

@@ -4,14 +4,17 @@ import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } 
 import { BackHandler, View, useWindowDimensions } from 'react-native';
 import { Redirect, Stack, router, useLocalSearchParams } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
-import { api, errorMessage } from '@/lib/api';
-import { useApp } from '@/state/AppContext';
+import { errorMessage } from '@/lib/api';
+import { queueStorage } from '@/lib/syncQueue';
+import { syncRunner } from '@shared/utils/syncQueue';
+import { calculateSessionMetrics } from '@shared/utils/fitnessMath';
+import { useApp, useSettled } from '@/state/AppContext';
 import { fonts, useTheme } from '@/theme';
 import {
   buildWorkoutPayload, circuitReducer, completedRounds, createRunnerState, doneCount, formatClock, nextPosition, progressPct,
   runnerConfigFromPlan, slotKey, stationsFromPlan, targetLabel, upNext,
 } from '@shared/utils/circuitLogic';
-import { minimumWarning, missedMinimums, recordsTitle } from '@shared/utils/rewards';
+import { minimumWarning, missedMinimums, onFinishScreen, recordsTitle } from '@shared/utils/rewards';
 import { makeClientId } from '@shared/utils/workoutDraftCore';
 import type { RewardSummary } from '@shared/types/engagement';
 import { RewardPanel } from '@/components/workout/RewardPanel';
@@ -20,8 +23,10 @@ import { ExerciseFigure } from '@/components/ExerciseFigure';
 import { NumStepper } from '@/components/workout/SetInputs';
 import { useCircuitCues } from '@/components/circuit/useCircuitCues';
 import {
-  Badge, Button, Card, ConfirmSheet, EmptyState, Header, Icon, IconButton, ProgressBar, Screen, Text, success,
+  Badge, Button, Card, ConfirmSheet, EmptyState, Header, Icon, IconButton, Loading, ProgressBar, Screen, Text, success,
 } from '@/components/ui';
+
+const NOWHERE = 'Could not reach the server and could not store the circuit on this phone. Leave this screen open and save again once you are online.';
 
 export default function CircuitScreen() {
   const { planId } = useLocalSearchParams<{ planId: string }>();
@@ -30,6 +35,8 @@ export default function CircuitScreen() {
     plans.find((p) => p.id === planId) ??
     (featuredPlan?.id === planId ? featuredPlan : null) ??
     (activePlan?.id === planId ? activePlan : null);
+  const settled = useSettled(2500);
+  if (!settled) return <Screen><Loading label="Loading circuit" /></Screen>;
   if (!plan) {
     return (
       <Screen>
@@ -53,7 +60,7 @@ export default function CircuitScreen() {
 const Stat: React.FC<{ label: string; value: string }> = ({ label, value }) => {
   const t = useTheme();
   return (
-    <View style={{ width: '48%', backgroundColor: t.surfaceAlt, borderRadius: 12, padding: 12 }}>
+    <View style={{ width: '48%', backgroundColor: t.surfaceAlt, borderCurve: 'continuous', borderRadius: 12, padding: 12 }}>
       <Text v="small" tone="muted">{label}</Text>
       <Text v="heading" style={{ fontFamily: fonts.mono }}>{value}</Text>
     </View>
@@ -74,6 +81,13 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
   // One id for this circuit: saving again after a lost reply is the same workout, and it is rewarded once.
   const clientId = useRef(makeClientId());
   const [confirmExit, setConfirmExit] = useState(false);
+  // Kept on this phone and sent while this screen is still open: it then shows the server's numbers and the XP.
+  const waitingId = saved?.id.startsWith('local-') ? saved.id.slice(6) : null;
+  useEffect(() => (waitingId ? syncRunner.onSynced(({ clientId: id, result }) => {
+    const res = result as { session?: WorkoutSession; rewards?: RewardSummary | null } | null;
+    if (id === waitingId && res?.session) { setRewards(res.rewards ?? null); setSaved(res.session); }
+  }) : undefined), [waitingId]);
+  useEffect(() => { const id = clientId.current; return () => { onFinishScreen.delete(id); }; }, []);
   const [below, setBelow] = useState({ open: false, title: 'Finish circuit?', body: '' });
   const [reps, setReps] = useState<number | undefined>();
   const [weight, setWeight] = useState<number | undefined>();
@@ -170,13 +184,24 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
     setSubmitting(true);
     try {
       const payload = buildWorkoutPayload(state, { clientId: clientId.current, planId: plan.id, title: plan.title, muscleGroupOf: (id) => exercises.find((e) => e.id === id)?.muscleGroup });
-      const res = await api<{ session: WorkoutSession; personalRecords: PersonalRecord[]; rewards?: RewardSummary | null }>('/api/workouts', { method: 'POST', body: payload });
-      setRewards(res.rewards ?? null);
-      setSessions((prev) => (prev.some((s) => s.id === res.session.id) ? prev : [res.session, ...prev]));
-      setPersonalRecords(res.personalRecords);
-      setSaved(res.session);
+      // Like any other workout: without an answer it is kept on this phone and sent later, under the same id.
+      onFinishScreen.add(clientId.current);
+      const completedAt = new Date().toISOString(), out = await syncRunner.submit({ ...payload, clientId: clientId.current, completedAt }, plan.title);
+      if (out.status === 'rejected') throw new Error(out.message || 'Failed to save circuit.');
+      if (out.status === 'storage_failed') throw new Error(NOWHERE);
+      if (out.status === 'synced') {
+        const res = out.result as { session: WorkoutSession; personalRecords: PersonalRecord[]; rewards?: RewardSummary | null };
+        setRewards(res.rewards ?? null);
+        setSessions((prev) => (prev.some((s) => s.id === res.session.id) ? prev : [res.session, ...prev]));
+        setPersonalRecords(res.personalRecords);
+        setSaved(res.session);
+        void refreshUserData();
+      } else {
+        try { await queueStorage.settled(); } catch { throw new Error(NOWHERE); }
+        const exercises = payload.exercises as WorkoutSession['exercises'];
+        setSaved({ id: `local-${clientId.current}`, userId: '', title: plan.title, kind: 'circuit', circuit: payload.circuit, durationSec: payload.durationSec, ...calculateSessionMetrics(exercises), exercises, notes: '', newPRs: [], completedAt });
+      }
       success();
-      void refreshUserData();
     } catch (err) {
       notify(errorMessage(err, 'Failed to save circuit.'), 'error');
     } finally {
@@ -200,7 +225,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
 
   // ------------------------------------------------------------ saved summary
   if (saved) {
-    const s = saved;
+    const s = saved, waiting = s.id.startsWith('local-');
     return (
       <Screen edges={['top', 'bottom']}>
         {screenOptions}
@@ -208,9 +233,9 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
           <View>
             <Text v="caption" tone="accent">Circuit Complete</Text>
             <Text v="display">{s.title}</Text>
-            <Text v="small" tone="muted">Logged and synced to your progress timeline.</Text>
+            <Text v="small" tone="muted">{waiting ? 'Saved on this phone. It is sent as soon as you are online, and your XP follows then.' : 'Logged and synced to your progress timeline.'}</Text>
           </View>
-          <RewardPanel rewards={rewards} sessionId={s.id} missed={missedMinimums(s)} />
+          {waiting ? null : <RewardPanel rewards={rewards} sessionId={s.id} missed={missedMinimums(s)} />}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             <Stat label="Rounds" value={`${s.circuit?.completedRounds ?? roundsDone} / ${s.circuit?.plannedRounds ?? config.rounds}`} />
             <Stat label="Total time" value={formatClock(s.durationSec)} />
@@ -218,7 +243,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
             <Stat label="Volume" value={vol(s.totalVolumeKg)} />
           </View>
           {s.newPRs.length > 0 ? (
-            <View style={{ borderRadius: 12, borderWidth: 1, borderColor: t.accent, padding: 14, gap: 8 }}>
+            <View style={{ borderCurve: 'continuous', borderRadius: 12, borderWidth: 1, borderColor: t.accent, padding: 14, gap: 8 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Icon name="trophy" color={t.accentText} size={18} />
                 <Text v="caption" tone="accent">{recordsTitle(s.newPRs)}</Text>
@@ -230,7 +255,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
                 </View>
               ))}
             </View>
-          ) : (
+          ) : waiting ? null : (
             <Text v="small" tone="muted">No new personal records this session.</Text>
           )}
           <Button title="See progress" onPress={() => { setActivePlan(null); router.replace('/progress'); }} />
@@ -331,7 +356,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
           <Text v="small" tone="muted">Cues are haptic and vibration only (no sound).</Text>
         </Card>
       ) : isRest ? (
-        <View style={{ backgroundColor: '#151917', borderWidth: 1, borderColor: t.accent, borderRadius: 16, padding: 16, gap: 10 }}>
+        <View style={{ backgroundColor: '#151917', borderWidth: 1, borderColor: t.accent, borderCurve: 'continuous', borderRadius: 16, padding: 16, gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Icon name="timer-outline" color="#B7F36B" size={22} />
             <Text v="small" style={{ color: '#929B94', flex: 1 }}>
@@ -362,7 +387,7 @@ function ActiveCircuit({ plan }: { plan: WorkoutPlan }) {
             </View>
             <Badge label="Work" />
           </View>
-          <View style={{ alignItems: 'center', backgroundColor: t.surfaceAlt, borderRadius: 12, padding: 14, gap: 4 }}>
+          <View style={{ alignItems: 'center', backgroundColor: t.surfaceAlt, borderCurve: 'continuous', borderRadius: 12, padding: 14, gap: 4 }}>
             <Text v="small" tone="muted">Target</Text>
             <Text style={{ fontFamily: fonts.mono, fontSize: 28, lineHeight: 34 }}>{targetLabel(current)}</Text>
             {timed ? (

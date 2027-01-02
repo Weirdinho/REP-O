@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, Flame, Sparkles } from 'lucide-react';
 import { apiRequest, XP_CHANGED_EVENT } from '../../utils/api';
+import { lastAnswer } from '../../utils/answers';
 import type { GamificationSummary } from '../../types/engagement.ts';
 import { XP_SOURCE_LABEL } from '../../utils/xp';
 import { CARD, ErrorState, MUTED, errMsg } from '../nutrition/ui';
@@ -26,7 +27,7 @@ export const LevelRing: React.FC<{ level: number; fraction: number; size?: numbe
 
 /** Level, XP progress, recent XP and the closest rewards. Reads everything from the server; nothing is computed on the device. */
 export const LevelCard: React.FC<{ onOpenBadges?: () => void; onOpenChallenges?: () => void }> = ({ onOpenBadges, onOpenChallenges }) => {
-  const [data, setData] = useState<GamificationSummary | null>(null);
+  const [data, setData] = useState<GamificationSummary | null>(() => lastAnswer('/api/gamification/summary'));
   const [error, setError] = useState<string | null>(null);
   const [showRecent, setShowRecent] = useState(false);
 

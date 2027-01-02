@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronRight, Sparkles, Zap } from 'lucide-react';
 import { apiRequest, XP_CHANGED_EVENT } from '../../utils/api';
+import { lastAnswer } from '../../utils/answers';
 import { useApp } from '../../context/AppContext';
 import type { GamificationSummary } from '../../types/engagement.ts';
 import { nextTitleMilestone } from '../../utils/xp';
@@ -12,7 +13,7 @@ import { LevelRing } from './LevelCard';
  */
 export const HomeLevelCard: React.FC = () => {
   const { openTab } = useApp();
-  const [data, setData] = useState<GamificationSummary | null>(null);
+  const [data, setData] = useState<GamificationSummary | null>(() => lastAnswer('/api/gamification/summary'));
   const [failed, setFailed] = useState(false);
   const [gain, setGain] = useState<number | null>(null);
   const [burst, setBurst] = useState(false);

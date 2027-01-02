@@ -54,7 +54,7 @@ export const NumEntry: React.FC<NumEntryProps> = ({ value, onCommit, label, max,
       placeholderTextColor={t.muted}
       selectionColor={t.accentText}
       accessibilityLabel={label}
-      style={[{ minHeight: 44, minWidth: 0, borderRadius: 12, borderWidth: 1, borderColor: invalid ? t.danger : t.border, backgroundColor: t.surfaceAlt, color: t.text, paddingHorizontal: 12, paddingVertical: 0, fontFamily: fonts.mono, fontSize: 15 }, style]}
+      style={[{ minHeight: 44, minWidth: 0, borderCurve: 'continuous', borderRadius: 12, borderWidth: 1, borderColor: invalid ? t.danger : t.border, backgroundColor: t.surfaceAlt, color: t.text, paddingHorizontal: 12, paddingVertical: 0, fontFamily: fonts.mono, fontSize: 15 }, style]}
     />
   );
 };
@@ -100,7 +100,7 @@ export const NumStepper: React.FC<Omit<NumEntryProps, 'onCommit' | 'min' | 'styl
     if (next !== now) onChange(next === undefined ? undefined : store(next));
   };
   return (
-    <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: invalid ? t.danger : t.border, backgroundColor: t.surfaceAlt, overflow: 'hidden' }}>
+    <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', borderCurve: 'continuous', borderRadius: 12, borderWidth: 1, borderColor: invalid ? t.danger : t.border, backgroundColor: t.surfaceAlt, overflow: 'hidden' }}>
       <StepButton dir={-1} label={`${label}: ${unit} less`} onStep={() => move(-1)} />
       <NumEntry value={value} onCommit={onChange} label={label} max={max} integer={integer} placeholder={placeholder} show={show} store={store} style={{ flex: 1, borderWidth: 0, borderRadius: 0, paddingHorizontal: 0, textAlign: 'center', backgroundColor: 'transparent' }} />
       {suffix ? <Text v="caption" tone="muted" style={{ width: 36 }}>{suffix}</Text> : null}
@@ -118,7 +118,7 @@ const Cell: React.FC<{ text?: string; icon?: React.ComponentProps<typeof Icon>['
       accessibilityRole={radio ? 'radio' : 'button'}
       accessibilityLabel={label}
       accessibilityState={radio ? { checked: !!on, disabled: !!disabled } : { selected: !!on, disabled: !!disabled }}
-      style={({ pressed }) => ({ flex: 1, minWidth: 0, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.accent : t.surfaceAlt, borderWidth: 1, borderColor: on ? t.accent : t.border, opacity: disabled ? 0.35 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] })}
+      style={({ pressed }) => ({ flex: 1, minWidth: 0, height: 44, borderCurve: 'continuous', borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.accent : t.surfaceAlt, borderWidth: 1, borderColor: on ? t.accent : t.border, opacity: disabled ? 0.35 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] })}
     >
       {icon ? <Icon name={icon} size={18} color={t.text} /> : <Text v={small ? 'small' : 'bodyStrong'} numberOfLines={1} style={{ fontFamily: fonts.mono, color: on ? t.onAccent : t.text }}>{text}</Text>}
     </Pressable>

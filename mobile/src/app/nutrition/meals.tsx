@@ -3,9 +3,7 @@ import { View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useApp } from '@/state/AppContext';
 import { api, errorMessage } from '@/lib/api';
-import {
-  Button, Chip, ChipRow, EmptyState, ErrorBanner, Field, Header, IconButton, Loading, Screen, Segmented, Text, success,
-} from '@/components/ui';
+import { Button, Chip, ChipRow, EmptyState, ErrorBanner, Field, Header, IconButton, Screen, Segmented, Text, success, SkeletonCards } from '@/components/ui';
 import { dayLabel } from '@/components/nutritionUi';
 import { MealCard, type MealCardProps } from '@/components/nutrition/mealUi';
 import { AllowanceHeader } from '@/components/nutrition/mealUi';
@@ -208,7 +206,7 @@ export default function MealsScreen() {
           {resp && !loading ? <AllowanceHeader resp={resp} /> : null}
           <ErrorBanner message={error} onRetry={() => setNonce((n) => n + 1)} />
           {loading ? (
-            <View style={{ height: 220 }}><Loading label="Finding ideas…" /></View>
+            <SkeletonCards cards={3} lines={3} label="Finding ideas" />
           ) : !error && items.length === 0 ? (
             <EmptyState
               icon="restaurant-outline"
@@ -299,7 +297,7 @@ const BrowseView: React.FC<{ cardProps: CardPropsFn; prefsSeen: number }> = ({ c
       />
       <ErrorBanner message={error} onRetry={() => setNonce((n) => n + 1)} />
       {meals === null && !error ? (
-        <View style={{ height: 180 }}><Loading label="Loading meals…" /></View>
+        <SkeletonCards cards={3} lines={2} label="Loading meals" />
       ) : meals && meals.length === 0 ? (
         <EmptyState
           icon="search-outline"
@@ -342,7 +340,7 @@ const FavouritesView: React.FC<{ cardProps: CardPropsFn; favMap: Record<string, 
     <>
       <ErrorBanner message={error} onRetry={() => setNonce((n) => n + 1)} />
       {meals === null && !error ? (
-        <View style={{ height: 180 }}><Loading label="Loading favourites…" /></View>
+        <SkeletonCards cards={2} lines={2} label="Loading favourites" />
       ) : meals && visible.length === 0 ? (
         <EmptyState icon="heart-outline" title="No favourites yet" body="Tap the heart on any meal idea to keep it here." />
       ) : (

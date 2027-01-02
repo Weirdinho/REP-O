@@ -57,7 +57,7 @@ export const PricingSection: React.FC<Props> = ({ pricing, onStartFree, onStartP
             <h3 className="font-display text-lg font-bold">Free</h3>
             <p className="font-display text-3xl tabular-nums font-bold">{currency === 'USD' ? '$0' : '₦0'}</p>
             <p className="mb-2 text-sm text-[#5A635C] dark:text-[#A3ACA5]">{PLAN_TAGLINE.free}</p>
-            <button type="button" onClick={onStartFree} className="mt-auto min-h-[48px] w-full rounded-xl px-4 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C8A12] dark:focus-visible:outline-[#B7F36B] sm:w-auto sm:min-w-[180px] border border-black/20 hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/5">
+            <button type="button" data-enter="start" onClick={onStartFree} className="mt-auto min-h-[48px] w-full rounded-xl px-4 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C8A12] dark:focus-visible:outline-[#B7F36B] sm:w-auto sm:min-w-[180px] border border-black/20 hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/5">
               Start free
             </button>
           </div>
@@ -67,7 +67,7 @@ export const PricingSection: React.FC<Props> = ({ pricing, onStartFree, onStartP
               {d.formatted} <span className="font-sans text-sm font-medium text-[#5A635C] dark:text-[#A3ACA5]">for {interval === 'yearly' ? `a year, about ${d.monthlyEquivalent} a month` : 'a month'}</span>
             </p>
             <p className="mb-2 text-sm text-[#5A635C] dark:text-[#A3ACA5]">{PLAN_TAGLINE.pro}</p>
-            <button type="button" onClick={onStartPro} className="mt-auto min-h-[48px] w-full rounded-xl px-4 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C8A12] dark:focus-visible:outline-[#B7F36B] sm:w-auto sm:min-w-[180px] bg-[#B7F36B] text-[#0B0D0C] hover:brightness-95">
+            <button type="button" data-enter="trial" onClick={onStartPro} className="mt-auto min-h-[48px] w-full rounded-xl px-4 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C8A12] dark:focus-visible:outline-[#B7F36B] sm:w-auto sm:min-w-[180px] bg-[#B7F36B] text-[#0B0D0C] hover:brightness-95">
               {pricing.trialDays > 0 ? `Try Pro for ${pricing.trialDays} days` : 'Get Pro'}
             </button>
           </div>

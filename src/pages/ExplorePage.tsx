@@ -26,20 +26,16 @@ export const ExplorePage: React.FC = () => {
     setFavoriteVideoIds,
     exercises,
     selectedVideoId,
+    openVideoDetail,
+    closeDetail,
     openExerciseDetail,
     notify,
   } = useApp();
 
   const [category, setCategory] = useState<'All' | ContentCategory>('All');
-  const [activeVideoId, setActiveVideoId] = useState<string | null>(selectedVideoId);
+  const activeVideoId = selectedVideoId;
   const [sceneIdx, setSceneIdx] = useState(0);
-
-  useEffect(() => {
-    if (selectedVideoId) {
-      setActiveVideoId(selectedVideoId);
-      setSceneIdx(0);
-    }
-  }, [selectedVideoId]);
+  useEffect(() => setSceneIdx(0), [selectedVideoId]);
 
   const filtered = useMemo(() => {
     if (category === 'All') return videos;
@@ -92,10 +88,12 @@ export const ExplorePage: React.FC = () => {
 
   const handleOpenVideo = (v: ContentVideo) => {
     setSceneIdx(0);
-    setActiveVideoId(v.id);
+    openVideoDetail(v.id);
   };
 
   const handleToggleFavorite = async (videoId: string) => {
+    const before = favoriteVideoIds, on = !before.includes(videoId);
+    setFavoriteVideoIds(on ? [...before, videoId] : before.filter((x) => x !== videoId)); // at once; put back below if it could not be saved
     try {
       const res = await apiRequest<{ favoriteIds: string[] }>(`/api/content/${videoId}/favorite`, {
         method: 'POST',
@@ -106,6 +104,7 @@ export const ExplorePage: React.FC = () => {
         'info'
       );
     } catch (err) {
+      setFavoriteVideoIds(before);
       const signedOut = (err as { status?: number }).status === 401;
       notify(signedOut ? 'Sign in to save favorites.' : 'Could not update your favorites.', 'error');
     }
@@ -136,7 +135,7 @@ export const ExplorePage: React.FC = () => {
         <div className="flex items-center justify-between">
           <button
             type="button"
-            onClick={() => setActiveVideoId(null)}
+            onClick={closeDetail}
             className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-black/12 dark:border-white/12 px-3.5 text-xs font-semibold"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -274,7 +273,7 @@ export const ExplorePage: React.FC = () => {
             key={cat}
             type="button"
             onClick={() => setCategory(cat)}
-            className={`min-h-[38px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+            className={`hit relative min-h-[38px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
               category === cat
                 ? 'bg-[#B7F36B] text-[#0B0D0C]'
                 : 'border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] text-[#5A635C] dark:text-[#929B94]'
@@ -336,7 +335,7 @@ export const ExplorePage: React.FC = () => {
                     type="button"
                     onClick={() => handleToggleFavorite(video.id)}
                     aria-label={isFav ? 'Remove from favorites' : 'Save to favorites'}
-                    className={`p-2 rounded-lg transition ${
+                    className={`hit relative p-2 rounded-lg transition ${
                       isFav ? 'text-[#B7F36B]' : 'text-[#929B94] hover:text-[#111412] dark:hover:text-[#F4F6F2]'
                     }`}
                   >
@@ -345,7 +344,7 @@ export const ExplorePage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleOpenVideo(video)}
-                    className="rounded-lg bg-[#B7F36B] px-3 py-1.5 font-semibold text-[#0B0D0C]"
+                    className="hit relative rounded-lg bg-[#B7F36B] px-3 py-1.5 font-semibold text-[#0B0D0C]"
                   >
                     Watch
                   </button>

@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Droplets, Minus, Plus } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { TappedAmount } from '../../utils/amount';
+import { lastAnswer } from '../../utils/answers';
 import { apiRequest } from '../../utils/api';
 import { BTN_GHOST, CARD, INPUT, MUTED, errMsg, fmt } from './ui';
 
@@ -40,51 +42,50 @@ const Ring: React.FC<{ pct: number; size?: number }> = ({ pct, size = 84 }) => {
 /** Daily water intake for the date selected on the Nutrition page. Uses /api/nutrition/water. */
 export const WaterCard: React.FC<{ date: string }> = ({ date }) => {
   const { notify } = useApp();
-  const [day, setDay] = useState<WaterDay | null>(null);
+  const [day, setDay] = useState<WaterDay | null>(() => lastAnswer(`/api/nutrition/water?date=${date}`));
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const [custom, setCustom] = useState('');
   const [showCustom, setShowCustom] = useState(false);
+
+  // Every tap shows at once and is sent in the background; a failure takes it back and offers to try again.
+  const tapped = useRef<{ date: string; a: TappedAmount } | null>(null);
+  const amount = useCallback((start: { ml: number; goalMl: number }) => {
+    if (tapped.current?.date !== date) {
+      tapped.current = { date, a: new TappedAmount(start, {
+        send: (deltaMl) => apiRequest<WaterDay>('/api/nutrition/water', { method: 'PUT', body: JSON.stringify({ date, deltaMl }), keepalive: true }),
+        show: (l) => { if (tapped.current?.date === date) setDay({ date, ...l }); },
+        failed: (e, lost) => notify(errMsg(e, 'Could not update water intake.'), 'error', { label: 'Try again', run: () => tapped.current?.a.add(lost) }),
+      }) };
+    }
+    return tapped.current.a;
+  }, [date, notify]);
 
   const load = useCallback(() => {
     let cancelled = false;
     setError(null);
     apiRequest<WaterDay>(`/api/nutrition/water?date=${date}`)
-      .then((r) => !cancelled && setDay(r))
+      .then((r) => !cancelled && amount(r).learn(r))
       .catch((e) => !cancelled && setError(errMsg(e, 'Could not load water intake.')));
     return () => {
       cancelled = true;
     };
-  }, [date]);
+  }, [date, amount]);
 
   useEffect(() => {
-    setDay(null);
+    setDay(lastAnswer(`/api/nutrition/water?date=${date}`));
     return load();
-  }, [load]);
+  }, [load, date]);
 
-  const change = async (deltaMl: number) => {
-    setBusy(true);
-    try {
-      const r = await apiRequest<WaterDay>('/api/nutrition/water', {
-        method: 'PUT',
-        body: JSON.stringify({ date, deltaMl }),
-      });
-      setDay(r);
-    } catch (e) {
-      notify(errMsg(e, 'Could not update water intake.'), 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const change = (deltaMl: number) => { if (day) amount(day).add(deltaMl); };
 
-  const submitCustom = async (e: React.FormEvent) => {
+  const submitCustom = (e: React.FormEvent) => {
     e.preventDefault();
     const n = Math.round(Number(custom));
     if (!Number.isFinite(n) || n <= 0 || n > 5000) {
       notify('Enter an amount between 1 and 5000 ml.', 'error');
       return;
     }
-    await change(n);
+    change(n);
     setCustom('');
     setShowCustom(false);
   };
@@ -99,7 +100,7 @@ export const WaterCard: React.FC<{ date: string }> = ({ date }) => {
         <h3 className="font-display text-base font-bold">Water</h3>
       </div>
 
-      {error ? (
+      {error && !day ? (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm">{error}</p>
           <button type="button" onClick={load} className={BTN_GHOST}>
@@ -128,18 +129,18 @@ export const WaterCard: React.FC<{ date: string }> = ({ date }) => {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={busy} onClick={() => change(250)} className={BTN_GHOST}>
+            <button type="button" onClick={() => change(250)} className={BTN_GHOST}>
               <Plus className="h-3.5 w-3.5" aria-hidden="true" /> 250 ml
             </button>
-            <button type="button" disabled={busy} onClick={() => change(500)} className={BTN_GHOST}>
+            <button type="button" onClick={() => change(500)} className={BTN_GHOST}>
               <Plus className="h-3.5 w-3.5" aria-hidden="true" /> 500 ml
             </button>
-            <button type="button" disabled={busy} aria-expanded={showCustom} onClick={() => setShowCustom((v) => !v)} className={BTN_GHOST}>
+            <button type="button" aria-expanded={showCustom} onClick={() => setShowCustom((v) => !v)} className={BTN_GHOST}>
               Custom
             </button>
             <button
               type="button"
-              disabled={busy || day.ml <= 0}
+              disabled={day.ml <= 0}
               onClick={() => change(-Math.min(250, day.ml))}
               aria-label="Undo 250 ml"
               className={BTN_GHOST}
@@ -165,7 +166,7 @@ export const WaterCard: React.FC<{ date: string }> = ({ date }) => {
                 className={`${INPUT} font-mono-tabular`}
                 autoFocus
               />
-              <button type="submit" disabled={busy || !custom} className="min-h-[44px] shrink-0 rounded-xl bg-[#B7F36B] px-4 text-sm font-semibold text-[#0B0D0C] disabled:opacity-50">
+              <button type="submit" disabled={!custom} className="min-h-[44px] shrink-0 rounded-xl bg-[#B7F36B] px-4 text-sm font-semibold text-[#0B0D0C] disabled:opacity-50">
                 Add
               </button>
             </form>

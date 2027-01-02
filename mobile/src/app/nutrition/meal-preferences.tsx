@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '@/state/AppContext';
 import { api, errorMessage } from '@/lib/api';
 import { radius, useTheme } from '@/theme';
-import { Badge, Button, Card, Chip, ChipRow, ErrorBanner, Field, Header, Loading, Screen, Segmented, Text, success, tap } from '@/components/ui';
+import { Badge, Button, Card, Chip, ChipRow, ErrorBanner, Field, Header, Screen, Segmented, Text, success, tap, SkeletonCards } from '@/components/ui';
 import { mealStore } from '@/components/nutrition/mealStore';
 import { addTags } from '@shared/utils/mealClient.ts';
 import { ALLERGENS, DIET_OPTIONS } from '@shared/types/meals';
@@ -65,7 +65,7 @@ export default function MealPreferencesScreen() {
     >
       <Header title="Meal preferences" onBack={() => router.back()} />
       <ErrorBanner message={error} onRetry={load} />
-      {!prefs && !error ? <View style={{ height: 240 }}><Loading label="Loading preferences…" /></View> : null}
+      {!prefs && !error ? <SkeletonCards cards={3} lines={2} label="Loading preferences" /> : null}
 
       {prefs ? (
         <>

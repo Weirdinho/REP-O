@@ -1,4 +1,7 @@
 import { localizeResponse } from './units.ts';
+import { forgetAfter, remember } from './answers.ts';
+import { beforeRequest } from './removals.ts';
+import { KEY_HEADER, changesSomething, isCreate, isRepeatable, newRequestKey, sharedWhileRunning, withRetries } from './requestSafety.ts';
 // In-memory auth tokens (never persisted to localStorage/sessionStorage per security policy;
 // persistent browser reload relies on HttpOnly session cookies issued by the server).
 let userBearerToken: string | null = null;
@@ -48,14 +51,36 @@ export function trackSignOut(p: Promise<unknown>): void {
   });
 }
 
-export async function apiRequest<T>(
-  url: string,
-  options: RequestInit & { adminAuth?: boolean } = {}
-): Promise<T> {
-  const { adminAuth, headers, ...rest } = options;
+type Options = RequestInit & {
+  adminAuth?: boolean;
+  /** False for a caller that keeps and repeats its own requests, such as the queue of finished workouts. */
+  retry?: boolean;
+};
+const running = new Map<string, Promise<unknown>>();
+const online = () => navigator.onLine !== false;
+/** Long enough for a server that has to wake up first. AI answers and photos have no limit. */
+const PATIENCE_MS = 75_000;
+
+/**
+ * Asks the server. A request that got no answer, or met a restarting server, is sent again twice: with the same key if it changes something, so it
+ * can never count double (see requestSafety). Good answers are remembered for the next visit to a screen (see answers).
+ */
+export function apiRequest<T>(url: string, options: Options = {}): Promise<T> {
+  const method = (options.method ?? 'GET').toUpperCase(), safe = isRepeatable(method, url), change = changesSomething(method), key = safe && change ? newRequestKey() : null;
+  return sharedWhileRunning(running, isCreate(method, url) ? `${method} ${url} ${String(options.body ?? '')}` : null, async () => {
+    const wait = beforeRequest(method, url);
+    if (wait) await wait;
+    return withRetries(() => once<T>(url, method, options, key, safe), { allowed: options.retry !== false && safe && !options.adminAuth, online, stopped: () => options.signal?.aborted === true });
+  });
+}
+
+async function once<T>(url: string, method: string, options: Options, key: string | null, safe: boolean): Promise<T> {
+  const { adminAuth, headers, retry: _retry, ...rest } = options;
+  if (key || safe) rest.signal ??= AbortSignal.timeout?.(PATIENCE_MS);
   if (pendingSignOut && (url === '/api/auth/login' || url === '/api/auth/signup')) await pendingSignOut;
   const reqHeaders = new Headers(headers);
   reqHeaders.set('X-Requested-With', 'REPWISE-App');
+  if (key) reqHeaders.set(KEY_HEADER, key);
   try {
     reqHeaders.set('X-Timezone', Intl.DateTimeFormat().resolvedOptions().timeZone);
   } catch {
@@ -69,15 +94,18 @@ export async function apiRequest<T>(
     reqHeaders.set('Authorization', `Bearer ${token}`);
   }
 
-  let res: Response;
+  let res: Response, text: string;
   try {
     res = await fetch(url, { ...rest, headers: reqHeaders, credentials: 'same-origin' });
+    text = await res.text();
   } catch (err) {
-    if ((err as Error)?.name === 'AbortError') throw err;
-    throw new Error('Could not reach REPWISE. Check your connection and try again.'); // browsers say "Failed to fetch" or "Load failed"
+    const name = (err as Error)?.name;
+    if (name === 'AbortError') throw err;
+    const failed = new Error(name === 'TimeoutError' ? 'The server took too long to respond. Please try again.' : 'Could not reach REPWISE. Check your connection and try again.'); // browsers say "Failed to fetch" or "Load failed"
+    if (name === 'TimeoutError') failed.name = 'SlowError'; // waited long enough already
+    throw failed;
   }
 
-  const text = await res.text();
   let json: Record<string, unknown> = {};
   if (text) {
     try {
@@ -97,10 +125,13 @@ export async function apiRequest<T>(
     throw err;
   }
 
-  if (typeof window !== 'undefined' && rest.method && rest.method !== 'GET' && XP_PATHS.test(url)) {
+  const answer = localizeResponse(url, json) as T;
+  if (changesSomething(method)) forgetAfter(url);
+  else if (!adminAuth) remember(url, answer);
+  if (typeof window !== 'undefined' && changesSomething(method) && XP_PATHS.test(url)) {
     window.dispatchEvent(new CustomEvent(XP_CHANGED_EVENT));
   }
-  return localizeResponse(url, json) as T;
+  return answer;
 }
 
 /** Downloads a file the API returns (data export). Uses the same credentials and headers as apiRequest. */

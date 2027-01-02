@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useApp } from '@/state/AppContext';
 import { useTheme } from '@/theme';
-import { Button, Card, EmptyState, ErrorBanner, Header, Icon, Loading, Row, Screen, Text } from '@/components/ui';
+import { Button, Card, EmptyState, ErrorBanner, Header, Icon, Row, Screen, Text, SkeletonChart } from '@/components/ui';
 import { TrendLineChart } from '@/components/Charts';
 import { useTrainingInsights } from '@/components/insights/useTrainingInsights';
 import { STATUS_LABEL, askAboutLift, milestoneText } from '@shared/utils/insightsClient';
@@ -79,7 +79,7 @@ export default function StrengthScreen() {
         </Row>
       </Card>
       <ErrorBanner message={error} onRetry={() => void load()} />
-      {!data ? (loading ? <Loading /> : null) : lifts.length === 0 ? (
+      {!data ? (loading ? <SkeletonChart label="Loading your lifts" /> : null) : lifts.length === 0 ? (
         <Card><EmptyState icon="barbell-outline" title="No lifts to follow yet" body="Finish a workout with weights or reps and each exercise will show up here." action={{ label: 'Find a workout', onPress: () => router.push('/plans') }} /></Card>
       ) : (
         <>

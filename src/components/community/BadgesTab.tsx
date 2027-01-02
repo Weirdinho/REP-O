@@ -2,10 +2,12 @@ import { badgeUnit, totalIn } from '../../utils/units';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, Share2 } from 'lucide-react';
 import { apiRequest } from '../../utils/api';
+import { SkeletonGrid } from '../Skeleton';
+import { lastAnswer } from '../../utils/answers';
 import { BADGE_CATEGORIES } from '../../data/badges';
 import { RARITY_STYLE } from '../../data/badgeArt';
 import type { BadgeCategory, BadgeFamilyProgress, BadgeRarity, BadgeStatus } from '../../types/engagement.ts';
-import { BTN_GHOST, CARD, ErrorState, MUTED, Sheet, Spinner, errMsg } from '../nutrition/ui';
+import { BTN_GHOST, CARD, ErrorState, MUTED, Sheet, errMsg } from '../nutrition/ui';
 import { BadgeArt } from './BadgeArt';
 import { ProgressBar, SegmentedControl, num } from './common';
 
@@ -95,7 +97,7 @@ const BadgeDetail: React.FC<{ status: BadgeStatus; family: BadgeStatus[]; onClos
 };
 
 export const BadgesTab: React.FC = () => {
-  const [data, setData] = useState<BadgeData | null>(null);
+  const [data, setData] = useState<BadgeData | null>(() => lastAnswer('/api/badges'));
   const [error, setError] = useState<string | null>(null);
   const [cat, setCat] = useState<'all' | BadgeCategory>('all');
   const [show, setShow] = useState<'all' | 'earned' | 'locked'>('all');
@@ -134,7 +136,7 @@ export const BadgesTab: React.FC = () => {
   }, [data, cat, show, famInfo, byFamily]);
 
   if (error) return <ErrorState message={error} onRetry={load} />;
-  if (!data) return <Spinner label="Loading badges…" />;
+  if (!data) return <SkeletonGrid cards={6} label="Loading badges" className="grid-cols-2 lg:grid-cols-3" />;
   if (data.badges.length === 0) return <div className={`${CARD} p-8 text-center text-sm ${MUTED}`}>No badges are available yet.</div>;
 
   const counts = RARITIES.map((r) => ({ r, got: data.badges.filter((b) => b.unlocked && b.definition.rarity === r).length, of: data.badges.filter((b) => b.definition.rarity === r && !b.missed).length }));

@@ -11,7 +11,7 @@ export const TodayHero: React.FC<{ today: TodayResponse | null; error: boolean; 
   const t = useTheme();
   const { plans } = useApp();
 
-  const card = { backgroundColor: '#151917', borderRadius: 16, padding: 20, gap: 14, borderWidth: 1, borderColor: t.border } as const;
+  const card = { backgroundColor: '#151917', borderCurve: 'continuous', borderRadius: 16, padding: 20, gap: 14, borderWidth: 1, borderColor: t.border } as const;
 
   if (!today) {
     return (

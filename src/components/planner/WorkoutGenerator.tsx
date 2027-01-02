@@ -129,7 +129,7 @@ export const WorkoutGenerator: React.FC<{ onSaved: (plans: WorkoutPlan[]) => voi
     try {
       const plans = (all ? result.sessions : [draft]).map((d) => { const g = normalizeGroups(d.exercises.map((e) => e.supersetGroup)); return draftBody({ ...d, exercises: d.exercises.map(({ supersetGroup: _g, ...e }, i) => (g[i] ? { ...e, supersetGroup: g[i] } : e)) }); });
       const r = await apiRequest<{ plans: WorkoutPlan[] }>('/api/plans/batch', { method: 'POST', body: JSON.stringify({ plans }) });
-      setPlans((prev) => [...r.plans, ...prev]);
+      setPlans((prev) => [...r.plans, ...prev.filter((p) => !r.plans.some((n) => n.id === p.id))]);
       notify(r.plans.length > 1 ? `${r.plans.length} workouts saved.` : 'Workout saved.', 'success');
       const left = result.sessions.filter((s) => s !== draft);
       if (all || !left.length) setResult(null); else { setResult({ ...result, sessions: left }); setActive(0); }

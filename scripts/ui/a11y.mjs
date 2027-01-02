@@ -13,7 +13,7 @@ for (const [name, viewport, theme] of [['phone', { width: 390, height: 844 }, 'd
     for (const v of r.violations) for (const n of v.nodes) { const k = `${v.id} | ${n.html.replace(/\s+/g, ' ').slice(0, 170)}`; const e = found.get(k) ?? { msg: n.failureSummary.split('\n').slice(1, 3).join(' ').trim().slice(0, 220), where: new Set() }; e.where.add(`${name}: ${screen}`); found.set(k, e); }
   };
   const step = async (what, f) => { try { await f(); } catch (e) { skipped++; console.log(`FAIL could not open ${name}: ${what}: ${String(e).split('\n')[0]}`); } };
-  await p.goto(BASE + '/'); await scan('website'); await p.goto(BASE + '/privacy'); await scan('privacy policy'); await p.goto(BASE + '/app'); await scan('app welcome');
+  const live = () => p.locator('#prerendered').waitFor({ state: 'detached' }); await p.goto(BASE + '/'); await live(); await scan('website'); await p.goto(BASE + '/privacy'); await live(); await scan('privacy policy'); await p.goto(BASE + '/app'); await scan('app welcome');
   await step('sign in', async () => { await p.getByRole('button', { name: /already have an account|^Sign in|^Log in/i }).first().click(); await scan('sign in'); });
   await step('create account', async () => { await p.goto(BASE + '/app'); await p.getByRole('button', { name: /create|sign up|get started/i }).first().click(); await scan('create account'); });
   const api = async (m, u, d) => (await c.request[m](BASE + '/api' + u, { headers: H, data: d })).json();

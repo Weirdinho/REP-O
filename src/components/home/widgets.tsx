@@ -1,7 +1,8 @@
 import { vol, wt, wtDelta } from '../../utils/units';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, CalendarDays, Check, Droplets, Flame, Plus, Sparkles, Trophy, Utensils } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { TappedAmount } from '../../utils/amount';
 import { apiRequest } from '../../utils/api';
 import { setCoachAsk } from '../../utils/coachAsk';
 import type { TodayResponse } from '../../types/today';
@@ -119,18 +120,16 @@ export const NutritionWidget: React.FC<{ today: TodayResponse }> = ({ today }) =
 export const WaterWidget: React.FC<{ today: TodayResponse }> = ({ today }) => {
   const { notify } = useApp();
   const [w, setW] = useState(today.water);
-  const [busy, setBusy] = useState(false);
+  const amount = useRef<TappedAmount | null>(null);
+  useEffect(() => { if (today.water) { if (amount.current) amount.current.learn(today.water); else setW(today.water); } }, [today.water]);
   if (!w) return null;
-  const add = async (deltaMl: number) => {
-    const before = w;
-    setBusy(true);
-    setW({ ...w, ml: Math.max(0, w.ml + deltaMl) });
-    try {
-      setW(await apiRequest<{ ml: number; goalMl: number }>('/api/nutrition/water', { method: 'PUT', body: JSON.stringify({ date: today.date, deltaMl }) }));
-    } catch (e) {
-      setW(before);
-      notify(e instanceof Error ? e.message : 'Could not update water.', 'error');
-    } finally { setBusy(false); }
+  const add = (deltaMl: number) => {
+    amount.current ??= new TappedAmount(w, {
+      send: (d) => apiRequest<{ ml: number; goalMl: number }>('/api/nutrition/water', { method: 'PUT', body: JSON.stringify({ date: today.date, deltaMl: d }), keepalive: true }),
+      show: setW,
+      failed: (e, lost) => notify(e instanceof Error ? e.message : 'Could not update water.', 'error', { label: 'Try again', run: () => amount.current?.add(lost) }),
+    });
+    amount.current.add(deltaMl);
   };
   const pct = Math.min(100, (w.ml / Math.max(1, w.goalMl)) * 100);
   return (
@@ -140,9 +139,9 @@ export const WaterWidget: React.FC<{ today: TodayResponse }> = ({ today }) => {
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-black/8 dark:bg-white/10"><div className="h-full rounded-full bg-[#B7F36B] transition-[width] duration-500" style={{ width: `${pct}%` }} /></div>
       <div className="mt-3 grid grid-cols-3 gap-2">
         {[250, 500].map((ml) => (
-          <button key={ml} type="button" disabled={busy} onClick={() => void add(ml)} className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl bg-black/5 text-sm font-semibold transition hover:bg-black/10 active:scale-95 disabled:opacity-60 dark:bg-white/[0.07] dark:hover:bg-white/[0.12]"><Plus className="h-4 w-4" aria-hidden="true" />{ml} ml</button>
+          <button key={ml} type="button" onClick={() => add(ml)} className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl bg-black/5 text-sm font-semibold transition hover:bg-black/10 active:scale-95 disabled:opacity-60 dark:bg-white/[0.07] dark:hover:bg-white/[0.12]"><Plus className="h-4 w-4" aria-hidden="true" />{ml} ml</button>
         ))}
-        <button type="button" disabled={busy || w.ml === 0} onClick={() => void add(-250)} className={`min-h-[44px] rounded-xl text-sm font-semibold ${MUTED} hover:bg-black/5 disabled:opacity-40 dark:hover:bg-white/[0.07]`}>Undo 250</button>
+        <button type="button" disabled={w.ml === 0} onClick={() => add(-250)} className={`min-h-[44px] rounded-xl text-sm font-semibold ${MUTED} hover:bg-black/5 disabled:opacity-40 dark:hover:bg-white/[0.07]`}>Undo 250</button>
       </div>
     </section>
   );

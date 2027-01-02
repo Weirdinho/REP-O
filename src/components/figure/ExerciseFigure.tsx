@@ -182,7 +182,7 @@ const Player: React.FC<ExerciseFigureProps & { figure: Figure; speed: number; se
               <button key={s} type="button" onClick={() => setSpeed(s)} aria-pressed={speed === s} className={`min-h-[44px] min-w-[36px] rounded-md px-1.5 py-1 font-mono-tabular text-[11px] font-medium transition ${speed === s ? 'bg-white/15 text-[#B7F36B]' : 'text-[#929B94] hover:text-[#F4F6F2]'}`}>{s}x</button>
             ))}
           </div>
-          <input type="range" min={0} max={0.99} step={0.01} value={share} aria-label="Scrub exercise movement phase" aria-valuetext={now.label} onChange={(e) => { setPlaying(false); setClock(Number(e.target.value)); }} className="h-6 min-h-[24px] w-full cursor-pointer accent-[#B7F36B]" />
+          <input type="range" min={0} max={0.99} step={0.01} value={share} aria-label="Scrub exercise movement phase" aria-valuetext={now.label} onChange={(e) => { setPlaying(false); setClock(Number(e.target.value)); }} className="-my-2.5 h-11 w-full cursor-pointer accent-[#B7F36B]" />
         </div>
       )}
     </div>

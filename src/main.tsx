@@ -3,9 +3,12 @@ import App from './App.tsx';
 import './index.css';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { initWebMonitoring } from './monitoring.ts';
+import { watchKeyboard } from './utils/keyboard.ts';
 import { showSplash } from './utils/launch.ts';
+import { watchForUpdate } from './utils/update.ts';
 
 showSplash();
+watchKeyboard();
 initWebMonitoring();
 
 // Canonical URL from the serving origin (kept out of index.html so the page needs no inline script).
@@ -20,18 +23,7 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-// A tab that was open during a deploy asks for files that are gone. Reload once to get the new version; saved drafts survive a reload.
-window.addEventListener('vite:preloadError', (event) => {
-  const KEY = 'repwise:reloaded-for-update';
-  try {
-    if (Date.now() - Number(sessionStorage.getItem(KEY) ?? 0) < 60_000) return; // still failing: let the error screen explain
-    sessionStorage.setItem(KEY, String(Date.now()));
-  } catch {
-    return;
-  }
-  event.preventDefault();
-  window.location.reload();
-});
+watchForUpdate();
 
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>

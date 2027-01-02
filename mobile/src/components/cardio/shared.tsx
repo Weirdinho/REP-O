@@ -40,7 +40,7 @@ export const fmtDateTime = (iso: string) => {
 export const Tile: React.FC<{ label: string; value: string; sub?: React.ReactNode; width?: '48%' | '100%' }> = ({ label, value, sub, width = '48%' }) => {
   const t = useTheme();
   return (
-    <View style={{ width, backgroundColor: t.surfaceAlt, borderRadius: 12, padding: 12, gap: 2 }}>
+    <View style={{ width, backgroundColor: t.surfaceAlt, borderCurve: 'continuous', borderRadius: 12, padding: 12, gap: 2 }}>
       <Text v="small" tone="muted">{label}</Text>
       <Text v="heading" style={{ fontFamily: fonts.mono }}>{value}</Text>
       {typeof sub === 'string' ? <Text v="caption" tone="muted">{sub}</Text> : sub}

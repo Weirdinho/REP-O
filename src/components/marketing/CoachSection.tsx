@@ -21,6 +21,7 @@ export const CoachSection: React.FC<{ onStart: () => void }> = ({ onStart }) => 
         </p>
         <button
           type="button"
+          data-enter="start"
           onClick={onStart}
           className="inline-flex min-h-[44px] items-center rounded-xl bg-[#B7F36B] px-5 text-sm font-semibold text-[#0B0D0C] transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C8A12] dark:focus-visible:outline-[#B7F36B]"
         >

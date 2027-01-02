@@ -138,6 +138,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
     exercises,
     sessions,
     closeActiveWorkout,
+    registerBackAsk,
     markWorkoutSaved,
     setSessions,
     setPersonalRecords,
@@ -681,6 +682,14 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
         closeActiveWorkout();
       },
     });
+
+  // Back (the phone's button, a swipe from the edge, the browser's arrow) asks the same question as the cross. Nothing is thrown away without it.
+  const exitRef = useRef(requestExit);
+  exitRef.current = requestExit;
+  useEffect(() => {
+    registerBackAsk(() => exitRef.current());
+    return () => registerBackAsk(null);
+  }, [registerBackAsk]);
 
   const handleFinishWorkout = async (evenIfShort = false) => {
     // Only sets the athlete actually ticked are recorded; warm-ups don't count towards totals.
@@ -1410,6 +1419,7 @@ export const ActiveWorkout: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                         onClick={() => toggleSetCompleted(si)}
                         aria-pressed={s.completed}
                         aria-label={`Mark set ${si + 1} ${s.completed ? 'incomplete' : 'complete'}`}
+                        {...(s.completed ? {} : { 'data-shortcut': 'set-done' })}
                         className={`inline-flex h-12 w-12 items-center justify-center justify-self-end rounded-xl transition active:scale-95 ${
                           s.completed
                             ? 'bg-[#B7F36B] text-[#0B0D0C]'

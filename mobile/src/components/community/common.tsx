@@ -62,7 +62,7 @@ export const UserAvatar: React.FC<{ name: string; url?: string; avatarId?: strin
 export const InfoNote: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const t = useTheme();
   return (
-    <View style={{ flexDirection: 'row', gap: 10, padding: 12, borderRadius: radius.md, borderWidth: 1, borderColor: t.border }}>
+    <View style={{ flexDirection: 'row', gap: 10, padding: 12, borderCurve: 'continuous', borderRadius: radius.md, borderWidth: 1, borderColor: t.border }}>
       <Ionicons name="information-circle-outline" size={18} color={t.muted} style={{ marginTop: 1 }} />
       <Text v="small" tone="muted" style={{ flex: 1 }}>{children}</Text>
     </View>
@@ -91,7 +91,7 @@ export const CopyCode: React.FC<{ code: string }> = ({ code }) => {
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <View style={{ borderRadius: radius.md, borderWidth: 1, borderColor: t.border, backgroundColor: t.surfaceAlt, paddingHorizontal: 14, paddingVertical: 10 }}>
+        <View style={{ borderCurve: 'continuous', borderRadius: radius.md, borderWidth: 1, borderColor: t.border, backgroundColor: t.surfaceAlt, paddingHorizontal: 14, paddingVertical: 10 }}>
           <Text selectable accessibilityLabel={`Invite code ${code.split('').join(' ')}`} style={{ fontFamily: fonts.mono, fontSize: 20, letterSpacing: 3 }}>{code}</Text>
         </View>
         <Button title={state === 'copied' ? 'Copied' : 'Copy code'} icon={state === 'copied' ? 'checkmark' : 'copy-outline'} variant="secondary" small onPress={copy} />

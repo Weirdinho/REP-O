@@ -7,9 +7,11 @@ import React, { useMemo, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Heart, Plus, Search, ShieldAlert, SlidersHorizontal, UserRound, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiRequest } from '../utils/api';
+import { lastAnswer } from '../utils/answers';
 import { ExerciseFigure } from '../components/figure/ExerciseFigure';
 import { FigureThumb } from '../components/figure/FigureThumb';
 import { AreaHeader } from '../components/AreaTabs';
+import { Kbd } from '../components/Kbd';
 import { Disclosure, FormGuide } from '../components/FormGuide';
 import { ExerciseLog } from '../components/ExerciseLog';
 import { ExerciseAnatomyPanel } from '../components/anatomy/ExerciseAnatomyPanel';
@@ -41,25 +43,18 @@ export const ExerciseLibrary: React.FC = () => {
     exercises,
     selectedExerciseId,
     openExerciseDetail,
+    closeDetail,
     user,
     startWorkoutPlan,
     notify,
   } = useApp();
 
-  const [detailId, setDetailId] = useState<string | null>(selectedExerciseId);
   const [search, setSearch] = useState('');
   const [muscleFilter, setMuscleFilter] = useState<'All' | MuscleGroup>('All');
   const [difficultyFilter, setDifficultyFilter] = useState<string>('All');
   const [locationFilter, setLocationFilter] = useState<string>('All');
   const [typeFilter, setTypeFilter] = useState<string>('All');
   const [equipmentFilter, setEquipmentFilter] = useState<string>('All');
-
-  // Sync external selection from Home/Explore/Progress
-  React.useEffect(() => {
-    if (selectedExerciseId) {
-      setDetailId(selectedExerciseId);
-    }
-  }, [selectedExerciseId]);
 
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [primaryFilter, setPrimaryFilter] = useState<string>('All');
@@ -73,8 +68,8 @@ export const ExerciseLibrary: React.FC = () => {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [visible, setVisible] = useState(PAGE_SIZE);
   // Favourites and recently viewed live on the server so they follow the person across web and the app.
-  const [favorites, setFavorites] = useState<string[]>([]);
-  const [recent, setRecent] = useState<string[]>([]);
+  const [favorites, setFavorites] = useState<string[]>(() => lastAnswer<{ favorites: string[] }>('/api/exercises/prefs')?.favorites ?? []);
+  const [recent, setRecent] = useState<string[]>(() => lastAnswer<{ recent: string[] }>('/api/exercises/prefs')?.recent ?? []);
   const [onlySaved, setOnlySaved] = useState(false);
   const signedIn = !!user;
   React.useEffect(() => {
@@ -131,7 +126,7 @@ export const ExerciseLibrary: React.FC = () => {
   React.useEffect(() => { setVisible(PAGE_SIZE); }, [shown]);
   const activeFilters = [difficultyFilter, locationFilter, typeFilter, equipmentFilter, categoryFilter, primaryFilter, patternFilter].filter((v) => v !== 'All').length;
 
-  const activeExercise: Exercise | undefined = exercises.find((e) => e.id === detailId);
+  const activeExercise: Exercise | undefined = exercises.find((e) => e.id === selectedExerciseId);
   const viewedId = activeExercise?.id;
   React.useEffect(() => {
     if (!viewedId || !signedIn) return;
@@ -179,7 +174,7 @@ export const ExerciseLibrary: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => setDetailId(null)}
+            onClick={closeDetail}
             className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-black/12 dark:border-white/12 px-3.5 text-xs font-semibold"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -230,11 +225,7 @@ export const ExerciseLibrary: React.FC = () => {
               key={activeExercise.id}
               exercise={activeExercise}
               exercises={exercises}
-              onOpenExercise={(id) => {
-                openExerciseDetail(id);
-                setDetailId(id);
-                window.scrollTo({ top: 0 });
-              }}
+              onOpenExercise={openExerciseDetail}
             /></div>
 
             <div className="max-lg:order-2 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-5 space-y-3">
@@ -324,8 +315,10 @@ export const ExerciseLibrary: React.FC = () => {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search exercises, equipment, muscles"
               aria-label="Search exercises"
-              className="w-full min-h-[46px] rounded-xl border border-black/12 dark:border-white/12 bg-transparent pl-10 pr-3.5 text-sm focus:border-[#B7F36B] focus:outline-none"
+              aria-keyshortcuts="/"
+              className="peer w-full min-h-[46px] rounded-xl border border-black/12 dark:border-white/12 bg-transparent pl-10 pr-3.5 text-sm focus:border-[#B7F36B] focus:outline-none"
             />
+            {!search && <Kbd id="search" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#5A635C] peer-focus:opacity-0 dark:text-[#929B94]" />}
           </div>
           <button
             type="button"
@@ -492,14 +485,14 @@ export const ExerciseLibrary: React.FC = () => {
               type="button"
               onClick={() => setOnlySaved((v) => !v)}
               aria-pressed={onlySaved}
-              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 font-semibold ${onlySaved ? 'border-[#B7F36B] text-[#111412] dark:text-[#B7F36B]' : 'border-black/12 dark:border-white/12'}`}
+              className={`hit relative inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 font-semibold ${onlySaved ? 'border-[#B7F36B] text-[#111412] dark:text-[#B7F36B]' : 'border-black/12 dark:border-white/12'}`}
             >
               <Heart className={`h-3.5 w-3.5 ${onlySaved ? 'fill-[#B7F36B] text-[#B7F36B]' : ''}`} />
               Saved{favorites.length ? ` (${favorites.length})` : ''}
             </button>
           ) : <span />}
           {mine && (
-            <button type="button" onClick={() => setOnlyMine((v) => !v)} aria-pressed={onlyMine} className={`mr-auto inline-flex min-h-[36px] items-center rounded-full border px-3 font-semibold ${onlyMine ? 'border-[#B7F36B] text-[#111412] dark:text-[#B7F36B]' : 'border-black/12 dark:border-white/12'}`}>
+            <button type="button" onClick={() => setOnlyMine((v) => !v)} aria-pressed={onlyMine} className={`hit relative mr-auto inline-flex min-h-[36px] items-center rounded-full border px-3 font-semibold ${onlyMine ? 'border-[#B7F36B] text-[#111412] dark:text-[#B7F36B]' : 'border-black/12 dark:border-white/12'}`}>
               My equipment
             </button>
           )}
@@ -513,7 +506,7 @@ export const ExerciseLibrary: React.FC = () => {
                 <button
                   key={ex.id}
                   type="button"
-                  onClick={() => { setDetailId(ex.id); openExerciseDetail(ex.id); }}
+                  onClick={() => openExerciseDetail(ex.id)}
                   className="min-h-[40px] shrink-0 rounded-full border border-black/12 dark:border-white/12 px-3.5 text-xs font-semibold"
                 >
                   {ex.name}
@@ -558,10 +551,7 @@ export const ExerciseLibrary: React.FC = () => {
             <div key={ex.id} className="relative">
             <button
               type="button"
-              onClick={() => {
-                setDetailId(ex.id);
-                openExerciseDetail(ex.id);
-              }}
+              onClick={() => openExerciseDetail(ex.id)}
               className="group h-full w-full rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151917] p-4 text-left transition hover:border-[#B7F36B] flex flex-col justify-between gap-4"
             >
               <div className="flex items-center gap-4">
@@ -585,7 +575,7 @@ export const ExerciseLibrary: React.FC = () => {
                 onClick={() => void toggleFavorite(ex.id)}
                 aria-pressed={favorites.includes(ex.id)}
                 aria-label={`${favorites.includes(ex.id) ? 'Remove' : 'Save'} ${ex.name} ${favorites.includes(ex.id) ? 'from' : 'to'} favourites`}
-                className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-full"
+                className="hit absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-full"
               >
                 <Heart className={`h-4 w-4 ${favorites.includes(ex.id) ? 'fill-[#B7F36B] text-[#B7F36B]' : 'text-[#929B94]'}`} />
               </button>

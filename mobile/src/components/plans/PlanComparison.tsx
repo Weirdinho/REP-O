@@ -10,16 +10,16 @@ import { isDifferent, planCategories, type Access, type PlanFeature } from '@sha
 /** Full: a filled tick. Limited: a half-filled circle. Not included: a lock. */
 export const AccessMark: React.FC<{ access: Access }> = ({ access }) => {
   const t = useTheme();
-  if (access === 'full') return <View style={{ width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: t.accent }}><Icon name="checkmark" size={14} color={t.onAccent} /></View>;
+  if (access === 'full') return <View style={{ width: 20, height: 20, borderCurve: 'continuous', borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: t.accent }}><Icon name="checkmark" size={14} color={t.onAccent} /></View>;
   if (access === 'limited') return <Svg width={20} height={20} viewBox="0 0 20 20"><Circle cx={10} cy={10} r={8.75} fill="none" stroke={t.accentText} strokeWidth={2.5} /><Path d="M10 1.5a8.5 8.5 0 0 0 0 17z" fill={t.accentText} /></Svg>;
-  return <View style={{ width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.muted }}><Icon name="lock-closed" size={10} color={t.muted} /></View>;
+  return <View style={{ width: 20, height: 20, borderCurve: 'continuous', borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.muted }}><Icon name="lock-closed" size={10} color={t.muted} /></View>;
 };
 const SAYS: Record<Access, string> = { full: 'included', limited: 'limited', none: 'not included' };
 
 const Cell: React.FC<{ plan: 'Free' | 'Pro'; access: Access; text: string }> = ({ plan, access, text }) => {
   const t = useTheme();
   return (
-    <View accessible accessibilityLabel={`${plan}, ${SAYS[access]}: ${text}`} style={{ flex: 1, gap: 6, padding: 12, borderRadius: radius.md, backgroundColor: plan === 'Pro' ? (t.isDark ? 'rgba(183,243,107,0.09)' : '#EEF6E2') : t.surfaceAlt }}>
+    <View accessible accessibilityLabel={`${plan}, ${SAYS[access]}: ${text}`} style={{ flex: 1, gap: 6, padding: 12, borderCurve: 'continuous', borderRadius: radius.md, backgroundColor: plan === 'Pro' ? (t.isDark ? 'rgba(183,243,107,0.09)' : '#EEF6E2') : t.surfaceAlt }}>
       <Text v="caption" tone={plan === 'Pro' ? 'accent' : 'muted'} style={{ fontFamily: fonts.bodyBold }}>{plan}</Text>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}><AccessMark access={access} /><Text v="small" tone={access === 'none' ? 'muted' : undefined} style={{ flex: 1 }}>{text}</Text></View>
     </View>

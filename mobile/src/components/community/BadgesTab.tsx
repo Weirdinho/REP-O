@@ -1,9 +1,10 @@
 import { badgeUnit, totalIn } from '@shared/utils/units';
+import { lastAnswer } from '@shared/utils/answers';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, Share, View } from 'react-native';
 import { api, errorMessage } from '@/lib/api';
 import { useTheme } from '@/theme';
-import { Button, Card, Chip, ChipRow, EmptyState, ErrorBanner, Loading, ProgressBar, Sheet, Text, tap } from '@/components/ui';
+import { Button, Card, Chip, ChipRow, EmptyState, ErrorBanner, ProgressBar, Sheet, Text, tap, SkeletonCards } from '@/components/ui';
 import { BADGE_CATEGORIES } from '@shared/data/badges';
 import { RARITY_STYLE } from '@shared/data/badgeArt';
 import { BadgeArt, RARITY_COLOR } from './BadgeArt';
@@ -59,7 +60,7 @@ const Detail: React.FC<{ b: BadgeStatus | undefined; family: BadgeStatus[]; onCl
 
 export const BadgesTab: React.FC<{ refreshRef: RefreshRef }> = ({ refreshRef }) => {
   const t = useTheme();
-  const [data, setData] = useState<BadgeData | null>(null);
+  const [data, setData] = useState<BadgeData | null>(() => lastAnswer('/api/badges'));
   const [error, setError] = useState<string | null>(null);
   const [cat, setCat] = useState<'all' | BadgeCategory>('all');
   const [show, setShow] = useState<Show>('all');
@@ -97,7 +98,7 @@ export const BadgesTab: React.FC<{ refreshRef: RefreshRef }> = ({ refreshRef }) 
   }, [data, cat, show, famInfo, byFamily]);
 
   if (error && !data) return <ErrorBanner message={error} onRetry={() => void load()} />;
-  if (!data) return <View style={{ height: 220 }}><Loading label="Loading badges…" /></View>;
+  if (!data) return <SkeletonCards cards={4} lines={2} label="Loading badges" />;
   if (data.badges.length === 0) return <EmptyState icon="ribbon-outline" title="No badges yet" body="No badges are available right now." />;
   const openStatus = open ? data.badges.find((b) => b.definition.id === open) : undefined;
 

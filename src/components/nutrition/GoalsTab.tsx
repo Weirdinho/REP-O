@@ -3,10 +3,11 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
+import { SkeletonCard } from '../Skeleton';
 import { ACTIVITY_LABELS, OBJECTIVE_LABELS, calculateTargets, macroCalories } from '../../utils/nutritionMath';
 import type { ActivityLevel, NutritionGoals, NutritionObjective, Sex } from '../../types/nutrition';
 import { AdaptiveCard } from './AdaptiveCard';
-import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, Field, INPUT, MUTED, Spinner, errMsg, fmt } from './ui';
+import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, Field, INPUT, MUTED, errMsg, fmt } from './ui';
 
 interface Resp {
   goals: NutritionGoals | null;
@@ -116,7 +117,7 @@ export const GoalsTab: React.FC<{ onSaved: () => void }> = ({ onSaved }) => {
   };
 
   if (error) return <ErrorState message={error} onRetry={load} />;
-  if (!loaded) return <Spinner />;
+  if (!loaded) return <div className="grid gap-5 lg:grid-cols-2"><SkeletonCard lines={7} label="Loading your goals" /><SkeletonCard lines={5} /></div>;
 
   const isNew = !loaded.goals;
   const num = (id: string, label: string, v: string, set: (x: string) => void, hint?: string) => (

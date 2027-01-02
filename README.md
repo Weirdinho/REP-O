@@ -49,7 +49,7 @@ More detail: `SETUP.md` (production, Render, legacy data) and `mobile/README.md`
 | Command | What it does |
 |---|---|
 | `npm run dev` | Start API + Vite web app |
-| `npm run build` / `npm start` | Production web build / start the server |
+| `npm run build` / `npm start` | Production web build, including the ready-made public pages / start the server |
 | `npm run lint` | Typecheck (`tsc --noEmit`) |
 | `npm test` | Unit tests (maths, insights, filters, alternatives, exercise-library integrity, legal text, account-data registry). Set `TEST_MONGODB_URI` (database name must contain `test`) to also run the export/deletion integration tests |
 | `BASE=http://127.0.0.1:3055 node scripts/e2e-account.mjs` | Export and deletion checks against a running server on a throwaway database |
@@ -118,3 +118,4 @@ Food data: a curated catalogue (212 foods, 91 Nigerian), custom foods, and Open 
 
 JWT sessions (httpOnly cookie or Bearer token), CSRF header requirement for mutations, per-route rate limits, server-side entitlement checks, user-scoped queries on every collection, admin routes behind role + passcode, no secrets in the client bundle. If a secret was ever pasted into chat or committed, rotate it.
 - Notifications, push, weekly email: see [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md).
+- Back, undo, loading, repeated requests and keyboard shortcuts: see [docs/INTERACTION_PATTERNS.md](docs/INTERACTION_PATTERNS.md).

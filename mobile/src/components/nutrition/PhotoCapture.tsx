@@ -58,7 +58,7 @@ export const PhotoCapture: React.FC<{
   }
   return (
     <View style={{ gap: 10 }}>
-      <View style={{ height: 340, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: '#000', borderWidth: 1, borderColor: t.border }} accessible accessibilityLabel={mode === 'package' ? 'Camera. Point at the package or its nutrition label.' : 'Camera. Point at your meal.'}>
+      <View style={{ height: 340, borderCurve: 'continuous', borderRadius: radius.lg, overflow: 'hidden', backgroundColor: '#000', borderWidth: 1, borderColor: t.border }} accessible accessibilityLabel={mode === 'package' ? 'Camera. Point at the package or its nutrition label.' : 'Camera. Point at your meal.'}>
         <CameraView ref={camera} style={{ flex: 1 }} facing="back" onCameraReady={() => setReady(true)} onMountError={() => setError('The camera could not start. Another app may be using it.')} />
         {busy ? <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }}><Loading label={mode === 'package' ? 'Reading the package…' : 'Identifying the food…'} /></View> : null}
       </View>

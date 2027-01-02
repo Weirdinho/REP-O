@@ -15,6 +15,8 @@ REPWISE has eight places. They are the same, in the same order, on the website, 
 
 On a phone the first four are tabs and the other four are under More. On the website `src/components/AppShell.tsx` holds the menu and `src/components/AreaTabs.tsx` the pages that share a place; in the phone app, `mobile/src/app/(tabs)/_layout.tsx`, `profile.tsx` (More) and `progress.tsx`. Old links (`explore`, `cardio`, `learn`, `/explore`, `/cardio`, `/progress`) still work.
 
+On the website the search menu (Ctrl K, or More → Search) leads to all of these. It adds no place of its own.
+
 ## Rules
 - **Each fact is shown in one place.** Charts for a muscle go to Body map, for a lift to Strength, for a period to Overview or Review. A card on Home is a shortcut, not a second version.
 - **One Pro note per page, at the end, in words.** `ProNote` (web: `src/components/plans/ProNote.tsx`, phone: `mobile/src/components/plans/ProNote.tsx`). No greyed-out charts.

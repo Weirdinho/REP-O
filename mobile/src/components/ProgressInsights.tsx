@@ -1,5 +1,6 @@
 /** The cards of the Progress screens (GET /api/progress/insights). Each one is shown in exactly one place. */
 import { lUnit, toLen, toW, totalIn, vol, wUnit, wt, wtDelta } from '@shared/utils/units';
+import { lastAnswer } from '@shared/utils/answers';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -7,7 +8,7 @@ import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 import { api, errorMessage } from '@/lib/api';
 import { fonts, useTheme } from '@/theme';
 import { useApp } from '@/state/AppContext';
-import { Button, Card, Chip, ChipRow, ErrorBanner, Icon, Loading, ProgressBar, Segmented, Text } from '@/components/ui';
+import { Button, Card, Chip, ChipRow, ErrorBanner, Icon, ProgressBar, Segmented, Text, Skeleton } from '@/components/ui';
 import { TrendLineChart } from '@/components/Charts';
 import { YearMap, useDayColors } from '@/components/ActivityCards';
 import { changeLine, KIND_LABEL } from '@shared/utils/activityClient';
@@ -20,7 +21,7 @@ export type Insights = BasicInsights & { plan: 'free' | 'pro'; advanced: Advance
 /** Loaded on focus and again whenever a workout, measurement or target changes. */
 export function useInsights() {
   const { user, sessions, measurements } = useApp();
-  const [data, setData] = useState<Insights | null>(null);
+  const [data, setData] = useState<Insights | null>(() => lastAnswer('/api/progress/insights'));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const load = useCallback(async () => {
@@ -44,7 +45,7 @@ const Metric: React.FC<{ label: string; cur: number; prev?: number; unit?: strin
   const t = useTheme();
   const c = prev === undefined ? null : change(cur, prev);
   return (
-    <View style={{ width: '48%', backgroundColor: t.surfaceAlt, borderRadius: 12, padding: 12, gap: 2 }}>
+    <View style={{ width: '48%', backgroundColor: t.surfaceAlt, borderCurve: 'continuous', borderRadius: 12, padding: 12, gap: 2 }}>
       <Text v="small" tone="muted">{label}</Text>
       <Text v="heading" style={{ fontFamily: fonts.mono }}>{cur.toLocaleString()}{unit ? ` ${unit}` : ''}</Text>
       {c ? <Text v="caption" style={{ color: c.dir > 0 ? t.accentText : t.muted }}>{c.label}</Text> : null}
@@ -124,7 +125,7 @@ export const ConsistencyCard: React.FC<{ c: BasicInsights['consistency']; score?
           ['Week streak', String(c.weekStreak)],
           ['Last workout', c.daysSinceLastWorkout === null ? '–' : c.daysSinceLastWorkout === 0 ? 'Today' : `${c.daysSinceLastWorkout}d ago`],
         ] as const).map(([l, v]) => (
-          <View key={l} style={{ flex: 1, backgroundColor: t.surfaceAlt, borderRadius: 12, padding: 10 }}>
+          <View key={l} style={{ flex: 1, backgroundColor: t.surfaceAlt, borderCurve: 'continuous', borderRadius: 12, padding: 10 }}>
             <Text v="caption" tone="muted">{l}</Text>
             <Text v="bodyStrong" style={{ fontFamily: fonts.mono }}>{v}</Text>
           </View>
@@ -195,7 +196,7 @@ const MonthView: React.FC<{ sessions: WorkoutSession[]; days?: CalendarDay[] }> 
                   <Pressable
                     onPress={() => setPicked(d)} accessibilityRole="button" accessibilityState={{ selected: on }}
                     accessibilityLabel={`${first.toLocaleDateString(undefined, { month: 'long' })} ${d}, ${kind ? KIND_LABEL[kind].toLowerCase() : 'nothing logged'}`}
-                    style={{ width: 40, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', gap: 3, backgroundColor: on ? t.accent : 'transparent', borderWidth: today && !on ? 1 : 0, borderColor: t.accentText }}
+                    style={{ width: 40, height: 44, borderCurve: 'continuous', borderRadius: 10, alignItems: 'center', justifyContent: 'center', gap: 3, backgroundColor: on ? t.accent : 'transparent', borderWidth: today && !on ? 1 : 0, borderColor: t.accentText }}
                   >
                     <Text v="small" style={{ color: on ? t.onAccent : t.text, fontFamily: on ? fonts.bodyBold : fonts.body }}>{d}</Text>
                     <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: kind ? (on ? t.onAccent : dot[kind]) : 'transparent' }} />
@@ -318,7 +319,7 @@ export const ExerciseProgression: React.FC<{ trained: AdvancedInsights['trainedE
           </ChipRow>
           <Segmented options={[{ value: 'bestE1RM', label: 'Est. 1RM' }, { value: 'topWeightKg', label: 'Top weight' }]} value={metric} onChange={(v) => setMetric(v as typeof metric)} />
           {err ? <ErrorBanner message={err} onRetry={() => setTries((n) => n + 1)} /> : points === null ? (
-            <View style={{ height: 120 }}><Loading /></View>
+            <Skeleton height={120} />
           ) : points.length === 0 ? (
             <Text v="small" tone="muted">No weighted sets logged for this exercise yet.</Text>
           ) : (

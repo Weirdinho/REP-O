@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useId, useState } from 'react';
 import { HeartPulse, Lock } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
+import { lastAnswer } from '../../utils/answers';
 import { ModalSheet } from '../ModalSheet';
 import { BTN_GHOST, BTN_PRIMARY, CARD, INPUT, MUTED, errMsg } from '../nutrition/ui';
 import { RECOVERY_MUSCLES } from '../../utils/recoveryEngine';
@@ -110,7 +111,7 @@ const CheckInSheet: React.FC<{ initial: CheckInDraft; hadCheckIn: boolean; onClo
 /** Home card: readiness guidance from the training log + today's self-reported check-in. */
 export const ReadinessCard: React.FC<{ onChanged?: () => void; checkInOnly?: boolean }> = ({ onChanged, checkInOnly }) => {
   const { user, openPro, sessions } = useApp();
-  const [data, setData] = useState<ReadinessPayload | null>(null);
+  const [data, setData] = useState<ReadinessPayload | null>(() => lastAnswer(`/api/recovery/readiness?date=${todayKey()}`));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [sheet, setSheet] = useState(false);

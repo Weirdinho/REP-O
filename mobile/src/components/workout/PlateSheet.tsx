@@ -43,7 +43,7 @@ export const PlateSheet: React.FC<{
         <View style={{ gap: 8 }}>
           <Text v="caption" tone="muted">Each side</Text>
           {r.perSide.map((p) => (
-            <View key={p.plateKg} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: t.surfaceAlt, borderRadius: 12, padding: 12 }}>
+            <View key={p.plateKg} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: t.surfaceAlt, borderCurve: 'continuous', borderRadius: 12, padding: 12 }}>
               <Text v="bodyStrong" style={{ fontFamily: fonts.mono }}>{fmt(p.plateKg)} {unit}</Text>
               <Text v="heading" style={{ fontFamily: fonts.mono }}>× {p.count}</Text>
             </View>
@@ -52,7 +52,7 @@ export const PlateSheet: React.FC<{
         </View>
       )}
       {!r.exact && target > 0 ? (
-        <View style={{ borderWidth: 1, borderColor: t.accent, borderRadius: 12, padding: 12, gap: 8 }}>
+        <View style={{ borderWidth: 1, borderColor: t.accent, borderCurve: 'continuous', borderRadius: 12, padding: 12, gap: 8 }}>
           <Text v="small">
             {fmt(target)} {unit} can't be loaded exactly. Nearest: <Text v="small" style={{ fontFamily: fonts.mono }}>{fmt(r.achievedKg)} {unit}</Text>.
           </Text>

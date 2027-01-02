@@ -3,11 +3,15 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Keyboard, Play } from 'lucide-react';
 import { AreaHeader } from '../components/AreaTabs';
 import type { CardioActivity, CardioSession, CardioSummary } from '../types/cardio';
+import { useApp } from '../context/AppContext';
 import { apiRequest } from '../utils/api';
+import { lastAnswer } from '../utils/answers';
+import { useLayer } from '../utils/useLayer';
 import type { RewardSummary } from '../types/engagement.ts';
 import { clearActive, loadActive, resumeActive, saveActive, startActive } from '../utils/cardioClient';
 import type { ActiveCardio } from '../utils/cardioClient';
-import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, Spinner, errMsg } from '../components/nutrition/ui';
+import { SkeletonCard } from '../components/Skeleton';
+import { BTN_GHOST, BTN_PRIMARY, ErrorState, errMsg } from '../components/nutrition/ui';
 import { ActiveSession } from '../components/cardio/ActiveSession';
 import type { FinishedSession } from '../components/cardio/ActiveSession';
 import { CardioAnalyticsSection } from '../components/cardio/CardioAnalyticsSection';
@@ -29,12 +33,19 @@ type View =
   | { name: 'saved'; session: CardioSession; rewards?: RewardSummary | null };
 
 export const CardioPage: React.FC = () => {
+  const { tabIntent, clearTabIntent } = useApp();
   const [active, setActiveState] = useState<ActiveCardio | null>(() => loadActive());
   const [view, setView] = useState<View>(() => (loadActive() ? { name: 'active', recovered: true } : { name: 'home' }));
-  const [summary, setSummary] = useState<CardioSummary | null>(null);
+  const [summary, setSummary] = useState<CardioSummary | null>(() => lastAnswer('/api/cardio/summary'));
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
   const [dataKey, setDataKey] = useState(0);
+
+  useEffect(() => {
+    if (!tabIntent?.section) return;
+    if (tabIntent.section === 'start') setView((v) => (v.name === 'home' || v.name === 'saved' ? { name: 'pick' } : v)); // a running session stays
+    clearTabIntent();
+  }, [tabIntent, clearTabIntent]);
 
   const setActive = useCallback((s: ActiveCardio) => setActiveState(s), []);
 
@@ -86,6 +97,8 @@ export const CardioPage: React.FC = () => {
   };
 
   const focusFlow = view.name === 'active' || view.name === 'review';
+  // Back goes one step back inside this page first. A running session is not one of them: it is kept on the device and continues when you return.
+  useLayer(view.name !== 'home' && view.name !== 'active', () => (view.name === 'review' ? backToSession(view.finished) : setView({ name: 'home' })));
 
   return (
     <div className="space-y-6">
@@ -120,7 +133,7 @@ export const CardioPage: React.FC = () => {
           {summaryError && !summary ? (
             <ErrorState message={summaryError} onRetry={() => setNonce((n) => n + 1)} />
           ) : !summary ? (
-            <div className={CARD}><Spinner label="Loading your cardio summary…" /></div>
+            <SkeletonCard lines={4} label="Loading your cardio summary" />
           ) : (
             <SummarySection summary={summary} onGoals={() => setNonce((n) => n + 1)} />
           )}

@@ -21,6 +21,7 @@ import { CustomFoodModel, FoodEntryModel, NutritionGoalModel, SavedMealModel, Wa
 
 export * from './User.ts';
 export * from './ActionToken.ts';
+export * from './IdempotencyKey.ts';
 export * from './AccountDeletion.ts';
 export * from './Exercise.ts';
 export * from './WorkoutPlan.ts';

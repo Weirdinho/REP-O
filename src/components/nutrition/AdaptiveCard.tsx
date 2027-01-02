@@ -1,14 +1,16 @@
 import { wt, wtDelta } from '../../utils/units';
 import React, { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../../utils/api';
+import { SkeletonCard } from '../Skeleton';
+import { lastAnswer } from '../../utils/answers';
 import type { AdaptiveTargetResponse } from '../../types/adaptive';
-import { BTN_GHOST, BTN_PRIMARY, CARD, MUTED, Spinner, errMsg, fmt } from './ui';
+import { BTN_GHOST, BTN_PRIMARY, CARD, MUTED, errMsg, fmt } from './ui';
 
 const CONF: Record<string, string> = { none: 'Not enough data', low: 'Low confidence', medium: 'Medium confidence', high: 'High confidence' };
 
 /** Shows today's target (an estimate), the weight trend, and an optional, explained suggestion. Nothing changes unless the person accepts. */
 export const AdaptiveCard: React.FC<{ refreshKey?: number; onChanged: () => void }> = ({ refreshKey = 0, onChanged }) => {
-  const [data, setData] = useState<AdaptiveTargetResponse | null>(null);
+  const [data, setData] = useState<AdaptiveTargetResponse | null>(() => lastAnswer('/api/nutrition/adaptive'));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -32,7 +34,7 @@ export const AdaptiveCard: React.FC<{ refreshKey?: number; onChanged: () => void
   };
 
   if (error) return (<div className={`${CARD} p-5 lg:col-span-2`} role="alert"><p className="text-sm">{error}</p><button type="button" className={`${BTN_GHOST} mt-3`} onClick={load}>Retry</button></div>);
-  if (!data) return <div className={`${CARD} p-5 lg:col-span-2`}><Spinner /></div>;
+  if (!data) return <SkeletonCard lines={3} label="Loading your target" className="lg:col-span-2" />;
   if (!data.hasGoals || !data.target || !data.analysis || !data.today || !data.weight) return null;
   const { target, analysis: a, today, weight, history } = data;
   const sug = a.suggestion;

@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { BellRing, Lock } from 'lucide-react';
 import { apiRequest } from '../../utils/api';
+import { SkeletonRows } from '../Skeleton';
 import { useApp } from '../../context/AppContext';
 import { NOTIFICATION_CATEGORIES, type NotificationCategory, type NotificationPreferences as Prefs } from '../../types/engagement.ts';
-import { BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED, Spinner, errMsg } from '../nutrition/ui';
+import { BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED, errMsg } from '../nutrition/ui';
 import { CategoryIcon } from './categoryMeta';
 import { browserNotifications } from './store';
 
@@ -65,7 +66,7 @@ export const NotificationPreferences: React.FC = () => {
   const dirty = prefs && saved && JSON.stringify({ ...prefs, disabled: [...prefs.disabled].sort() }) !== JSON.stringify({ ...saved, disabled: [...saved.disabled].sort() });
 
   if (error) return <ErrorState message={error} onRetry={load} />;
-  if (!prefs) return <Spinner label="Loading settings…" />;
+  if (!prefs) return <SkeletonRows rows={6} picture={false} label="Loading settings" className={CARD} />;
 
   const toggle = (id: NotificationCategory, on: boolean) =>
     setPrefs({ ...prefs, disabled: on ? prefs.disabled.filter((d) => d !== id) : [...new Set([...prefs.disabled, id])] });

@@ -26,7 +26,7 @@ export function ShareWorkout({ sessionId }: { sessionId: string }) {
     try { await api(`/api/workouts/${encodeURIComponent(sessionId)}/share`, { method: 'DELETE' }); setShared(false); setMsg('Sharing stopped. The link no longer works.'); } catch (err) { setMsg(errorMessage(err)); } finally { setBusy(false); }
   };
   return (
-    <View style={{ borderRadius: 12, borderWidth: 1, borderColor: t.border, padding: 14, gap: 10 }}>
+    <View style={{ borderCurve: 'continuous', borderRadius: 12, borderWidth: 1, borderColor: t.border, padding: 14, gap: 10 }}>
       <Text v="bodyStrong">Share this workout</Text>
       <Text v="small" tone="muted">Anyone with the link can see the exercises, sets and weights. Notes, feedback and your email are never shown. It expires after 30 days.</Text>
       <Chip label="Show my first name" selected={showName} onPress={() => setShowName((v) => !v)} />

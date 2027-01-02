@@ -21,7 +21,7 @@ const Stepper: React.FC<{ value: number; step: number; onChange: (v: number) => 
       accessibilityRole="button"
       accessibilityLabel={a11y}
       hitSlop={6}
-      style={{ width: 48, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.border, backgroundColor: t.surfaceAlt }}
+      style={{ width: 48, height: 48, borderCurve: 'continuous', borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.border, backgroundColor: t.surfaceAlt }}
     >
       <Icon name={name} size={22} color={t.text} />
     </Pressable>

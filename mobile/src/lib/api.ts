@@ -3,6 +3,9 @@
  * Sends the sign-in token as a Bearer header, which the server accepts in place of the website's cookie.
  */
 import { localizeResponse } from '@shared/utils/units';
+import { forgetAfter, remember } from '@shared/utils/answers';
+import { beforeRequest } from '@shared/utils/removals';
+import { KEY_HEADER, changesSomething, isCreate, isRepeatable, newRequestKey, sharedWhileRunning, withRetries } from '@shared/utils/requestSafety';
 import { API_URL } from './config';
 
 let userToken: string | null = null;
@@ -56,6 +59,8 @@ export interface RequestOptions {
   admin?: boolean;
   timeoutMs?: number;
   signal?: AbortSignal;
+  /** False for a caller that keeps and repeats its own requests, such as the queue of finished workouts. */
+  retry?: boolean;
 }
 
 const xpListeners = new Set<() => void>();
@@ -68,13 +73,28 @@ export function onXpChanged(cb: () => void): () => void {
 export const emitXpChanged = (): void => xpListeners.forEach((cb) => { try { cb(); } catch { /* see above */ } });
 const XP_PATHS = /^\/api\/(workouts|cardio|meals|nutrition|mobility|duels|challenges)(\/|$|\?)/;
 
-export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+const running = new Map<string, Promise<unknown>>();
+/**
+ * Asks the server. A request that got no answer, or met a restarting server, is sent again twice: with the same key if it changes something, so it
+ * can never count double (see requestSafety). Good answers are remembered for the next visit to a screen (see answers).
+ */
+export function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const method = options.method ?? (options.body !== undefined ? 'POST' : 'GET'), safe = isRepeatable(method, path), key = safe && changesSomething(method) ? newRequestKey() : null;
+  return sharedWhileRunning(running, isCreate(method, path) ? `${method} ${path} ${JSON.stringify(options.body ?? null)}` : null, async () => {
+    const wait = beforeRequest(method, path);
+    if (wait) await wait;
+    return withRetries(() => once<T>(path, options, key), { allowed: options.retry !== false && safe && !options.admin, stopped: () => options.signal?.aborted === true });
+  });
+}
+
+async function once<T>(path: string, options: RequestOptions, key: string | null): Promise<T> {
   const { method = options.body !== undefined ? 'POST' : 'GET', body, admin, timeoutMs = 25_000 } = options;
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'X-Requested-With': 'REPWISE-App',
   };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (key) headers[KEY_HEADER] = key;
   try {
     headers['X-Timezone'] = Intl.DateTimeFormat().resolvedOptions().timeZone;
   } catch {
@@ -87,7 +107,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   options.signal?.addEventListener('abort', () => controller.abort());
 
-  let res: Response;
+  let res: Response, raw: string;
   try {
     res = await fetch(`${API_URL}${path}`, {
       method,
@@ -95,6 +115,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
+    raw = await res.text();
   } catch (err) {
     const timedOut = (err as Error)?.name === 'AbortError';
     throw new ApiError(
@@ -109,7 +130,6 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     clearTimeout(timer);
   }
 
-  const raw = await res.text();
   let json: Record<string, unknown> = {};
   if (raw) {
     try {
@@ -125,8 +145,11 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     }
     throw new ApiError(String(json.error || `Request failed (${res.status}).`), res.status, json);
   }
-  if (method !== 'GET' && XP_PATHS.test(path)) emitXpChanged();
-  return localizeResponse(path, json) as T;
+  const answer = localizeResponse(path, json) as T;
+  if (changesSomething(method)) forgetAfter(path);
+  else if (!admin) remember(path, answer);
+  if (changesSomething(method) && XP_PATHS.test(path)) emitXpChanged();
+  return answer;
 }
 
 /** Friendly text for any thrown value. */

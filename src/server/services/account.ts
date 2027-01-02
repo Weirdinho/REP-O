@@ -11,6 +11,7 @@ import { toCsv } from '../../utils/csv.ts';
 import {
   AccountDeletionModel,
   ActionTokenModel,
+  IdempotencyKeyModel,
   BodyMeasurementModel,
   CardioGoalModel,
   CardioSessionModel,
@@ -102,6 +103,7 @@ export const USER_DATA: readonly OwnedCollection[] = [
   { key: 'friends', model: FriendModel, ownerField: 'userId', exported: false },
   { key: 'mobilitySessions', model: MobilitySessionModel, ownerField: 'userId', exported: true },
   { key: 'storeSubscriptions', model: StoreSubscriptionModel, ownerField: 'userId', exported: true },
+  { key: 'requestKeys', model: IdempotencyKeyModel, ownerField: 'userId', exported: false }, // answers kept for a day so a repeated request is not done twice
   { key: 'actionTokens', model: ActionTokenModel, ownerField: 'userId', exported: false },
 ];
 

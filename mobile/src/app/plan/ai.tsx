@@ -87,7 +87,7 @@ export default function GeneratorScreen() {
     try {
       const plans = (all ? result.sessions : [draft]).map((d) => draftBody({ ...d, exercises: normalizeSupersets(d.exercises) }));
       const r = await api<{ plans: WorkoutPlan[] }>('/api/plans/batch', { method: 'POST', body: { plans } });
-      setPlans((prev) => [...r.plans, ...prev]);
+      setPlans((prev) => [...r.plans, ...prev.filter((p) => !r.plans.some((n) => n.id === p.id))]);
       notify(r.plans.length > 1 ? `${r.plans.length} workouts saved.` : 'Workout saved.', 'success');
       const left = result.sessions.filter((s) => s !== draft);
       if (all || !left.length) router.back(); else { setResult({ ...result, sessions: left }); setActive(0); }

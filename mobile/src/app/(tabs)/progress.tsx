@@ -5,7 +5,7 @@ import { router, type Href } from 'expo-router';
 import { sessionsKey } from '@shared/utils/muscleMapClient';
 import { useApp } from '@/state/AppContext';
 import { radius, useTheme } from '@/theme';
-import { Button, Card, EmptyState, ErrorBanner, Icon, Loading, Screen, Text, tap, type IconName } from '@/components/ui';
+import { Button, Card, EmptyState, ErrorBanner, Icon, Screen, Text, tap, type IconName, SkeletonCards } from '@/components/ui';
 import { Milestones, useActivity } from '@/components/ActivityCards';
 import { BodyWeightCard, CalendarCard, ConsistencyCard, SummaryCard, useInsights } from '@/components/ProgressInsights';
 import { WorkoutHistoryCard } from '@/components/insights/HistoryCards';
@@ -42,7 +42,7 @@ export default function ProgressScreen() {
           {SECTIONS.map((s) => (
             <Pressable
               key={s.title} onPress={() => { tap(); router.push(s.href); }} accessibilityRole="button" accessibilityLabel={`${s.title}. ${s.hint}`}
-              style={({ pressed }) => ({ flexBasis: '47%', flexGrow: 1, minHeight: 84, gap: 4, padding: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, opacity: pressed ? 0.7 : 1 })}
+              style={({ pressed }) => ({ flexBasis: '47%', flexGrow: 1, minHeight: 84, gap: 4, padding: 14, borderCurve: 'continuous', borderRadius: radius.lg, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, opacity: pressed ? 0.7 : 1 })}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name={s.icon} size={18} color={t.accentText} /><Text v="bodyStrong" style={{ flex: 1 }}>{s.title}</Text></View>
               <Text v="caption" tone="muted">{s.hint}</Text>
@@ -51,7 +51,7 @@ export default function ProgressScreen() {
         </View>
 
         {insights.error ? <ErrorBanner message={insights.error} onRetry={() => void insights.load()} /> : null}
-        {!data && insights.loading ? <View style={{ height: 160 }}><Loading label="Loading your progress…" /></View> : null}
+        {!data && insights.loading ? <SkeletonCards cards={2} lines={4} label="Loading your progress" /> : null}
         {data && sessions.length === 0 ? (
           <Card><EmptyState icon="barbell-outline" title="Your progress starts with workout one" body="Log a workout to see weekly and monthly comparisons, your consistency and a calendar." action={{ label: 'Find a workout', onPress: () => router.navigate('/plans') }} /></Card>
         ) : null}

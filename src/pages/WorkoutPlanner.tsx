@@ -1,10 +1,12 @@
 import { planW, wt } from '../utils/units';
-import React, { useState } from 'react';
+import { putBack } from '../utils/removals';
+import React, { useEffect, useState } from 'react';
 import { Copy, Link2, Pencil, Play, Plus, Repeat, Trash2 } from 'lucide-react';
 import { AreaHeader } from '../components/AreaTabs';
 import { BTN_GHOST } from '../components/nutrition/ui';
 import { ProgrammeCard } from '../components/training/ProgrammeCard';
-import { useApp } from '../context/AppContext';
+import { useApp, useSettled } from '../context/AppContext';
+import { SkeletonCard } from '../components/Skeleton';
 import { apiRequest } from '../utils/api';
 import { WorkoutGenerator } from '../components/planner/WorkoutGenerator';
 import { CircuitBuilder } from '../components/circuit/CircuitBuilder';
@@ -31,7 +33,15 @@ export const WorkoutPlanner: React.FC = () => {
     openPro,
     planLimits,
     notify,
+    removeWithUndo,
+    tabIntent,
+    clearTabIntent,
   } = useApp();
+  useEffect(() => {
+    if (!tabIntent?.section) return;
+    if (tabIntent.section === 'new') document.getElementById('plan-builder')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    clearTabIntent();
+  }, [tabIntent, clearTabIntent]);
 
   const [selectedPlan, setSelectedPlan] = useState<WorkoutPlan | null>(null);
   // A workout that was being made by hand is opened again where it was left.
@@ -40,18 +50,19 @@ export const WorkoutPlanner: React.FC = () => {
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
   const [listUpgrade, setListUpgrade] = useState<string | null>(null);
 
-  const handleDeletePlan = async (id: string) => {
-    try {
-      await apiRequest(`/api/plans/${id}`, { method: 'DELETE' });
-      setPlans((prev) => prev.filter((p) => p.id !== id));
-      setListUpgrade(null);
-      if (selectedPlan?.id === id) setSelectedPlan(null);
-      if (editing?.id === id) setEditing(null);
-      browserStorage()?.removeItem(planDraftKey(user?.id ?? '', id));
-      notify('Workout plan deleted.', 'info');
-    } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not delete plan.', 'error');
-    }
+  const handleDeletePlan = (plan: WorkoutPlan) => {
+    const { id } = plan, at = plans.findIndex((p) => p.id === id);
+    setPlans((prev) => prev.filter((p) => p.id !== id));
+    setListUpgrade(null);
+    if (selectedPlan?.id === id) setSelectedPlan(null);
+    if (editing?.id === id) setEditing(null);
+    removeWithUndo(`${plan.title} deleted.`, {
+      path: `/api/plans/${id}`,
+      affects: /^\/api\/(plans|today|training)/,
+      restore: () => setPlans((prev) => putBack(prev, plan, at)),
+      failedText: `${plan.title} could not be deleted. It is back in your list.`,
+      done: () => browserStorage()?.removeItem(planDraftKey(user?.id ?? '', id)),
+    });
   };
 
   const handleDuplicateCircuit = async (plan: WorkoutPlan) => {
@@ -67,7 +78,7 @@ export const WorkoutPlanner: React.FC = () => {
         base: { goal: plan.goal, experience: plan.experience, location: plan.location },
       });
       const res = await apiRequest<{ plan: WorkoutPlan }>('/api/plans', { method: 'POST', body: JSON.stringify(body) });
-      setPlans((prev) => [res.plan, ...prev]);
+      setPlans((prev) => putBack(prev, res.plan, 0));
       setSelectedPlan(res.plan);
       notify('Circuit duplicated.', 'success');
     } catch (err) {
@@ -84,6 +95,8 @@ export const WorkoutPlanner: React.FC = () => {
   const isPro = user?.planTier === 'pro', usage = planUsage(plans.length, isPro, planLimits.savedPlans);
   const unfinished = planType === 'own' && !editing && !!readDraft(user?.id);
   const builderOrder = plans.length > 0 ? 'order-3' : '';
+  // Editing starts from the newest version, not from the copy of the last visit.
+  const settled = useSettled(8000), newest = editing && (plans.find((p) => p.id === editing.id) ?? editing);
   return (
     <div className="flex flex-col gap-6">
       <div className="order-1">
@@ -116,11 +129,11 @@ export const WorkoutPlanner: React.FC = () => {
         ))}
       </div>
 
-      {planType === 'circuit' && (
+      {planType !== 'strength' && editing && !settled ? <div className={builderOrder}><SkeletonCard lines={5} label="Opening your plan" /></div> : planType === 'circuit' && (
         <div className={builderOrder}>
         <CircuitBuilder
           key={editing?.id ?? 'new'}
-          initial={editing}
+          initial={newest}
           onDone={(plan) => {
             setEditing(null);
             setPlanType('strength');
@@ -130,11 +143,11 @@ export const WorkoutPlanner: React.FC = () => {
         </div>
       )}
 
-      {planType === 'own' && (
+      {planType === 'own' && (!editing || settled) && (
         <div className={builderOrder}>
           <PlanEditor
             key={editing?.id ?? 'new'}
-            initial={editing}
+            initial={newest}
             onDone={(plan) => {
               setEditing(null);
               if (plan) { setSelectedPlan(plan); document.getElementById('saved-plans')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
@@ -228,7 +241,7 @@ export const WorkoutPlanner: React.FC = () => {
                     )}
                     <button
                       type="button"
-                      onClick={() => handleDeletePlan(plan.id)}
+                      onClick={() => handleDeletePlan(plan)}
                       aria-label={`Delete ${plan.title}`}
                       className="inline-flex h-11 w-11 items-center justify-center text-[#929B94] hover:text-red-400"
                     >
@@ -319,7 +332,7 @@ export const WorkoutPlanner: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => openExerciseDetail(ex.exerciseId)}
-                              className="font-display text-sm font-bold hover:text-[#B7F36B] text-left"
+                              className="hit relative font-display text-sm font-bold hover:text-[#3d6b0f] dark:hover:text-[#B7F36B] text-left"
                             >
                               {i + 1}. {ex.exerciseName}
                             </button>

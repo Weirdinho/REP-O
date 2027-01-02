@@ -14,7 +14,7 @@ const Key: React.FC<{ icon?: IconName; label?: string; a11y: string; primary?: b
     onPress={() => { tap(); onPress(); }}
     accessibilityRole="button"
     accessibilityLabel={a11y}
-    style={({ pressed }) => ({ height: 44, minWidth: 44, flex: grow ? 1 : undefined, paddingHorizontal: 12, borderRadius: 12, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: primary ? '#B7F36B' : 'rgba(255,255,255,0.08)', transform: [{ scale: pressed ? 0.95 : 1 }] })}
+    style={({ pressed }) => ({ height: 44, minWidth: 44, flex: grow ? 1 : undefined, paddingHorizontal: 12, borderCurve: 'continuous', borderRadius: 12, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: primary ? '#B7F36B' : 'rgba(255,255,255,0.08)', transform: [{ scale: pressed ? 0.95 : 1 }] })}
   >
     {icon ? <Icon name={icon} size={18} color={primary ? '#0B0D0C' : '#F4F6F2'} /> : null}
     {label ? <Text v="bodyStrong" style={{ color: primary ? '#0B0D0C' : '#F4F6F2', fontSize: 14 }}>{label}</Text> : null}
@@ -34,7 +34,7 @@ export const RestTimer: React.FC<{
   const [notice, setNotice] = useState<'on' | 'ask' | 'off'>('on');
   useEffect(() => { void restNoticeStatus().then(setNotice); }, []);
   return (
-    <View accessibilityLabel="Rest timer" style={{ backgroundColor: finished ? '#26361A' : '#1B211D', borderRadius: 16, padding: 12, gap: 10 }}>
+    <View accessibilityLabel="Rest timer" style={{ backgroundColor: finished ? '#26361A' : '#1B211D', borderCurve: 'continuous', borderRadius: 16, padding: 12, gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ width: 54, height: 54, alignItems: 'center', justifyContent: 'center' }}>
           <Svg width={54} height={54} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>

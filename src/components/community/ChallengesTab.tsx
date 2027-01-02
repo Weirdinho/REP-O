@@ -2,9 +2,11 @@ import { totalIn, unitName } from '../../utils/units';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, Clock, Loader2, Lock, Plus, Sparkles, Users, Zap } from 'lucide-react';
 import { apiRequest } from '../../utils/api';
+import { SkeletonGrid } from '../Skeleton';
+import { lastAnswer } from '../../utils/answers';
 import { useApp } from '../../context/AppContext';
 import type { Challenge, ChallengeDifficulty, RecommendedChallenge } from '../../types/engagement.ts';
-import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED, Spinner, errMsg } from '../nutrition/ui';
+import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED, errMsg } from '../nutrition/ui';
 import { Chip, DIFFICULTY, InlineError, ProgressBar, SegmentedControl, fmtRange, num, timeLeftLabel } from './common';
 import { DuelsPanel } from './DuelsPanel';
 import { ChallengeDetailSheet, CreateChallengeSheet } from './ChallengeSheets';
@@ -94,10 +96,10 @@ export const ChallengesTab: React.FC<{ openId: string | null }> = ({ openId }) =
   const [view, setView] = useState<View>(isDuelLink ? 'friends' : 'foryou');
   const [kind, setKind] = useState<Kind>('all');
   const [diff, setDiff] = useState<'all' | ChallengeDifficulty>('all');
-  const [active, setActive] = useState<Challenge[] | null>(null);
-  const [upcoming, setUpcoming] = useState<Challenge[]>([]);
-  const [mine, setMine] = useState<Challenge[]>([]);
-  const [recs, setRecs] = useState<RecommendedChallenge[]>([]);
+  const [active, setActive] = useState<Challenge[] | null>(() => lastAnswer<{ challenges: Challenge[] }>('/api/challenges?status=active')?.challenges ?? null);
+  const [upcoming, setUpcoming] = useState<Challenge[]>(() => lastAnswer<{ challenges: Challenge[] }>('/api/challenges?status=upcoming')?.challenges ?? []);
+  const [mine, setMine] = useState<Challenge[]>(() => lastAnswer<{ challenges: Challenge[] }>('/api/challenges?status=mine')?.challenges ?? []);
+  const [recs, setRecs] = useState<RecommendedChallenge[]>(() => lastAnswer<{ recommended: RecommendedChallenge[] }>('/api/challenges/recommended')?.recommended ?? []);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -201,7 +203,7 @@ export const ChallengesTab: React.FC<{ openId: string | null }> = ({ openId }) =
       ) : error ? (
         <ErrorState message={error} onRetry={load} />
       ) : active === null ? (
-        <Spinner label="Loading challenges…" />
+        <SkeletonGrid cards={4} label="Loading challenges" />
       ) : (
         <>
           {view === 'foryou' && (

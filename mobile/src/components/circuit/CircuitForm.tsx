@@ -1,5 +1,6 @@
 /** Circuit builder (create or edit a circuit plan): 2-12 stations, rounds, rests, intensity and scheduled days. */
 import { fromW, maxW, stepW, toW, wUnit } from '@shared/utils/units';
+import { putBack } from '@shared/utils/removals';
 import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
@@ -101,7 +102,7 @@ export const CircuitForm: React.FC<{ existing?: WorkoutPlan; header: React.React
       const res = existing
         ? await api<{ plan: WorkoutPlan }>(`/api/plans/${existing.id}`, { method: 'PUT', body })
         : await api<{ plan: WorkoutPlan }>('/api/plans', { method: 'POST', body });
-      setPlans((prev) => (existing ? prev.map((p) => (p.id === res.plan.id ? res.plan : p)) : [res.plan, ...prev]));
+      setPlans((prev) => (existing ? prev.map((p) => (p.id === res.plan.id ? res.plan : p)) : putBack(prev, res.plan, 0)));
       success();
       notify(existing ? 'Circuit updated.' : 'Circuit saved to your library.', 'success');
       router.back();

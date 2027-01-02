@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { lastAnswer } from '@shared/utils/answers';
 import { View } from 'react-native';
 import { Button, Card, Chip, ChipRow, Divider, Row, Text } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
@@ -19,7 +20,7 @@ interface ProgrammeResponse {
 export function ProgrammeCard() {
   const { plans, user, notify } = useApp();
   const strength = plans.filter((p) => p.kind !== 'circuit');
-  const [data, setData] = useState<ProgrammeResponse | null>(null);
+  const [data, setData] = useState<ProgrammeResponse | null>(() => lastAnswer('/api/training/programme'));
   const [planId, setPlanId] = useState('');
   const [weeks, setWeeks] = useState(4);
   const [busy, setBusy] = useState(false);

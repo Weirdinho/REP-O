@@ -6,9 +6,9 @@ import { ExerciseFigure } from '../components/figure/ExerciseFigure';
 import { ModalSheet } from '../components/ModalSheet';
 import { NumStepper } from '../components/workout/SetInputs';
 import { useCircuitCues } from '../components/circuit/useCircuitCues';
-import { apiRequest } from '../utils/api';
-import { newClientId } from '../utils/syncQueue';
-import { minimumWarning, missedMinimums, recordsTitle } from '../utils/rewards';
+import { calculateSessionMetrics } from '../utils/fitnessMath';
+import { newClientId, syncRunner } from '../utils/syncQueue';
+import { minimumWarning, missedMinimums, onFinishScreen, recordsTitle } from '../utils/rewards';
 import { RewardPanel } from '../components/workout/RewardPanel';
 import {
   buildWorkoutPayload,
@@ -33,7 +33,7 @@ const smallBtn =
   'inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-black/12 dark:border-white/12 px-3.5 text-xs font-semibold disabled:opacity-50';
 
 export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
-  const { exercises, closeActiveWorkout, markWorkoutSaved, setSessions, setPersonalRecords, setConsumerTab, notify } =
+  const { exercises, closeActiveWorkout, registerBackAsk, markWorkoutSaved, setSessions, setPersonalRecords, setConsumerTab, notify } =
     useApp();
 
   const [state, dispatch] = useReducer(circuitReducer, plan, (p) =>
@@ -45,6 +45,17 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
   // One id for this circuit: saving again after a lost reply is the same workout, and it is rewarded once.
   const clientId = useRef(newClientId());
   const [confirmExit, setConfirmExit] = useState(false);
+  useEffect(() => {
+    registerBackAsk(() => setConfirmExit(true));
+    return () => registerBackAsk(null);
+  }, [registerBackAsk]);
+  // Kept on this device and sent while this screen is still open: it then shows the server's numbers and the XP.
+  const waitingId = saved?.id.startsWith('local-') ? saved.id.slice(6) : null;
+  useEffect(() => (waitingId ? syncRunner.onSynced(({ clientId: id, result }) => {
+    const res = result as { session?: WorkoutSession; rewards?: RewardSummary | null } | null;
+    if (id === waitingId && res?.session) { setRewards(res.rewards ?? null); setSaved(res.session); }
+  }) : undefined), [waitingId]);
+  useEffect(() => { const id = clientId.current; return () => { onFinishScreen.delete(id); }; }, []);
   const [below, setBelow] = useState<ReturnType<typeof minimumWarning>>(null);
   const [reps, setReps] = useState<number | undefined>();
   const [weight, setWeight] = useState<number | undefined>();
@@ -148,14 +159,21 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
         title: plan.title,
         muscleGroupOf: (id) => exercises.find((e) => e.id === id)?.muscleGroup,
       });
-      const res = await apiRequest<{ session: WorkoutSession; personalRecords: PersonalRecord[]; rewards?: RewardSummary | null }>(
-        '/api/workouts',
-        { method: 'POST', body: JSON.stringify(payload) }
-      );
-      setRewards(res.rewards ?? null);
-      setSessions((prev) => (prev.some((s) => s.id === res.session.id) ? prev : [res.session, ...prev]));
-      setPersonalRecords(res.personalRecords);
-      setSaved(res.session);
+      // Like any other workout: without an answer it is kept on this device and sent later, under the same id.
+      onFinishScreen.add(clientId.current);
+      const completedAt = new Date().toISOString(), outcome = await syncRunner.submit({ ...payload, clientId: clientId.current, completedAt }, plan.title);
+      if (outcome.status === 'rejected') throw new Error(outcome.message || 'The server rejected this circuit.');
+      if (outcome.status === 'storage_failed') throw new Error('Could not reach the server, and this browser cannot keep the circuit. Leave this screen open and save again once you are online.');
+      if (outcome.status === 'synced') {
+        const res = outcome.result as { session: WorkoutSession; personalRecords: PersonalRecord[]; rewards?: RewardSummary | null };
+        setRewards(res.rewards ?? null);
+        setSessions((prev) => (prev.some((s) => s.id === res.session.id) ? prev : [res.session, ...prev]));
+        setPersonalRecords(res.personalRecords);
+        setSaved(res.session);
+      } else {
+        const exercises = payload.exercises as WorkoutSession['exercises'];
+        setSaved({ id: `local-${clientId.current}`, userId: '', title: plan.title, kind: 'circuit', circuit: payload.circuit, durationSec: payload.durationSec, ...calculateSessionMetrics(exercises), exercises, notes: '', newPRs: [], completedAt });
+      }
       markWorkoutSaved();
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to save circuit.', 'error');
@@ -208,16 +226,16 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
 
   // ================================================================ saved summary
   if (saved) {
-    const s = saved;
+    const s = saved, waiting = s.id.startsWith('local-');
     return (
       <div className="mx-auto max-w-2xl space-y-6 py-4">
         <div className="rounded-2xl border border-[#B7F36B]/50 bg-white dark:bg-[#151917] p-5 sm:p-7 space-y-6">
           <div className="space-y-1">
             <p className="text-xs font-semibold text-[#111412] dark:text-[#B7F36B]">Circuit Complete</p>
             <h1 className="font-display text-3xl font-bold break-words">{s.title}</h1>
-            <p className="text-sm text-[#5A635C] dark:text-[#929B94]">Logged and synced to your progress timeline.</p>
+            <p className="text-sm text-[#5A635C] dark:text-[#929B94]">{waiting ? 'Saved on this device. It is sent as soon as you are online, and your XP follows then.' : 'Logged and synced to your progress timeline.'}</p>
           </div>
-          <RewardPanel rewards={rewards} sessionId={s.id} missed={missedMinimums(s)} />
+          {!waiting && <RewardPanel rewards={rewards} sessionId={s.id} missed={missedMinimums(s)} />}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <Stat label="Rounds" value={`${s.circuit?.completedRounds ?? roundsDone} / ${s.circuit?.plannedRounds ?? config.rounds}`} />
             <Stat label="Total time" value={formatClock(s.durationSec)} />
@@ -239,7 +257,7 @@ export const ActiveCircuit: React.FC<{ plan: WorkoutPlan }> = ({ plan }) => {
                 </div>
               ))}
             </div>
-          ) : (
+          ) : waiting ? null : (
             <p className="text-xs text-[#5A635C] dark:text-[#929B94]">No new personal records this session.</p>
           )}
           <div className="flex flex-wrap gap-3 pt-2">

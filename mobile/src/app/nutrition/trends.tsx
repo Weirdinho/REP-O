@@ -1,10 +1,11 @@
 import { wtDelta } from '@shared/utils/units';
+import { lastAnswer } from '@shared/utils/answers';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
 import { fonts, useTheme } from '@/theme';
-import { Button, Card, EmptyState, ErrorBanner, Header, Icon, Loading, Screen, Segmented, Stat, Text } from '@/components/ui';
+import { Button, Card, EmptyState, ErrorBanner, Header, Icon, Screen, Segmented, Stat, Text, SkeletonChart } from '@/components/ui';
 import { CaloriesChart, MACRO_COLORS } from '@/components/NutritionCharts';
 import { fmtNum, shortDay } from '@/components/nutritionUi';
 import { todayLocal } from '@shared/utils/nutritionMath';
@@ -15,12 +16,12 @@ export default function TrendsScreen() {
   const lock = useProLock();
   const t = useTheme();
   const [days, setDays] = useState('7');
-  const [data, setData] = useState<NutritionSummary | null>(null);
+  const [data, setData] = useState<NutritionSummary | null>(() => lastAnswer(`/api/nutrition/summary?days=7&end=${todayLocal()}`));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async (d: string, quiet = false) => {
-    if (!quiet) setLoading(true);
+    if (!quiet) { setLoading(true); setData(lastAnswer(`/api/nutrition/summary?days=${d}&end=${todayLocal()}`)); }
     try {
       setData(await api<NutritionSummary>(`/api/nutrition/summary?days=${d}&end=${todayLocal()}`));
       setError(null);
@@ -48,7 +49,7 @@ export default function TrendsScreen() {
       <ErrorBanner message={error} onRetry={() => load(days)} />
 
       {loading && !data ? (
-        <View style={{ height: 240 }}><Loading /></View>
+        <View style={{ gap: 16 }}><SkeletonChart label="Loading your trends" /><SkeletonChart label="Loading your trends" /></View>
       ) : data && avg ? (
         avg.loggedDays === 0 ? (
           <EmptyState icon="nutrition-outline" title="No food logged in this period" body="Log meals for a few days and your trends will show up here." action={{ label: 'Log food', onPress: () => router.replace('/nutrition') }} />

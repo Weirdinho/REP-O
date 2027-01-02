@@ -135,6 +135,9 @@
     <!-- Launch splash of the installed app: same artwork and motion as the native one (mobile/src/components/AnimatedSplash.tsx). It lives
          here so it paints with the first bytes, before any script. Browser tabs never show it; see src/utils/launch.ts. -->
     <style>
+      /* Public pages come with their content (scripts/prerender.mjs). The live page is built out of sight and then takes its place. */
+      .prerendered #root { position: absolute; inset: 0 0 auto; height: 0; overflow: hidden; visibility: hidden; }
+      @media (display-mode: standalone) { #prerendered { display: none; } }
       #app-splash { display: none; position: fixed; inset: 0; z-index: 100; background: #0b0d0c; transition: opacity 0.28s; }
       @media (display-mode: standalone) { html { background: #0b0d0c; } #app-splash { display: block; } }
       .app-launch #app-splash { display: block; }

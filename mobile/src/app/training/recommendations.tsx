@@ -3,7 +3,7 @@ import { RichResponse } from '@/components/RichResponse';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
-import { Badge, Button, Card, Divider, EmptyState, ErrorBanner, Header, Loading, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Divider, EmptyState, ErrorBanner, Header, Screen, Text, SkeletonRows } from '@/components/ui';
 import { RecommendationRow } from '@/components/training/RecommendationRow';
 import { ActionBadge } from '@/components/training/ui';
 import { Collapse } from '@/components/Collapse';
@@ -58,7 +58,7 @@ export default function RecommendationsScreen() {
   return (
     <Screen onRefresh={refresh}>
       <Header title="Next session targets" subtitle={data?.activePlan ? `Plan: ${data.activePlan.title}` : 'From your own logged sessions'} onBack={() => router.back()} />
-      {loading && !data ? <Loading label="Working out your targets…" /> : null}
+      {loading && !data ? <SkeletonRows rows={5} label="Working out your targets" /> : null}
       {error ? <ErrorBanner message={error} onRetry={() => reload()} /> : null}
 
       {data ? (

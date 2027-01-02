@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { lastAnswer } from '@shared/utils/answers';
 import { ScrollView, View } from 'react-native';
 import Svg, { Rect, Text as SvgText } from 'react-native-svg';
 import { dayLine, dayText, milestoneFraction, milestoneText, monthLabels, yearLine, type ActivityResponse } from '@shared/utils/activityClient';
@@ -12,7 +13,7 @@ const CELL = 14, STEP = 17, TOP = 18;
 
 /** GET /api/progress/activity: the consistency score, a year of active days and the next milestones. */
 export function useActivity(refreshKey: string | number) {
-  const [data, setData] = useState<ActivityResponse | null>(null);
+  const [data, setData] = useState<ActivityResponse | null>(() => lastAnswer('/api/progress/activity'));
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => { setError(null); api<ActivityResponse>('/api/progress/activity').then(setData).catch((e) => setError(errorMessage(e, 'Could not load your activity.'))); }, []);
   useEffect(load, [load, refreshKey]);

@@ -59,7 +59,7 @@ export const CelebrationHost: React.FC<{ userId: string }> = ({ userId }) => {
           </View>
           {current.next ? <Text v="small" tone="muted" style={{ textAlign: 'center' }}>{current.next}</Text> : null}
           {group.others.length ? (
-            <View style={{ alignSelf: 'stretch', borderWidth: 1, borderColor: t.border, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 6 }}>
+            <View style={{ alignSelf: 'stretch', borderWidth: 1, borderColor: t.border, borderCurve: 'continuous', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 6 }}>
               {group.others.map((c, i) => (
                 <View key={c.id} style={{ flexDirection: 'row', gap: 10, paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: t.border }}>
                   <Text v="small" style={{ flex: 1 }} numberOfLines={1}>{celebrationLabel(c)}: {c.title}</Text>

@@ -17,6 +17,8 @@ There is one popup per platform. Do not build another one.
 - `onClose` may refuse (while saving, for example): the sheet springs back.
 - Reduced motion: no movement on opening or closing.
 
+Back closes the sheet, and the sheet stands on the on-screen keyboard (`--kb`): see `INTERACTION_PATTERNS.md`.
+
 ## The strip at the bottom: causes
 1. **iOS 26, installed app.** With the old `black-translucent` icon setting iOS makes the page shorter than the screen by the status bar height and cuts off everything below, fixed elements included ([WebKit 301108](https://bugs.webkit.org/show_bug.cgi?id=301108)). Fixed in `index.css`: in standalone mode `html` is at least as tall as the screen, limited to `100lvh`.
 2. **Hand-built popups.** Five of them floated with a margin around them. They now use `ModalSheet`.

@@ -14,6 +14,27 @@ type SaveResult = { session: WorkoutSession; personalRecords?: PersonalRecord[];
 
 const SHOW_SYNCED_MS = 4000;
 
+/**
+ * Says it when the numbers on the screen are from the last visit: at once when the server does not answer, after a moment when it is only slow.
+ * It floats, so nothing on the page moves when it comes and goes. Without any connection OfflineIndicator says it instead.
+ */
+export const FreshnessChip: React.FC<{ state: 'live' | 'updating' | 'offline' }> = ({ state }) => {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (state !== 'updating') return;
+    const id = setTimeout(() => setSlow(true), 2500);
+    return () => clearTimeout(id);
+  }, [state]);
+  if (state === 'live' || (state === 'updating' && !slow) || navigator.onLine === false) return null;
+  return (
+    <span role="status" data-testid="freshness-chip" className="pointer-events-none fixed left-1/2 top-[calc(var(--app-header)+0.5rem)] z-30 inline-flex min-h-[32px] -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-black/12 bg-white px-3 text-xs font-semibold text-[#5A635C] shadow-sm dark:border-white/12 dark:bg-[#151917] dark:text-[#C8CFC9] lg:left-[calc(50%+8rem)] lg:top-[calc(0.75rem+var(--sat))]">
+      {state === 'offline' ? <CloudOff className="h-3.5 w-3.5" aria-hidden="true" /> : <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+      {state === 'offline' ? 'From your last visit' : 'Updating'}
+    </span>
+  );
+};
+
 /** Owns the sync runner's lifecycle for the signed-in user and renders the small status chip. */
 export const SyncStatusChip: React.FC<{ className?: string }> = ({ className = '' }) => {
   const { user, notify, setSessions, setPersonalRecords } = useApp();
@@ -27,7 +48,7 @@ export const SyncStatusChip: React.FC<{ className?: string }> = ({ className = '
     syncRunner.configure({
       storage: browserStorage(),
       userId,
-      send: (payload) => apiRequest<SaveResult>('/api/workouts', { method: 'POST', body: JSON.stringify(payload) }),
+      send: (payload) => apiRequest<SaveResult>('/api/workouts', { method: 'POST', body: JSON.stringify(payload), retry: false }),
     });
     const detach = attachBrowserTriggers(syncRunner);
     void syncRunner.flush(false); // anything left from a previous visit

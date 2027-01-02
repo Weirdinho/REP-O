@@ -5,10 +5,12 @@
  *    answers with an error, or when it is slow (a sleeping server): then the app opens on its splash instead of a blank screen.
  *  - API answers are never stored here.
  */
-const SHELL = 'repwise-shell-v2';
+const SHELL = 'repwise-shell-v3';
 const ASSETS = 'repwise-assets-v2';
 const MAX_ASSETS = 150;
-const SHELL_FILES = ['/', '/manifest.webmanifest', '/icon.svg', '/pwa-192x192.png', '/pwa-512x512.png'];
+/** The app's own page. Not '/': for visitors the server answers that with the public page already filled in, which must not open inside the app. */
+const APP = '/app';
+const SHELL_FILES = [APP, '/manifest.webmanifest', '/icon.svg', '/pwa-192x192.png', '/pwa-512x512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(SHELL).then((cache) => cache.addAll(SHELL_FILES)).catch(() => undefined));
@@ -39,12 +41,12 @@ async function fromNetwork(request, isPage) {
     const res = await fetch(request);
     if (res.status === 200 && res.type === 'basic') {
       const copy = res.clone();
-      // Every page is the same shell, so one copy is enough.
-      caches.open(SHELL).then((cache) => cache.put(isPage ? '/' : request, copy)).catch(() => undefined);
+      // Every page of the app is the same shell, so one copy is enough. Public pages are not kept.
+      if (!isPage || new URL(request.url).pathname.startsWith(APP)) caches.open(SHELL).then((cache) => cache.put(isPage ? APP : request, copy)).catch(() => undefined);
     }
     return res;
   } catch (err) {
-    const hit = await caches.match(isPage ? '/' : request);
+    const hit = await caches.match(isPage ? APP : request);
     if (hit) return hit;
     throw err;
   }
@@ -54,7 +56,7 @@ const PATIENCE_MS = 1500;
 
 /** The stored page, but only if every file it starts from is stored too: an old page without its files would never finish loading. */
 async function completeShell() {
-  const shell = await (await caches.open(SHELL)).match('/');
+  const shell = await (await caches.open(SHELL)).match(APP);
   if (!shell) return undefined;
   const files = [...(await shell.clone().text()).matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]);
   const assets = await caches.open(ASSETS);

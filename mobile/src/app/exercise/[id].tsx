@@ -61,7 +61,7 @@ const FormGuide: React.FC<{ ex: Exercise }> = ({ ex }) => {
             <Text v="heading">Move</Text>
             {ex.movementSequence.map((step, i) => (
               <Row key={i} style={{ alignItems: 'flex-start', gap: 12 }}>
-                <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 24, height: 24, borderCurve: 'continuous', borderRadius: 12, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center' }}>
                   <Text v="mono" style={{ color: t.onAccent, fontSize: 12, fontWeight: '700' }}>{i + 1}</Text>
                 </View>
                 <Text v="small" tone="soft" style={{ flex: 1, paddingTop: 2 }}>{step}</Text>
@@ -170,7 +170,7 @@ export default function ExerciseDetail() {
         <Text v="heading">Suggested</Text>
         <Row style={{ gap: 10 }}>
           {[['Sets', String(ex.recommendedSets)], ['Reps', ex.recommendedReps], ['Rest', `${ex.recommendedRestSec}s`]].map(([l, v]) => (
-            <View key={l} style={{ flex: 1, alignItems: 'center', padding: 10, borderRadius: 12, backgroundColor: t.surfaceAlt }}>
+            <View key={l} style={{ flex: 1, alignItems: 'center', padding: 10, borderCurve: 'continuous', borderRadius: 12, backgroundColor: t.surfaceAlt }}>
               <Text v="title" style={{ fontSize: 18 }}>{v}</Text>
               <Text v="caption" tone="muted">{l}</Text>
             </View>

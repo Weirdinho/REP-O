@@ -1,5 +1,6 @@
 /** Cardio home: in-progress session, start, weekly summary and goals, history, and Pro analytics. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { lastAnswer } from '@shared/utils/answers';
 import { View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
@@ -7,7 +8,7 @@ import type { CardioSummary } from '@shared/types/cardio';
 import { activityInfo } from '@shared/utils/cardioMath';
 import { formatClock, movingSec, type ActiveCardio } from '@shared/utils/cardioClient';
 import { useTheme } from '@/theme';
-import { Button, Card, ErrorBanner, Header, Icon, Loading, Screen, Text } from '@/components/ui';
+import { Button, Card, ErrorBanner, Header, Icon, Screen, Text, SkeletonCard } from '@/components/ui';
 import { SummarySection } from '@/components/cardio/SummarySection';
 import { GoalsSheet } from '@/components/cardio/GoalsSheet';
 import { HistoryList } from '@/components/cardio/HistoryList';
@@ -19,7 +20,7 @@ import { cardioVersion, loadActiveSession } from '@/components/cardio/store';
 export default function CardioScreen() {
   const t = useTheme();
   const params = useLocalSearchParams<{ start?: string }>();
-  const [summary, setSummary] = useState<CardioSummary | null>(null);
+  const [summary, setSummary] = useState<CardioSummary | null>(() => lastAnswer('/api/cardio/summary'));
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [active, setActive] = useState<ActiveCardio | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -86,7 +87,7 @@ export default function CardioScreen() {
       {summaryError && !summary ? (
         <ErrorBanner message={summaryError} onRetry={() => void loadSummary()} />
       ) : !summary ? (
-        <View style={{ height: 160 }}><Loading label="Loading your summary…" /></View>
+        <SkeletonCard lines={4} label="Loading your summary" />
       ) : (
         <SummarySection summary={summary} onEditGoals={() => setGoalsOpen(true)} />
       )}

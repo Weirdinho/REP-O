@@ -65,7 +65,7 @@ export const RewardPanel: React.FC<{ rewards: RewardSummary | null | undefined; 
     return () => { live = false; if (id) clearTimeout(id); };
   }, [ready, pop]);
 
-  const box = { borderWidth: 1, borderColor: t.border, borderRadius: 16, padding: 14, gap: 14 } as const;
+  const box = { borderWidth: 1, borderColor: t.border, borderCurve: 'continuous', borderRadius: 16, padding: 14, gap: 14 } as const;
   if ((waiting || pending) && missed.length > 0)
     return (
       <View style={box} testID="rewards" accessibilityLiveRegion="polite">

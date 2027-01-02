@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, Loader2, Minus, ShieldCheck, UserMinus, UserPlus } from 'lucide-react';
 import { apiRequest } from '../../utils/api';
+import { SkeletonRows } from '../Skeleton';
+import { lastAnswer } from '../../utils/answers';
 import type { FriendRow, LeaderboardBoard, LeaderboardCohort, LeaderboardPeriod, LeaderboardProfile, LeaderboardResponse, LeaderboardRow, LeaderboardScope } from '../../types/engagement.ts';
-import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED, Spinner, errMsg } from '../nutrition/ui';
+import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED, errMsg } from '../nutrition/ui';
 import { Avatar, InlineError, SegmentedControl, fmtDay, num } from './common';
 
 const SHARED_NOTE = 'If you join, other people on the leaderboard can see your display name, your handle if you set one, your avatar if you choose to show it, and your points. Your workouts, weights, cardio and body data are never shared. You are invisible until you join and can leave at any time.';
@@ -174,19 +176,20 @@ export const LeaderboardTab: React.FC<{ openSettings: boolean }> = ({ openSettin
   const [cohort, setCohort] = useState<LeaderboardCohort>('level');
   const [board, setBoard] = useState<LeaderboardResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [profile, setProfile] = useState<LeaderboardProfile | null>(null);
-  const [friends, setFriends] = useState<FriendRow[]>([]);
+  const [profile, setProfile] = useState<LeaderboardProfile | null>(() => lastAnswer<{ profile: LeaderboardProfile }>('/api/leaderboard/profile')?.profile ?? null);
+  const [friends, setFriends] = useState<FriendRow[]>(() => lastAnswer<{ friends: FriendRow[] }>('/api/leaderboard/friends')?.friends ?? []);
   const [settingsOpen, setSettingsOpen] = useState(openSettings);
   const [leaving, setLeaving] = useState(false);
   const [leaveError, setLeaveError] = useState<string | null>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
 
+  const boardUrl = `/api/leaderboard?period=${period}&scope=${scope}&board=${kind}&cohort=${cohort}`;
   const loadBoard = useCallback(() => {
     setError(null);
-    apiRequest<LeaderboardResponse>(`/api/leaderboard?period=${period}&scope=${scope}&board=${kind}&cohort=${cohort}`)
+    apiRequest<LeaderboardResponse>(boardUrl)
       .then(setBoard)
       .catch((e) => setError(errMsg(e, 'Could not load the leaderboard.')));
-  }, [period, scope, kind, cohort]);
+  }, [boardUrl]);
   const loadProfile = useCallback(() => {
     apiRequest<{ profile: LeaderboardProfile }>('/api/leaderboard/profile').then((r) => setProfile(r.profile)).catch(() => {});
   }, []);
@@ -195,9 +198,9 @@ export const LeaderboardTab: React.FC<{ openSettings: boolean }> = ({ openSettin
   }, []);
 
   useEffect(() => {
-    setBoard(null);
+    setBoard(lastAnswer(boardUrl));
     loadBoard();
-  }, [loadBoard]);
+  }, [loadBoard, boardUrl]);
   useEffect(() => {
     loadProfile();
     loadFriends();
@@ -256,10 +259,10 @@ export const LeaderboardTab: React.FC<{ openSettings: boolean }> = ({ openSettin
         <SegmentedControl label="Scope" value={scope} onChange={setScope} options={[{ id: 'community', label: 'Community' }, { id: 'friends', label: 'Friends' }]} />
       </div>
 
-      {error ? (
+      {error && !board ? (
         <ErrorState message={error} onRetry={loadBoard} />
       ) : !board ? (
-        <Spinner label="Loading leaderboard…" />
+        <SkeletonRows rows={6} label="Loading leaderboard" className={CARD} />
       ) : (
         <div className="space-y-2">
           <div className={`flex flex-wrap items-center justify-between gap-2 text-xs ${MUTED}`}>

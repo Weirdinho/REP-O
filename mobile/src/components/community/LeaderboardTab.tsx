@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { lastAnswer } from '@shared/utils/answers';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api, errorMessage } from '@/lib/api';
 import { useTheme } from '@/theme';
-import { Button, Card, EmptyState, ErrorBanner, Loading, Segmented, Text } from '@/components/ui';
+import { Button, Card, EmptyState, ErrorBanner, Segmented, Text, SkeletonRows } from '@/components/ui';
 import { SHARED_NOTE, fmtDay, num, type RefreshRef } from './common';
 import { LeaderboardRowView, ProfileForm } from './LeaderboardParts';
 import type { FriendRow, LeaderboardBoard, LeaderboardCohort, LeaderboardPeriod, LeaderboardProfile, LeaderboardResponse, LeaderboardScope } from '@shared/types/engagement';
@@ -32,7 +33,7 @@ export const LeaderboardTab: React.FC<{ refreshRef: RefreshRef }> = ({ refreshRe
       api<{ friends: FriendRow[] }>('/api/leaderboard/friends').then((r) => setFriends(r.friends)).catch(() => setFriends([])),
     ]);
   }, []);
-  useEffect(() => { setBoard(null); void loadBoard(); }, [loadBoard]);
+  useEffect(() => { setBoard(lastAnswer(`/api/leaderboard?period=${period}&scope=${scope}&board=${kind}&cohort=${cohort}`)); void loadBoard(); }, [loadBoard]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void loadMeta(); }, [loadMeta]);
   useEffect(() => {
     refreshRef.current = async () => { await Promise.all([loadBoard(), loadMeta()]); };
@@ -65,7 +66,7 @@ export const LeaderboardTab: React.FC<{ refreshRef: RefreshRef }> = ({ refreshRe
       {error ? (
         <ErrorBanner message={error} onRetry={() => void loadBoard()} />
       ) : !board ? (
-        <View style={{ height: 180 }}><Loading label="Loading leaderboard…" /></View>
+        <SkeletonRows rows={6} label="Loading leaderboard" />
       ) : (
         <View style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

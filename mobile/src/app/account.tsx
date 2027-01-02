@@ -24,7 +24,7 @@ const Row: React.FC<{
   return (
     <View
       style={{
-        gap: 6, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, borderLeftWidth: 3,
+        gap: 6, paddingVertical: 10, paddingHorizontal: 12, borderCurve: 'continuous', borderRadius: 14, borderLeftWidth: 3,
         borderLeftColor: editing && modified ? t.accent : 'transparent',
         backgroundColor: saved ? 'rgba(183,243,107,0.25)' : editing && modified ? (t.isDark ? 'rgba(183,243,107,0.08)' : 'rgba(183,243,107,0.18)') : 'transparent',
       }}
@@ -207,7 +207,7 @@ export default function AccountScreen() {
                 accessibilityLabel="Change profile picture"
                 accessibilityState={{ expanded: showAvatar }}
                 hitSlop={8}
-                style={{ position: 'absolute', right: -4, bottom: -4, width: 34, height: 34, borderRadius: 17, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: t.surface }}
+                style={{ position: 'absolute', right: -4, bottom: -4, width: 34, height: 34, borderCurve: 'continuous', borderRadius: 17, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: t.surface }}
               >
                 <Icon name="camera" size={16} color={t.onAccent} />
               </Pressable>
@@ -248,7 +248,7 @@ export default function AccountScreen() {
       </Card>
 
       {justSaved && !editing && (
-        <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', padding: 12, borderRadius: 14, backgroundColor: 'rgba(183,243,107,0.2)', borderWidth: 1, borderColor: 'rgba(183,243,107,0.5)' }}>
+        <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', padding: 12, borderCurve: 'continuous', borderRadius: 14, backgroundColor: 'rgba(183,243,107,0.2)', borderWidth: 1, borderColor: 'rgba(183,243,107,0.5)' }}>
           <Icon name="checkmark-circle" size={18} color={t.accentText} />
           <Text v="small">Changes saved.</Text>
         </View>

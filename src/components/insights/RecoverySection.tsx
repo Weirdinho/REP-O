@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
+import { lastAnswer } from '../../utils/answers';
 import { KIND_LABEL, TRENDS, readyText, recoveryIntensity, recoveryOf, sortRecovery, trendPoints, type RecoveryOverviewResponse } from '../../utils/recoveryClient';
 import { FINE_MUSCLE_BY_ID, type FineMuscleId } from '../../data/anatomy/muscles.ts';
 import type { BodyView } from '../../data/anatomy/body.ts';
@@ -28,7 +29,7 @@ function WeekTrend({ points, label, unit }: { points: Array<{ start: string; val
 /** Rest advice, build-up signs, muscle recovery and history. Says for every number whether it was logged, entered or estimated. */
 export function RecoverySection({ refreshKey }: { refreshKey: string }) {
   const { user } = useApp();
-  const [data, setData] = useState<RecoveryOverviewResponse | null>(null);
+  const [data, setData] = useState<RecoveryOverviewResponse | null>(() => lastAnswer('/api/recovery/overview'));
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
   const [view, setView] = useState<BodyView>('front');

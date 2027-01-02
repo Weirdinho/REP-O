@@ -81,7 +81,7 @@ export const ProfileSettingsPage: React.FC<{ initialFocusPricing?: boolean }> = 
           <button
             type="button"
             onClick={handleVerifyEmail}
-            className="rounded-xl bg-[#B7F36B] px-3.5 py-1.5 text-xs font-semibold text-[#0B0D0C]"
+            className="inline-flex min-h-[44px] items-center rounded-xl bg-[#B7F36B] px-4 text-sm font-semibold text-[#0B0D0C]"
           >
             Verify Email Now
           </button>

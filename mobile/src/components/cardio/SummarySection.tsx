@@ -21,7 +21,7 @@ const Delta: React.FC<{ cur: number; prev: number; unit?: string }> = ({ cur, pr
 const Tile: React.FC<{ label: string; value: string; delta: React.ReactNode }> = ({ label, value, delta }) => {
   const t = useTheme();
   return (
-    <View style={{ width: '48%', backgroundColor: t.surfaceAlt, borderRadius: 12, padding: 12, gap: 2 }}>
+    <View style={{ width: '48%', backgroundColor: t.surfaceAlt, borderCurve: 'continuous', borderRadius: 12, padding: 12, gap: 2 }}>
       <Text v="small" tone="muted">{label}</Text>
       <Text v="heading" style={{ fontFamily: fonts.mono }}>{value}</Text>
       {delta}

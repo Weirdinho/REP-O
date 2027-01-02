@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lastAnswer } from '@shared/utils/answers';
 import { TextInput, View } from 'react-native';
 import { api, errorMessage } from '@/lib/api';
 import { radius, useTheme } from '@/theme';
-import { Badge, Button, Card, ErrorBanner, Icon, Loading, ProgressBar, Sheet, Text, success } from '@/components/ui';
+import { Badge, Button, Card, ErrorBanner, Icon, ProgressBar, Sheet, Text, success, Skeleton } from '@/components/ui';
 import { MOBILITY_MOVE_BY_ID, MOBILITY_ROUTINES, SWITCH_SEC, routineSeconds, type MobilityMove, type MobilityRoutine } from '@shared/data/mobility';
 
 interface SessionOut { id: string; routineId: string; source: 'timed' | 'manual'; date: string; durationSec: number; verified: boolean }
@@ -72,7 +73,7 @@ const Runner: React.FC<{ routine: MobilityRoutine; runId: string; startedMs: num
 
 export const MobilityCard: React.FC = () => {
   const t = useTheme();
-  const [sessions, setSessions] = useState<SessionOut[] | null>(null);
+  const [sessions, setSessions] = useState<SessionOut[] | null>(() => lastAnswer<{ sessions: SessionOut[] }>('/api/mobility/sessions')?.sessions ?? null);
   const [error, setError] = useState<string | null>(null);
   const [run, setRun] = useState<{ routine: MobilityRoutine; id: string; startedMs: number } | null>(null);
   const [result, setResult] = useState<FinishOut | null>(null);
@@ -111,10 +112,10 @@ export const MobilityCard: React.FC = () => {
       </View>
       <Text v="small" tone="muted">Guided routines on a timer. Completed timed sessions earn XP and count toward mobility challenges.</Text>
       <ErrorBanner message={error} onRetry={load} />
-      {!sessions && !error ? <View style={{ height: 80 }}><Loading /></View> : null}
+      {!sessions && !error ? <View accessible accessibilityLabel="Loading your sessions" style={{ gap: 10 }}><Skeleton width="60%" /><Skeleton width="40%" /></View> : null}
       {sessions ? (<>
         {MOBILITY_ROUTINES.map((r) => (
-          <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: t.border, borderRadius: radius.md, padding: 12 }}>
+          <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: t.border, borderCurve: 'continuous', borderRadius: radius.md, padding: 12 }}>
             <View style={{ flex: 1 }}>
               <Text v="bodyStrong">{r.name}</Text>
               <Text v="caption" tone="muted">{r.blurb}</Text>
@@ -128,7 +129,7 @@ export const MobilityCard: React.FC = () => {
         {manual ? (
           <View style={{ gap: 8 }}>
             <Text v="small">Minutes</Text>
-            <TextInput value={minutes} onChangeText={(v) => setMinutes(v.replace(/\D/g, '').slice(0, 3))} keyboardType="number-pad" accessibilityLabel="Minutes" style={{ minHeight: 44, borderWidth: 1, borderColor: t.border, borderRadius: radius.md, paddingHorizontal: 12, color: t.text, width: 110 }} />
+            <TextInput value={minutes} onChangeText={(v) => setMinutes(v.replace(/\D/g, '').slice(0, 3))} keyboardType="number-pad" accessibilityLabel="Minutes" style={{ minHeight: 44, borderWidth: 1, borderColor: t.border, borderCurve: 'continuous', borderRadius: radius.md, paddingHorizontal: 12, color: t.text, width: 110 }} />
             <Text v="caption" tone="muted">Typed-in sessions are saved to your own history only. They are not verified, so they do not earn XP or count toward challenges.</Text>
             <Button title="Save to history" onPress={() => void saveManual()} disabled={busy} />
           </View>

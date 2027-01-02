@@ -93,17 +93,12 @@ export async function markAllRead(): Promise<void> {
   }
 }
 
-export async function removeNotification(id: string): Promise<void> {
-  const before = state;
-  const target = state.items.find((n) => n.id === id);
-  if (!target) return;
-  set({ items: state.items.filter((n) => n.id !== id), unreadCount: target.read ? state.unreadCount : Math.max(0, state.unreadCount - 1) });
-  try {
-    await apiRequest(`/api/notifications/${encodeURIComponent(id)}`, { method: 'DELETE' });
-  } catch (e) {
-    set({ items: before.items, unreadCount: before.unreadCount });
-    throw e;
-  }
+/** Takes it off the list and returns how to put it back. The caller tells the server (removeWithUndo). */
+export function hideNotification(target: AppNotification): () => void {
+  const at = state.items.findIndex((n) => n.id === target.id), unread = target.read ? 0 : 1;
+  if (at < 0) return () => undefined;
+  set({ items: state.items.filter((n) => n.id !== target.id), unreadCount: Math.max(0, state.unreadCount - unread) });
+  return () => { if (!state.items.some((n) => n.id === target.id)) set({ items: [...state.items.slice(0, at), target, ...state.items.slice(at)], unreadCount: state.unreadCount + unread }); };
 }
 
 /** Fetches only the count; when it changed and the list is loaded, refreshes the list too. */

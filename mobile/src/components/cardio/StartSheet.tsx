@@ -20,7 +20,7 @@ const MethodCard: React.FC<{ icon: IconName; title: string; desc: string; onPres
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${desc}`}
       accessibilityState={{ disabled: !!disabled }}
-      style={({ pressed }) => ({ minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radius.md, borderWidth: 1, borderColor: t.border, backgroundColor: t.surfaceAlt, padding: 12, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 })}
+      style={({ pressed }) => ({ minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, borderCurve: 'continuous', borderRadius: radius.md, borderWidth: 1, borderColor: t.border, backgroundColor: t.surfaceAlt, padding: 12, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 })}
     >
       <Icon name={icon} size={22} color={t.accentText} />
       <View style={{ flex: 1 }}>

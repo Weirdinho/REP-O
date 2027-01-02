@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../../utils/api';
+import { lastAnswer } from '../../utils/answers';
 import type { RecommendationsPayload } from '../../utils/trainingClient';
 
 /** Fetches GET /api/training/recommendations. `explain` (Pro) asks for the AI-reworded explanation. */
 export function useRecommendations(refreshKey: string | number = 0, explain = false) {
-  const [data, setData] = useState<RecommendationsPayload | null>(null);
+  const [data, setData] = useState<RecommendationsPayload | null>(() => lastAnswer('/api/training/recommendations'));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [nonce, setNonce] = useState(0);

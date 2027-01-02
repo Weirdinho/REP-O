@@ -20,6 +20,8 @@
     --sar: env(safe-area-inset-right, 0px);
     --sab: env(safe-area-inset-bottom, 0px);
     --sal: env(safe-area-inset-left, 0px);
+    /* What the on-screen keyboard covers at the bottom (utils/keyboard). */
+    --kb: 0px;
     /* Full height of the two app bars on phones. Anything that sits against them uses these instead of its own number. */
     --app-header: calc(52px + var(--sat));
     --app-nav: calc(57px + max(0.5rem, var(--sab)));
@@ -58,6 +60,13 @@
     letter-spacing: -0.02em;
   }
 
+  /* Headings break into lines of similar length, and running text does not end on a single word. */
+  h1, h2, h3, h4 { text-wrap: balance; }
+  p, li, dd { text-wrap: pretty; }
+
+  /* Manrope's figures have different widths (1 is much narrower than 0). Where numbers stand in columns or change while you look, they line up. */
+  table, dl, time, input, select, output, [role="timer"], [role="status"], [aria-live], .font-display { font-variant-numeric: tabular-nums; }
+
   .font-mono-tabular {
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
     font-variant-numeric: tabular-nums;
@@ -86,6 +95,26 @@
   .text-balance {
     text-wrap: balance;
   }
+
+  /*
+   * A small control with a finger-sized area around it: at least 44 by 44, centred, without changing how it looks. The control itself must be
+   * positioned (relative or absolute). Not for controls that stand closer together than that.
+   */
+  .hit::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Corners that run into the sides without a visible start, as on iPhones, where the browser can draw them. Cards, sheets, buttons and fields alike; circles and pills stay round. */
+@supports (corner-shape: superellipse(1.4)) {
+  [class*='rounded-lg'], [class*='rounded-xl'], [class*='rounded-2xl'], [class*='rounded-3xl'], [class*='rounded-t-2xl'] { corner-shape: superellipse(1.4); }
+  [class*='rounded-full'] { corner-shape: round; }
 }
 
 /* A bottom sheet's colour continues below its edge, so nothing shows through while it springs back or if the browser leaves a strip there. */
@@ -127,6 +156,34 @@
   .repwise-fab-glow, .repwise-page-in { animation: none !important; }
   .repwise-fab { transition: none !important; }
 }
+
+/*
+ * Page transitions (utils/glide, App.tsx). Short, only opacity and position, and never in the way: a tap during the movement goes to the new page,
+ * and a new change of page ends the running one. The bars have names of their own so that a page moves beneath them.
+ */
+.vt-header { view-transition-name: app-header; }
+.vt-nav { view-transition-name: app-nav; }
+.vt-side { view-transition-name: app-side; }
+.vt-coach { view-transition-name: app-coach; }
+.vt-toasts { view-transition-name: app-toasts; }
+::view-transition { pointer-events: none; }
+::view-transition-group(app-header), ::view-transition-group(app-nav), ::view-transition-group(app-side), ::view-transition-group(app-coach), ::view-transition-group(app-toasts) { z-index: 5; animation: none; }
+::view-transition-old(app-header), ::view-transition-old(app-nav), ::view-transition-old(app-side), ::view-transition-old(app-coach), ::view-transition-old(app-toasts) { display: none; }
+::view-transition-new(app-header), ::view-transition-new(app-nav), ::view-transition-new(app-side), ::view-transition-new(app-coach), ::view-transition-new(app-toasts) { animation: none; }
+::view-transition-group(.page-tab), ::view-transition-group(.page-in), ::view-transition-group(.page-out) { animation: none; }
+::view-transition-old(.page-tab), ::view-transition-old(.page-in), ::view-transition-old(.page-out) { animation: page-leave 90ms ease-in both; }
+::view-transition-new(.page-tab) { animation: page-arrive 200ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both; }
+::view-transition-new(.page-in) { --from: 22px; animation: page-slide 240ms cubic-bezier(0.22, 1, 0.36, 1) 30ms both; }
+::view-transition-new(.page-out) { --from: -22px; animation: page-slide 240ms cubic-bezier(0.22, 1, 0.36, 1) 30ms both; }
+@keyframes page-leave { to { opacity: 0; } }
+@keyframes page-arrive { from { opacity: 0; transform: translateY(6px); } }
+@keyframes page-slide { from { opacity: 0; transform: translateX(var(--from)); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+/* Messages rise into place. */
+@keyframes repwise-toast { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
+.repwise-toast { animation: repwise-toast 220ms cubic-bezier(0.22, 1, 0.36, 1); }
 
 /* Account page: rows briefly glow after a successful save. */
 @keyframes repwise-saved-flash { 0% { background-color: rgba(183, 243, 107, 0.45); } 100% { background-color: transparent; } }

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
+import { lastAnswer } from '../../utils/answers';
 import type { ProgrammeWeek, ProgrammeStatus } from '../../utils/programme';
 import { setsLine } from '../../utils/setPlan';
 import { ProNote } from '../plans/ProNote';
@@ -18,7 +19,7 @@ interface ProgrammeResponse {
 export const ProgrammeCard: React.FC = () => {
   const { plans, user, notify } = useApp();
   const strength = plans.filter((p) => p.kind !== 'circuit');
-  const [data, setData] = useState<ProgrammeResponse | null>(null);
+  const [data, setData] = useState<ProgrammeResponse | null>(() => lastAnswer('/api/training/programme'));
   const [planId, setPlanId] = useState('');
   const [weeks, setWeeks] = useState(4);
   const [busy, setBusy] = useState(false);

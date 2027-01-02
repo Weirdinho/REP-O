@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Check, Loader2, Swords, Trophy, X } from 'lucide-react';
 import { apiRequest } from '../../utils/api';
+import { SkeletonRows } from '../Skeleton';
+import { lastAnswer } from '../../utils/answers';
 import { DUEL_DEFAULT_DAYS, DUEL_FORMATS, DUEL_FORMAT_BY_ID, DUEL_INVITE_DAYS, DUEL_MAX_DAYS, DUEL_MIN_DAYS, type DuelFormat } from '../../data/duelFormats';
 import type { DuelOut, DuelScoreOut, DuelsResponse, FriendRow } from '../../types/engagement.ts';
 import { Avatar, Chip, InlineError, fmtRange } from './common';
-import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED, Sheet, Spinner, errMsg } from '../nutrition/ui';
+import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED, Sheet, errMsg } from '../nutrition/ui';
 
 const Bar: React.FC<{ name: string; s: DuelScoreOut; unit: string; max: number; lead: boolean; you?: boolean }> = ({ name, s, unit, max, lead, you }) => (
   <div className="space-y-1">
@@ -100,7 +102,7 @@ const NewDuelSheet: React.FC<{ onClose: () => void; onCreated: () => void }> = (
   return (
     <Sheet title="Challenge a friend" onClose={onClose} footer={<button type="button" className={`${BTN_PRIMARY} w-full`} disabled={busy || !handle} onClick={() => void send()}>{busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />} Send challenge</button>}>
       <div className="space-y-4">
-        {friends === null && !error ? <Spinner label="Loading friends…" /> : friends && friends.length === 0 ? (
+        {friends === null && !error ? <SkeletonRows rows={2} label="Loading friends" /> : friends && friends.length === 0 ? (
           <p className={`text-sm ${MUTED}`}>You have no friends yet. Opt in to the leaderboard and add a friend by handle, then come back.</p>
         ) : (
           <>
@@ -134,7 +136,7 @@ const NewDuelSheet: React.FC<{ onClose: () => void; onCreated: () => void }> = (
 };
 
 export const DuelsPanel: React.FC<{ openId?: string | null }> = ({ openId }) => {
-  const [data, setData] = useState<DuelsResponse | null>(null);
+  const [data, setData] = useState<DuelsResponse | null>(() => lastAnswer('/api/duels'));
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -164,7 +166,7 @@ export const DuelsPanel: React.FC<{ openId?: string | null }> = ({ openId }) => 
         <button type="button" className={BTN_PRIMARY} onClick={() => setCreating(true)}><Swords className="h-4 w-4" aria-hidden="true" /> Challenge a friend</button>
       </div>
       <InlineError message={actionError} />
-      {error ? <ErrorState message={error} onRetry={load} /> : !data ? <Spinner label="Loading friend challenges…" /> : nothing ? (
+      {error && !data ? <ErrorState message={error} onRetry={load} /> : !data ? <SkeletonRows rows={2} label="Loading friend challenges" className={CARD} /> : nothing ? (
         <div className={`${CARD} p-8 text-center`}><Swords className="mx-auto h-6 w-6 text-[#B7F36B]" aria-hidden="true" /><p className="mt-2 font-semibold">No friend challenges yet</p><p className={`mt-1 text-sm ${MUTED}`}>Pick a friend and a format. They get the rules before they accept.</p></div>
       ) : (
         <>

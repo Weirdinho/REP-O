@@ -26,7 +26,7 @@ export const MealTile: React.FC<{ size?: number }> = ({ size = 48 }) => {
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={{ width: size, height: size, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceAlt, borderWidth: 1, borderColor: t.border }}
+      style={{ width: size, height: size, borderCurve: 'continuous', borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceAlt, borderWidth: 1, borderColor: t.border }}
     >
       <Ionicons name="restaurant-outline" size={size * 0.48} color={t.accentText} />
     </View>

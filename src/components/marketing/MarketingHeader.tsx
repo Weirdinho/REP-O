@@ -64,12 +64,13 @@ export const MarketingHeader: React.FC<Props> = ({ onStart, onLogin, signedIn, t
             {theme === 'dark' ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
           </button>
           {!signedIn && (
-            <button type="button" onClick={onLogin} className={`hidden min-h-[40px] px-3 sm:inline-flex items-center ${linkCls} ${focusCls}`}>
+            <button type="button" data-enter="login" onClick={onLogin} className={`hidden min-h-[40px] px-3 sm:inline-flex items-center ${linkCls} ${focusCls}`}>
               Log in
             </button>
           )}
           <button
             type="button"
+            data-enter="start"
             onClick={onStart}
             className={`inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-xl bg-[#B7F36B] px-4 py-2 text-sm font-semibold text-[#0B0D0C] transition hover:brightness-95 ${focusCls}`}
           >

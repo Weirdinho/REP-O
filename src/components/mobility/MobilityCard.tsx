@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Clock, Leaf, Play, ShieldCheck } from 'lucide-react';
 import { MOBILITY_MOVE_BY_ID, MOBILITY_ROUTINES, SWITCH_SEC, routineSeconds, type MobilityMove, type MobilityRoutine } from '../../data/mobility.ts';
 import { apiRequest } from '../../utils/api';
-import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, MUTED, Sheet, Spinner, errMsg } from '../nutrition/ui';
+import { SkeletonRows } from '../Skeleton';
+import { lastAnswer } from '../../utils/answers';
+import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, MUTED, Sheet, errMsg } from '../nutrition/ui';
 
 interface SessionOut { id: string; routineId: string; source: 'timed' | 'manual'; date: string; durationSec: number; verified: boolean }
 interface FinishOut { session: SessionOut; counted: boolean; reason: string | null; xp: number }
@@ -105,7 +107,7 @@ const Runner: React.FC<{ routine: MobilityRoutine; runId: string; startedMs: num
 
 /** Mobility routines, history, and the (honest) status of step data. */
 export const MobilityCard: React.FC = () => {
-  const [sessions, setSessions] = useState<SessionOut[] | null>(null);
+  const [sessions, setSessions] = useState<SessionOut[] | null>(() => lastAnswer<{ sessions: SessionOut[] }>('/api/mobility/sessions')?.sessions ?? null);
   const [error, setError] = useState<string | null>(null);
   const [run, setRun] = useState<{ routine: MobilityRoutine; id: string; startedMs: number } | null>(null);
   const [result, setResult] = useState<FinishOut | null>(null);
@@ -152,7 +154,7 @@ export const MobilityCard: React.FC = () => {
       </div>
       <p className={`text-sm ${MUTED}`}>Guided routines on a timer. Completed timed sessions earn XP and count toward mobility challenges.</p>
       {error && <ErrorState message={error} onRetry={load} />}
-      {!sessions && !error && <Spinner />}
+      {!sessions && !error && <SkeletonRows rows={2} picture={false} label="Loading your sessions" />}
       {sessions && (
         <>
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">

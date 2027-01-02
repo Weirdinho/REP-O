@@ -104,7 +104,7 @@ export const ExerciseAnatomyPanel: React.FC<{ exercise: Exercise; exercises: Exe
       )}
 
       {note ? (
-        <View style={{ gap: 4, padding: 12, borderRadius: radius.md, backgroundColor: t.surfaceAlt }}>
+        <View style={{ gap: 4, padding: 12, borderCurve: 'continuous', borderRadius: radius.md, backgroundColor: t.surfaceAlt }}>
           <Text v="label" tone="muted">Why these muscles</Text>
           <Text v="small" tone="soft">{note}</Text>
         </View>

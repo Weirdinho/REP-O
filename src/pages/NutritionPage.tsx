@@ -1,9 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookmarkPlus, CalendarDays, ChevronLeft, ChevronRight, Copy, Pencil, Pill, Plus, Utensils } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiRequest, PRO_REQUIRED_EVENT } from '../utils/api';
+import { lastAnswer } from '../utils/answers';
+import { SkeletonCard } from '../components/Skeleton';
 import type { User } from '../types/repwise';
-import { groupByMeal, shiftDate, todayLocal } from '../utils/nutritionMath';
+import { groupByMeal, shiftDate, sumMacros, todayLocal } from '../utils/nutritionMath';
 import { MEAL_LABELS, MEAL_TYPES } from '../types/nutrition';
 import type { FoodEntry, MealType, NutritionDayLog } from '../types/nutrition';
 import { CalorieRing, MacroBar } from '../components/nutrition/NutritionCharts';
@@ -13,7 +15,7 @@ import { TrendsTab } from '../components/nutrition/TrendsTab';
 import { GoalsTab } from '../components/nutrition/GoalsTab';
 import { PlanTab, PlannedToday } from '../components/nutrition/PlanTab';
 import { MealIdeas } from '../components/nutrition/MealIdeas';
-import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, MUTED, MacroLine, ProBadge, Spinner, errMsg, fmt } from '../components/nutrition/ui';
+import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, MUTED, MacroLine, ProBadge, errMsg, fmt } from '../components/nutrition/ui';
 
 type Tab = 'today' | 'plan' | 'ideas' | 'trends' | 'goals';
 const TABS: { id: Tab; label: string }[] = [
@@ -36,14 +38,18 @@ function prettyDate(date: string): string {
 }
 
 
-const TodayTab: React.FC<{ onGoals: () => void; isPro: boolean }> = ({ onGoals, isPro }) => {
-  const { notify, openPro } = useApp();
+/** The meal somebody most likely wants to log at this time of day. */
+const mealNow = (h = new Date().getHours()): MealType => (h < 11 ? 'breakfast' : h < 16 ? 'lunch' : h < 22 ? 'dinner' : 'snack');
+
+const TodayTab: React.FC<{ onGoals: () => void; isPro: boolean; /** Goes up each time somebody asks to log food from elsewhere. */ add: number }> = ({ onGoals, isPro, add }) => {
+  const { notify, openPro, removeWithUndo } = useApp();
   const [date, setDate] = useState(todayLocal());
-  const [log, setLog] = useState<NutritionDayLog | null>(null);
+  const [log, setLog] = useState<NutritionDayLog | null>(() => lastAnswer(`/api/nutrition/log?date=${todayLocal()}`));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [sheet, setSheet] = useState<SheetState>(null);
   const [copying, setCopying] = useState(false);
+  useEffect(() => { if (add) setSheet({ kind: 'add', meal: mealNow() }); }, [add]);
 
   const load = useCallback(() => {
     let cancelled = false;
@@ -58,6 +64,23 @@ const TodayTab: React.FC<{ onGoals: () => void; isPro: boolean }> = ({ onGoals, 
     };
   }, [date]);
   useEffect(() => load(), [load]);
+
+  // Another day: what was last seen of it, or the placeholder, but never the numbers of the day before.
+  const shownDate = useRef(date);
+  useEffect(() => { if (shownDate.current === date) return; shownDate.current = date; setLog(lastAnswer(`/api/nutrition/log?date=${date}`)); }, [date]);
+
+  const remove = (entry: FoodEntry) => {
+    const change = (f: (entries: FoodEntry[]) => FoodEntry[]) => setLog((p) => { if (!p || p.date !== date) return p; const entries = f(p.entries); return { ...p, entries, totals: sumMacros(entries) }; });
+    const at = log?.entries.findIndex((e) => e.id === entry.id) ?? 0;
+    change((l) => l.filter((e) => e.id !== entry.id));
+    setSheet(null);
+    removeWithUndo(`${entry.name} removed.`, {
+      path: `/api/nutrition/log/${encodeURIComponent(entry.id)}`,
+      affects: /^\/api\/(nutrition\/(log|summary|adaptive)|today|gamification|challenges)/,
+      restore: () => change((l) => (l.some((e) => e.id === entry.id) ? l : [...l.slice(0, at), entry, ...l.slice(at)])),
+      failedText: `${entry.name} could not be removed. It is back in your diary.`,
+    });
+  };
 
   const apply = (r: LogResult) => setLog((p) => (p ? { ...p, entries: r.entries, totals: r.totals } : p));
 
@@ -114,10 +137,10 @@ const TodayTab: React.FC<{ onGoals: () => void; isPro: boolean }> = ({ onGoals, 
         </button>
       </div>
 
-      {error ? (
+      {error && !log ? (
         <ErrorState message={error} onRetry={load} />
       ) : !log ? (
-        <Spinner />
+        <div className="space-y-5"><SkeletonCard lines={4} label="Loading your diary" /><div className="grid gap-4 lg:grid-cols-2"><SkeletonCard lines={2} /><SkeletonCard lines={2} /></div></div>
       ) : (
         <div className="space-y-5" aria-busy={loading}>
           {/* Dashboard */}
@@ -239,15 +262,22 @@ const TodayTab: React.FC<{ onGoals: () => void; isPro: boolean }> = ({ onGoals, 
       )}
 
       {sheet?.kind === 'add' && <AddFoodSheet date={date} meal={sheet.meal} onClose={() => setSheet(null)} onLogged={apply} />}
-      {sheet?.kind === 'edit' && <EditEntrySheet entry={sheet.entry} onClose={() => setSheet(null)} onChanged={apply} />}
+      {sheet?.kind === 'edit' && <EditEntrySheet entry={sheet.entry} onClose={() => setSheet(null)} onChanged={apply} onRemove={remove} />}
       {sheet?.kind === 'save' && <SaveMealSheet date={date} meal={sheet.meal} onClose={() => setSheet(null)} />}
     </div>
   );
 };
 
 export const NutritionPage: React.FC = () => {
-  const { setConsumerTab, user, setUser } = useApp();
+  const { setConsumerTab, user, setUser, tabIntent, clearTabIntent } = useApp();
   const [tab, setTab] = useState<Tab>('today');
+  const [add, setAdd] = useState(0);
+  useEffect(() => {
+    const s = tabIntent?.section;
+    if (!s) return;
+    if (s === 'add') { setTab('today'); setAdd((n) => n + 1); } else if (TABS.some((t) => t.id === s)) setTab(s as Tab);
+    clearTabIntent();
+  }, [tabIntent, clearTabIntent]);
   const isPro = user?.planTier === 'pro';
 
   // Defensive: a Pro plan may have expired mid-session. A Pro-only call answering 403 PRO_REQUIRED refreshes the user so
@@ -294,7 +324,7 @@ export const NutritionPage: React.FC = () => {
       </div>
 
       <div id="nut-panel" role="tabpanel" aria-labelledby={`nut-tab-${tab}`}>
-        {tab === 'today' && <TodayTab onGoals={() => setTab('goals')} isPro={isPro} />}
+        {tab === 'today' && <TodayTab onGoals={() => setTab('goals')} isPro={isPro} add={add} />}
         {tab === 'plan' && <PlanTab onGoals={() => setTab('goals')} />}
         {tab === 'ideas' && <MealIdeas isPro={isPro} onGoals={() => setTab('goals')} />}
         {tab === 'trends' && <TrendsTab onGoals={() => setTab('goals')} />}

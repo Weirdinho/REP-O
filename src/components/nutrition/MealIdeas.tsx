@@ -2,13 +2,15 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Heart, Search, SlidersHorizontal, Target, UtensilsCrossed } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
+import { SkeletonGrid } from '../Skeleton';
+import { lastAnswer } from '../../utils/answers';
 import { defaultMealForHour } from '../../utils/nutritionMath';
 import { todayLocal } from '../../utils/nutritionMath';
 import { DIET_OPTIONS } from '../../types/meals';
 import type { DietTag, Meal, MealPreferences, MealRecommendation, MealRecommendationResponse } from '../../types/meals';
 import { MEAL_LABELS, MEAL_TYPES } from '../../types/nutrition';
 import type { MealType } from '../../types/nutrition';
-import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED, ProBadge, Spinner, errMsg, fmt } from './ui';
+import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED, ProBadge, errMsg, fmt } from './ui';
 import { MealCard } from './MealCard';
 import { MealDetailSheet } from './MealDetailSheet';
 import { MealPreferencesSheet } from './MealPreferencesSheet';
@@ -233,7 +235,7 @@ export const MealIdeas: React.FC<{ isPro: boolean; onGoals?: () => void }> = ({ 
           {error ? (
             <ErrorState message={error} onRetry={() => setNonce((n) => n + 1)} />
           ) : loading ? (
-            <Spinner label="Finding ideas…" />
+            <SkeletonGrid cards={4} label="Finding ideas" />
           ) : items.length === 0 ? (
             <EmptyIdeas text="No ideas match your preferences for this meal. Loosen your allergen, diet or budget settings to see more." onPrefs={() => setPrefsOpen(true)} />
           ) : (
@@ -424,7 +426,7 @@ const BrowseView: React.FC<{ cardProps: CardProps; onPrefs: () => void }> = ({ c
       {error ? (
         <ErrorState message={error} onRetry={() => setNonce((n) => n + 1)} />
       ) : meals === null ? (
-        <Spinner label="Loading meals…" />
+        <SkeletonGrid cards={4} label="Loading meals" />
       ) : meals.length === 0 ? (
         <EmptyIdeas text="No meals match these filters. Meals with your saved allergens are hidden; check your preferences if you expected more." onPrefs={onPrefs} />
       ) : (
@@ -474,7 +476,7 @@ const FavoritesView: React.FC<{ cardProps: CardProps; favMap: Record<string, boo
   const visible = useMemo(() => (meals ?? []).filter((m) => favMap[m.id] !== false), [meals, favMap]);
 
   if (error) return <ErrorState message={error} onRetry={() => setNonce((n) => n + 1)} />;
-  if (meals === null) return <Spinner label="Loading favourites…" />;
+  if (meals === null) return <SkeletonGrid cards={2} label="Loading favourites" />;
   if (visible.length === 0)
     return (
       <div className={`${CARD} space-y-2 p-6 text-center`}>

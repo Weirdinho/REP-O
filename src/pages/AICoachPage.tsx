@@ -13,7 +13,7 @@ import type { SuggestionsResponse } from '../utils/insightsClient';
 const FALLBACK_PROMPTS = ['How do I squat with clean depth?', 'How much protein do I need for my goal?', 'How can I stay consistent in a busy week?'];
 
 export const AICoachPage: React.FC = () => {
-  const { user, notify, openPro } = useApp();
+  const { user, notify, openPro, removeWithUndo } = useApp();
   const [nutritionAware, setNutritionAware] = useState(user?.planTier === 'pro');
   const [configured, setConfigured] = useState(true);
   const [conversations, setConversations] = useState<AIConversation[]>([]);
@@ -171,15 +171,17 @@ export const AICoachPage: React.FC = () => {
     setSending(false);
   };
 
-  const handleDeleteConv = async (id: string) => {
-    try {
-      await apiRequest(`/api/ai/conversations/${id}`, { method: 'DELETE' });
-      setConversations((prev) => prev.filter((c) => c.id !== id));
-      if (activeConvId === id) setActiveConvId(null);
-      notify('Conversation removed.', 'info');
-    } catch {
-      // ignore
-    }
+  const handleDeleteConv = (id: string) => {
+    const at = conversations.findIndex((c) => c.id === id), conv = conversations[at], wasOpen = activeConvId === id;
+    if (!conv) return;
+    setConversations((prev) => prev.filter((c) => c.id !== id));
+    if (wasOpen) setActiveConvId(null);
+    removeWithUndo('Conversation deleted.', {
+      path: `/api/ai/conversations/${id}`,
+      affects: /^\/api\/ai\/conversations/,
+      restore: () => { setConversations((prev) => (prev.some((c) => c.id === id) ? prev : [...prev.slice(0, at), conv, ...prev.slice(at)])); if (wasOpen) setActiveConvId((now) => now ?? id); },
+      failedText: 'The conversation could not be deleted.',
+    });
   };
 
   return (
@@ -403,7 +405,7 @@ export const AICoachPage: React.FC = () => {
           {!nutritionAware && !loading && (
             <p className="px-4 pb-3 text-[11px] text-[#5A635C] dark:text-[#929B94]">
               Coach can't see your nutrition log on the Free plan — general nutrition advice is still available.{' '}
-              <button type="button" onClick={() => openPro('coach_nutrition')} className="font-semibold underline hover:text-[#111412] dark:hover:text-[#F4F6F2]">
+              <button type="button" onClick={() => openPro('coach_nutrition')} className="hit relative font-semibold underline hover:text-[#111412] dark:hover:text-[#F4F6F2]">
                 Learn more
               </button>
             </p>

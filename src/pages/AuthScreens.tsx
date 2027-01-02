@@ -7,8 +7,7 @@ import { AuthField } from '../components/auth/AuthField';
 import { PasswordBarbell } from '../components/auth/PasswordBarbell';
 import type { User } from '../types/repwise';
 import { passwordProblem } from '../utils/password';
-import rackPhoto from '../assets/auth/rack.webp';
-import dumbbellsPhoto from '../assets/auth/dumbbells.webp';
+import { PHOTOS } from '../data/photos';
 
 type AuthMode = 'login' | 'signup' | 'forgot' | 'reset';
 
@@ -175,8 +174,8 @@ export const AuthScreens: React.FC = () => {
   /** Both photos stay mounted so changing screens cross-fades instead of popping. */
   const photos = (position: [string, string]) => (
     <>
-      <img src={rackPhoto} alt="" className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 motion-reduce:transition-none ${position[0]} ${isSignup ? 'opacity-0' : 'opacity-100'}`} />
-      <img src={dumbbellsPhoto} alt="" className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 motion-reduce:transition-none ${position[1]} ${isSignup ? 'opacity-100' : 'opacity-0'}`} />
+      <img {...PHOTOS.rack} alt="" className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 motion-reduce:transition-none ${position[0]} ${isSignup ? 'opacity-0' : 'opacity-100'}`} />
+      <img {...PHOTOS.dumbbells} alt="" className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 motion-reduce:transition-none ${position[1]} ${isSignup ? 'opacity-100' : 'opacity-0'}`} />
     </>
   );
 

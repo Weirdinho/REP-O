@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { openLayer } from '../utils/navHistory';
 import { SHEET_SLOP, exitMs, pullIntent, releaseVelocity, sheetOffset, shouldDismiss, type PullStart } from '../utils/sheetGesture';
 
 const FOCUSABLE =
@@ -17,6 +18,7 @@ const SPRING = 'cubic-bezier(0.3, 1.25, 0.5, 1)';
 
 // ---------- one lock and one stack for every open sheet ----------
 const stack: HTMLElement[] = [];
+export const anySheetOpen = (): boolean => stack.length > 0;
 let unlock: (() => void) | null = null;
 const syncLock = () => {
   if (stack.length && !unlock) {
@@ -99,7 +101,7 @@ export const ModalSheet: React.FC<ModalSheetProps> = ({ title, description, onCl
     (first ?? panel).focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (stack[stack.length - 1] !== root) return;
-      if (e.key === 'Escape') { e.stopPropagation(); onCloseRef.current(); return; }
+      if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); onCloseRef.current(); return; }
       if (e.key !== 'Tab') return;
       const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.offsetParent !== null);
       if (!items.length) return;
@@ -114,6 +116,9 @@ export const ModalSheet: React.FC<ModalSheetProps> = ({ title, description, onCl
       previouslyFocused?.focus?.({ preventScroll: true });
     };
   }, []);
+
+  // Back closes the sheet and stays on the page underneath.
+  useEffect(() => openLayer(() => onCloseRef.current()), []);
 
   // Dragging. Touch listeners must be able to stop the page from scrolling, which React's own handlers cannot.
   useEffect(() => {
@@ -193,7 +198,7 @@ export const ModalSheet: React.FC<ModalSheetProps> = ({ title, description, onCl
   }, []);
 
   return createPortal(
-    <div ref={rootRef} data-sheet="" className="fixed inset-0 z-[60] flex items-end justify-center dialog:items-center dialog:p-4">
+    <div ref={rootRef} data-sheet="" className="fixed inset-0 z-[60] flex items-end justify-center pb-[var(--kb)] dialog:items-center dialog:p-4 dialog:pb-[calc(1rem+var(--kb))]">
       <div data-sheet-backdrop="" aria-hidden="true" onClick={onClose} className="absolute inset-x-0 top-0 -bottom-[50vh] bg-black/60" />
       <div
         ref={panelRef}
@@ -203,7 +208,7 @@ export const ModalSheet: React.FC<ModalSheetProps> = ({ title, description, onCl
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
-        className="sheet-panel relative flex max-h-[min(92dvh,calc(100dvh-var(--sat)-0.75rem))] w-full flex-col rounded-t-2xl border border-b-0 border-black/10 bg-white text-[#111412] shadow-2xl focus:outline-none sm:max-w-lg dialog:max-h-[min(88dvh,calc(100dvh-2rem))] dialog:rounded-2xl dialog:border-b dark:border-white/10 dark:bg-[#151917] dark:text-[#F4F6F2]"
+        className="sheet-panel relative flex max-h-[min(92dvh,calc(100dvh-var(--sat)-var(--kb)-0.75rem))] w-full flex-col rounded-t-2xl border border-b-0 border-black/10 bg-white text-[#111412] shadow-2xl focus:outline-none sm:max-w-lg dialog:max-h-[min(88dvh,calc(100dvh-var(--kb)-2rem))] dialog:rounded-2xl dialog:border-b dark:border-white/10 dark:bg-[#151917] dark:text-[#F4F6F2]"
       >
         <div data-sheet-grip="" className="shrink-0 touch-none select-none border-b border-black/8 dialog:touch-auto dialog:select-auto dark:border-white/8">
           <div aria-hidden="true" className="flex h-5 items-center justify-center dialog:hidden"><span className="h-[5px] w-10 rounded-full bg-black/20 dark:bg-white/25" /></div>
@@ -215,8 +220,8 @@ export const ModalSheet: React.FC<ModalSheetProps> = ({ title, description, onCl
             <button type="button" onClick={onClose} aria-label={closeLabel} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-black/12 dark:border-white/12"><X className="h-4 w-4" /></button>
           </div>
         </div>
-        <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 dialog:pb-4 ${footer ? 'pb-4' : 'pb-[max(1rem,var(--sab))]'}`}>{children}</div>
-        {footer && <div className="shrink-0 border-t border-black/8 px-5 pb-[max(0.75rem,var(--sab))] pt-3 dialog:pb-3 dark:border-white/8">{footer}</div>}
+        <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 dialog:pb-4 ${footer ? 'pb-4' : 'pb-[max(1rem,calc(var(--sab)-var(--kb)))]'}`}>{children}</div>
+        {footer && <div className="shrink-0 border-t border-black/8 px-5 pb-[max(0.75rem,calc(var(--sab)-var(--kb)))] pt-3 dialog:pb-3 dark:border-white/8">{footer}</div>}
       </div>
     </div>,
     document.body,

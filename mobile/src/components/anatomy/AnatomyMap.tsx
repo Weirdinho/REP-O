@@ -398,7 +398,7 @@ const s = StyleSheet.create({
   toggleBtn: { borderRadius: radius.pill, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   legendRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: 16, rowGap: 6 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  card: { borderRadius: radius.lg, borderWidth: 1, padding: 16 },
+  card: { borderCurve: 'continuous', borderRadius: radius.lg, borderWidth: 1, padding: 16 },
 });
 
 export default AnatomyMap;

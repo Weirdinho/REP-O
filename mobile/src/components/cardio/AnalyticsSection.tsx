@@ -1,12 +1,13 @@
 /** Advanced cardio analytics (Pro). Free accounts see one note about it; a 403 PRO_REQUIRED does the same. */
 import React, { useEffect, useState } from 'react';
+import { lastAnswer } from '@shared/utils/answers';
 import { View } from 'react-native';
 import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import { activityInfo, formatPace } from '@shared/utils/cardioMath';
 import type { CardioActivity, CardioAnalytics } from '@shared/types/cardio';
 import { fonts, radius, useTheme } from '@/theme';
-import { Badge, Button, Card, Chip, ChipRow, ErrorBanner, Icon, Loading, ProgressBar, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, ChipRow, ErrorBanner, Icon, ProgressBar, Text, SkeletonChart } from '@/components/ui';
 import { TrendLineChart } from '@/components/Charts';
 import { fmtMinutes } from './shared';
 import { gateOf } from '@/lib/pro';
@@ -15,7 +16,7 @@ import { ProNote } from '@/components/plans/ProNote';
 export const AnalyticsSection: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
   const { user } = useApp();
   const isPro = user?.planTier === 'pro';
-  const [data, setData] = useState<CardioAnalytics | null>(null);
+  const [data, setData] = useState<CardioAnalytics | null>(() => lastAnswer('/api/cardio/analytics'));
   const [error, setError] = useState<string | null>(null);
   const [lockedByServer, setLockedByServer] = useState(false);
   const [nonce, setNonce] = useState(0);
@@ -42,7 +43,7 @@ export const AnalyticsSection: React.FC<{ refreshKey: number }> = ({ refreshKey 
       {error && !data ? (
         <ErrorBanner message={error} onRetry={() => setNonce((n) => n + 1)} />
       ) : !data ? (
-        <View style={{ height: 120 }}><Loading label="Loading analytics…" /></View>
+        <SkeletonChart label="Loading analytics" />
       ) : data.byActivity.length === 0 ? (
         <Card><Text v="bodyStrong">Nothing to analyse yet</Text><Text v="small" tone="muted">Log a few cardio sessions and your activity split, personal bests and pace trends will appear here.</Text></Card>
       ) : (

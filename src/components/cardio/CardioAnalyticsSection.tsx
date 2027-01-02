@@ -4,16 +4,18 @@ import { useApp } from '../../context/AppContext';
 import type { CardioActivity, CardioAnalytics } from '../../types/cardio';
 import { activityInfo, formatPace } from '../../utils/cardioMath';
 import { apiRequest } from '../../utils/api';
+import { SkeletonChart } from '../Skeleton';
+import { lastAnswer } from '../../utils/answers';
 import type { ApiError } from '../../utils/api';
 import { TrendLineChart } from '../Charts';
-import { BTN_GHOST, CARD, INPUT, MUTED, Spinner, errMsg } from '../nutrition/ui';
+import { BTN_GHOST, CARD, INPUT, MUTED, errMsg } from '../nutrition/ui';
 import { ProNote } from '../plans/ProNote';
 import { fmtMinutes } from './shared';
 
 export const CardioAnalyticsSection: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
   const { user } = useApp();
   const isPro = user?.planTier === 'pro';
-  const [data, setData] = useState<CardioAnalytics | null>(null);
+  const [data, setData] = useState<CardioAnalytics | null>(() => lastAnswer('/api/cardio/analytics'));
   const [error, setError] = useState<string | null>(null);
   const [lockedByServer, setLockedByServer] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -49,7 +51,7 @@ export const CardioAnalyticsSection: React.FC<{ refreshKey: number }> = ({ refre
           <button type="button" onClick={() => setNonce((n) => n + 1)} className={BTN_GHOST}>Try again</button>
         </div>
       ) : !data || loading && !data ? (
-        <div className={CARD}><Spinner label="Loading analytics…" /></div>
+        <SkeletonChart label="Loading analytics" />
       ) : data.byActivity.length === 0 ? (
         <div className={`${CARD} p-8 text-center`}>
           <p className="text-sm font-semibold">Nothing to analyse yet</p>

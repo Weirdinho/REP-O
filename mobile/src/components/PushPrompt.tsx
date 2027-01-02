@@ -31,7 +31,7 @@ export function PushPrompt() {
     notify(status === 'granted' ? 'Reminders are on. You can change this in notification settings.' : 'Notifications stay off. You can turn them on later in settings.', status === 'granted' ? 'success' : 'info');
   };
   return (
-    <View style={{ borderRadius: 12, borderWidth: 1, borderColor: t.border, padding: 14, gap: 10 }}>
+    <View style={{ borderCurve: 'continuous', borderRadius: 12, borderWidth: 1, borderColor: t.border, padding: 14, gap: 10 }}>
       <Text v="bodyStrong">Get a reminder on your training days?</Text>
       <Text v="small" tone="muted">At most one a day, none overnight, and you can turn it off any time.</Text>
       <View style={{ flexDirection: 'row', gap: 10 }}>

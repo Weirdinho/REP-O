@@ -1,6 +1,7 @@
 /** Home cards built from GET /api/today. Same facts and wording as the website; layout made for a phone. */
 import { vol, wt, wtDelta } from '@shared/utils/units';
-import React, { useEffect, useState } from 'react';
+import { TappedAmount } from '@shared/utils/amount';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
@@ -134,20 +135,17 @@ export const NutritionWidget: React.FC<{ today: TodayResponse }> = ({ today }) =
 export const WaterWidget: React.FC<{ today: TodayResponse }> = ({ today }) => {
   const { notify } = useApp();
   const [w, setW] = useState(today.water);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => setW(today.water), [today.water]);
+  const amount = useRef<TappedAmount | null>(null);
+  useEffect(() => { if (today.water) { if (amount.current) amount.current.learn(today.water); else setW(today.water); } }, [today.water]);
   if (!w) return null;
-  const add = async (deltaMl: number) => {
-    const before = w;
-    setBusy(true);
-    setW({ ...w, ml: Math.max(0, w.ml + deltaMl) });
-    try {
-      setW(await api<{ ml: number; goalMl: number }>('/api/nutrition/water', { method: 'PUT', body: { date: today.date, deltaMl } }));
-      if (deltaMl > 0) success();
-    } catch (e) {
-      setW(before);
-      notify(errorMessage(e, 'Could not update water.'), 'error');
-    } finally { setBusy(false); }
+  const add = (deltaMl: number) => {
+    if (deltaMl > 0) success();
+    amount.current ??= new TappedAmount(w, {
+      send: (d) => api<{ ml: number; goalMl: number }>('/api/nutrition/water', { method: 'PUT', body: { date: today.date, deltaMl: d } }),
+      show: setW,
+      failed: (e, lost) => notify(errorMessage(e, 'Could not update water.'), 'error', { label: 'Try again', run: () => amount.current?.add(lost) }),
+    });
+    amount.current.add(deltaMl);
   };
   return (
     <Card>
@@ -155,9 +153,9 @@ export const WaterWidget: React.FC<{ today: TodayResponse }> = ({ today }) => {
       <Big value={(w.ml / 1000).toFixed(w.ml % 1000 ? 2 : 0)} rest={`of ${(w.goalMl / 1000).toFixed(1)} L`} />
       <Bar value={w.ml} target={w.goalMl} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button title="250 ml" icon="add" variant="secondary" small disabled={busy} onPress={() => void add(250)} style={{ flex: 1 }} />
-        <Button title="500 ml" icon="add" variant="secondary" small disabled={busy} onPress={() => void add(500)} style={{ flex: 1 }} />
-        <Button title="Undo 250" variant="ghost" small disabled={busy || w.ml === 0} onPress={() => void add(-250)} />
+        <Button title="250 ml" icon="add" variant="secondary" small onPress={() => add(250)} style={{ flex: 1 }} />
+        <Button title="500 ml" icon="add" variant="secondary" small onPress={() => add(500)} style={{ flex: 1 }} />
+        <Button title="Undo 250" variant="ghost" small disabled={w.ml === 0} onPress={() => add(-250)} />
       </View>
     </Card>
   );

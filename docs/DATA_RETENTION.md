@@ -37,6 +37,8 @@ If the server stops part-way, `resumePendingDeletions()` finishes the job on the
 | --- | --- | --- | --- |
 | Payment records (provider reference, amount, currency, plan, status, dates) | Yes, with the user id replaced by an opaque value and the name replaced by "Deleted account" | Accounting and payment disputes | `PAYMENT_RETENTION_YEARS` after deletion (default 7). Stored in `retainUntil`. Nothing deletes these automatically yet; a clean-up job should be added once the period is confirmed. |
 | Deletion log | One-way hash, timestamps, counts | Evidence that deletion happened | 180 days (TTL index) |
+| Request keys (`idempotencykeys`) | A one-way hash of the key and the answer that was given | So that a request sent twice counts once | 24 hours (TTL index); deleted with the account |
+| Last answers on the person's own device | What the first screens show: account, plans, recent workouts, today's food and water, progress | So the app opens without waiting for the server | Until sign-out, the end of the session, or another account signs in |
 | Database provider backups | Outside REPWISE's control | Disaster recovery | Per provider settings; confirm in the MongoDB Atlas project |
 
 ## Open items for the operator

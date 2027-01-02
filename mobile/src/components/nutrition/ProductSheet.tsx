@@ -15,7 +15,7 @@ import type { FoodProduct, MacroKey, MealType } from '@shared/types/nutrition';
 export const ProductThumb: React.FC<{ url?: string; size?: number; name: string }> = ({ url, size = 64, name }) => {
   const t = useTheme();
   const [ok, setOk] = useState(true);
-  const box = { width: size, height: size, borderRadius: radius.md, borderWidth: 1, borderColor: t.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' } as const;
+  const box = { width: size, height: size, borderCurve: 'continuous', borderRadius: radius.md, borderWidth: 1, borderColor: t.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' } as const;
   if (!isSafeImageUrl(url) || !ok) {
     return <View style={[box, { backgroundColor: t.surfaceAlt }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Icon name="cube-outline" size={size * 0.42} color={t.muted} /></View>;
   }
@@ -96,7 +96,7 @@ export const ProductSheet: React.FC<{
       <ErrorBanner message={error} />
 
       {product.warnings.length > 0 ? (
-        <View accessibilityRole="alert" style={{ gap: 6, padding: 12, borderRadius: radius.md, borderWidth: 1, borderColor: t.border, backgroundColor: t.surfaceAlt }}>
+        <View accessibilityRole="alert" style={{ gap: 6, padding: 12, borderCurve: 'continuous', borderRadius: radius.md, borderWidth: 1, borderColor: t.border, backgroundColor: t.surfaceAlt }}>
           {product.warnings.map((w) => (
             <View key={w} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
               <Icon name="warning-outline" size={16} color={t.danger} />
@@ -144,7 +144,7 @@ export const ProductSheet: React.FC<{
 
       <View
         accessibilityLabel={check.incomplete.length ? 'Nutrition preview is incomplete until the required values are filled in' : undefined}
-        style={{ flexDirection: 'row', backgroundColor: t.surfaceAlt, borderRadius: radius.md, borderWidth: 1, borderColor: t.border, paddingVertical: 12 }}
+        style={{ flexDirection: 'row', backgroundColor: t.surfaceAlt, borderCurve: 'continuous', borderRadius: radius.md, borderWidth: 1, borderColor: t.border, paddingVertical: 12 }}
       >
         {([['Calories', 'kcal', macros.kcal, ''], ['Protein', 'proteinG', macros.proteinG, ' g'], ['Carbs', 'carbsG', macros.carbsG, ' g'], ['Fat', 'fatG', macros.fatG, ' g']] as const).map(([l, k, v, u]) => (
           <View key={l} style={{ flex: 1, alignItems: 'center', gap: 2 }}>

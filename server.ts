@@ -13,7 +13,7 @@ import { rateLimit } from './src/server/middleware/rateLimit.ts';
 import { securityHeaders } from './src/server/middleware/securityHeaders.ts';
 import { startScheduler } from './src/server/services/scheduler.ts';
 import { resumePendingDeletions } from './src/server/services/account.ts';
-import { initAuthSecret, verifyMutationOrigin } from './src/server/auth.ts';
+import { USER_COOKIE_NAME, extractToken, initAuthSecret, verifyMutationOrigin } from './src/server/auth.ts';
 import { config, isProduction } from './src/server/config.ts';
 import { connectDatabase } from './src/server/db.ts';
 import { errorHandler } from './src/server/middleware/errorHandler.ts';
@@ -137,6 +137,14 @@ async function startServer() {
     app.use('/assets', express.static(path.join(distDir, 'assets'), { immutable: true, maxAge: '1y', index: false }));
     // A page from before a deploy can ask for a file that no longer exists. It must get a 404, not the HTML page, so it can reload itself.
     app.use('/assets', (_req: Request, res: Response) => { res.set('Cache-Control', 'no-store').status(404).type('text').send('Not found'); });
+    // The public pages with their content already in them, for people without an account on this device. Somebody who is signed in, or arrives with
+    // something in the address (a payment, a shared video), gets the app itself.
+    app.get(['/', '/privacy', '/terms'], (req: Request, res: Response, next) => {
+      const name = req.path === '/' ? 'welcome' : req.path.slice(1), file = path.join(distDir, 'prerendered', `${name}.html`);
+      res.vary('Cookie');
+      if (name === 'welcome' && (extractToken(req, USER_COOKIE_NAME) || Object.keys(req.query).some((k) => !/^(utm_|ref$|gclid$|fbclid$)/.test(k)))) return next();
+      res.sendFile(file, { headers: { 'Cache-Control': 'no-cache' } }, (err) => { if (err && !res.headersSent) next(); });
+    });
     app.use(express.static(distDir));
     app.get('*', (_req: Request, res: Response) => {
       const indexHtml = path.join(distDir, 'index.html');

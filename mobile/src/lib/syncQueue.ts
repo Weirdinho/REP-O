@@ -22,7 +22,7 @@ export interface SavedWorkoutResult {
 
 /** POST /api/workouts as a single attempt; the same body (same clientId) is safe to send again. */
 export function postWorkout(body: Record<string, unknown>): Promise<SavedWorkoutResult> {
-  return api<SavedWorkoutResult>('/api/workouts', { method: 'POST', body, timeoutMs: 20_000 });
+  return api<SavedWorkoutResult>('/api/workouts', { method: 'POST', body, timeoutMs: 20_000, retry: false });
 }
 
 class AsyncBackedStorage implements StorageLike {

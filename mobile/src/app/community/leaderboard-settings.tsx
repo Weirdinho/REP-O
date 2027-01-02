@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api, errorMessage } from '@/lib/api';
 import { useApp } from '@/state/AppContext';
 import { useTheme } from '@/theme';
-import { Button, Card, ConfirmSheet, ErrorBanner, Header, Loading, Screen, Text } from '@/components/ui';
+import { Button, Card, ConfirmSheet, ErrorBanner, Header, Screen, Text, SkeletonCards } from '@/components/ui';
 import { FriendsPanel, ProfileForm } from '@/components/community/LeaderboardParts';
 import { SHARED_NOTE } from '@/components/community/common';
 import type { FriendRow, LeaderboardProfile } from '@shared/types/engagement';
@@ -47,7 +47,7 @@ export default function LeaderboardSettingsScreen() {
       {error ? (
         <ErrorBanner message={error} onRetry={() => void load()} />
       ) : !profile ? (
-        <View style={{ height: 240 }}><Loading label="Loading…" /></View>
+        <SkeletonCards cards={2} lines={3} label="Loading your profile" />
       ) : (
         <>
           <Card alt>

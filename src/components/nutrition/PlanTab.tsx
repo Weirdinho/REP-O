@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, ChevronDown, Lock, Minus, Plus, Search, Trash2, Wand2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiRequest } from '../../utils/api';
+import { SkeletonRows, SkeletonCard } from '../Skeleton';
+import { lastAnswer } from '../../utils/answers';
 import { dayVerdict, expectedTotals, grams, type MealPlanResponse, type PlanDay, type PlannedMeal } from '../../utils/mealPlan';
 import { shiftDate, todayLocal } from '../../utils/nutritionMath';
 import type { Meal } from '../../types/meals';
 import { MEAL_LABELS, MEAL_TYPES, type FoodEntry, type Macros, type MealType, type SavedMeal } from '../../types/nutrition';
-import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED, Sheet, Spinner, errMsg, fmt } from './ui';
+import { BTN_GHOST, BTN_PRIMARY, CARD, ErrorState, INPUT, MUTED, Sheet, errMsg, fmt } from './ui';
 
 const dayName = (date: string, today: string) => {
   if (date === today) return 'Today';
@@ -46,7 +48,7 @@ function Picker({ meal, label, isPro, onPick, onClose }: { meal: MealType; label
         <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#929B94]" aria-hidden="true" /><input data-autofocus type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search meals" placeholder="Jollof, beans, oats…" className={`${INPUT} pl-9`} /></div>
         <label className="flex min-h-[44px] items-center gap-2 text-sm"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} className="h-4 w-4 accent-[#B7F36B]" />Show meals for any time of day</label>
         {mine.length > 0 && <div><h3 className="text-sm font-bold">Your saved meals</h3><ul className="divide-y divide-black/8 dark:divide-white/8">{mine.map((s) => <Item key={s.id} id={s.id} name={s.name} sub={`${s.items.length} ${s.items.length === 1 ? 'item' : 'items'}`} kcal={s.totals.kcal} body={{ savedMealId: s.id }} />)}</ul></div>}
-        {error ? <ErrorState message={error} onRetry={() => setNonce((n) => n + 1)} /> : !meals ? <Spinner /> : (
+        {error ? <ErrorState message={error} onRetry={() => setNonce((n) => n + 1)} /> : !meals ? <SkeletonRows rows={5} label="Loading meals" /> : (
           <div>{mine.length > 0 && <h3 className="text-sm font-bold">Recipes</h3>}
             {meals.length ? <ul className="divide-y divide-black/8 dark:divide-white/8">{meals.map((m) => <Item key={m.id} id={m.id} name={m.name} sub={`${m.prepMinutes} min · ${fmt(m.perServing.proteinG)} g protein`} kcal={m.perServing.kcal} body={{ mealId: m.id }} />)}</ul>
               : <p className={`py-4 text-sm ${MUTED}`}>No meal matches. Try another word, or check your diet and budget settings in Meal ideas.</p>}</div>
@@ -58,8 +60,8 @@ function Picker({ meal, label, isPro, onPick, onClose }: { meal: MealType; label
 
 /** Plan meals ahead, see what each day adds up to, and turn the plan into a shopping list. */
 export function PlanTab({ onGoals }: { onGoals: () => void }) {
-  const { notify, user, openPro } = useApp();
-  const [data, setData] = useState<MealPlanResponse | null>(null);
+  const { notify, user, openPro, removeWithUndo } = useApp();
+  const [data, setData] = useState<MealPlanResponse | null>(() => lastAnswer('/api/nutrition/plan'));
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
   const [adding, setAdding] = useState<{ date: string; meal: MealType } | null>(null);
@@ -79,8 +81,19 @@ export function PlanTab({ onGoals }: { onGoals: () => void }) {
     catch (e) { notify(errMsg(e, 'Could not change your plan.'), 'error'); return false; } finally { setBusy(null); }
   }, [notify]);
   const planned = useMemo(() => data?.days.reduce((a, d) => a + d.meals.length, 0) ?? 0, [data]);
-  if (!data) return error ? <ErrorState message={error} onRetry={() => setNonce((n) => n + 1)} /> : <Spinner label="Loading your plan…" />;
+  if (!data) return error ? <ErrorState message={error} onRetry={() => setNonce((n) => n + 1)} /> : <div className="space-y-4"><SkeletonCard lines={4} label="Loading your plan" /><SkeletonCard lines={4} /></div>;
   const isPro = data.plan === 'pro', days = showAll ? data.days : data.days.slice(0, 7);
+
+  const remove = (m: PlannedMeal) => {
+    const change = (f: (l: PlannedMeal[]) => PlannedMeal[]) => setData((p) => p && { ...p, days: p.days.map((d) => (d.date === m.date ? { ...d, meals: f(d.meals) } : d)) });
+    const at = data.days.find((d) => d.date === m.date)?.meals.findIndex((x) => x.id === m.id) ?? 0;
+    change((l) => l.filter((x) => x.id !== m.id));
+    removeWithUndo(`${m.name} taken off your plan.`, {
+      path: `/api/nutrition/plan/${m.id}`, affects: /^\/api\/(nutrition\/plan|today)/,
+      restore: () => change((l) => (l.some((x) => x.id === m.id) ? l : [...l.slice(0, at), m, ...l.slice(at)])),
+      failedText: `${m.name} could not be removed.`, done: () => setNonce((n) => n + 1), // the shopping list follows
+    });
+  };
 
   const Meal = (m: PlannedMeal) => (
     <li key={m.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5">
@@ -90,7 +103,7 @@ export function PlanTab({ onGoals }: { onGoals: () => void }) {
           {m.date === today && <button type="button" disabled={busy !== null} onClick={() => void send(m.id, `/${m.id}/log`, 'POST', undefined, `${m.name} added to your diary`)} className={`${BTN_PRIMARY} !px-3 text-xs`}>I ate this</button>}
           <button type="button" aria-label={`Less ${m.name}`} disabled={busy !== null || m.servings <= 0.5} onClick={() => void send(m.id, `/${m.id}`, 'PUT', { servings: m.servings - 0.5 })} className={ICON_BTN}><Minus className="h-4 w-4" /></button>
           <button type="button" aria-label={`More ${m.name}`} disabled={busy !== null || m.servings >= 10} onClick={() => void send(m.id, `/${m.id}`, 'PUT', { servings: m.servings + 0.5 })} className={ICON_BTN}><Plus className="h-4 w-4" /></button>
-          <button type="button" aria-label={`Remove ${m.name}`} disabled={busy !== null} onClick={() => void send(m.id, `/${m.id}`, 'DELETE')} className={ICON_BTN}><Trash2 className="h-4 w-4" /></button>
+          <button type="button" aria-label={`Remove ${m.name}`} disabled={busy !== null} onClick={() => remove(m)} className={ICON_BTN}><Trash2 className="h-4 w-4" /></button>
         </div>
       )}
     </li>

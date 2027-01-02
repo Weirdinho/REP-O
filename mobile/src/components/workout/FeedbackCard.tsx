@@ -28,7 +28,7 @@ export function FeedbackCard({ sessionId }: { sessionId: string }) {
     }
   };
   return (
-    <View style={{ borderRadius: 12, borderWidth: 1, borderColor: t.border, padding: 14, gap: 10 }}>
+    <View style={{ borderCurve: 'continuous', borderRadius: 12, borderWidth: 1, borderColor: t.border, padding: 14, gap: 10 }}>
       <Text v="bodyStrong">How did that feel?</Text>
       <ChipRow wrap>
         {EFFORT_OPTIONS.map((o) => <Chip key={o.value} label={`${o.value} · ${o.label}`} selected={effort === o.value} onPress={() => setEffort(o.value)} />)}
@@ -46,7 +46,7 @@ export function FeedbackCard({ sessionId }: { sessionId: string }) {
         placeholder="Note to yourself (optional, private)"
         placeholderTextColor={t.muted}
         accessibilityLabel="Private note"
-        style={{ minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: t.border, paddingHorizontal: 12, color: t.text }}
+        style={{ minHeight: 44, borderCurve: 'continuous', borderRadius: 10, borderWidth: 1, borderColor: t.border, paddingHorizontal: 12, color: t.text }}
       />
       {error ? <Text v="small" tone="danger">{error}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 10 }}>

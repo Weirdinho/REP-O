@@ -24,13 +24,22 @@ export const isMobileApp = (): boolean => isInstalled() || (isAppEntry() && isPh
 /** The first screen for someone who is signed out. */
 export const signedOutView = (): 'auth' | 'appwelcome' | 'welcome' => (isMobileApp() ? 'auth' : isAppEntry() ? 'appwelcome' : 'welcome');
 
+/** Takes away the ready-made copy of a public page (scripts/prerender.mjs) once the live one stands behind it, or at once when it is not wanted. */
+function dropPrerendered(): void {
+  document.documentElement.classList.remove('prerendered');
+  document.getElementById('prerendered')?.remove();
+}
+
 /** Installed apps get the splash from CSS straight away; this adds it for /app opened in a phone browser. */
 export function showSplash(): void {
   if (isMobileApp()) document.documentElement.classList.add('app-launch');
+  // The installed app never shows a public page, whatever address it was opened with.
+  if (isInstalled()) dropPrerendered();
 }
 
 /** Called once the destination is on screen. Fades like the native splash. */
 export function dismissSplash(): void {
+  dropPrerendered();
   const el = document.getElementById('app-splash');
   if (!el || el.classList.contains('done')) return;
   el.classList.add('done');

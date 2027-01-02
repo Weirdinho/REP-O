@@ -22,7 +22,7 @@ export const SuggestionCard: React.FC<{
   const answered = view.state !== 'pending';
 
   return (
-    <View style={{ borderRadius: 12, borderWidth: 1, borderColor: t.accent, padding: 12, gap: 8 }}>
+    <View style={{ borderCurve: 'continuous', borderRadius: 12, borderWidth: 1, borderColor: t.accent, padding: 12, gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Icon name="trending-up" size={18} color={t.accentText} />
         <View style={{ flex: 1 }}>

@@ -38,7 +38,7 @@ export const DateNav: React.FC<{ date: string; onChange: (d: string) => void }> 
   const today = todayLocal();
   const atToday = date >= today;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: t.border, paddingHorizontal: 4 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.surface, borderCurve: 'continuous', borderRadius: radius.lg, borderWidth: 1, borderColor: t.border, paddingHorizontal: 4 }}>
       <IconButton name="chevron-back" label="Previous day" onPress={() => onChange(shiftDate(date, -1))} />
       <Pressable
         onPress={() => { if (!atToday) { tap(); onChange(today); } }}
@@ -106,7 +106,7 @@ export const QuantityStepper: React.FC<{ value: number; onChange: (n: number) =>
 export const PortionPreview: React.FC<{ macros: Macros }> = ({ macros }) => {
   const t = useTheme();
   return (
-    <View style={{ flexDirection: 'row', backgroundColor: t.surfaceAlt, borderRadius: radius.md, borderWidth: 1, borderColor: t.border, paddingVertical: 12 }}>
+    <View style={{ flexDirection: 'row', backgroundColor: t.surfaceAlt, borderCurve: 'continuous', borderRadius: radius.md, borderWidth: 1, borderColor: t.border, paddingVertical: 12 }}>
       {([
         ['Calories', fmtNum(macros.kcal), ''],
         ['Protein', String(Math.round(macros.proteinG * 10) / 10), ' g'],

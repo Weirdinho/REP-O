@@ -1,11 +1,12 @@
 import { totalIn, unitName } from '../../utils/units';
+import { SkeletonRows } from '../Skeleton';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, Info, Loader2 } from 'lucide-react';
 import { ModalSheet } from '../ModalSheet';
 import { apiRequest } from '../../utils/api';
 import { useApp } from '../../context/AppContext';
 import type { Challenge, ChallengeMetric, ChallengeParticipantRow, FriendRow } from '../../types/engagement.ts';
-import { BTN_GHOST, BTN_PRIMARY, ErrorState, INPUT, MUTED, Spinner, errMsg } from '../nutrition/ui';
+import { BTN_GHOST, BTN_PRIMARY, ErrorState, INPUT, MUTED, errMsg } from '../nutrition/ui';
 import { Avatar, Chip, DIFFICULTY, InlineError, METRICS, MUSCLES, ProgressBar, fmtRange, num, timeLeftLabel, todayLocal } from './common';
 
 export const CountNote: React.FC = () => (
@@ -98,7 +99,7 @@ export const ChallengeDetailSheet: React.FC<{ id: string; onClose: () => void; o
       {error ? (
         <ErrorState message={error} onRetry={load} />
       ) : !data || !c ? (
-        <Spinner label="Loading challenge…" />
+        <SkeletonRows rows={4} label="Loading challenge" />
       ) : (
         <div className="space-y-4">
           <div className="flex flex-wrap gap-1.5">

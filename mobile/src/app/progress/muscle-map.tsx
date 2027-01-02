@@ -3,6 +3,7 @@
  * GET /api/progress/muscle-map/:muscle. Everything is a count of the member's own logged sets, never measured activation.
  */
 import { amount, toW } from '@shared/utils/units';
+import { lastAnswer } from '@shared/utils/answers';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -69,8 +70,9 @@ function useMuscleMapData(query: string | null) {
   }, [query]);
 
   // A different range must not show the previous range's numbers under the new header.
-  const stale = !!data && shownQuery.current !== query;
-  return { data: stale ? null : data, loading, error, locked: !!query && lockedFor === query, load };
+  const current = !!data && shownQuery.current === query;
+  const before = useMemo(() => (query ? lastAnswer<MuscleMapOverview>(`/api/progress/muscle-map?${query}`) : null), [query]);
+  return { data: current ? data : before, loading, error, locked: !!query && lockedFor === query, load };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -122,7 +124,7 @@ const DateField: React.FC<{ label: string; value: string; onChange: (v: string) 
 const ProLock: React.FC<{ title: string; body: string; onUpgrade: () => void }> = ({ title, body, onUpgrade }) => {
   const t = useTheme();
   return (
-    <View style={{ gap: 8, padding: 14, borderRadius: radius.md, backgroundColor: t.surfaceAlt, borderWidth: 1, borderColor: t.border }}>
+    <View style={{ gap: 8, padding: 14, borderCurve: 'continuous', borderRadius: radius.md, backgroundColor: t.surfaceAlt, borderWidth: 1, borderColor: t.border }}>
       <Row style={{ gap: 8 }}>
         <Icon name="lock-closed" size={16} color={t.accentText} />
         <Text v="bodyStrong" style={{ flex: 1 }}>{title}</Text>
@@ -137,7 +139,7 @@ const ProLock: React.FC<{ title: string; body: string; onUpgrade: () => void }> 
 const Fact: React.FC<{ label: string; value: string }> = ({ label, value }) => {
   const t = useTheme();
   return (
-    <View style={{ width: '48%', padding: 12, borderRadius: radius.md, backgroundColor: t.surfaceAlt }} accessible accessibilityLabel={`${label}: ${value}`}>
+    <View style={{ width: '48%', padding: 12, borderCurve: 'continuous', borderRadius: radius.md, backgroundColor: t.surfaceAlt }} accessible accessibilityLabel={`${label}: ${value}`}>
       <Text v="caption" tone="muted">{label}</Text>
       <Text v="heading">{value}</Text>
     </View>
@@ -454,11 +456,11 @@ export default function MuscleMapScreen() {
                 </Row>
 
                 <Row style={{ gap: 10 }}>
-                  <View style={{ flex: 1, padding: 12, borderRadius: radius.md, backgroundColor: t.surfaceAlt }} accessible accessibilityLabel={`${data.totals.sessions} sessions`}>
+                  <View style={{ flex: 1, padding: 12, borderCurve: 'continuous', borderRadius: radius.md, backgroundColor: t.surfaceAlt }} accessible accessibilityLabel={`${data.totals.sessions} sessions`}>
                     <Text v="caption" tone="muted">Sessions</Text>
                     <Text v="title">{data.totals.sessions}</Text>
                   </View>
-                  <View style={{ flex: 1, padding: 12, borderRadius: radius.md, backgroundColor: t.surfaceAlt }} accessible accessibilityLabel={`${data.totals.completedSets} completed sets counted`}>
+                  <View style={{ flex: 1, padding: 12, borderCurve: 'continuous', borderRadius: radius.md, backgroundColor: t.surfaceAlt }} accessible accessibilityLabel={`${data.totals.completedSets} completed sets counted`}>
                     <Text v="caption" tone="muted">Completed sets</Text>
                     <Text v="title">{data.totals.completedSets}</Text>
                   </View>
