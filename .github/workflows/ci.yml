@@ -157,14 +157,17 @@ jobs:
       - name: Screens, popups, offline use and accessibility
         # Every script signs up its own people, and the server allows 20 sign-ups an hour from one address (counted in the database), so each gets a fresh one.
         run: |
+          failed=''
           for s in launch navigation resilience figures plans plan-limit manual rewards simplify installed-app sheets a11y phase5 phase4 logout generator; do
             echo "== $s"
             export MONGODB_DB="repwise_ci_browser_$(echo $s | tr - _)"; export MONGODB_URI="mongodb://127.0.0.1:27017/$MONGODB_DB" MONGO="mongodb://127.0.0.1:27017/$MONGODB_DB"
             node server.ts > server.log 2>&1 & pid=$!
             for i in $(seq 1 30); do curl -sf http://127.0.0.1:3059/api/health > /dev/null && break; sleep 1; done
-            node scripts/ui/$s.mjs || { tail -50 server.log; exit 1; }
+            node scripts/ui/$s.mjs || { failed="$failed $s"; echo "::error::$s failed"; tail -50 server.log; }
             kill $pid; wait $pid || true
           done
+          # All of them run, so one broken script does not hide the next.
+          [ -z "$failed" ] || { echo "Failed:$failed"; exit 1; }
       - name: Keep screenshots of a failed run
         if: failure()
         uses: actions/upload-artifact@v4

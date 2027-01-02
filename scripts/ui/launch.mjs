@@ -34,6 +34,8 @@ const open = async (P, opts = {}) => {
   const ctx = await engines[kind].newContext({ ...dev, serviceWorkers: opts.sw ? 'allow' : 'block' }), pg = await ctx.newPage(), errs = [];
   pg.setDefaultTimeout(15000); pg.on('pageerror', (e) => errs.push(String(e))); pg.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
   if (P.installed) await ctx.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
+  // WebKit cannot pretend to be installed for the styles: the rule for installed apps is switched on in the page itself.
+  if (P.installed && kind === 'webkit') await ctx.route((u) => ['/', '/app'].includes(u.pathname), async (r) => { try { const response = await r.fetch(); await r.fulfill({ response, body: (await response.text()).replaceAll('@media (display-mode: standalone)', '@media all') }); } catch { await r.abort().catch(() => {}); } });
   if (P.installed && kind === 'chromium') await (await ctx.newCDPSession(pg)).send('Emulation.setEmulatedMedia', { features: [{ name: 'display-mode', value: 'standalone' }] });
   await ctx.addInitScript(recorder);
   return { ctx, pg, errs };
