@@ -128,6 +128,12 @@ function settle(): void {
   while (now.s < layers.length) write('push', { ...now, n: now.n + 1, s: now.s + 1 });
   if (now.s > layers.length) jump(layers.length - now.s);
 }
+/** To another site, such as the payment page. A step that is still being taken back would cancel the page load, so that is finished first. */
+export function leaveFor(url: string, tries = 30): void {
+  settle();
+  if (own > 0 && tries > 0) window.setTimeout(() => leaveFor(url, tries - 1), 20);
+  else window.location.assign(url);
+}
 /** Opens a layer; call the returned function when it is gone. `close` is called when the person presses Back. */
 export function openLayer(close: () => void): () => void {
   const layer = { close };

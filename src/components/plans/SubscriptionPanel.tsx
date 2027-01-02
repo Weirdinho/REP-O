@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { leaveFor } from '../../utils/navHistory';
 import { Check, CreditCard, Info } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { PLAN_TAGLINE, findPlanFeature, type PlanFeatureId } from '../../data/planFeatures';
@@ -52,7 +53,7 @@ export const SubscriptionPanel: React.FC = () => {
     try {
       const r = await apiRequest<{ checkoutUrl: string }>('/api/subscriptions/checkout', { method: 'POST', body: JSON.stringify({ provider: currency === 'NGN' ? 'paystack' : 'stripe', interval }) });
       // Payment happens on the provider's page; access is granted once it is confirmed.
-      window.location.assign(r.checkoutUrl);
+      leaveFor(r.checkoutUrl);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Checkout is not available right now.');
       setCheckingOut(false);
