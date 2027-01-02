@@ -6,14 +6,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused } from 'expo-router';
 import { FINE_MUSCLE_BY_ID, type FineMuscleId, type MuscleRole } from '@shared/data/anatomy/muscles';
 import { SHORT_LABELS } from '@shared/data/anatomy/body';
-import { FIGURE_VIEWS, REP_MS, ROLE_COLOURS, figureOf, muscleAt, poseAt, stageOf, turnCamera, viewShowing, type Box, type Camera, type Figure, type FigureView, type Shape } from '@shared/utils/figure/index';
+import { FIGURE_VIEWS, ROLE_COLOURS, figureOf, muscleAt, poseAt, stageOf, turnCamera, viewShowing, type Box, type Camera, type Figure, type FigureView, type Shape } from '@shared/utils/figure/index';
 import type { Exercise } from '@shared/types/repwise';
 import { fonts } from '@/theme';
 import { tap } from './ui';
 
 const LIME = '#B7F36B', INK = '#F4F6F2', MUTED = '#929B94', STAGE = '#101311', BAR = '#151917', LINE = 'rgba(255,255,255,0.08)';
-/** Pictures per repetition: 20 a second at normal speed. Each is worked out once and then reused. */
-const STEPS = 72, TICK_MS = 50, TURN_MS = 340;
+const TICK_MS = 50, TURN_MS = 340;
+/** Pictures are worked out once and then reused: 20 for every second at normal speed, and no more than this many in all. */
+const MOST = 150;
 const ROLES: ReadonlyArray<{ role: MuscleRole; title: string; one: string }> = [
   { role: 'primary', title: 'Primary', one: 'Primary mover' },
   { role: 'secondary', title: 'Secondary', one: 'Secondary mover' },
@@ -64,7 +65,9 @@ const Player: React.FC<ExerciseFigureProps & { figure: Figure; speed: number; se
   const focused = useIsFocused();
   const [still, setStill] = useState<boolean | null>(null);
   const [playing, setPlaying] = useState(autoPlay);
-  const [progress, setProgress] = useState(autoPlay ? 0 : figure.peak);
+  // Counts repetitions. They differ a little from each other, so short ones are shown three times before they start over and long ones once.
+  const [clock, setClock] = useState(autoPlay ? 0 : figure.peak);
+  const steps = Math.min(MOST, Math.max(24, Math.round(figure.repMs / TICK_MS))), reps = Math.min(3, Math.max(1, Math.floor(MOST / steps)));
   const [view, setView] = useState<FigureView>('angle');
   const [camera, setCamera] = useState<Camera>(figure.cameras.angle);
   const [turned, setTurned] = useState(false), [turning, setTurning] = useState(false);
@@ -76,7 +79,7 @@ const Player: React.FC<ExerciseFigureProps & { figure: Figure; speed: number; se
 
   useEffect(() => {
     let alive = true;
-    AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((v) => { if (!alive) return; setStill(v); if (v && autoPlay) { setPlaying(false); setProgress(figure.peak); } });
+    AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((v) => { if (!alive) return; setStill(v); if (v && autoPlay) { setPlaying(false); setClock(figure.peak); } });
     return () => { alive = false; };
   }, [autoPlay, figure]);
   const first = useRef(true);
@@ -90,7 +93,7 @@ const Player: React.FC<ExerciseFigureProps & { figure: Figure; speed: number; se
     const id = setInterval(() => {
       const now = Date.now(), dt = Math.min(200, now - last);
       last = now;
-      if (moving) setProgress((p) => (p + (dt * speed) / REP_MS) % 1);
+      if (moving) setClock((p) => (p + (dt * speed) / figure.repMs) % reps);
       const t = turn.current;
       if (t) {
         t.at = Math.min(1, t.at + dt / TURN_MS);
@@ -99,7 +102,7 @@ const Player: React.FC<ExerciseFigureProps & { figure: Figure; speed: number; se
       }
     }, TICK_MS);
     return () => clearInterval(id);
-  }, [focused, moving, turning, speed]);
+  }, [focused, moving, turning, speed, figure, reps]);
 
   const look = (v: FigureView) => {
     setView(v);
@@ -126,12 +129,12 @@ const Player: React.FC<ExerciseFigureProps & { figure: Figure; speed: number; se
   }), []);
 
   // ---- the picture
-  const at = external ? externalProgress : progress, step = Math.round(at * STEPS) % STEPS;
+  const at = external ? externalProgress : clock, share = at % 1, step = Math.round(at * steps) % (steps * reps);
   const ratio = height ? width / height : 1, scene = `${camera.yaw.toFixed(1)}|${camera.pitch.toFixed(1)}|${selected}|${ratio.toFixed(3)}`, frames = useRef<{ scene: string; made: Map<number, ReturnType<typeof stageOf>> }>({ scene: '', made: new Map() });
   if (frames.current.scene !== scene) frames.current = { scene, made: new Map() };
   let picture = frames.current.made.get(step);
-  if (!picture && height) frames.current.made.set(step, (picture = stageOf(figure, step / STEPS, camera, ratio, { tall, selected, merge: true })));
-  const now = poseAt(figure.motion, at).body;
+  if (!picture && height) frames.current.made.set(step, (picture = stageOf(figure, step / steps, camera, ratio, { tall, selected, merge: true, reps })));
+  const now = poseAt(figure.motion, at, reps).body;
 
   const groups = useMemo(() => ROLES.map((g) => ({ ...g, ids: [...figure.roles].filter(([, r]) => r === g.role).map(([id]) => id) })).filter((g) => g.ids.length > 0), [figure]);
   const choose = (id: FineMuscleId | null) => {
@@ -147,7 +150,7 @@ const Player: React.FC<ExerciseFigureProps & { figure: Figure; speed: number; se
     <View testID="exercise-figure" style={{ borderRadius: 16, overflow: 'hidden', backgroundColor: STAGE, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, paddingHorizontal: 14, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: LINE }}>
         <RNText numberOfLines={1} style={{ color: INK, fontFamily: fonts.bodySemi, fontSize: 12, flex: 1 }}>{now.label}</RNText>
-        <RNText style={{ color: LIME, fontFamily: fonts.mono, fontSize: 11.5 }}>{now.phase} · {Math.round(at * 100)}%</RNText>
+        <RNText style={{ color: LIME, fontFamily: fonts.mono, fontSize: 11.5 }}>{now.phase} · {Math.round(share * 100)}%</RNText>
       </View>
       {controls ? (
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 4, paddingVertical: 8, backgroundColor: BAR, borderBottomWidth: 1, borderBottomColor: LINE }}>
@@ -228,7 +231,7 @@ const Player: React.FC<ExerciseFigureProps & { figure: Figure; speed: number; se
                 <Ionicons name={playing ? 'pause' : 'play'} size={14} color="#0B0D0C" />
                 <RNText style={{ color: '#0B0D0C', fontFamily: fonts.bodyBold, fontSize: 12.5 }}>{playing ? 'Pause' : 'Play'}</RNText>
               </Pressable>
-              <Pressable onPress={() => { tap(); setProgress(0); setPlaying(true); }} accessibilityRole="button" accessibilityLabel="Replay animation"
+              <Pressable onPress={() => { tap(); setClock(0); setPlaying(true); }} accessibilityRole="button" accessibilityLabel="Replay animation"
                 style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }}>
                 <Ionicons name="refresh" size={14} color={INK} />
                 <RNText style={{ color: INK, fontFamily: fonts.bodySemi, fontSize: 12.5 }}>Replay</RNText>
@@ -242,7 +245,7 @@ const Player: React.FC<ExerciseFigureProps & { figure: Figure; speed: number; se
               ))}
             </View>
           </View>
-          <Scrubber value={at} label={now.label} onChange={(v) => { setPlaying(false); setProgress(v); }} />
+          <Scrubber value={share} label={now.label} onChange={(v) => { setPlaying(false); setClock(v); }} />
         </View>
       ) : null}
     </View>

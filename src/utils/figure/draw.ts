@@ -7,7 +7,8 @@
  */
 import type { FineMuscleId, MuscleRole } from '../../data/anatomy/muscles.ts';
 import { MUSCLES, RELIEF, RINGS, denser, type Muscle, type Part, type Ring, type Row } from './body.ts';
-import { GROUND, planted, poseAt, support, type Limb, type Moment, type Motion, type Prop, type Skeleton } from './motion.ts';
+import { GROUND, poseAt, type Limb, type Moment, type Motion, type Prop, type Skeleton } from './motion.ts';
+import { frontOf, rollOf, type Hand } from './skeleton.ts';
 import { add, clamp, cross, dist, dot, len, mad, mix, mul, norm, perp, slerp, smooth, spin, sub, type V3 } from './vec.ts';
 
 export interface Camera { yaw: number; pitch: number }
@@ -162,12 +163,10 @@ interface Item {
 }
 interface Block { c: V3; axes: [V3, V3, V3]; half: V3 }
 
-/** Which way the front of a limb points: away from the fold of the joint when it is bent, and with the body when it is straight. */
-function fronts(l: Limb, base: V3, folds: 1 | -1): [V3, V3] {
-  const u = norm(sub(l.mid, l.root)), w = norm(sub(l.end, l.mid)), bent = smooth(1 - dot(u, w), 0.02, 0.2);
-  const a = perp(base, u), b = perp(base, w);
-  if (bent === 0) return [a, b];
-  return [norm(mix(a, perp(mul(w, folds), u), bent)), norm(mix(b, perp(mul(u, -folds), w), bent))];
+/** Which way the front of both bones points. Knees point to the front, elbows to the back. */
+function fronts(l: Limb, sign: 1 | -1): [V3, V3] {
+  const f = mul(l.pole, sign);
+  return [perp(f, norm(sub(l.mid, l.root))), perp(f, norm(sub(l.end, l.mid)))];
 }
 
 export interface DrawOptions {
@@ -181,6 +180,8 @@ export interface DrawOptions {
   selected?: FineMuscleId | null;
   /** Draw the floor. */
   floor?: boolean;
+  /** Repetitions before everything starts over, see `poseAt`. */
+  reps?: number;
 }
 
 function segment(v: View, id: string, part: Part, s: Solid, mirror: boolean, o: DrawOptions, r: number, on?: string): Item {
@@ -212,45 +213,45 @@ const PALM: readonly Ring[] = [[-0.06, 2.6, 2, 0], [0.12, 3.3, 2, 0], [0.34, 4.1
 const THUMB: readonly Ring[] = [[0, 1.5, 1.5, 0], [0.4, 1.45, 1.4, 0], [0.8, 1.2, 1.1, 0], [1, 0.6, 0.6, 0]];
 const FOOT: readonly Ring[] = [[-0.07, 1.6, 1.4, 0.4], [-0.02, 2.9, 2.9, 0.7], [0.1, 3.5, 4, 1], [0.26, 3.6, 4.1, 1], [0.44, 4, 3.2, 0.2], [0.64, 4.6, 2.3, -0.7], [0.82, 4.6, 1.8, -1.1], [0.95, 3.5, 1.3, -1.4], [1.01, 1.6, 0.8, -1.6]];
 
-function bodyItems(v: View, b: Skeleton, m: Motion, o: DrawOptions, props: readonly Prop[]): Item[] {
-  const fwd = norm(cross(b.shoulders, b.up)), hipFront = norm(cross(b.pelvis, b.up)), out: Item[] = [];
-  const torso: Solid = { rings: RINGS.torso, a: b.hip, b: b.neck, at: (t) => { const u = slerp(b.pelvis, b.shoulders, smooth(t, 0.05, 0.75)); return { c: t > 1 ? mad(b.neck, norm(sub(b.head, b.neck)), (t - 1) * 66) : mix(b.hip, b.neck, t), u, v: norm(cross(u, b.up)) }; } };
+/** A chest that breathes: a few millimetres deeper and wider. */
+const breathing = (b: number): readonly Ring[] => (Math.abs(b) < 0.02 ? RINGS.torso : RINGS.torso.map((r): Ring => { const k = b * smooth(r[0], 0.3, 0.62) * (1 - smooth(r[0], 0.8, 0.92)); return [r[0], r[1] + k * 0.22, r[2] + k * 0.42, r[3] + k * 0.16]; }));
+
+function bodyItems(v: View, b: Skeleton, o: DrawOptions): Item[] {
+  const fwd = frontOf(b), out: Item[] = [], headWay = norm(sub(b.head, b.neck));
+  const torso: Solid = { rings: breathing(b.breath), a: b.hip, b: b.neck, at: (t) => { const k = clamp(t, 0, 1), u = slerp(b.pelvis, b.shoulders, smooth(t, 0.05, 0.75)), w = slerp(b.low, b.chest, k), c = t > 1 ? mad(b.neck, headWay, (t - 1) * 66) : t < 0 ? mad(b.hip, b.low, t * 66) : mad(mix(b.hip, b.neck, t), b.bulge, 4 * t * (1 - t)); return { c, u, v: norm(cross(u, w)) }; } };
   out.push(segment(v, 'torso', 'torso', torso, false, o, 14));
   // Head: an egg with a narrower jaw in front, which is all it takes to see where someone looks.
-  const tip = norm(sub(b.head, b.neck)), crown = mad(b.head, tip, 11.8), chin = mad(b.head, tip, -11), face = perp(fwd, tip), h = skin(v, straight(chin, crown, norm(cross(tip, face)), face, HEAD));
+  const crown = mad(b.head, headWay, 11.8), chin = mad(b.head, headWay, -11), face = perp(fwd, headWay), h = skin(v, straight(chin, crown, norm(cross(headWay, face)), face, HEAD));
   out.push({ id: 'head', a: chin, b: crown, r: 9, on: 'torso', shapes: [seam(h.outline, o.small), { d: h.outline, fill: h.paint('body') }] });
 
   for (const side of ['L', 'R'] as const) {
-    const sign = side === 'L' ? -1 : 1, mirror = side === 'L', arm = side === 'L' ? b.armL : b.armR, leg = side === 'L' ? b.legL : b.legR;
+    const sign = side === 'L' ? -1 : 1, mirror = side === 'L', arm = b[`arm${side}`], leg = b[`leg${side}`], hand = b[`hand${side}`], foot = b[`foot${side}`];
     // The outer side is `u`; it is always R, so the L limbs read the angles mirrored.
-    const [af, ff] = fronts(arm, fwd, 1), ud = norm(sub(arm.mid, arm.root)), fd = norm(sub(arm.end, arm.mid));
+    const ud = norm(sub(arm.mid, arm.root)), fd = norm(sub(arm.wrist, arm.mid)), af = perp(mul(arm.pole, -1), ud), ff = perp(mul(arm.pole, -1), fd);
     out.push(segment(v, `upperArm${side}`, 'upperArm', straight(arm.root, arm.mid, norm(cross(af, mul(ud, -1))), af, RINGS.upperArm), mirror, o, 6, 'torso'));
-    const fu = norm(cross(ff, mul(fd, -1)));
-    const planting = planted(arm.end, arm.mid) && !/bell/.test(m.equipment);
-    out.push(segment(v, `forearm${side}`, 'forearm', straight(arm.mid, planting ? mad(arm.end, fd, 3.2) : arm.end, fu, ff, RINGS.forearm), mirror, o, 4.5, `upperArm${side}`));
-    // Hand: flat on the floor, closed around what it holds, or open.
-    const floor = planting, grips = m.equipment !== 'none' && m.equipment !== 'mat' && m.equipment !== 'bench' && (m.held !== 'body' || m.equipment === 'barbell');
-    const fist = !floor && (grips || m.keys.some((k) => k.props.some((p) => p.kind !== 'furniture' && Math.min(dist(p.a, k.body[side === 'L' ? 'armL' : 'armR'].end), dist(p.b, k.body[side === 'L' ? 'armL' : 'armR'].end)) < 9)));
-    const wrist = mad(arm.end, fd, -3.4), dir = floor ? norm(mix(perp([0, 0, 1], [0, 1, 0]), norm([fwd[0] + b.up[0], 0, fwd[2] + b.up[2]], [0, 0, 1]), 1)) : fd;
-    const from = floor ? mad([arm.end[0], GROUND + 2, arm.end[2]], dir, -2.5) : wrist, to = mad(from, dir, fist ? 8.6 : floor ? 15 : 17), hv = floor ? ([0, 1, 0] as V3) : ff, side3 = norm(cross(hv, mul(dir, -1)));
-    // An open hand hangs with the thumb turned to the front.
-    const turn = fist || floor ? 0 : sign * 0.95, hu = spin(side3, dir, turn), hw = spin(hv, dir, turn), hs = straight(from, to, hu, hw, fist ? FIST : PALM), hk = skin(v, hs);
-    const thumb = fist ? null : mad(mad(from, dir, 3.5), hu, -sign * 2.6), hand = thumb ? hk.outline + skin(v, straight(thumb, mad(mad(thumb, dir, 5.6), hu, -sign * 3), hw, hu, THUMB)).outline : hk.outline;
-    out.push({ id: `hand${side}`, a: from, b: to, r: 4, on: `forearm${side}`, shapes: [seam(hand, o.small, 0.85), { d: hand, fill: hk.paint('body') }] });
+    // The forearm turns with the hand: not at the elbow, all the way at the wrist.
+    let roll = rollOf(side, fd, arm.pole, hand.palm);
+    if (roll < -0.9) roll += Math.PI * 2;
+    const wristEnd = mad(arm.mid, fd, 26.2), fore: Solid = { rings: RINGS.forearm, a: arm.mid, b: wristEnd, at: (t) => { const f = spin(ff, fd, sign * roll * 0.7 * smooth(t, 0.05, 0.95)); return { c: mix(arm.mid, wristEnd, t), u: norm(cross(f, mul(fd, -1))), v: f }; } };
+    out.push(segment(v, `forearm${side}`, 'forearm', fore, mirror, o, 4.5, `upperArm${side}`));
+    out.push(handItem(v, `hand${side}`, hand, arm.wrist, sign, o, `forearm${side}`));
 
-    const [tf, sf] = fronts(leg, hipFront, -1), td = norm(sub(leg.mid, leg.root)), sd = norm(sub(leg.end, leg.mid));
+    const [tf, sf] = fronts(leg, 1), td = norm(sub(leg.mid, leg.root)), sd = norm(sub(leg.end, leg.mid));
     out.push(segment(v, `thigh${side}`, 'thigh', straight(leg.root, leg.mid, norm(cross(tf, mul(td, -1))), tf, RINGS.thigh), mirror, o, 8.5, 'torso'));
     out.push(segment(v, `shin${side}`, 'shin', straight(leg.mid, leg.end, norm(cross(sf, mul(sd, -1))), sf, RINGS.shin), mirror, o, 5.5, `thigh${side}`));
-    // Foot: flat when it stands, on the ball when the heel is up, otherwise at a right angle to the shin.
-    const ankle = leg.end, base = support(m, props, ankle), up = ankle[1] - base, level = spin(norm([sf[0], 0, sf[2]], [hipFront[0], 0, hipFront[2]]), [0, 1, 0], sign * 0.13), free = norm(add(mul(sf, 0.94), mul(sd, 0.34))), stands = smooth(-sd[1], 0.45, 0.75) * (1 - smooth(up, 14, 22));
-    let toe = norm(mix(free, level, stands));
-    const drop = (up - 6) / 17, lowest = -clamp((up - 2.5) / 18, 0, 1);
-    if (stands > 0.5 && drop > 0.05) toe = norm([level[0], -Math.tan(Math.asin(clamp(drop, 0, 0.9))), level[2]]);
-    if (toe[1] < lowest) { const flat = Math.sqrt(Math.max(0, 1 - lowest * lowest)), g = norm([toe[0], 0, toe[2]], level); toe = [g[0] * flat, lowest, g[2] * flat]; }
-    const sole = perp([0, 1, 0], toe, mul(sd, -1)), top = Math.abs(toe[1]) > 0.8 ? perp(mul(sd, -1), toe) : sole, heel = mad(mad(ankle, toe, -5), top, -2.6), ft = straight(heel, mad(heel, toe, 25), norm(cross(top, mul(toe, -1))), top, FOOT), fk = skin(v, ft);
+    // Foot: stiff up to the ball, where the toes bend.
+    const heel = mad(mad(leg.end, foot.dir, -5), foot.up, -3), ball = mad(heel, foot.dir, 17), lat = norm(cross(foot.up, mul(foot.dir, -1))), rise = perp(foot.up, foot.toes), under = mad(ball, foot.up, -3);
+    const ft: Solid = { rings: FOOT, a: heel, b: mad(mad(under, rise, 3), foot.toes, 8), at: (t) => { const k = smooth(t, 0.6, 0.8), stiff = mad(heel, foot.dir, t * 25), bent = mad(mad(under, rise, 3), foot.toes, t * 25 - 17); return { c: mix(stiff, bent, k), u: lat, v: slerp(foot.up, rise, k) }; } }, fk = skin(v, ft);
     out.push({ id: `foot${side}`, a: heel, b: ft.b, r: 4, on: `shin${side}`, shapes: [seam(fk.outline, o.small, 0.85), { d: fk.outline, fill: fk.paint('body') }] });
   }
   return out;
+}
+function handItem(v: View, id: string, hand: Hand, wrist: V3, sign: number, o: DrawOptions, on: string): Item {
+  const { dir, palm } = hand, fist = hand.shape === 'fist', across = norm(cross(palm, mul(dir, -1))), thumbWay = mul(cross(dir, palm), -sign);
+  const from = mad(mad(wrist, dir, fist ? 0.6 : -0.6), palm, hand.shape === 'flat' ? 1.2 : 0), to = mad(from, dir, fist ? 10 : 17), k = skin(v, straight(from, to, across, palm, fist ? FIST : PALM));
+  // The thumb closes over the fingers, or lies beside an open hand.
+  const a = fist ? mad(mad(mad(from, dir, 1.8), thumbWay, 3.1), palm, 1.6) : mad(mad(from, dir, 3.5), thumbWay, 2.6), b = fist ? mad(mad(mad(from, dir, 6.2), thumbWay, 2.6), palm, 4.3) : mad(mad(a, dir, 5.6), thumbWay, 3), t = skin(v, straight(a, b, norm(cross(norm(sub(b, a)), palm)), palm, THUMB)), d = fist ? k.outline : k.outline + t.outline;
+  return { id, a: from, b: to, r: 4, on, shapes: [seam(d, o.small, 0.85), { d, fill: k.paint('body') }, ...(fist && !o.small && dot(palm, v.to) > -0.25 ? [{ d: t.outline, stroke: '#1d2420', sw: 0.5, opacity: 0.35 }, { d: t.outline, fill: t.paint('body', 0.03) }] : [])] };
 }
 
 // ---------- equipment ----------
@@ -298,6 +299,8 @@ function propItems(v: View, now: Moment, m: Motion): Item[] {
     }
     return q;
   };
+  for (const i of m.loose) done.add(i);
+  if (m.yoke) { const l = now.body.armL.end, r = now.body.armR.end, w = norm(sub(r, l), X); out.push(rod(v, 'handle', mad(l, w, -6), mad(r, w, 6), 2.6, 'steel')); }
   props.forEach((p, i) => {
     if (done.has(i)) return;
     const id = `prop${i}`, d = sub(p.b, p.a), L = len(d);
@@ -340,13 +343,14 @@ function propItems(v: View, now: Moment, m: Motion): Item[] {
     if (L < 1) { out.push(rod(v, id, mad(mid, X, -15), mad(mid, X, 15), p.w, 'pad')); return; }
     if (Math.abs(d[0]) > 12 && Math.abs(d[2]) > 6 && Math.abs(d[1]) < 3) { out.push(block(v, id, m.steps.has(i) ? mad(mid, Y, GROUND) : mid, [X, Y, Z], [Math.abs(d[0]) / 2, p.h / 2, Math.abs(d[2]) / 2], 'pad')); return; }
     if (Math.abs(d[0]) / L > 0.9) {
+      if (p.h > 60) { out.push(block(v, id, mid, [X, Y, Z], [Math.abs(d[0]) / 2, p.h / 2, p.w / 2], 'pad')); return; }
       if (fat < 16) { const low = m.steps.has(i) ? GROUND : 0; out.push(m.steps.has(i) ? block(v, id, mad(mid, Y, low), [X, Y, Z], [Math.abs(d[0]) / 2, p.h / 2, p.w / 2], 'pad') : rod(v, id, p.a, p.b, fat, 'pad')); return; }
       out.push(block(v, id, mad(mid, Y, p.h / 2 - 3.5 + (m.steps.has(i) ? GROUND : 0)), [X, Y, Z], [Math.abs(d[0]) / 2, 3.5, p.w / 2], 'pad'));
       return;
     }
     if (Math.abs(d[0]) < 4) {
       // A pad along the body: its face is where the drawing had its edge, and it is as wide as a back.
-      const along = norm(d), n = perp(sub(body, mid), along, Y), face = p.h / 2, upright = Math.abs(along[1]) > 0.97, thick = fat >= 15 ? 6 : p.h, wide = fat >= 15 ? 13 : upright ? p.w / 2 : 11;
+      const along = norm(d), slanted = m.mech.armPad && Math.abs(along[1]) > 0.4, n = mul(perp(sub(body, mid), along, Y), slanted ? -1 : 1), face = slanted ? 10 : p.h / 2, upright = Math.abs(along[1]) > 0.97, thick = fat >= 15 ? 6 : p.h, wide = slanted ? 25 : fat >= 15 ? 13 : upright ? p.w / 2 : 11;
       const lat = norm(cross(n, along));
       out.push(block(v, id, mad(mid, n, face - thick / 2), [lat, n, along], [wide, thick / 2, L / 2 + (fat >= 15 ? 4 : 2)], 'pad'));
       return;
@@ -360,29 +364,24 @@ function propItems(v: View, now: Moment, m: Motion): Item[] {
   }
   const { armL, armR } = now.body, h = now.held;
   if (m.equipment === 'barbell' && h) {
-    const axis = norm(sub(h.b, h.a), X), half = dist(h.a, h.b) / 2, c = mix(h.a, h.b, 0.5), reach = Math.max(half + 10, 42), at = (s: number, e: number) => mad(c, axis, s * e);
-    out.push(rod(v, 'bar', at(-1, reach + 9), at(1, reach + 9), 2.6, 'steel'));
-    for (const s of [-1, 1]) out.push(disc(v, `plate${s}`, at(s, reach), axis, 13.5, 4.5, 'plate'), disc(v, `plateB${s}`, at(s, reach + 4.6), axis, 10.5, 3, 'plate'));
+    const axis = norm(sub(h.b, h.a), X), half = dist(h.a, h.b) / 2, c = mix(h.a, h.b, 0.5), reach = m.mech.around ? half + 19 : Math.max(half + 10, 42), at = (s: number, e: number) => mad(c, axis, s * e);
+    if (m.mech.around) {
+      // A trap bar: a six-sided frame around the legs, with a handle on each side and the sleeves for the plates.
+      const ahead = norm(cross(axis, Y)), p = (x: number, z: number) => mad(mad(c, axis, x), ahead, z), ring = [p(half + 9, 0), p(half - 6, 27), p(6 - half, 27), p(-half - 9, 0), p(6 - half, -27), p(half - 6, -27)];
+      ring.forEach((a, i) => out.push(rod(v, `frame${i}`, a, ring[(i + 1) % 6], 2.8, 'steel')));
+      for (const s of [-1, 1]) out.push(rod(v, `handle${s}`, p(s * half, -9), p(s * half, 9), 2.6, 'steel'), rod(v, `arm${s}a`, p(s * half, 9), p(s * (half + 4.5), 9), 2.4, 'steel'), rod(v, `arm${s}b`, p(s * half, -9), p(s * (half + 4.5), -9), 2.4, 'steel'), rod(v, `sleeve${s}`, p(s * (half + 9), 0), p(s * (reach + 9), 0), 2.8, 'steel'));
+    } else out.push(rod(v, 'bar', at(-1, reach + 9), at(1, reach + 9), 2.6, 'steel'));
+    for (const s of [-1, 1]) out.push(disc(v, `plate${s}`, at(s, reach), axis, m.mech.plates, 4.5, 'plate'), disc(v, `plateB${s}`, at(s, reach + 4.6), axis, m.mech.plates - 3, 3, 'plate'));
   } else if (m.equipment === 'pullup_bar' && h) { const ax = norm(sub(h.b, h.a), X), c = mix(h.a, h.b, 0.5), half = Math.max(dist(h.a, h.b) / 2, dist(armL.end, armR.end) / 2 + 14); out.push(rod(v, 'bar', mad(c, ax, -half), mad(c, ax, half), 3.4, 'steel')); }
-  else if (m.equipment === 'dumbbell') {
-    const hands: Array<[string, V3, V3]> = [];
-    const f = norm(cross(now.body.shoulders, now.body.up));
-    if (dist(armL.end, armR.end) < 15) hands.push(['db', mix(armL.end, armR.end, 0.5), norm(mix(Y, now.body.up, 0.4))]);
-    else for (const [k, arm] of [['L', armL], ['R', armR]] as const) {
-      const fd = norm(sub(arm.end, arm.mid)), level = norm([f[0], 0, f[2]], Z), turn = m.neutralGrip ? 0 : smooth(1 + fd[1], 0.02, 0.35);
-      hands.push([`db${k}`, arm.end, perp(norm(mix(level, now.body.shoulders, turn)), fd, level)]);
-    }
-    for (const [id, c, ax] of hands) {
+  for (const { id, kind, at: c, axis: ax } of now.loads) {
+    if (kind === 'dumbbell') {
       out.push(rod(v, `${id}bar`, mad(c, ax, -8), mad(c, ax, 8), 2.6, 'steel'));
       for (const s of [-1, 1]) out.push(disc(v, `${id}${s}`, mad(c, ax, s * 9), ax, 6, 6, 'plate'));
+      continue;
     }
-  } else if (m.equipment === 'kettlebell') {
-    const two = dist(armL.end, armR.end) < 15, hands = two ? [mix(armL.end, armR.end, 0.5)] : m.keys.every((k) => k.held) && h && dist(h.a, h.b) > 15 ? [armL.end, armR.end] : [h ? (dist(h.a, armL.end) < dist(h.a, armR.end) ? armL.end : armR.end) : armR.end];
-    hands.forEach((c, i) => {
-      const arm = two || c === armR.end ? armR : armL, hang = norm(add(mul(norm(sub(arm.end, arm.mid)), 0.9), mul(Y, -0.55)), mul(Y, -1)), ball = mad(c, hang, 11), q = px(v, ball), s = skin(v, straight(mad(ball, hang, -8), mad(ball, hang, 8), perp(X, hang), norm(cross(hang, perp(X, hang))), [[0, 3.6, 3.6, 0], [0.12, 6, 6, 0], [0.34, 8.2, 8.2, 0], [0.6, 8.6, 8.6, 0], [0.85, 6.6, 6.6, 0], [1, 4.4, 4.4, 0]]));
-      const side = perp(X, hang), g = curve([px(v, mad(mad(c, hang, 4.6), side, -4.6)), px(v, mad(c, side, -4.2)), px(v, mad(c, hang, -1.4)), px(v, mad(c, side, 4.2)), px(v, mad(mad(c, hang, 4.6), side, 4.6))], 'M');
-      out.push({ id: `kb${i}`, a: c, b: mad(ball, hang, 6), r: 8, shapes: [{ d: g, stroke: EDGE, sw: 4 }, { d: g, stroke: tone('steel', 0.5), sw: 2.6 }, { d: s.outline, stroke: EDGE, sw: 1.6, fill: s.paint('plate', 0.12) }, { d: s.outline, fill: s.paint('plate', 0.12) }, { d: circle(q, 3), stroke: tone('plate', 0.9), sw: 0.6 }] });
-    });
+    const hang = ax, ball = mad(c, hang, 11), q = px(v, ball), s = skin(v, straight(mad(ball, hang, -8), mad(ball, hang, 8), perp(X, hang), norm(cross(hang, perp(X, hang))), [[0, 3.6, 3.6, 0], [0.12, 6, 6, 0], [0.34, 8.2, 8.2, 0], [0.6, 8.6, 8.6, 0], [0.85, 6.6, 6.6, 0], [1, 4.4, 4.4, 0]]));
+    const side = perp(X, hang), g = curve([px(v, mad(mad(c, hang, 4.6), side, -4.6)), px(v, mad(c, side, -4.2)), px(v, mad(c, hang, -1.4)), px(v, mad(c, side, 4.2)), px(v, mad(mad(c, hang, 4.6), side, 4.6))], 'M');
+    out.push({ id, a: c, b: mad(ball, hang, 6), r: 8, shapes: [{ d: g, stroke: EDGE, sw: 4 }, { d: g, stroke: tone('steel', 0.5), sw: 2.6 }, { d: s.outline, stroke: EDGE, sw: 1.6, fill: s.paint('plate', 0.12) }, { d: s.outline, fill: s.paint('plate', 0.12) }, { d: circle(q, 3), stroke: tone('plate', 0.9), sw: 0.6 }] });
   }
   return out;
 }
@@ -405,7 +404,7 @@ function order(v: View, a: Item, b: Item): number {
   }
   const A0 = px(v, a.a), A1 = px(v, a.b), B0 = px(v, b.a), B1 = px(v, b.b), c = closest(A0, A1, B0, B1);
   if (c.d > a.r + b.r + (a.id.startsWith('prop') !== b.id.startsWith('prop') ? 1 : 3)) return 0;
-  const holds = (x: Item, y: Item) => x.id.startsWith('hand') && (y.id === 'bar' || y.id.startsWith('db') || y.id.startsWith('kb') || y.id.startsWith('prop'));
+  const holds = (x: Item, y: Item) => x.id.startsWith('hand') && (y.id === 'bar' || y.id.startsWith('handle') || y.id.startsWith('db') || y.id.startsWith('kb') || y.id.startsWith('prop'));
   if (holds(a, b) && dist(mix(a.a, a.b, 0.4), mix(b.a, b.b, c.t)) < 7) return b.id.match(/^db[LR]?-?1$/) ? (dot(b.a, v.to) + dot(b.b, v.to) > dot(a.a, v.to) + dot(a.b, v.to) ? -1 : 1) : 1;
   if (holds(b, a) && dist(mix(b.a, b.b, 0.4), mix(a.a, a.b, c.s)) < 7) return -order(v, b, a);
   const gap = dot(mix(a.a, a.b, c.s), v.to) - dot(mix(b.a, b.b, c.t), v.to);
@@ -473,9 +472,9 @@ function sorted(v: View, items: Item[]): Item[] {
 }
 
 // ---------- picture ----------
-/** Everything to draw at `progress`, back to front. */
-export function drawFigure(m: Motion, progress: number, o: DrawOptions): Shape[] {
-  const v = viewOf(o.camera), now = poseAt(m, progress), items = [...propItems(v, now, m), ...bodyItems(v, now.body, m, o, now.props)], out: Shape[] = [];
+/** Everything to draw at `clock` (repetitions, see `poseAt`), back to front. */
+export function drawFigure(m: Motion, clock: number, o: DrawOptions): Shape[] {
+  const v = viewOf(o.camera), now = poseAt(m, clock, o.reps), items = [...propItems(v, now, m), ...bodyItems(v, now.body, o)], out: Shape[] = [];
   if (o.floor !== false) {
     const c = ground(m), R = c.r, f = (k: number) => oval(v, [c.x, GROUND - 0.5, c.z], mul(X, R * k), mul(Z, R * k));
     out.push({ d: f(1), fill: '#F4F6F2', opacity: 0.035 }, { d: f(0.72), fill: '#F4F6F2', opacity: 0.03 }, { d: f(1), stroke: '#F4F6F2', sw: 0.6, opacity: 0.14 });
@@ -499,9 +498,9 @@ function seeThrough(m: Motion, c: Camera): Set<string> {
   let out = byYaw.get(key);
   if (!out) {
     byYaw.set(key, (out = new Set()));
-    const v = viewOf({ ...c, yaw: key * 6 }), n = m.keys.length;
-    for (let i = 0; i < n; i++) {
-      const now = poseAt(m, i / n), b = now.body, body = bodyBones(b), things = propItems(v, now, m).filter((t) => t.glass);
+    const v = viewOf({ ...c, yaw: key * 6 }), v0 = v;
+    for (const now of m.keys) {
+      const b = now.body, body = bodyBones(b), things = propItems(v0, now, m).filter((t) => t.glass);
       for (const t of things) if (!out.has(t.id) && body.some((p) => !(t.block && p.id === 'upperArm') && covers(v, t, p))) out.add(t.id);
     }
   }
@@ -532,7 +531,7 @@ const joints = (b: Skeleton): V3[] => [b.hip, b.neck, mad(b.head, norm(sub(b.hea
 const between = new WeakMap<Motion, Moment[]>();
 function moments(m: Motion): Moment[] {
   let l = between.get(m);
-  if (!l) between.set(m, (l = Array.from({ length: m.keys.length * 4 }, (_, i) => poseAt(m, i / (m.keys.length * 4)))));
+  if (!l) between.set(m, (l = [...m.keys, ...Array.from({ length: 20 }, (_, i) => poseAt(m, i / 20))]));
   return l;
 }
 
@@ -543,15 +542,13 @@ export function frameOf(m: Motion, camera: Camera, aspect = 1, margin = 9, at?: 
   const take = (p: V3, r: number) => { const q = px(v, p); x0 = Math.min(x0, q[0] - r); x1 = Math.max(x1, q[0] + r); y0 = Math.min(y0, q[1] - r); y1 = Math.max(y1, q[1] + r); };
   for (const k of at === undefined ? moments(m) : [poseAt(m, at)]) {
     for (const p of joints(k.body)) take(p, 7);
-    for (const e of [k.body.armL, k.body.armR]) take(mad(e.end, norm(sub(e.end, e.mid)), 4), m.equipment === 'dumbbell' ? 12 : m.equipment === 'kettlebell' ? 15 : 7);
-    for (const l of [k.body.legL, k.body.legR]) {
-      const front = fronts(l, norm(cross(k.body.pelvis, k.body.up)), -1)[1];
-      // Toes: level when standing, otherwise a little pointed.
-      take(mad(l.end, norm(add(front, [0, -0.2, 0])), 21), 3);
-      take(mad(l.end, norm(add(mul(front, 0.94), mul(norm(sub(l.end, l.mid)), 0.34))), 21), 3);
+    for (const [e, h] of [[k.body.armL, k.body.handL], [k.body.armR, k.body.handR]] as const) take(mad(e.end, h.dir, h.shape === 'fist' ? 3 : 10), m.equipment === 'dumbbell' ? 12 : m.equipment === 'kettlebell' ? 15 : 5);
+    for (const [l, f] of [[k.body.legL, k.body.footL], [k.body.legR, k.body.footR]] as const) {
+      take(mad(mad(l.end, f.dir, 12), f.toes, 8), 4);
+      take(mad(l.end, f.dir, -5), 4);
       if (at === undefined || l.end[1] < 12) take([l.end[0], GROUND, l.end[2]], 5);
     }
-    if (k.held && (m.equipment === 'barbell' || m.equipment === 'pullup_bar')) { const ax = norm(sub(k.held.b, k.held.a), X), c = mix(k.held.a, k.held.b, 0.5), h = m.equipment === 'barbell' ? Math.max(dist(k.held.a, k.held.b) / 2 + 10, 42) : 30; const r = m.equipment === 'barbell' ? 15 : 6; take(mad(c, ax, h), r); take(mad(c, ax, -h), r); }
+    if (k.held && (m.equipment === 'barbell' || m.equipment === 'pullup_bar')) { const ax = norm(sub(k.held.b, k.held.a), X), c = mix(k.held.a, k.held.b, 0.5), h = m.equipment === 'barbell' ? Math.max(dist(k.held.a, k.held.b) / 2 + 10, 42) : 30; const r = m.equipment === 'barbell' ? m.mech.plates + 1.5 : 6; take(mad(c, ax, h), r); take(mad(c, ax, -h), r); }
     if (at === undefined) for (const p of k.props) if (p.kind === 'furniture' && Math.max(p.w, p.h) >= 8) { take(p.a, 6); take(p.b, 6); }
   }
   let w = x1 - x0 + margin * 2, h = y1 - y0 + margin * 2;
@@ -586,7 +583,7 @@ export function bestCamera(m: Motion, roles?: Roles): Camera {
   // On the back, what lies underneath cannot be seen from either side.
   return roles && up < 0.6 && behind(roles) > 0.55 && shown(m, back, roles) > shown(m, front, roles) * 1.15 ? back : front;
 }
-const sizeOf = (k: Muscle): number => { const row = k.rows[Math.floor(k.rows.length / 2)], r = ringAt(RINGS[k.part], row[0]); return (row[2] - row[1]) * (r[1] + r[2]) * (k.rows[k.rows.length - 1][0] - k.rows[0][0]) * (k.part === 'torso' ? 66 : k.part === 'thigh' || k.part === 'shin' ? 42 : 30); };
+const sizeOf = (k: Muscle): number => { const row = k.rows[Math.floor(k.rows.length / 2)], r = ringAt(RINGS[k.part], row[0]); return (row[2] - row[1]) * (r[1] + r[2]) * (k.rows[k.rows.length - 1][0] - k.rows[0][0]) * (k.part === 'torso' ? 66 : k.part === 'thigh' || k.part === 'shin' ? 42 : k.part === 'forearm' ? 26 : 30); };
 const middle = (k: Muscle): number => { const row = k.rows[Math.floor(k.rows.length / 2)]; return (row[1] + row[2]) / 2; };
 /** The share of the main muscles that lies on the back of the body. */
 function behind(roles: Roles): number {
@@ -596,13 +593,13 @@ function behind(roles: Roles): number {
 }
 /** How much of the main muscles this camera sees, halfway through the movement. */
 function shown(m: Motion, c: Camera, roles: Roles): number {
-  const v = viewOf(c), b = poseAt(m, 0.5 / m.keys.length).body, fwd = norm(cross(b.shoulders, b.up));
+  const v = viewOf(c), b = poseAt(m, (m.times[1] ?? 0) / 2).body, fwd = frontOf(b);
   let sum = 0;
   for (const k of MUSCLES) {
     if (roles.get(k.id) !== 'primary') continue;
     const deg = middle(k) * (Math.PI / 180), size = sizeOf(k);
     for (const s of [-1, 1]) {
-      const arm = s < 0 ? b.armL : b.armR, leg = s < 0 ? b.legL : b.legR, [af, ff] = fronts(arm, fwd, 1), [tf, sf] = fronts(leg, norm(cross(b.pelvis, b.up)), -1);
+      const arm = s < 0 ? b.armL : b.armR, leg = s < 0 ? b.legL : b.legR, [af, ff] = fronts(arm, -1), [tf, sf] = fronts(leg, 1);
       const f = k.part === 'torso' ? fwd : k.part === 'upperArm' ? af : k.part === 'forearm' ? ff : k.part === 'thigh' ? tf : sf, axis = k.part === 'torso' ? mul(b.up, -1) : norm(k.part === 'upperArm' ? sub(arm.mid, arm.root) : k.part === 'forearm' ? sub(arm.end, arm.mid) : k.part === 'thigh' ? sub(leg.mid, leg.root) : sub(leg.end, leg.mid));
       sum += size * Math.max(0, dot(add(mul(norm(cross(f, mul(axis, -1))), Math.sin(deg) * s), mul(f, Math.cos(deg))), v.to));
     }

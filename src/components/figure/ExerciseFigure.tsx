@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pause, Play, Rotate3d, RotateCcw, X } from 'lucide-react';
 import { FINE_MUSCLE_BY_ID, type FineMuscleId, type MuscleRole } from '../../data/anatomy/muscles';
 import { SHORT_LABELS } from '../../data/anatomy/body';
-import { FIGURE_VIEWS, REP_MS, ROLE_COLOURS, figureOf, muscleAt, poseAt, stageOf, turnCamera, viewShowing, type Camera, type Figure, type FigureView } from '../../utils/figure/index';
+import { FIGURE_VIEWS, REPS, ROLE_COLOURS, figureOf, muscleAt, poseAt, stageOf, turnCamera, viewShowing, type Camera, type Figure, type FigureView } from '../../utils/figure/index';
 import type { Exercise } from '../../types/repwise';
 import { FigureStage } from './FigureStage';
 
@@ -40,7 +40,8 @@ export const ExerciseFigure: React.FC<ExerciseFigureProps> = (props) => {
 
 const Player: React.FC<ExerciseFigureProps & { figure: Figure; speed: number; setSpeed: (s: number) => void }> = ({ exercise, figure, aspect = 'square', overlayText, captionText, showControls = true, autoPlay = true, externalProgress, className = '', legend = true, speed, setSpeed }) => {
   const [playing, setPlaying] = useState(() => autoPlay && !reducedMotion());
-  const [progress, setProgress] = useState(() => (autoPlay && !reducedMotion() ? 0 : figure.peak));
+  // Counts repetitions: they differ a little from each other, like those of a person.
+  const [clock, setClock] = useState(() => (autoPlay && !reducedMotion() ? 0 : figure.peak));
   const [view, setView] = useState<FigureView>('angle');
   const [camera, setCamera] = useState<Camera>(figure.cameras.angle);
   const [turned, setTurned] = useState(false);
@@ -69,7 +70,7 @@ const Player: React.FC<ExerciseFigureProps & { figure: Figure; speed: number; se
       if (last !== null && now - last < least) return;
       const dt = last === null ? 0 : Math.min(120, now - last);
       last = now;
-      if (moving) setProgress((p) => (p + (dt * speed) / REP_MS) % 1);
+      if (moving) setClock((p) => (p + (dt * speed) / figure.repMs) % REPS);
       const t = turn.current;
       if (t) {
         t.at = Math.min(1, t.at + dt / TURN_MS);
@@ -79,7 +80,7 @@ const Player: React.FC<ExerciseFigureProps & { figure: Figure; speed: number; se
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
-  }, [moving, turning, visible, speed]);
+  }, [moving, turning, visible, speed, figure]);
 
   const look = (v: FigureView) => {
     setView(v);
@@ -96,7 +97,7 @@ const Player: React.FC<ExerciseFigureProps & { figure: Figure; speed: number; se
     setCamera((c) => ({ ...c, yaw: c.yaw + deg }));
   }, []);
 
-  const at = external ? externalProgress : progress, now = poseAt(figure.motion, at).body, tall = aspect === 'vertical', listed = showControls && legend;
+  const at = external ? externalProgress : clock, share = at % 1, now = poseAt(figure.motion, at).body, tall = aspect === 'vertical', listed = showControls && legend;
   const groups = useMemo(() => ROLES.map((g) => ({ ...g, ids: [...figure.roles].filter(([, r]) => r === g.role).map(([id]) => id) })).filter((g) => g.ids.length > 0), [figure]);
   const choose = (id: FineMuscleId | null) => {
     const next = id && id !== selected ? id : null;
@@ -110,7 +111,7 @@ const Player: React.FC<ExerciseFigureProps & { figure: Figure; speed: number; se
     <div ref={root} data-testid="exercise-figure" className={`relative flex flex-col overflow-hidden rounded-2xl border border-black/10 bg-[#101311] text-[#F4F6F2] dark:border-white/10 ${className}`}>
       <div className="flex items-center justify-between gap-3 border-b border-white/8 px-4 py-2.5 text-xs">
         <span className="truncate font-medium">{now.label}</span>
-        <span className="shrink-0 font-mono-tabular text-[#B7F36B]">{now.phase} · {Math.round(at * 100)}%</span>
+        <span className="shrink-0 font-mono-tabular text-[#B7F36B]">{now.phase} · {Math.round(share * 100)}%</span>
       </div>
 
       {showControls && (
@@ -172,7 +173,7 @@ const Player: React.FC<ExerciseFigureProps & { figure: Figure; speed: number; se
             <button type="button" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause animation' : 'Play animation'} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#B7F36B] px-3 py-1.5 text-xs font-semibold text-[#0B0D0C] transition hover:brightness-95">
               {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}<span>{playing ? 'Pause' : 'Play'}</span>
             </button>
-            <button type="button" onClick={() => { setProgress(0); setPlaying(true); }} aria-label="Replay animation" className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs font-medium transition hover:bg-white/5">
+            <button type="button" onClick={() => { setClock(0); setPlaying(true); }} aria-label="Replay animation" className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs font-medium transition hover:bg-white/5">
               <RotateCcw className="h-3.5 w-3.5" /><span>Replay</span>
             </button>
           </div>
@@ -181,7 +182,7 @@ const Player: React.FC<ExerciseFigureProps & { figure: Figure; speed: number; se
               <button key={s} type="button" onClick={() => setSpeed(s)} aria-pressed={speed === s} className={`min-h-[44px] min-w-[36px] rounded-md px-1.5 py-1 font-mono-tabular text-[11px] font-medium transition ${speed === s ? 'bg-white/15 text-[#B7F36B]' : 'text-[#929B94] hover:text-[#F4F6F2]'}`}>{s}x</button>
             ))}
           </div>
-          <input type="range" min={0} max={0.99} step={0.01} value={at} aria-label="Scrub exercise movement phase" aria-valuetext={now.label} onChange={(e) => { setPlaying(false); setProgress(Number(e.target.value)); }} className="h-6 min-h-[24px] w-full cursor-pointer accent-[#B7F36B]" />
+          <input type="range" min={0} max={0.99} step={0.01} value={share} aria-label="Scrub exercise movement phase" aria-valuetext={now.label} onChange={(e) => { setPlaying(false); setClock(Number(e.target.value)); }} className="h-6 min-h-[24px] w-full cursor-pointer accent-[#B7F36B]" />
         </div>
       )}
     </div>

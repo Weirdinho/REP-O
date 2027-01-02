@@ -11,7 +11,7 @@ import { dist, sub } from './vec.ts';
 
 export type { Box, Camera, Roles, Shape } from './draw.ts';
 export { drawFigure, frameOf } from './draw.ts';
-export { poseAt } from './motion.ts';
+export { REPS, poseAt } from './motion.ts';
 
 export type FigureView = 'angle' | 'front' | 'side' | 'back';
 export const FIGURE_VIEWS: ReadonlyArray<{ id: FigureView; label: string; name: string }> = [
@@ -23,12 +23,14 @@ export const FIGURE_VIEWS: ReadonlyArray<{ id: FigureView; label: string; name: 
 
 export interface Figure {
   motion: Motion;
+  /** Length of one repetition at normal speed, in milliseconds. */
+  repMs: number;
   roles: Roles;
   cameras: Record<FigureView, Camera>;
   /** Moment (0-1) of the position that differs most from the start: the bottom of a squat, the top of a curl. */
   peak: number;
 }
-type FigureExercise = Pick<Exercise, 'id' | 'name' | 'poses' | 'sidePoses' | 'muscleGroup' | 'secondaryMuscles' | 'muscles'>;
+type FigureExercise = Pick<Exercise, 'id' | 'name' | 'category' | 'poses' | 'sidePoses' | 'muscleGroup' | 'secondaryMuscles' | 'muscles'>;
 
 function peakOf(m: Motion): number {
   const first = m.keys[0].body, far = (i: number) => {
@@ -37,7 +39,7 @@ function peakOf(m: Motion): number {
   };
   let best = 0, most = 1;
   m.keys.forEach((_, i) => { const d = far(i); if (d > most) { most = d; best = i; } });
-  return best / m.keys.length;
+  return m.times[best] ?? 0;
 }
 
 const figures = new WeakMap<object, Figure>();
@@ -47,7 +49,7 @@ export function figureOf(ex: FigureExercise | null | undefined): Figure | null {
   const hit = figures.get(ex.poses);
   if (hit) return hit;
   const motion = liftMotion(ex), roles = roleMapFor(resolveExerciseMuscles(ex)), lying = motion.keys.some((k) => Math.abs(k.body.up[1]) < 0.5 && k.body.hip[1] < 66), pitch = lying ? 24 : 6, side = workingSide(motion);
-  const figure: Figure = { motion, roles, peak: peakOf(motion), cameras: { angle: bestCamera(motion, roles), front: { yaw: 0, pitch }, side: { yaw: 90 * side, pitch: lying ? 10 : 6 }, back: { yaw: 180 * side, pitch } } };
+  const figure: Figure = { motion, repMs: motion.seconds * 1000, roles, peak: peakOf(motion), cameras: { angle: bestCamera(motion, roles), front: { yaw: 0, pitch }, side: { yaw: 90 * side, pitch: lying ? 10 : 6 }, back: { yaw: 180 * side, pitch } } };
   figures.set(ex.poses, figure);
   return figure;
 }
@@ -81,18 +83,17 @@ export function thumbOf(f: Figure): { shapes: Shape[]; box: Box } {
 // ---------- the player ----------
 /** Legend colours; the same lime family as on the body. */
 export const ROLE_COLOURS = { primary: '#B7F36B', secondary: '#84AE54', stabiliser: '#8B9C7C' } as const;
-/** One repetition at normal speed. */
-export const REP_MS = 3600;
-
-/** The moving picture. The tall format keeps room for the text above and below the figure. */
-export function stageOf(f: Figure, progress: number, camera: Camera, aspect: number, o: { tall?: boolean; selected?: Parameters<typeof drawFigure>[2]['selected']; merge?: boolean } = {}): { shapes: Shape[]; box: Box } {
-  const shapes = drawFigure(f.motion, progress, { camera, roles: f.roles, selected: o.selected, merge: o.merge }), room = o.tall ? 0.76 : 1, box = frameOf(f.motion, camera, aspect / room);
+/** The moving picture. `clock` counts repetitions, see `poseAt`. The tall format keeps room for the text above and below the figure. */
+export function stageOf(f: Figure, clock: number, camera: Camera, aspect: number, o: { tall?: boolean; selected?: Parameters<typeof drawFigure>[2]['selected']; merge?: boolean; reps?: number } = {}): { shapes: Shape[]; box: Box } {
+  const shapes = drawFigure(f.motion, clock, { camera, roles: f.roles, selected: o.selected, merge: o.merge, reps: o.reps }), room = o.tall ? 0.76 : 1, box = frameOf(f.motion, camera, aspect / room);
   return { shapes, box: o.tall ? { x: box.x, w: box.w, y: box.y - box.h * 0.1, h: box.h / room } : box };
 }
 
+/** More than the sliver of a muscle that just shows around the edge of the body. */
+const wideEnough = (d: string): boolean => outline(d).some((l) => { const x = l.map((p) => p[0]), y = l.map((p) => p[1]); return Math.max(...x) - Math.min(...x) > 2.5 && Math.max(...y) - Math.min(...y) > 2.5; });
 /** A view that shows this muscle, starting with the one that is open now. */
 export function viewShowing(f: Figure, muscle: string, now: Camera, progress: number): FigureView | null {
-  const shows = (camera: Camera) => drawFigure(f.motion, progress, { camera, roles: f.roles, floor: false }).some((s) => s.muscle === muscle);
+  const shows = (camera: Camera) => drawFigure(f.motion, progress, { camera, roles: f.roles, floor: false }).some((s) => s.muscle === muscle && wideEnough(s.d));
   if (shows(now)) return null;
   return FIGURE_VIEWS.find((v) => shows(f.cameras[v.id]))?.id ?? null;
 }

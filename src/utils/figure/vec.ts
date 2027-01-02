@@ -38,3 +38,11 @@ export const slerp = (a: V3, b: V3, t: number): V3 => {
   return mad(mul(a, Math.sin((1 - t) * w) / s), b, Math.sin(t * w) / s);
 };
 export const angle = (a: V3, b: V3): number => Math.acos(clamp(dot(a, b), -1, 1));
+/** What the smallest rotation that takes unit vector `a` to unit vector `b` does to `v`. */
+export const carry = (v: V3, a: V3, b: V3): V3 => {
+  const k = cross(a, b), s = len(k), c = dot(a, b);
+  if (s < 1e-6) return c > 0 ? v : spin(v, perp([0, 0, 1], a, [1, 0, 0]), Math.PI);
+  return spin(v, mul(k, 1 / s), Math.atan2(s, c));
+};
+/** Signed angle from `a` to `b` about unit axis `k`. */
+export const turnAbout = (a: V3, b: V3, k: V3): number => { const p = reject(a, k), q = reject(b, k); return Math.atan2(dot(cross(p, q), k), dot(p, q)); };
